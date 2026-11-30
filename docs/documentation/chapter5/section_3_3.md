@@ -31,7 +31,7 @@ The context view fixes the system boundary. The platform does not fly drones or 
 
 !fig[fig5-02_logical.png|Figure 3-3: Logical architecture of RescueVision|Layered component diagram in five numbered layers: the web console, mobile field app and citizen channel send requests to the application interface; the interface passes authorised commands to nine domain modules, which read and write the spatial database, queue jobs and append events; the live-update channel streams new events back to the console and the mobile app; a background analysis worker claims jobs, runs AI model services that read imagery from object storage, and stores AI-proposed results in the database.]
 
-Figure 3-3 shows the main software components and the direction in which information moves between them. The design has five layers. Solid arrows are requests and commands; dashed arrows are data and event flows. The view does not say where each part runs; that is the deployment view (Section 3.3.1.3).
+Figure 3-3 shows the main software components and the direction in which information moves between them. The design has five layers. Solid arrows are synchronous requests: the caller waits for the answer, and the arrow points to the part being called. Dashed arrows are asynchronous events, pushed to the clients when something changes. The view does not say where each part runs; that is the deployment view (Section 3.3.1.3).
 
 The **presentation layer** contains the three client surfaces. The mobile application keeps a local queue so that a responder can read tasks and record reports without coverage and send them later without duplicates (FR-FC-05, IR-CM-03).
 

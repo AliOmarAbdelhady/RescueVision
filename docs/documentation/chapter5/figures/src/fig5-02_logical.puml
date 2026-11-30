@@ -90,7 +90,7 @@ LIVE -[hidden]right- API
 DB -[hidden]right- OBJ
 WRK -[hidden]right- AIS
 
-' requests and commands (solid)
+' synchronous requests (solid): the caller waits; arrow points to the part called
 CIT -down-> API
 MOB -down-> API
 WEB -down-> API
@@ -98,17 +98,17 @@ API -down-> DOM : authorised\ncommands
 DOM -down-> DB : read / write;\nqueue jobs;\nappend events
 DB <-- WRK : claim jobs;\nstore AI-proposed results
 WRK -right-> AIS : run model
+OBJ <-- AIS : read imagery\nand models
 
-' data and event flows (dashed)
-OBJ <.. AIS : read imagery\nand models
+' asynchronous events (dashed): pushed when something changes
 LIVE <.. DB : new events
 MOB <.. LIVE
 WEB <.. LIVE : live updates
 
 legend bottom left
   |= Line |= Meaning |
-  | solid | request or command |
-  | dashed | data or event flow |
+  | solid | synchronous request |
+  | dashed | asynchronous event (pushed) |
   AI results stay "proposed"
   until a person confirms them.
 endlegend
