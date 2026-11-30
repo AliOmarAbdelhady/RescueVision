@@ -34,6 +34,11 @@ DB_NAME=rescuevision_test ./database/build.sh
 `build.sh` **drops and recreates** the target database (default `rescuevision`).
 It uses the standard libpq variables (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`).
 
+The builder applies forward migrations after the baseline schema and before
+seeding. For an existing database, apply the migration instead of running
+`build.sh`. The citizen request migration blocks deletion of an original while
+any duplicate refers to it. Resolve the references before deleting the original.
+
 ## Layout
 
 | Path | Contents |
