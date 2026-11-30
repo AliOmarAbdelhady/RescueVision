@@ -5,6 +5,9 @@ the figures always match database/schema. One .puml per domain is written to
 figures/src/. Columns are shown with PK/FK markers and compact types;
 references to tables in other domains are written on the column ("→ incidents")
 instead of drawn, so each figure shows only the relationships inside its domain.
+For a domain listed in STUBS (D5a, whose tables link mainly to other domains),
+the shared tables are drawn as grey key-only boxes and those links are drawn;
+TRIGGERS adds dependencies that are not foreign keys, explained in a legend.
 
     PGHOST=localhost PGPORT=55432 PGUSER=postgres PGPASSWORD=... \\
         python3 tools/gen_erd_puml.py
@@ -50,9 +53,22 @@ AUDIT = {
     "actor_id", "assessed_by", "uploaded_by_user",
 }
 LTR = {"d5b"}
+# Shared tables from other domains drawn as grey key-only boxes, so a figure whose
+# tables have no in-domain lines still shows what they connect to.
+STUBS = {"d5a": ["users", "incidents"]}
+# Dependencies that are not foreign keys (drawn dashed and explained in the legend).
+TRIGGERS = {"d5a": ["responder_positions .right.> responder_last_positions"]}
+LEGEND = {"d5a": ["Grey dashed boxes: shared tables from other domains, keys only.",
+                  "Dashed arrow: maintained by a database trigger, not a foreign key."]}
 # Layout hints for tables with no in-domain lines (keeps the figure A4-width).
 EXTRA = {"d5b": ["report_shares -[hidden]down- audit_log",
-                 "citizen_request_media -[hidden]down- image_embeddings"]}
+                 "citizen_request_media -[hidden]down- image_embeddings"],
+         "d5a": ["users -[hidden]right- incidents"]}
+# Tables drawn above their stubs (the rest go below), and a direction for in-domain lines.
+STUB_ABOVE = {"d5a": {"responder_positions", "responder_last_positions"}}
+EDGE_DIR = {("notifications", "sos_alerts"): "right"}
+LEGEND_POS = {"d5a": "bottom right"}
+STUB_TITLE = {"users": "users (D1)", "incidents": "incidents (D2)"}
 OUT = Path(__file__).resolve().parent.parent / "figures" / "src"
 
 
@@ -104,13 +120,21 @@ assert sum(len(d[2]) for d in DOMAINS) == len(cols), "domain list out of date"
 
 for key, title, tables in DOMAINS:
     own = set(tables)
-    # Lines only inside the domain; references to other domains are noted on the column.
+    stubs = STUBS.get(key, [])
+    # Lines inside the domain and to its stub tables; other references are noted on the column.
     edges = [f for f in fks if f[0] in own and f[2] in own
              and not (f[1] in AUDIT and f[2] == "users")]
+    stub_edges = [f for t in tables for s in stubs for f in fks
+                  if f[0] == t and f[2] == s and f[1] not in AUDIT]
+    drawn = {(c, col) for c, col, _, _ in stub_edges}
+    if key in STUBS:
+        spacing = ["skinparam nodesep 70", "skinparam ranksep 70"]
+    elif key in LTR:
+        spacing = ["skinparam nodesep 16", "skinparam ranksep 34"]
+    else:
+        spacing = ["skinparam nodesep 30", "skinparam ranksep 45"]
     lines = ["@startuml", "!include _style.iuml", "skinparam linetype ortho",
-             *(["left to right direction"] if key in LTR else []),
-             *(["skinparam nodesep 16", "skinparam ranksep 34"] if key in LTR
-               else ["skinparam nodesep 30", "skinparam ranksep 45"]), ""]
+             *(["left to right direction"] if key in LTR else []), *spacing, ""]
     for t in tables:
         lines.append(f'entity "{t}" as {t} {{')
         for name, typ, nn in cols[t]:
@@ -122,23 +146,40 @@ for key, title, tables in DOMAINS:
             m = ",".join(mark)
             label = f"<b>{name}</b>" if "PK" in mark else name
             parent = fk_cols.get((t, name))
-            suffix = f" → {parent}" if parent and parent not in own else ""
+            suffix = (f" → {parent}" if parent and parent not in own and (t, name) not in drawn
+                      else "")
             req = "" if nn or "PK" in mark else " <color:#7a8ba0>?</color>"
-            lines.append(f"  {('<size:10>' + m + '</size> ') if m else ''}{label} : {typ}{req}"
+            # {field} stops PlantUML from moving a column with parentheses in its type,
+            # such as numeric(7,2), into a separate "methods" compartment.
+            lines.append(f"  {{field}} {('<size:10>' + m + '</size> ') if m else ''}{label} : {typ}{req}"
                          f"{'<color:#7a8ba0>' + suffix + '</color>' if suffix else ''}")
         lines.append("}")
+    for s in stubs:
+        lines.append(f'entity "{STUB_TITLE.get(s, s)}" as {s} #EEF1F5 ##[dashed]7A8BA0 {{')
+        for name, typ, _ in cols[s]:
+            if name in pks.get(s, ()):
+                lines.append(f"  {{field}} <size:10>PK</size> <b>{name}</b> : {typ}")
+        lines.append("}")
+    for child, col, parent, nn in stub_edges:
+        one_to_one = pks.get(child) == {col}  # the foreign key is the whole primary key
+        way = "up" if child in STUB_ABOVE.get(key, ()) else "down"
+        lines.append(f"{parent} {'||' if nn else '|o'}-{way}-{'o|' if one_to_one else 'o{'} {child}")
     seen = set()
     for child, col, parent, nn in edges:
         if child == parent:
             arrow = "}o--o|"
         else:
-            arrow = "}o--||" if nn else "}o--o|"
+            d = EDGE_DIR.get((child, parent), "")
+            arrow = f"}}o-{d}-||" if nn else f"}}o-{d}-o|"
         k = (child, parent, col)
         if k in seen:
             continue
         seen.add(k)
         lines.append(f"{child} {arrow} {parent} : {col}")
+    lines += TRIGGERS.get(key, [])
     lines += EXTRA.get(key, [])
+    if key in LEGEND:
+        lines += [f"legend {LEGEND_POS.get(key, 'top right')}", *(f"  {text}" for text in LEGEND[key]), "endlegend"]
     lines.append("@enduml")
     (OUT / f"fig_erd_{key}.puml").write_text("\n".join(lines) + "\n")
     print(f"fig_erd_{key}.puml: {len(tables)} tables, {len(seen)} relationships drawn")

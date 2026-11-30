@@ -310,4 +310,39 @@ BEGIN
   RAISE NOTICE 'Security checks passed: RLS isolation, column guards, audit, citizen channel, engine under RLS (% roads reopened)', reopened;
 END $$;
 
+-- Deleting an original with two duplicates must raise a RESTRICT violation.
+DO $$
+DECLARE
+  citizen uuid;
+  original uuid;
+  old_duplicate uuid;
+  new_duplicate uuid;
+  point geometry := ST_SetSRID(ST_MakePoint(31.2, 30.0), 4326);
+BEGIN
+  INSERT INTO citizens (phone) VALUES ('+20 100 000 9091') RETURNING id INTO citizen;
+  INSERT INTO citizen_requests (citizen_id, request_type, location)
+    VALUES (citizen, 'HAZARD', point) RETURNING id INTO original;
+  INSERT INTO citizen_requests (citizen_id, request_type, location, status, duplicate_of_id)
+    VALUES (citizen, 'HAZARD', point, 'DUPLICATE', original) RETURNING id INTO old_duplicate;
+  INSERT INTO citizen_requests (citizen_id, request_type, location, status, duplicate_of_id)
+    VALUES (citizen, 'HAZARD', point, 'DUPLICATE', original) RETURNING id INTO new_duplicate;
+
+  BEGIN
+    DELETE FROM citizen_requests WHERE id = original;
+    RAISE EXCEPTION 'Original citizen request deleted while duplicates still refer to it';
+  EXCEPTION WHEN restrict_violation THEN NULL;
+  END;
+
+  UPDATE citizen_requests SET status = 'RECEIVED', duplicate_of_id = NULL
+    WHERE id = old_duplicate;
+  UPDATE citizen_requests SET duplicate_of_id = old_duplicate
+    WHERE id = new_duplicate;
+  DELETE FROM citizen_requests WHERE id = original;
+  IF NOT FOUND OR NOT EXISTS (
+    SELECT 1 FROM citizen_requests WHERE id = new_duplicate AND duplicate_of_id = old_duplicate
+  ) THEN
+    RAISE EXCEPTION 'Reassigning duplicates should allow deletion and preserve the new link';
+  END IF;
+END $$;
+
 ROLLBACK;
