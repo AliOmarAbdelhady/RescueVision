@@ -1,70 +1,115 @@
 @startuml
 !include _style.iuml
-skinparam nodesep 14
-skinparam ranksep 38
-
-package "Presentation" as PRES {
-  component "Web command\nconsole" as WEB
-  component "Mobile field app\n(offline queue)" as MOB
-  component "Citizen request\nchannel" as CIT
+' Logical view: the parts of the software and how information moves between them.
+' Deployment-neutral: where each part runs is shown in Figure 3-4.
+' Portrait layout sized for an A4 page: layers stacked top to bottom.
+skinparam nodesep 24
+skinparam ranksep 26
+skinparam packageTitleAlignment left
+skinparam package {
+  BackgroundColor #FBFCFE
+  BorderColor #8EA3B8
 }
 
-package "Access" as ACC {
-  component "Application interface\n(HTTPS, sign-in, permission checks)" as API
-  component "Live-update channel\n(persistent connection)" as LIVE
+package "1  Presentation" {
+  component WEB [
+    **Web console**
+    map, cases, routes,
+    AI review, reports
+  ]
+  component MOB [
+    **Mobile field app**
+    missions, reports, SOS;
+    works offline
+  ]
+  component CIT [
+    **Citizen channel**
+    help requests,
+    request status
+  ]
 }
 
-package "Domain modules" as DOM {
-  component "Identity and\nAccess" as M1
-  component "Incidents and\nOperations" as M2
-  component "Field and\nCitizen Requests" as M9
-  component "F1 Damage\nand Cost" as M4
-  component "F2 Mapping\nand Routing" as M5
-  component "F3/F4 Persons\nand Cases" as M6
-  component "F5 Hazards\nand Alerts" as M7
-  component "F6 Reports" as M8
-  component "Imagery and\nAnalysis Jobs" as M3
-}
-M1 -[hidden]right- M2
-M2 -[hidden]right- M9
-M4 -[hidden]right- M5
-M5 -[hidden]right- M6
-M7 -[hidden]right- M8
-M8 -[hidden]right- M3
-M1 -[hidden]down- M4
-M4 -[hidden]down- M7
-
-package "Analysis pipeline (background jobs)" as PIPE {
-  queue "Job queue" as Q
-  component "Photogrammetry\n(orthomosaic, 3D)" as W1
-  component "Damage\nassessment" as W2
-  component "Person detection\nand tracking" as W3
-  component "Hazard and road\nextraction" as W4
-  component "Model\nregistry" as REG
-}
-W1 -[hidden]right- W2
-W3 -[hidden]right- W4
-W1 -[hidden]down- W3
-
-package "Data" as DATA {
-  database "Spatial database\n(records, geometry, road graph,\nembeddings; row-level security)" as DB
-  storage "Object storage\n(images, rasters,\n3D tiles, PDFs)" as OBJ
-  component "Map-tile\nservice" as TILE
+package "2  Access" {
+  component LIVE [
+    **Live-update channel**
+    event stream per incident;
+    resumes after reconnect
+  ]
+  component API [
+    **Application interface**
+    HTTPS requests; sign-in;
+    role and incident checks
+  ]
 }
 
-WEB --> API
-MOB --> API
-CIT --> API
-LIVE --> WEB
-LIVE --> MOB
-API --> M2
-M3 --> Q
-Q --> W1
-Q --> W2
-W2 ..> REG
-W3 ..> REG
-W3 --> DB
-M8 --> DB
-DB --> LIVE : change events
-TILE --> OBJ
+package "3  Domain" {
+  component DOM [
+    **Domain modules**  (each owns its records)
+    ----
+    | Identity and Access | Incidents and Operations | Field and Citizen Requests |
+    | Imagery and Analysis Jobs | F1 Damage and Cost | F2 Mapping and Routing |
+    | F3/F4 Persons and Cases | F5 Hazards and Alerts | F6 Reports |
+  ]
+}
+
+package "4  Data" {
+  database DB [
+    **Spatial database**
+    records, geometry, road graph,
+    embeddings, model versions,
+    job queue, incident event log;
+    row-level security
+  ]
+  storage OBJ [
+    **Object storage**
+    images, rasters, 3D and map tiles,
+    reports, model files;
+    clients use signed links
+  ]
+}
+
+package "5  Analysis (background)" {
+  component WRK [
+    **Analysis worker**
+    claims jobs, checks files,
+    computes costs, renders reports
+  ]
+  component AIS [
+    **AI model services**
+    damage; vision (flood, roads,
+    persons); embeddings
+    ----
+    no database access
+  ]
+}
+
+' keep each layer on one row
+WEB -[hidden]right- MOB
+MOB -[hidden]right- CIT
+LIVE -[hidden]right- API
+DB -[hidden]right- OBJ
+WRK -[hidden]right- AIS
+
+' requests and commands (solid)
+CIT -down-> API
+MOB -down-> API
+WEB -down-> API
+API -down-> DOM : authorised\ncommands
+DOM -down-> DB : read / write;\nqueue jobs;\nappend events
+DB <-- WRK : claim jobs;\nstore AI-proposed results
+WRK -right-> AIS : run model
+
+' data and event flows (dashed)
+OBJ <.. AIS : read imagery\nand models
+LIVE <.. DB : new events
+MOB <.. LIVE
+WEB <.. LIVE : live updates
+
+legend bottom left
+  |= Line |= Meaning |
+  | solid | request or command |
+  | dashed | data or event flow |
+  AI results stay "proposed"
+  until a person confirms them.
+endlegend
 @enduml
