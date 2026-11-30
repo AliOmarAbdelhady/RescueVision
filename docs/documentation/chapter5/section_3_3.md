@@ -120,7 +120,7 @@ Table: Table 3-41: Information domains of the RescueVision database
 
 #### 3.3.3.3 Logical Design by Domain
 
-Figures 3-6 to 3-14 present the logical design of each domain. Every table shows its columns and types; PK marks a primary key, FK a foreign key, and a question mark an optional column. Lines show relationships inside the domain in crow's-foot notation. A reference to a table in another domain is written on the column itself (for example "→ incidents"), so each figure stays readable on one page. A complete data dictionary, listing every column with its type, nullability, default value and key, is prepared for the report appendices.
+Figures 3-6 to 3-14 present the logical design of each domain. Every table shows its columns and types; PK marks a primary key, FK a foreign key, and a question mark an optional column. Lines show relationships inside the domain in crow's-foot notation. A reference to a table in another domain is written on the column itself (for example "→ incidents"), so each figure stays readable on one page. Figure 3-13 is the exception: its tables link mainly to other domains, so the shared users and incidents tables are drawn as grey boxes with their keys only, and those links are drawn. A complete data dictionary, listing every column with its type, nullability, default value and key, is prepared for the report appendices.
 
 !fig[fig_erd_d1.png|Figure 3-6: Logical design of domain D1, Identity and Access|Entity-relationship diagram of agencies, roles, permissions, role_permissions, users, user_sessions, user_devices, teams, team_members and vehicles.]
 
@@ -152,7 +152,7 @@ D4d holds the data for the compound-hazard rules. Infrastructure assets carry a 
 
 !fig[fig_erd_d5a.png|Figure 3-13: Logical design of domain D5, part 1: field operations and notifications|Entity-relationship diagram of responder_positions, responder_last_positions, sos_alerts and notifications.]
 
-The first part of D5 serves the field channel. Responder positions arrive every few seconds from every device on duty, so the table is partitioned by month and indexed by time (NFR-MT-03). A trigger keeps a separate table with only the latest position of each responder, which the command map reads (FR-FC-02). Each notification refers to exactly the record it is about (an alert, a mission, a case, an SOS or a route) through typed optional references, so a notification can be opened directly from the mobile application.
+The first part of D5 serves the field channel. Responder positions arrive every few seconds from every device on duty, so the table is partitioned by month and indexed by time (NFR-MT-03). A trigger keeps a separate table with only the latest position of each responder, which the command map reads (FR-FC-02). The dashed arrow in Figure 3-13 shows this dependency; it is not a foreign key, because the history table is partitioned and its old months are archived. Each user has at most one latest position. Each notification refers to at most one record it is about (an alert, a mission, a case, an SOS or a route) through typed optional references, so a notification can be opened directly from the mobile application.
 
 !fig[fig_erd_d5b.png|Figure 3-14: Logical design of domain D5, part 2: citizens, reports and audit|Entity-relationship diagram of citizens, citizen_requests, media_files, citizen_request_media, reports, report_shares, image_embeddings and audit_log.]
 
