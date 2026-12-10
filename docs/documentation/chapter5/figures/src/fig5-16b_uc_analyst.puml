@@ -1,0 +1,35 @@
+@startuml
+!include _style.iuml
+!include _usecase.iuml
+' Use cases of the Analyst. UC-04 and UC-12 are inherited from Agency Staff.
+skinparam nodesep 10
+skinparam ranksep 70
+
+actor "Analyst" as AN
+actor "Utility power feed\n<<system>>" as UTIL
+
+rectangle "<size:13>**RescueVision**</size>" {
+  usecase "$UC02" as UC02
+  usecase "$UC05" as UC05
+  usecase "$UC06" as UC06
+  usecase "$UC04" as UC04
+  usecase "$UC03" as UC03
+  usecase "$UC12" as UC12
+  usecase "$UC14" as UC14
+  usecase "$UC10" as UC10
+  usecase "$UC08" as UC08
+  usecase "$UC15" as UC15
+}
+AN -- UC02
+AN -- UC05
+AN -- UC06
+AN -- UC04
+AN -- UC03
+AN -- UC12
+AN -- UC14
+AN -- UC10
+AN -- UC08
+AN -- UC15
+UC04 .> UC06 : <<extend>>\n(person has moved)
+UC14 -- UTIL
+@enduml

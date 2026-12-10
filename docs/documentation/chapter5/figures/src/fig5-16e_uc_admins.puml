@@ -1,0 +1,23 @@
+@startuml
+!include _style.iuml
+!include _usecase.iuml
+' Use cases of the two administrators.
+skinparam nodesep 14
+skinparam ranksep 80
+
+actor "Platform\nAdministrator" as PA
+actor "Agency\nAdministrator" as AA
+
+rectangle "<size:13>**RescueVision**</size>" {
+  usecase "$UC18" as UC18
+  usecase "$UC19" as UC19
+  usecase "$UC20" as UC20
+  usecase "$UC16" as UC16
+  usecase "$UC17" as UC17
+}
+PA -- UC18
+PA -- UC19
+PA -- UC20
+AA -- UC16
+AA -- UC17
+@enduml
