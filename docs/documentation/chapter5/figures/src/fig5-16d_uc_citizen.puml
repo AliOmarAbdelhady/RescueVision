@@ -1,0 +1,25 @@
+@startuml
+!include _style.iuml
+!include _usecase.iuml
+' Use cases around a citizen request: the citizen, the Analyst who verifies it,
+' the Platform Administrator who reviews unmatched requests, and the Agency
+' Administrator who blocks abusive accounts.
+skinparam nodesep 30
+skinparam ranksep 80
+
+actor "Citizen" as CZ
+actor "Analyst" as AN
+actor "Platform\nAdministrator" as PA
+actor "Agency\nAdministrator" as AA
+actor "SMS gateway\n<<system>>" as SMS
+
+rectangle "<size:13>**RescueVision**</size>" {
+  usecase "$UC10" as UC10
+  usecase "$UC17" as UC17
+}
+CZ -- UC10
+AN -- UC10
+PA -- UC10
+AA -- UC17
+UC10 -- SMS
+@enduml
