@@ -1,54 +1,50 @@
 @startuml
 !include _style.iuml
-left to right direction
+!include _usecase.iuml
+' Overview of the use case model: every actor, every use case (grouped into
+' functional areas) and the areas each actor works in. The individual
+' actor-to-use-case links and the external systems are in the five actor
+' diagrams that follow.
 skinparam nodesep 14
-skinparam ranksep 60
-skinparam usecase {
-  FontSize 12
-}
+skinparam ranksep 45
 
+actor "Agency Staff" as STAFF
 actor "Commander" as CMD
 actor "Analyst" as AN
 actor "Field Responder" as FR
 actor "Citizen" as CZ
+actor "Agency\nAdministrator" as AA
 actor "Platform\nAdministrator" as PA
-actor "System" as SYS
+STAFF <|-- CMD
+STAFF <|-- AN
 
-rectangle "RescueVision" {
-  usecase "UC-01 Open an incident and\nbring in partner agencies" as UC01
-  usecase "UC-02 Upload imagery\nand run analysis" as UC02
-  usecase "UC-03 Review building damage\nand restoration cost" as UC03
-  usecase "UC-04 Plan a rescue route\nfor a vehicle" as UC04
-  usecase "UC-05 Review a partially\nvisible person detection" as UC05
-  usecase "UC-06 Turn a stationary track\ninto an assistance case" as UC06
-  usecase "UC-07 Respond to an\nElectrified Water alert" as UC07
-  usecase "UC-08 Generate, approve\nand share a report" as UC08
-  usecase "UC-09 Carry out a mission\nin the field" as UC09
-  usecase "UC-10 Submit and verify\na citizen request" as UC10
-  usecase "Raise an SOS\n(FR-FC-03)" as SOS
+
+rectangle "<size:13>**RescueVision**</size>" {
+  rectangle A1 as "**Incident operations**\n----\nUC-01 Open an incident and bring in partner agencies\nUC-11 Create and assign a mission\nUC-12 Monitor the incident on the map"
+  rectangle A2 as "**Imagery and analysis**\n----\nUC-02 Upload imagery and run analysis\nUC-03 Review building damage and restoration cost\nUC-05 Review a partially visible person detection\nUC-06 Turn a stationary track into an assistance case"
+  rectangle A3 as "**Routes and hazards**\n----\nUC-04 Plan a rescue route for a vehicle\nUC-07 Respond to an Electrified Water alert\nUC-14 Record infrastructure assets and power state"
+  rectangle A4 as "**Reports**\n----\nUC-08 Generate, approve and share a report\nUC-15 Find similar past incidents"
+  rectangle A5 as "**Field and citizens**\n----\nUC-09 Carry out a mission in the field\nUC-13 Raise and respond to an SOS\nUC-10 Submit and verify a citizen request"
+  rectangle A6 as "**Administration**\n----\nUC-16 Manage agency users, teams and vehicles\nUC-17 Block an abusive citizen account\nUC-18 Manage agencies and their administrators\nUC-19 Register and activate an AI model\nUC-20 Configure compound-hazard rules"
 }
 
-CMD -- UC01
-CMD -- UC03
-CMD -- UC04
-CMD -- UC06
-CMD -- UC07
-CMD -- UC08
-AN -- UC02
-AN -- UC03
-AN -- UC04
-AN -- UC05
-AN -- UC06
-AN -- UC08
-AN -- UC10
-FR -- UC09
-FR -- UC07
-CZ -- UC10
-PA -- UC10
-SYS -- UC07
+STAFF -- A1
+STAFF -- A3
+CMD -- A1
+CMD -- A2
+CMD -- A3
+CMD -- A4
+CMD -- A5
+AN -- A2
+AN -- A3
+AN -- A4
+AN -- A5
+FR -- A1
+FR -- A3
+FR -- A5
+CZ -- A5
+AA -- A6
+PA -- A6
+PA -- A5
 
-UC09 .> UC04 : <<include>>\nroute delivered
-SOS .> UC09 : <<extend>>\nresponder in danger
-UC06 .> UC04 : <<include>>\nroute to case
-UC05 .> UC02 : <<include>>\ndetections
 @enduml

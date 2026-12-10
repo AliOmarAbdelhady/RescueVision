@@ -1,0 +1,29 @@
+@startuml
+!include _style.iuml
+!include _usecase.iuml
+' Use cases of the Field Responder (including a team leader).
+skinparam nodesep 14
+skinparam ranksep 80
+
+actor "Field Responder" as FR
+actor "Push notification\nservice <<system>>" as PUSH
+
+rectangle "<size:13>**RescueVision**</size>" {
+  usecase "$UC11" as UC11
+  usecase "$UC09" as UC09
+  usecase "$UC13" as UC13
+  usecase "$UC04" as UC04
+  usecase "$UC06" as UC06
+  usecase "$UC07" as UC07
+}
+FR -- UC11
+FR -- UC09
+FR -- UC13
+FR -- UC04
+FR -- UC06
+FR -- UC07
+UC13 .> UC09 : <<extend>>\n(responder in danger)
+UC11 -- PUSH
+UC09 -- PUSH
+UC07 -- PUSH
+@enduml

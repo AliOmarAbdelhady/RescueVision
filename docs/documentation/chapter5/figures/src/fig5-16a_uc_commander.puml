@@ -1,0 +1,35 @@
+@startuml
+!include _style.iuml
+!include _usecase.iuml
+' Use cases of the Commander. UC-04 and UC-12 are inherited from Agency Staff.
+skinparam nodesep 10
+skinparam ranksep 70
+
+actor "Commander" as CMD
+actor "Push notification\nservice <<system>>" as PUSH
+
+rectangle "<size:13>**RescueVision**</size>" {
+  usecase "$UC01" as UC01
+  usecase "$UC11" as UC11
+  usecase "$UC12" as UC12
+  usecase "$UC03" as UC03
+  usecase "$UC06" as UC06
+  usecase "$UC04" as UC04
+  usecase "$UC07" as UC07
+  usecase "$UC13" as UC13
+  usecase "$UC08" as UC08
+}
+CMD -- UC01
+CMD -- UC11
+CMD -- UC12
+CMD -- UC03
+CMD -- UC06
+CMD -- UC04
+CMD -- UC07
+CMD -- UC13
+CMD -- UC08
+UC04 .> UC06 : <<extend>>\n(person has moved)
+UC11 -- PUSH
+UC07 -- PUSH
+UC13 -- PUSH
+@enduml

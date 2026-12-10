@@ -1,0 +1,45 @@
+' Shared settings and the use case and actor definitions for the use case figures
+' (Figures: overview and one diagram per actor). Each figure includes this file,
+' so a use case name is written once and every figure stays consistent.
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecase {
+  FontSize 12
+  BackgroundColor #EAF1F8
+  BorderColor #3B4F6B
+}
+skinparam actorStyle default
+skinparam rectangle {
+  BackgroundColor #FBFCFE
+  BorderColor #8EA3B8
+  FontSize 12
+  FontStyle plain
+}
+skinparam package {
+  BackgroundColor #F6F9FC
+  BorderColor #A9BACB
+  FontSize 11
+  FontStyle bold
+}
+
+' Use case names (one place for all figures)
+!$UC01 = "UC-01 Open an incident and\nbring in partner agencies"
+!$UC02 = "UC-02 Upload imagery\nand run analysis"
+!$UC03 = "UC-03 Review building damage\nand restoration cost"
+!$UC04 = "UC-04 Plan a rescue route\nfor a vehicle"
+!$UC05 = "UC-05 Review a partially\nvisible person detection"
+!$UC06 = "UC-06 Turn a stationary track\ninto an assistance case"
+!$UC07 = "UC-07 Respond to an\nElectrified Water alert"
+!$UC08 = "UC-08 Generate, approve\nand share a report"
+!$UC09 = "UC-09 Carry out a mission\nin the field"
+!$UC10 = "UC-10 Submit and verify\na citizen request"
+!$UC11 = "UC-11 Create and\nassign a mission"
+!$UC12 = "UC-12 Monitor the\nincident on the map"
+!$UC13 = "UC-13 Raise and respond\nto an SOS"
+!$UC14 = "UC-14 Record infrastructure\nassets and power state"
+!$UC15 = "UC-15 Find similar\npast incidents"
+!$UC16 = "UC-16 Manage agency users,\nteams and vehicles"
+!$UC17 = "UC-17 Block an abusive\ncitizen account"
+!$UC18 = "UC-18 Manage agencies and\ntheir administrators"
+!$UC19 = "UC-19 Register and\nactivate an AI model"
+!$UC20 = "UC-20 Configure\ncompound-hazard rules"
