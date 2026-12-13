@@ -24,7 +24,7 @@ Both must deny. Where the database wall is known to be too open, a test proves t
 | Topic | Design |
 |---|---|
 | Passwords | Argon2id through `pwdlib`, at least OWASP's 19 MiB memory, 2 iterations, parallelism 1; hashing in a thread so the event loop never blocks; rehash on sign-in when parameters change. Minimum 12 characters, checked against a common-password list. |
-| Sign-in lookup | `app.get_login(email)` (existing, limited to `rescuevision_app` by OD-08; the only way to read a hash). Same error and similar timing for an unknown e-mail and a wrong password. |
+| Sign-in lookup | `app.get_login(email)` (existing, already limited to `rescuevision_app` by `15_security.sql:264`; the only way to read a hash). Same error and similar timing for an unknown e-mail and a wrong password. |
 | Lockout | Counters in `platform.user_security`: progressive delay, then a temporary lock (for example 15 minutes after 10 failures), plus per-IP limits, so an attacker cannot lock a commander out for long during a disaster. |
 | Tokens | 32 random bytes, sent once, stored only as SHA-256 with a server pepper (NFR-SC-01). Format `<session id>.<secret>` so lookup is by ID and comparison is constant time. |
 | Web | Cookie `__Host-rv_session`: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, and **no `Domain` attribute** (the `__Host-` prefix requires it). Idle expiry 30 minutes that slides on every authenticated request (`platform.resolve_session`, NFR-SC-04), absolute expiry 12 hours. No tokens in browser storage (W11). |
