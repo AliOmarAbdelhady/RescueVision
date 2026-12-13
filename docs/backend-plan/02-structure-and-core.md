@@ -10,7 +10,6 @@ backend/
   uv.lock                   hashes for every dependency (X5)
   src/rescuevision_api/
     main.py                 create_app(settings) for the api; no logic
-    worker.py               the worker entry point (same package, job mode)
     core/                   shared plumbing; imports no domain (locked .importlinter)
       settings.py           typed settings, refuses to start without secrets (X4)
       db.py                 engines per database role, unit of work, identity guard
@@ -20,7 +19,7 @@ backend/
       pagination.py         keyset cursors, signed and opaque (B3)
       inputs.py             bounded base models and geometry types (B2)
       idempotency.py        Idempotency-Key handling (B5)
-      ratelimit.py          buckets, keys, 429 and 503 (B6)
+      ratelimit.py          buckets with the `limits` library (async in-memory storage), keys, 429 and 503 (B6)
       storage.py            S3 clients for SeaweedFS, pre-signed URLs (B7)
       clock.py              injectable clock for tests
     identity/ incidents/ imagery/ citizens/ buildings/
@@ -31,9 +30,9 @@ backend/
       schemas.py            Pydantic request and response models
       models.py             SQLAlchemy table mappings for this domain (lazy="raise")
     events/                 event log append, SSE endpoint, catch-up, NOTIFY listener
-    jobs/                   worker tasks, outbox relay, AI client, upload validation
+    jobs/                   worker entry point (worker.py), tasks, outbox relay, AI client, upload validation
   tests/
-    unit/  api/  db/  flows/  fixtures/
+    unit/  api/  db/  jobs/  flows/  fixtures/
 ```
 
 `models.py` is part of the repository layer: only `repository.py` imports it. Domains use each other only through `service.py` (the locked `.importlinter` enforces this for router and repository modules). `events/` and `jobs/` are plumbing: domain services call `events.append(...)`; `jobs/` calls domain services. Neither `events/` nor `core/` imports a domain.
@@ -99,7 +98,7 @@ async def staff_unit_of_work(principal: Principal) -> AsyncIterator[AsyncSession
 ```
 
 - `set_config(..., true)` inside `app.set_session_user` is transaction-local, so a pooled connection cannot carry one user's identity into the next request.
-- **Identity guard.** A `before_cursor_execute` listener on the app and citizen engines reads `conn.info["rv_identity"]` (the connection's own info dictionary, which the listener can see; `session.info` is not visible there). If it is missing, the statement is refused with `IdentityNotSet` unless it is on a short allowlist of pre-identity calls: `app.set_session_user`, `app.set_session_citizen`, and the `platform.*` sign-in functions (`verify_login`, `record_login_result`, `resolve_session`, `create_session`, `rotate_session`, `accept_invitation`, `reset_password`, `write_security_audit`, `register_citizen`, and the one-time-code functions). The allowlist is matched on the statement's leading `SELECT <function>(` text, and a test proves an ordinary query and a query that merely mentions an allowed name are both refused. A pool `checkin` listener clears `rv_identity` as a second safety net. This is the API side of OD-08.
+- **Identity guard.** A `before_cursor_execute` listener on the app and citizen engines reads `conn.info["rv_identity"]` (the connection's own info dictionary, which the listener can see; `session.info` is not visible there). If it is missing, the statement is refused with `IdentityNotSet` unless it is on a short allowlist of pre-identity calls: `app.set_session_user`, `app.set_session_citizen`, `app.get_login`, `platform.apply_utility_power_states` (OD-37), and the `platform.*` sign-in functions (`record_login_result`, `resolve_session`, `create_session`, `rotate_session`, `accept_invitation`, `reset_password`, `write_security_audit`, `register_citizen`, and the one-time-code functions). The allowlist is matched on the statement's leading `SELECT <function>(` text, and a test proves an ordinary query and a query that merely mentions an allowed name are both refused. A pool `checkin` listener clears `rv_identity` as a second safety net. This is the API side of OD-08.
 - **Never share a session between tasks** (B8). Background work started by a request goes through the job queue, never `asyncio.create_task` with the request's session.
 - **asyncpg and prepared statements:** connect directly to PostgreSQL (no PgBouncer). If a pooler is ever added, set `prepared_statement_cache_size=0` in the SQLAlchemy URL and `statement_cache_size=0` in asyncpg's connect arguments (both are needed).
 - **Geometry:** GeoAlchemy2 types; all inputs and outputs in WGS 84 (SRID 4326) as GeoJSON; distances in metres using `geography` casts or the existing views (IR-CM-04).

@@ -26,12 +26,12 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 | 9 | Reports | 9.1 to 9.3 | UC-08, UC-15 |
 | 10 | Hardening | 10.1 to 10.5 | MFA, performance budgets, chaos and restore, security review, docs |
 
-**What can run in parallel.** Phases 1 and 2 are sequential. After phase 2, phases 3 and 4 can run side by side. After both, phases 5, 6 and 8 touch different modules and can run in parallel in separate worktrees (one agent or person per module at a time, rule P1). Phase 7 needs 5 and 6. Phase 9 needs 8.6. Phase 10 comes last.
+**What can run in parallel.** Phases 1 and 2 are sequential. After phase 2, phases 3 and 4 can run side by side. After both, phases 5, 6 and 8 touch different modules and can run in parallel in separate worktrees (one agent or person per module at a time, rule P1), with two cross-links: step 6.3 (citizen request conversion) waits for 5.2 and 5.3, and step 8.5 (vision jobs) waits for 6.1. Phase 7 needs 5 and 6. Phase 9 needs 8.6. Phase 10 comes last.
 
 ```
 0 ─> 1 ─> 2 ─┬─> 3 ─┬─> 5 ─┐
-             └─> 4 ─┼─> 6 ─┴─> 7
-                    └─> 8 ─> 9 ─> 10
+             └─> 4 ─┼─> 6 ─┴─> 7        cross-links: 5.2, 5.3 ─> 6.3
+                    └─> 8 ─> 9 ─> 10                 6.1 ─> 8.5
 ```
 
 ---
@@ -47,10 +47,10 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 ## Phase 1: skeleton, gates and test harness
 
 ### 1.1 Project scaffold
-- **Delivers:** `backend/pyproject.toml` managed by `uv` (Python 3.12, `uv.lock` with hashes), the package `backend/src/rescuevision_api/` with `core/`, the ten empty domain packages, `events/` and `jobs/`. An app factory `create_app(settings)`, `GET /healthz` (process alive) and `GET /readyz` (database and object storage reachable). Typed settings that refuse to start when a secret is missing (X4). JSON logging with correlation IDs (X3). One RFC 9457 error handler (X2). Pure ASGI middleware only (never `BaseHTTPMiddleware`, which buffers SSE). `.env.example` with placeholders only.
+- **Delivers:** `backend/pyproject.toml` managed by `uv` (Python 3.12, `uv.lock` with hashes), the package `backend/src/rescuevision_api/` with `core/`, the ten empty domain packages, `events/` and `jobs/`. An app factory `create_app(settings)`, `GET /healthz` (process alive) and `GET /readyz` (database and object storage reachable). Typed settings that refuse to start when a secret is missing (X4). JSON logging with correlation IDs (X3). Domain ownership as in OD-23. One RFC 9457 error handler (X2). Pure ASGI middleware only (never `BaseHTTPMiddleware`, which buffers SSE). `.env.example` with placeholders only.
 - **Rules:** X1 to X6, B1, B2, B13.
 - **Tests:** startup fails with a missing secret; `/healthz` 200; `/readyz` 503 when the database is down; an unknown route returns problem details with `correlation_id`; a log sentinel test proves a password and a phone number never reach the log.
-- **Depends on:** 0.1.
+- **Depends on:** 0.1 (OD-14).
 - **Done when:** `make check-static check-api` pass; `lint-imports` passes with the locked `.importlinter`.
 
 ### 1.2 Test harness with real PostGIS 18
@@ -60,13 +60,13 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 - **Depends on:** 1.1.
 
 ### 1.3 Migration tooling
-- **Delivers:** `dbmate` with its table outside `public` (`DBMATE_MIGRATIONS_TABLE=dbmate.schema_migrations`, with `CREATE SCHEMA IF NOT EXISTS dbmate` run first by the bootstrap if dbmate does not create it), so `checks.sql` still counts 56 tables in `public`. `database/build.sh` learns to apply a migration marked `-- migrate:up transaction:false` without `--single-transaction`. The schema `platform` for new machinery tables.
+- **Delivers:** `dbmate` with its table outside `public` (`DBMATE_MIGRATIONS_TABLE=dbmate.schema_migrations`; dbmate creates the `dbmate` schema itself when the migration role may create schemas), so `checks.sql` still counts 56 tables in `public`. `database/build.sh` learns to apply a migration marked `-- migrate:up transaction:false` without `--single-transaction`. The schema `platform` for new machinery tables.
 - **Rules:** D1, D7.
 - **Tests:** `make check-db` passes; dbmate `up` twice from empty and once from the last release; Squawk passes.
 - **Depends on:** 1.2.
 
 ### 1.4 Platform tables
-- **Delivers:** MIG-01 (event log and per-incident cursor), MIG-02 (outbox), MIG-03 (idempotency keys), MIG-04 (staff sign-in security), MIG-15 (history triggers record the actor and note), MIG-16 (missing columns). RLS and the `SECURITY DEFINER` functions for each, reviewed by the owner (OD-13). New checks in `database/tests/checks.sql`.
+- **Delivers:** MIG-01 (event log and per-incident cursor), MIG-02 (outbox), MIG-03 (idempotency keys), MIG-04 (staff sign-in security), MIG-15 (history triggers record the actor and note), MIG-16 (missing columns, with the owner's widened `mission_assignments` guard, OD-34). RLS and the `SECURITY DEFINER` functions for each, reviewed by the owner (OD-13). New checks in `database/tests/checks.sql`.
 - **Rules:** D1 to D5, C2, B5, B11.
 - **Tests:** role-matrix checks for each new table (allowed and denied, active and revoked membership); the function checks listed in [04](04-database-migrations.md).
 - **Depends on:** 1.3, OD-13, OD-34.
@@ -124,7 +124,7 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 ## Phase 3: identity and incidents
 
 ### 3.1 Agencies, users and the audit log (UC-18, UC-16)
-Agencies (platform admin), user invitations by e-mail, edit, suspend (revokes all sessions through `platform.revoke_user_sessions`), the audit-log read for the platform admin (ID-35). **Tests:** one agency per user and admin limits are enforced; an agency admin cannot touch another agency's users; suspension ends sessions at once. **Depends on:** 2.3 to 2.5.
+Agencies (platform admin), user invitations by e-mail, edit, suspend (revokes all sessions through `platform.revoke_user_sessions`), the audit-log read for the platform admin (ID-35). An agency admin cannot change their agency's type (OD-36). **Tests:** one agency per user and admin limits are enforced; an agency admin cannot touch another agency's users; suspension ends sessions at once. **Depends on:** 2.3 to 2.5.
 
 ### 3.2 Teams, members and vehicles (UC-16)
 Teams and leaders, members with one active team per responder (409 naming the current team), vehicles with call sign and maximum water depth. **Depends on:** 3.1, OD-10.
@@ -144,10 +144,10 @@ Position batches (idempotent, at most one event per responder every 5 seconds, O
 ## Phase 4: worker, outbox, notifications and uploads
 
 ### 4.1 Worker, outbox relay and leases
-The `worker` entry point (same package, `psycopg` 3 for Procrastinate, asyncpg for SQLAlchemy). Procrastinate in its own schema (MIG-06); the relay that turns committed outbox `JOB` rows into Procrastinate jobs exactly once (OD-15); leases, heartbeats, a maximum attempt count and a visible terminal failure; retry creates a new job row linked to the failed one; periodic tasks for retention cleanup. **Tests:** kill the worker mid-job and the job is re-claimed once; a job that keeps failing ends `FAILED` with its reason; the relay never defers a job twice. **Depends on:** 2.7.
+The worker entry point `jobs/worker.py` (same package, `psycopg` 3 for Procrastinate, asyncpg for SQLAlchemy). Procrastinate in its own schema (MIG-06); the relay that turns committed outbox `JOB` rows into Procrastinate jobs exactly once (OD-15); leases, heartbeats, a maximum attempt count and a visible terminal failure; retry creates a new job row linked to the failed one; periodic tasks for retention cleanup. MIG-06 and MIG-13 (actor foreign-key indexes, defect 6). **Tests:** kill the worker mid-job and the job is re-claimed once; a job that keeps failing ends `FAILED` with its reason; the relay never defers a job twice. **Depends on:** 2.7.
 
 ### 4.2 Push, SMS and e-mail adapters
-Interfaces for push (Expo push service to FCM and APNs, IR-SW-05), SMS (IR-SW-06) and e-mail, each with a fake for tests and a log-only adapter for development. Sending goes through the outbox (kinds `PUSH`, `SMS`, `EMAIL`) so a failed provider retries without blocking the request. The exception is the citizen one-time code, which is sent directly after commit so the code is never stored. Device token registration (`user_devices`). **Depends on:** 4.1.
+Interfaces for push (Expo push service to FCM and APNs, IR-SW-05), SMS (IR-SW-06) and e-mail, each with a fake for tests and a log-only adapter for development. Sending goes through the outbox (kinds `PUSH`, `SMS`, `EMAIL`) so a failed provider retries without blocking the request. The exception is the citizen one-time code, which is sent directly after commit so the code is never stored. Device token registration (`user_devices`). The notification mark-read path updates only `read_at` (OD-36). **Depends on:** 4.1.
 
 ### 4.3 Upload pipeline (B7)
 Upload intents per domain (staff capture images, staff media, citizen media, base-map and raster imports): the API checks permission, declared type and size, and returns a pre-signed URL to a quarantine key it generated; the client confirms; the worker checks the real type, dimensions and decoded size, hashes, and promotes or rejects (MIG-07). A status endpoint per intent. Abandoned and rejected objects are deleted through `platform.deleted_objects`. **Tests:** the bad-file fixtures in [06](06-jobs-uploads-and-ai.md#uploads-b7-nfr-rl-03) are all rejected before processing. **Depends on:** 4.1.
@@ -161,7 +161,7 @@ Fix defect 2 (overlapping closures), deduplicate alerts per rule and partner (a 
 Road segments in a bounding box; condition observations from responders (idempotent, one source) whose effects (cost, route invalidation, notifications) run through the path agreed in OD-30; `HAZARD_CLOSED` segments cannot be reopened by an observation; road network import from open map data (RD-05, `IMPORT_ROADS` job). **Depends on:** 3.3, 4.3, OD-30.
 
 ### 5.3 Hazards and infrastructure assets (UC-07 start, UC-14)
-Report a hazard with location accuracy and an optional photo (MIG-14, OD-12); in the same transaction run the engine through `app.evaluate_hazards_for()` (OD-01) so the alert, closures, invalid routes and notifications commit with the report. Assets and power state. The utility feed endpoint (HZ-09) with signed requests ([07](07-security-and-rate-limits.md#utility-feed)). **Tests:** NFR-SF-02 (unknown power counts as energised); the chain completes in under 60 seconds (NFR-PF-04; target well under 1 second); utility feed with a bad signature, an old timestamp or another operator's asset is refused. **Depends on:** 5.1, 5.2, 3.5, 4.2, 4.3, OD-01, OD-12.
+Report a hazard with location accuracy and an optional photo (MIG-14, OD-12); in the same transaction run the engine through `app.evaluate_hazards_for()` (OD-01) so the alert, closures, invalid routes and notifications commit with the report. Assets and power state. The utility feed endpoint (HZ-09) with signed requests ([07](07-security-and-rate-limits.md#utility-feed-hz-09)) through MIG-18 (OD-37). **Tests:** NFR-SF-02 (unknown power counts as energised); the chain completes in under 60 seconds (NFR-PF-04; target well under 1 second); utility feed with a bad signature, an old timestamp or another operator's asset is refused. **Depends on:** 5.1, 5.2, 3.5, 4.2, 4.3, OD-01, OD-12, OD-37.
 
 ### 5.4 Compound alerts (UC-07 end)
 List, detail (rule, sources, distance, zone, closed roads), acknowledge, resolve or mark false alarm through `resolve_compound_alert()`. Only `alert.resolve` holders of a participating agency (OD-02, OD-27). **Depends on:** 5.3.
@@ -212,7 +212,7 @@ Register a model with its digest and evaluation; activate (one active per task, 
 The client for `ai-damage`, `ai-vision` and `ai-embed` following the C3 contract: deadlines, at most two retries with jitter on transient errors, a circuit breaker with an injectable clock, "AI unavailable" when open. A fake AI service implementing the contract for tests. The real services come from the AI area's template (`ai/serving/`, [AI.md](../AI.md)). **Tests:** fake-clock tests for deadlines, retries and the breaker (B10). **Depends on:** 4.1.
 
 ### 8.4 Damage analysis job (UC-02 end, F1)
-`POST /incidents/{id}/jobs` with type `ANALYZE` returns 202 with a status URL. The job tiles the imagery, calls `ai-damage` per tile under the one-heavy-job lock, stores inference runs with model version and digest, raster masks and proposed assessments; reports progress at least every 30 seconds; fails visibly; can be retried. **Depends on:** 8.1 to 8.3.
+`POST /incidents/{id}/jobs` with type `ANALYZE` returns 202 with a status URL. The job tiles the imagery, calls `ai-damage` per tile under the one-heavy-job lock, stores inference runs with model version and digest, raster masks and proposed assessments; reports progress at least every 30 seconds; fails visibly; can be retried. **Depends on:** 8.1 to 8.3, OD-15.
 
 ### 8.5 Vision jobs (F3, F4, proposed)
 Person detection and tracking through `ai-vision`, behind a feature flag with an owner and expiry (X7) until a model passes A3. Skips images coarser than 5 cm per pixel (FR-PD-06), computes the uncertainty radius (FR-PD-05), stores detections as `PENDING`, and raises `track.stationary`. Requested tasks without a promoted model return `task_disabled`. **Tests:** against the fake `ai-vision`; the resolution threshold both ways. **Depends on:** 8.4, 6.1.
@@ -232,12 +232,14 @@ An analyst creates a session, uploads images, starts analysis; the stream receiv
 Frozen statistics snapshot from the incident data (including `UNCLASSIFIED` buildings, which the summary view misses), coverage gaps, disclaimer; PDF rendered by a `REPORT` job and stored in object storage. **Depends on:** 4.1, 8.6, OD-06.
 
 ### 9.2 Report lifecycle (UC-08)
-Edit commentary and submit (OD-03), return for changes with a note (MIG-09), approve, publish, share with agencies; only published reports can be shared (FR-RP-06); only the authoring agency's commander approves. **Depends on:** 9.1, OD-03.
+Edit commentary and submit (OD-03), return for changes with a note (MIG-09), approve, publish, share with agencies; only published reports can be shared (FR-RP-06); only the authoring agency's commander approves (OD-36). **Depends on:** 9.1, OD-03, OD-36.
 
 ### 9.3 Similar past incidents (UC-15, proposed)
 Embeddings from `ai-embed` (`EMBED` job) stored in `image_embeddings`; similarity search limited to incidents the user may see. Behind a feature flag (X7) until the embedding model passes A3. **Depends on:** 8.1, 8.3, 8.6.
 
 ## Phase 10: hardening
+
+Each step depends on phases 1 to 9 being merged (10.1 needs only phase 2).
 
 - **10.1 MFA (OD-19):** TOTP enrolment, single use per time step, recovery codes, required for admins and commanders.
 - **10.2 Performance budgets (OD-22):** NFR-PF-01 to 05 and B13 measured on the real server; query plans checked with `EXPLAIN (ANALYZE, BUFFERS)` on realistic data (D4).

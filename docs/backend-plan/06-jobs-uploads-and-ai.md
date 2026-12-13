@@ -20,7 +20,7 @@ worker task:   claim ──> RUNNING (lease, heartbeat every 10 s) ──> progr
 ```
 
 - **Two drivers.** The API uses SQLAlchemy with asyncpg. The worker process also uses Procrastinate's psycopg 3 connector (`PsycopgConnector`) for the queue, with `search_path = procrastinate, public` (MIG-06). Both log in as `rv_worker`.
-- **Why the relay (OD-15):** Procrastinate cannot join our asyncpg transaction. The outbox row commits with the business change; the relay turns it into a Procrastinate job exactly once (the queueing lock is the job ID). The app role never touches the `procrastinate` schema.
+- **Why the relay (OD-15):** Procrastinate cannot join our asyncpg transaction. The outbox row commits with the business change; the relay defers the Procrastinate job and sets `outbox.dispatched_at` in the same psycopg transaction, so a crash either does both or neither. `queueing_lock` (the job ID) only guards while the job waits in `todo`, so each task also starts by moving its `processing_jobs` row from `QUEUED` to `RUNNING` with a conditional update; a duplicate that slips through finds nothing to do and exits. The app role never touches the `procrastinate` schema.
 - **Leases:** Procrastinate heartbeats; a periodic task finds stalled jobs and either retries or fails them. Every task is safe to repeat (B11): it writes results keyed by job and tile, so a second run overwrites instead of duplicating.
 - **One heavy job at a time (A5, B6):** all AI tasks share `lock="ai-heavy"` with mutex mode. The API refuses a new heavy job with 503 and `Retry-After` when the queue depth is above its limit.
 - **Visible failure:** `processing_jobs.status = FAILED` with `error_code` and a translated message key. Retry (`POST .../jobs/{id}/retry`) creates a **new** `processing_jobs` row with `retried_from_job_id` pointing to the failed one; the failed row stays as history (MIG-06).
@@ -72,7 +72,7 @@ Periodic tasks: outbox relay sweep, stalled-job recovery, the push, SMS and e-ma
 - Downloads use short-lived pre-signed GET URLs issued after an authorization check, with `Content-Disposition: attachment` for anything that is not an image shown in the app.
 - Allowed types: JPEG, PNG and WebP photos; JPEG and GeoTIFF imagery. Limits are settings (for example 15 MB photos, 500 MB GeoTIFF).
 - A capture session can be resumed: images already accepted stay; the client asks for new URLs for the rest (NFR-RL-03).
-- SeaweedFS needs botocore configured with `signature_version="s3v4"`, path-style addressing and `request_checksum_calculation="when_required"`. Pre-signed URLs must be signed with the public endpoint the client uses (through Caddy), not the internal one.
+- SeaweedFS needs botocore configured with `signature_version="s3v4"`, path-style addressing and `request_checksum_calculation="when_required"` and `response_checksum_validation="when_required"` (botocore 1.36 and later add checksums by default that S3-compatible stores may not support). Pre-signed URLs must be signed with the public endpoint the client uses (through Caddy), not the internal one.
 - Virus scanning (ClamAV) is optional and off for the demo because of memory; strict type checks, re-decoding, private buckets and `nosniff` are the controls.
 
 **Bad-file fixtures** (tests): wrong real type, decompression bomb, truncated JPEG, GeoTIFF without CRS, file larger than declared, upload to another user's intent, expired intent, double completion.

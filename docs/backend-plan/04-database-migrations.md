@@ -8,9 +8,9 @@ The schema files `database/schema/00-15` are the frozen baseline. Everything bel
 
 - **Seeds run after migrations.** A migration that adds a constraint must not depend on seed data, and a seed that would break a new constraint is fixed in the same PR (MIG-10).
 - **`transaction:false`.** A migration whose header says `-- migrate:up transaction:false` (needed for `CREATE INDEX CONCURRENTLY`) must run without `--single-transaction`. Step 1.3 teaches `build.sh` this.
-- **`CREATE OR REPLACE FUNCTION` resets attributes.** It replaces `SECURITY DEFINER`, `SET search_path` and the owner's grants with whatever the new statement says. Every replaced function restates them in full, and a check in `checks.sql` asserts each function's `prosecdef`, `proconfig` and grants after the migration.
+- **`CREATE OR REPLACE FUNCTION` resets attributes.** It resets `SECURITY DEFINER` and `SET search_path` to whatever the new statement says (omitted means `INVOKER` and no search path); existing grants are kept. Every replaced function restates its attributes in full, and a check in `checks.sql` asserts each function's `prosecdef`, `proconfig` and grants after the migration.
 
-dbmate's table lives in schema `dbmate` (`DBMATE_MIGRATIONS_TABLE=dbmate.schema_migrations`). If dbmate does not create the schema itself, the bootstrap runs `CREATE SCHEMA IF NOT EXISTS dbmate` first; step 1.3 checks which one holds.
+dbmate's table lives in schema `dbmate` (`DBMATE_MIGRATIONS_TABLE=dbmate.schema_migrations`). dbmate creates the schema itself when it is missing (`CREATE SCHEMA IF NOT EXISTS`, in its PostgreSQL driver), so the migration role needs `CREATE` on the database.
 
 ## Where new tables live
 
@@ -50,6 +50,7 @@ Grants for `platform`: `rescuevision_app` and `rescuevision_worker` get only wha
 | MIG-15 | History triggers record actor and note | 1.4 |
 | MIG-16 | Missing columns | 1.4 |
 | MIG-17 | Image exclusion and per-session checksum | 8.1 |
+| MIG-18 | Utility feed operators and replay guard | 5.3 |
 
 ### MIG-01 Event log and per-incident cursor
 - `platform.incident_event_counters (incident_id uuid PK -> incidents, last_seq bigint NOT NULL DEFAULT 0, min_retained_seq bigint NOT NULL DEFAULT 0)`. `min_retained_seq` moves forward when the retention task deletes old events, so a client whose cursor is older gets `resync.required` ([05](05-events-and-live-updates.md#retention-and-resync)).
@@ -70,20 +71,20 @@ Grants for `platform`: `rescuevision_app` and `rescuevision_worker` get only wha
 - **Checks:** another user's key is invisible; duplicate insert conflicts on the unique key.
 
 ### MIG-04 Staff sign-in security
-- Columns on `user_sessions`: `client_kind` (`WEB` or `MOBILE`), `access_token_hash bytea`, `access_expires_at`, `idle_expires_at`, `family_id`, `replaced_by`, `last_seen_at`; `refresh_token_hash` becomes nullable (web sessions have no refresh token) with `CHECK (client_kind = 'WEB' OR refresh_token_hash IS NOT NULL)`. All token hashes are `bytea` (SHA-256 of a 256-bit random token).
+- Columns on `user_sessions`: `client_kind` (`WEB` or `MOBILE`), `access_token_hash text UNIQUE`, `access_expires_at`, `idle_expires_at`, `family_id`, `replaced_by`, `last_seen_at`; `ALTER COLUMN refresh_token_hash DROP NOT NULL` (web sessions have no refresh token) with `CHECK (client_kind = 'WEB' OR refresh_token_hash IS NOT NULL)`. All token hashes are lowercase hex `text` of a peppered SHA-256 of a 256-bit random token, matching the existing `refresh_token_hash text` column (`02_identity_access.sql:66`), so no column changes type.
 - `platform.user_security (user_id PK -> users, failed_logins int, locked_until timestamptz, mfa_secret_enc bytea, mfa_enabled_at, mfa_last_step bigint, recovery_code_hashes bytea[])`, readable only through functions.
-- `platform.user_action_tokens (id, user_id, purpose CHECK IN ('INVITE','PASSWORD_RESET','MFA_CHALLENGE'), token_hash bytea, expires_at, consumed_at)`.
+- `platform.user_action_tokens (id, user_id, purpose CHECK IN ('INVITE','PASSWORD_RESET','MFA_CHALLENGE'), token_hash text, expires_at, consumed_at)`.
 - `SECURITY DEFINER` functions, each with `SET search_path`, granted to `rescuevision_app` only:
-  - `platform.verify_login(p_email citext)` returns the user ID, password hash, active flag and lock state (the only path that reads `password_hash`); `platform.record_login_result(p_user uuid, p_ok boolean)` updates the counters and lock.
-  - `platform.create_session(...)`, `platform.rotate_session(p_family uuid, p_old_refresh_hash bytea, ...)` (reuse of an old refresh token revokes the whole family), `platform.revoke_session(p_session uuid)`, `platform.revoke_user_sessions(p_user uuid)` (checks the caller is the user, their agency admin, or the platform admin).
-  - `platform.resolve_session(p_hash bytea)` returns the user and expiry for a valid, unrevoked session of an active user, and for web sessions moves `idle_expires_at` forward by 30 minutes (NFR-SC-04), writing at most once a minute.
-  - `platform.accept_invitation(p_token_hash bytea, p_password_hash text)`, `platform.reset_password(p_token_hash bytea, p_password_hash text)` (revokes all sessions), `platform.consume_action_token(...)`.
+  - Sign-in reads the hash through the existing `app.get_login(p_email)` (`15_security.sql:140-144`), which OD-08 limits to `rescuevision_app`; `platform.login_state(p_user uuid)` returns the lock state; `platform.record_login_result(p_user uuid, p_ok boolean)` updates the counters and lock.
+  - `platform.create_session(...)`, `platform.rotate_session(p_family uuid, p_old_refresh_hash text, ...)` (reuse of an old refresh token revokes the whole family), `platform.revoke_session(p_session uuid)`, `platform.revoke_user_sessions(p_user uuid)` (checks the caller is the user, their agency admin, or the platform admin).
+  - `platform.resolve_session(p_hash text)` returns the user and expiry for a valid, unrevoked session of an active user, and for web sessions moves `idle_expires_at` forward by 30 minutes (NFR-SC-04), writing at most once a minute.
+  - `platform.accept_invitation(p_token_hash text, p_password_hash text)`, `platform.reset_password(p_token_hash text, p_password_hash text)` (revokes all sessions), `platform.consume_action_token(...)`.
   - `platform.write_security_audit(p_action text, p_user uuid, p_detail jsonb)` for sign-in, lockout, reset and MFA events, which happen before an identity is set.
 - **Checks:** app role cannot read `password_hash`, token hashes or MFA secrets directly; an expired, revoked or idle session resolves to nothing; a suspended user's session resolves to nothing; resolving slides the idle window.
 
 ### MIG-05 Citizen sign-in
 - `platform.citizen_otp_challenges (id, phone, code_hmac bytea, attempts smallint, max_attempts smallint DEFAULT 5, expires_at, consumed_at, created_at, requester_ip inet)`.
-- `platform.citizen_sessions (id, citizen_id -> citizens, token_hash bytea, created_at, expires_at, revoked_at, last_seen_at)`.
+- `platform.citizen_sessions (id, citizen_id -> citizens, token_hash text UNIQUE, created_at, expires_at, revoked_at, last_seen_at)`.
 - `platform.register_citizen(p_phone text) RETURNS uuid` (OD-09): inserts or returns the citizen; refuses a blocked one.
 - `platform.revoke_citizen_sessions(p_citizen uuid)`, called when a citizen is blocked; the block and unblock write an audit row with the reason (UC-17).
 - **Checks:** citizen role sees only its own sessions; a consumed or expired challenge cannot be reused; codes are stored only as HMACs; blocking revokes every session.
@@ -113,7 +114,7 @@ Grants for `platform`: `rescuevision_app` and `rescuevision_worker` get only wha
 - `ai_models.weights_sha256 text`; first `UPDATE ai_models SET is_active = false WHERE weights_uri IS NULL OR metrics IS NULL`; then `CHECK (NOT is_active OR (weights_uri IS NOT NULL AND weights_sha256 IS NOT NULL AND metrics IS NOT NULL))`.
 - Because seeds run after migrations, `database/seed/01_reference_data.sql` is changed in the same PR to insert its models with `is_active = false` (or with weights, digest and metrics if they are real), otherwise the build fails.
 - `inference_runs.model_digest text`, `inference_runs.error_code text`.
-- When person detection (step 8.5) starts: allow `inference_runs.post_raster_id` to be null for runs on single images (B-diagrams H-10), with a check by task.
+- When person detection (step 8.5) starts: allow `inference_runs.post_raster_id` to be null for runs on single images (the person-detection sequence diagram runs on single frames, not a raster), with a check by task.
 - **Checks:** activating a model without digest or metrics fails; `make check-db` passes with the seeds.
 
 ### MIG-11 Hazard engine
@@ -122,11 +123,11 @@ Grants for `platform`: `rescuevision_app` and `rescuevision_worker` get only wha
 - The second hazard must not be expired (`expires_at`), like the first.
 - **Deduplication:** a new hazard that matches a rule with a partner already covered by an open alert for the same rule and an overlapping zone joins that alert (adds a source row) instead of raising a second one.
 - OD-18: hazards with `origin = 'AI_DETECTED'` count only after a person confirms them (`status = 'CONFIRMED'`).
-- Notifications go to responders of this incident whose last fresh position is inside the zone or within the rule's `danger_buffer` of it.
+- Notifications go to responders of this incident whose last fresh position is inside the zone or within the rule's `danger_buffer_m` of it.
 - **Checks:** the overlapping-closure scenario in all four orders; an expired gas leak does not fire; a second report of the same flood raises no second alert; an AI-suspected flood does not close roads until confirmed; a responder just inside the buffer is notified and one just outside is not; function attributes unchanged.
 
 ### MIG-12 View presets (DEC-12)
-- `platform.view_presets (agency_type agency_type, role_code text -> roles, version int, layout jsonb, PRIMARY KEY (agency_type, role_code))`. Rows are reference data added to `database/seed/01_reference_data.sql` (D7).
+- `platform.view_presets (id uuid PK, agency_type agency_type NULL, role_code text -> roles, version int, layout jsonb, UNIQUE NULLS NOT DISTINCT (agency_type, role_code))`. `agency_type` is null for the platform admin, who has no agency (`users_platform_admin_has_no_agency`). Rows are reference data added to `database/seed/01_reference_data.sql` (D7).
 - RLS: every signed-in user reads; only `agency.manage` writes.
 
 ### MIG-13 Actor foreign-key indexes (defect 6)
@@ -143,16 +144,23 @@ Index the actor columns used in joins or filters: `processing_jobs(requested_by)
 ### MIG-16 Missing columns
 Columns the screens and use cases need that the schema lacks:
 - `mission_assignments.responded_at timestamptz`, `mission_assignments.response_note text` (UC-11 decline reason; guarded by OD-34).
-- `sos_alerts.location_accuracy_m real`, `sos_alerts.resolution_note text`.
-- `hazards.location_accuracy_m real`.
-- `citizen_requests.rejection_reason text`, `citizen_requests.duplicate_of uuid NULL -> citizen_requests` with `CHECK (status <> 'REJECTED' OR rejection_reason IS NOT NULL)`.
-- `citizens.blocked_reason text`.
+- `sos_alerts.location_error_m numeric(7,2) CHECK (>= 0)`, `sos_alerts.resolution_note text` (same name and type as the cases tables, `08_persons_cases.sql:39,73`).
+- `hazards.location_error_m numeric(7,2) CHECK (>= 0)`.
+- `citizen_requests.rejection_reason text` with `CHECK (status <> 'REJECTED' OR rejection_reason IS NOT NULL)` (`duplicate_of_id` already exists, `05_citizens_media.sql:37`).
+- `citizens.blocked_reason text`, `citizens.blocked_at timestamptz`, `citizens.blocked_by uuid -> users`, with `CHECK (is_blocked = (blocked_at IS NOT NULL))`.
+- **Owner part (OD-34):** recreate `a_guard_columns` on `mission_assignments` as `app.restrict_update('mission.assign', 'response', 'responded_at', 'response_note')`, otherwise the existing guard refuses the new columns.
 - **Checks:** each constraint, both ways.
 
 ### MIG-17 Image exclusion and per-session checksum (with OD-25, OD-29)
 - `images.excluded boolean NOT NULL DEFAULT false`, `images.excluded_reason text`; analysis skips excluded images.
-- Replace the global unique index on `images.sha256` with `UNIQUE (capture_session_id, sha256)`.
+- `ALTER TABLE images DROP CONSTRAINT images_sha256_key` (the table-level `UNIQUE` from `04_imagery_ai.sql:30`) and add `UNIQUE (session_id, sha256)`.
 - **Checks:** the same file in two sessions is accepted; twice in one session is refused.
+
+### MIG-18 Utility feed operators and replay guard (with OD-37)
+- `platform.utility_operators (key_id text PK, name text, is_active boolean, created_at)` and `platform.utility_operator_assets (key_id -> utility_operators, asset_id -> infrastructure_assets, PRIMARY KEY (key_id, asset_id))`. The shared secrets are not stored here; they are secret files read by the API (X4).
+- `platform.utility_feed_replays (key_id, signature text, seen_at, PRIMARY KEY (key_id, signature))`, rows older than 10 minutes deleted by the retention task.
+- `platform.apply_utility_power_states(p_key_id text, p_signature text, p_updates jsonb)`, `SECURITY DEFINER SET search_path`: refuses a replayed signature, refuses an asset the operator does not own, updates `power_state`, and runs `app.evaluate_hazards_for()` for live hazards near each changed asset. Granted to `rescuevision_app` only.
+- **Checks:** another operator's asset is refused; a replayed signature is refused; unknown power state stays unknown and counts as energised (NFR-SF-02).
 
 ## Operations the deploy area needs
 

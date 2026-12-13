@@ -40,7 +40,7 @@ The SSE endpoint filters with the same function as RLS so the two walls cannot d
 
 | Type | Raised when (endpoint or job) | Audience | Push | Requirement |
 |---|---|---|---|---|
-| `incident.updated` | incident edited, contained or closed | all | no | FR-AC |
+| `incident.updated` | incident edited, contained or closed | all | no | FR-AC-03 |
 | `participation.changed` | agency invited, joins, declines or withdraws | all (active members). The invited agency is not yet a member, so it learns through a notification row and push, and sees the invitation in its incident list | invited agency's commanders (notification) | FR-AC-04, FR-AC-05 |
 | `zone.changed` | zone drawn, edited or removed | all | no | FR-MR-05 |
 | `mission.created`, `mission.updated` | mission created or its status changes | the mission's agency; assignees | assignees on status change | FR-AC-06, FR-AC-09 |
@@ -77,7 +77,7 @@ The citizen channel has no stream. A citizen sees the status of their own reques
 - otherwise, `Accept: text/event-stream`: the SSE stream.
 - otherwise: 406.
 
-The OpenAPI document declares both response types (`application/json` and `text/event-stream`) on the one operation, and the contract gate checks that the generated TypeScript client handles both.
+Because one function cannot be both a JSON coroutine and an async generator, the handler is a normal coroutine that returns either a `JSONResponse` or an `EventSourceResponse` wrapping an async generator that formats each frame with `fastapi.sse.format_sse_event`. FastAPI's automatic SSE features (encoding, pings, schema) apply only to generator routes, so this handler sends its own heartbeats and declares both response types (`application/json` and `text/event-stream`) in `responses={200: ...}`. The contract gate checks that the generated TypeScript client handles both. If this proves awkward in step 2.7, the fallback is a separate route for catch-up.
 
 ## SSE stream (B12)
 
@@ -86,7 +86,7 @@ Uses FastAPI's built-in SSE response.
 1. **Open:** check the session and incident membership (404 if not a member); count the stream against the per-user and global limits (B6); read `Last-Event-ID` (header) or `?after=`.
 2. **Replay:** read events after the cursor in pages of 100, filtered by audience. If the cursor is lower than the incident's `min_retained_seq` (MIG-01), send `resync.required` and close.
 3. **Live:** one dedicated asyncpg connection per API process runs `LISTEN incident_events`. `append_event` calls `pg_notify('incident_events', incident_id)` (only the ID, never data). On a wake-up, each open stream of that incident reads new rows from its cursor. The notification is only a hint: rows are always read from the table, so nothing is lost if a notification is missed.
-4. **Heartbeat** every 15 seconds, carrying `id:` set to the last scanned cursor, so a client that received nothing (all filtered) still resumes from the right place. Browsers update `lastEventId` only from a message with a `data` line, so step 2.7 tests this with a real `EventSource`-compatible client; if a comment with `id:` does not move the cursor, the heartbeat becomes an event `heartbeat` with `data: {}` that clients ignore.
+4. **Heartbeat** every 15 seconds: a comment line plus an `id:` field set to the last scanned cursor (`: heartbeat` then `id: 1842`, then a blank line). Under the WHATWG rules the `id:` field sets the last event ID even when no event is dispatched (no `data`), so a browser that received nothing (all filtered) still resumes from the right place. Some non-browser SSE parsers only record `id` on dispatched events, so the mobile app and the tests use a parser checked against this; if one fails, the heartbeat becomes `event: heartbeat` with `data: {}`, which clients ignore.
 5. **Re-check** membership and session every 30 seconds and on every wake-up; close the stream when either is gone.
 6. **Bounded buffers:** each stream has a small queue; a slow client is closed and reconnects with `Last-Event-ID`.
 7. **Shutdown:** on container stop, close streams cleanly so clients reconnect to the new process.
@@ -95,7 +95,7 @@ Caddy for this route: `flush_interval -1`, no compression, no buffering; the res
 
 ## Mobile catch-up (flow 3)
 
-`GET /api/v1/incidents/{incident_id}/events?since=<cursor>&limit=<1..100>` (default 100, the pagination maximum of B3) returns `{ "events": [...], "next_since": <cursor>, "resync_required": false }`, filtered exactly like the stream. The app calls it after reconnecting and after sending its offline queue, then clears "not sent" marks only for commands the server confirmed (M2).
+`GET /api/v1/incidents/{incident_id}/events?since=<cursor>&limit=<1..100>` (default 25, maximum 100, rule B3) returns `{ "events": [...], "next_since": <cursor>, "resync_required": false }`, filtered exactly like the stream. The app calls it after reconnecting and after sending its offline queue, then clears "not sent" marks only for commands the server confirmed (M2).
 
 ## Retention and resync
 

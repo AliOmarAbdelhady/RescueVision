@@ -16,16 +16,15 @@ Both must deny. Where the database wall is known to be too open, a test proves t
 | `reports_approve` | any `report.approve` holder of any participating agency can approve | OD-36 |
 | `report_shares_share` | an unpublished report can be shared | OD-36 |
 | `notifications_mark_read` | other columns of the notification can change | OD-36 |
-| `case_events_add` | the author is not checked against the caller | OD-36 |
-| `mission_assignments` update | an assignee can change any column | OD-34 |
-| `assistance_cases.building_id` | can point at another incident's building | OD-33 |
+| `mission_assignments` guard | allows assignees only `response`, so the new decline reason columns are refused | OD-34 |
+| `assistance_cases.building_id` | a `case.verify` holder can point it at another incident's building | OD-33 |
 
 ## Sign-in and sessions
 
 | Topic | Design |
 |---|---|
 | Passwords | Argon2id through `pwdlib`, at least OWASP's 19 MiB memory, 2 iterations, parallelism 1; hashing in a thread so the event loop never blocks; rehash on sign-in when parameters change. Minimum 12 characters, checked against a common-password list. |
-| Sign-in lookup | `platform.verify_login(email)` (MIG-04, the only way to read a hash). Same error and similar timing for an unknown e-mail and a wrong password. |
+| Sign-in lookup | `app.get_login(email)` (existing, limited to `rescuevision_app` by OD-08; the only way to read a hash). Same error and similar timing for an unknown e-mail and a wrong password. |
 | Lockout | Counters in `platform.user_security`: progressive delay, then a temporary lock (for example 15 minutes after 10 failures), plus per-IP limits, so an attacker cannot lock a commander out for long during a disaster. |
 | Tokens | 32 random bytes, sent once, stored only as SHA-256 with a server pepper (NFR-SC-01). Format `<session id>.<secret>` so lookup is by ID and comparison is constant time. |
 | Web | Cookie `__Host-rv_session`: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, and **no `Domain` attribute** (the `__Host-` prefix requires it). Idle expiry 30 minutes that slides on every authenticated request (`platform.resolve_session`, NFR-SC-04), absolute expiry 12 hours. No tokens in browser storage (W11). |
@@ -41,12 +40,12 @@ Cookie-authenticated writes (POST, PATCH, DELETE) must carry an `Origin` that ma
 
 ## Utility feed (HZ-09)
 
-Power companies push asset power states (IR-SW-03) without a user session. Each operator has a key ID and a shared secret (stored as a secret file, X4) and is bound to the assets it owns.
+Power companies push asset power states (IR-SW-04) without a user session. Each operator has a key ID and a shared secret (stored as a secret file, X4) and is bound to the assets it owns.
 
 - Header `RV-Signature: keyId=<id>, ts=<unix seconds>, sig=<hex HMAC-SHA256>` over `ts + "." + method + "." + path + "." + sha256(body)`.
 - Refused (401) when the key is unknown, the signature does not match (constant-time compare), or `ts` is more than 5 minutes from the server clock. Each `(keyId, ts, sig)` is remembered for 10 minutes so a replay is refused.
 - An update for an asset the operator does not own is 403. Unknown power state stays unknown and counts as energised (NFR-SF-02).
-- Own rate-limit bucket, and the call runs the hazard engine like a person's report.
+- Own rate-limit bucket `utility_feed`, and the call runs the hazard engine like a person's report. The database side (operators, owned assets, replay table, the `SECURITY DEFINER` function) is MIG-18 and OD-37; the API never touches protected rows for this call without that function.
 
 ## Input and output
 
@@ -75,6 +74,7 @@ Starting budgets (measure on the real server before trusting them, as the area d
 | `sse` | account; server | 5 streams per user; 200 per server | 429 per user, 503 per server |
 | `citizen_write` | citizen; IP | 5 requests per hour per citizen | |
 | `admin` | account | 30 per minute | |
+| `utility_feed` | operator key; IP | 60 per minute per operator | durable replay check (MIG-18) |
 
 Request bodies are limited to 1 MiB at Caddy and in the app (413); files never pass through the API.
 
