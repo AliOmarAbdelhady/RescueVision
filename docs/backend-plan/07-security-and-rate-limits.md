@@ -43,7 +43,7 @@ Cookie-authenticated writes (POST, PATCH, DELETE) must carry an `Origin` that ma
 Power companies push asset power states (IR-SW-04) without a user session. Each operator has a key ID and a shared secret (stored as a secret file, X4) and is bound to the assets it owns.
 
 - Header `RV-Signature: keyId=<id>, ts=<unix seconds>, sig=<hex HMAC-SHA256>` over `ts + "." + method + "." + path + "." + sha256(body)`.
-- Refused (401) when the key is unknown, the signature does not match (constant-time compare), or `ts` is more than 5 minutes from the server clock. Each `(keyId, ts, sig)` is remembered for 10 minutes so a replay is refused.
+- Refused (401) when the key is unknown, the signature does not match (constant-time compare), or `ts` is more than 5 minutes from the server clock. Each `(keyId, sig)` is remembered for 10 minutes (the signature covers `ts`), so a replay is refused with 401. An inactive operator key is refused with 401.
 - An update for an asset the operator does not own is 403. Unknown power state stays unknown and counts as energised (NFR-SF-02).
 - Own rate-limit bucket `utility_feed`, and the call runs the hazard engine like a person's report. The database side (operators, owned assets, replay table, the `SECURITY DEFINER` function) is MIG-18 and OD-37; the API never touches protected rows for this call without that function.
 
