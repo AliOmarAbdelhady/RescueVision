@@ -1,0 +1,119 @@
+# Security and rate limits
+
+RescueVision holds the locations of people who need help, of responders and of hazards. A leak or a wrong permission can put lives at risk, so security is built into the core first (roadmap phase 2) and checked by tests on every endpoint, not reviewed at the end. Every security-relevant PR names the OWASP ASVS 5 and API Top 10 controls it covers (T6).
+
+## Two walls for every request
+
+1. **Application wall:** `require("permission")` on the route, then object checks in the service (incident membership, own agency, own mission, authoring agency, allowed state transition). Deny by default (B4).
+2. **Database wall:** the transaction sets `app.set_session_user()`, and RLS filters every row and blocks every write the policies do not allow (D-04). Column guards stop forbidden field changes.
+
+Both must deny. Where the database wall is known to be too open, a test proves the application wall holds until the owner fixes the policy:
+
+| Policy (`15_security.sql`) | Too open because | Decision |
+|---|---|---|
+| `compound_alerts_engine`, road segment writes | analysts can resolve alerts and reopen roads | OD-02 |
+| `agencies_own_update` | an agency admin can change their agency's type | OD-36 |
+| `reports_approve` | any `report.approve` holder of any participating agency can approve | OD-36 |
+| `report_shares_share` | an unpublished report can be shared | OD-36 |
+| `notifications_mark_read` | other columns of the notification can change | OD-36 |
+| `case_events_add` | the author is not checked against the caller | OD-36 |
+| `mission_assignments` update | an assignee can change any column | OD-34 |
+| `assistance_cases.building_id` | can point at another incident's building | OD-33 |
+
+## Sign-in and sessions
+
+| Topic | Design |
+|---|---|
+| Passwords | Argon2id through `pwdlib`, at least OWASP's 19 MiB memory, 2 iterations, parallelism 1; hashing in a thread so the event loop never blocks; rehash on sign-in when parameters change. Minimum 12 characters, checked against a common-password list. |
+| Sign-in lookup | `platform.verify_login(email)` (MIG-04, the only way to read a hash). Same error and similar timing for an unknown e-mail and a wrong password. |
+| Lockout | Counters in `platform.user_security`: progressive delay, then a temporary lock (for example 15 minutes after 10 failures), plus per-IP limits, so an attacker cannot lock a commander out for long during a disaster. |
+| Tokens | 32 random bytes, sent once, stored only as SHA-256 with a server pepper (NFR-SC-01). Format `<session id>.<secret>` so lookup is by ID and comparison is constant time. |
+| Web | Cookie `__Host-rv_session`: `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`, and **no `Domain` attribute** (the `__Host-` prefix requires it). Idle expiry 30 minutes that slides on every authenticated request (`platform.resolve_session`, NFR-SC-04), absolute expiry 12 hours. No tokens in browser storage (W11). |
+| Mobile | Short-lived access token (15 minutes) and a rotating refresh token, both in SecureStore (M4), sent as `Authorization: Bearer`. Reusing an old refresh token revokes the whole session family. Refresh life covers a shift (for example 24 hours) so a phone that was offline can still send its queue. |
+| Revocation | Sign-out, suspension and password change revoke sessions at once; the next request is 401, and open SSE streams close at the next re-check. |
+| Invitations and resets | Single-use tokens (hashed) with expiry, by e-mail through `platform.accept_invitation` and `platform.reset_password`; the account becomes `ACTIVE` only when the invited user sets a password; a reset revokes every session. |
+| MFA (OD-19, step 10.1) | TOTP (RFC 6238), each time step usable once, secret encrypted at rest, recovery codes hashed. Required for platform admins, agency admins and commanders. Between the password and the code the user holds a short `MFA_CHALLENGE` token (5 minutes, single use), not a session. |
+| Citizens | Phone number and a 6-digit one-time code by SMS: stored as an HMAC, valid 5 minutes, 5 attempts, at most 3 sends per phone per 15 minutes and 10 per IP per hour, compared in constant time. Citizens get their own session on the `rescuevision_citizen` role and can reach only their own requests and photos. SMS codes are never used for staff. |
+
+## CSRF and browser rules
+
+Cookie-authenticated writes (POST, PATCH, DELETE) must carry an `Origin` that matches the configured console origin and a `Sec-Fetch-Site` of `same-origin`; otherwise 403. Bearer-token requests are not cookie-based and skip this check. CORS allows only the configured origins. Caddy sets HSTS, a strict CSP, `X-Content-Type-Options: nosniff`, a frame policy and `Cache-Control: no-store` on API responses (B14).
+
+## Utility feed (HZ-09)
+
+Power companies push asset power states (IR-SW-03) without a user session. Each operator has a key ID and a shared secret (stored as a secret file, X4) and is bound to the assets it owns.
+
+- Header `RV-Signature: keyId=<id>, ts=<unix seconds>, sig=<hex HMAC-SHA256>` over `ts + "." + method + "." + path + "." + sha256(body)`.
+- Refused (401) when the key is unknown, the signature does not match (constant-time compare), or `ts` is more than 5 minutes from the server clock. Each `(keyId, ts, sig)` is remembered for 10 minutes so a replay is refused.
+- An update for an asset the operator does not own is 403. Unknown power state stays unknown and counts as energised (NFR-SF-02).
+- Own rate-limit bucket, and the call runs the hazard engine like a person's report.
+
+## Input and output
+
+- Every input model forbids unknown fields and bounds every string, number, list, geometry and bounding box (B2). Geometries must be valid, in SRID 4326, within the incident area where that applies, and below a vertex limit.
+- Separate output models: a response never includes a column just because the table has it (OWASP API3). Citizen data appears only in endpoints for `case.verify` holders, and the phone number only where the use case needs it.
+- Untrusted text (descriptions, notes) is stored and returned as plain text; the clients render it as text (W11).
+- No SQL is built from strings (B1, Ruff `S608`). Filters and sorts come from allowlists.
+
+## Rate limits
+
+One API process holds the counters in memory (OD-21); sign-in and one-time-code counters are durable in Postgres. Over the limit: 429 with `Retry-After`. Saturated (queue, streams, heavy jobs): 503 with `Retry-After`. Client IPs are taken from Caddy's header only when the connection comes from Caddy.
+
+Starting budgets (measure on the real server before trusting them, as the area docs say):
+
+| Bucket | Key | Limit | Notes |
+|---|---|---|---|
+| `auth_login` | IP; e-mail | 10 per minute per IP; lockout per account | durable |
+| `otp_send` | phone; IP | 3 per 15 min per phone; 10 per hour per IP | durable; stops SMS pumping |
+| `otp_verify` | challenge | 5 attempts | durable |
+| `read` | account | 300 per minute | lists and map layers |
+| `write` | account | 60 per minute | ordinary commands |
+| `position` | account | 30 batches per minute | phones send batches (M5) |
+| `sos` | account | 10 per minute, **reserved**: never blocked by other buckets, by load shedding or by the queue limit | durable acceptance under 1 s (B13) |
+| `upload` | account | 30 intents per minute; size and type limits per purpose | |
+| `heavy_job` | server | 1 running, queue depth 5 | 503 above the depth |
+| `sse` | account; server | 5 streams per user; 200 per server | 429 per user, 503 per server |
+| `citizen_write` | citizen; IP | 5 requests per hour per citizen | |
+| `admin` | account | 30 per minute | |
+
+Request bodies are limited to 1 MiB at Caddy and in the app (413); files never pass through the API.
+
+## Uploads
+
+Private quarantine, server-generated keys, real-type checks, pixel and size limits, hashing and promotion by the worker before any processing ([06](06-jobs-uploads-and-ai.md#uploads-b7-nfr-rl-03)). Pre-signed URLs live 10 minutes and are bound to one key, one type and one size.
+
+## Logging, audit and privacy
+
+- Logs: IDs only; no tokens, passwords, phone numbers, names, exact coordinates or media URLs (X3). A sentinel test per module proves it.
+- Audit: the database triggers record every change to the 27 audited tables with the actor and before and after values; no application role can change the audit log (NFR-SC-05, NFR-SC-06). The backend adds audit events for sign-in, sign-out, failed sign-in, lockout, MFA changes and permission denials on sensitive routes.
+- Privacy: citizens give only a phone number, the request, the location and optional photos (NFR-PV-01); the platform never identifies people from images (NFR-PV-03); retention per data class (D6).
+
+## OWASP API Security Top 10 (2023) mapping
+
+| Risk | Control | Proof |
+|---|---|---|
+| API1 Broken object level authorization | membership and object checks in services + RLS | route matrix (`check-auth`), cross-agency tests on every object route |
+| API2 Broken authentication | Argon2id, opaque hashed tokens, lockout, rotation and reuse detection, MFA | step 2.2 and 10.1 tests |
+| API3 Broken object property level authorization | separate output models, `extra="forbid"`, column guards | unknown-field and writable-field tests |
+| API4 Unrestricted resource consumption | rate limits, body limit, pagination maximum, SSE and job caps, pixel limits | step 2.6 tests, bad-file fixtures |
+| API5 Broken function level authorization | `require()` on every route | route matrix |
+| API6 Unrestricted access to sensitive business flows | idempotency, one-time-code send limits, human confirmation of AI results | steps 2.5, 6.2, A6 tests |
+| API7 Server-side request forgery | no URL inputs; AI services take object keys only | contract tests reject URLs |
+| API8 Security misconfiguration | Caddy headers, non-root read-only containers, no stack traces | edge tests (B14), O1 |
+| API9 Improper inventory management | one `/api/v1`, OpenAPI as the only source, `oasdiff` | contract gate (1.5) |
+| API10 Unsafe consumption of APIs | deadlines, bounded retries, circuit breaker, validation of AI responses | B10 fake-clock tests |
+
+## Threats to test on purpose
+
+- Another agency's user guesses an incident, case or report ID: 404, never 403, and no data.
+- A withdrawn agency keeps an SSE stream open: closed at the next re-check.
+- A responder edits a mission's target through PATCH: column guard rejects it.
+- An analyst calls the alert resolve endpoint: 403 (application wall), and a database test documents OD-02 until it is fixed.
+- A citizen sends extra personal fields: 422.
+- A replayed SOS or field report: one effect.
+- A file that claims to be a JPEG but is not, or is a decompression bomb: rejected before processing.
+- A forged `X-Forwarded-For`: ignored.
+- A tampered pagination cursor: 422.
+- Cross-site request forgery: a form on another site posts to the API with the console's cookie: refused because `Origin` and `Sec-Fetch-Site` do not match (a request with neither header is also refused for cookie writes).
+- A utility feed call with an old timestamp, a replayed signature or another operator's asset: refused.
+- A suspended user's existing session, web and mobile: 401 on the next request, at both walls (OD-08).

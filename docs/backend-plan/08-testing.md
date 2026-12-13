@@ -1,0 +1,103 @@
+# Testing
+
+"Tested well, without problems" means each behaviour is proved at the lowest level that can prove it, the safety decisions are proved both ways, and the three flows are proved end to end, including when things fail. The rules are T1 to T6 in [DEV_WORKFLOW.md](../DEV_WORKFLOW.md#testing); this file says how the backend meets them.
+
+## Test layers
+
+| Layer | Folder | What it proves | Database |
+|---|---|---|---|
+| Unit | `tests/unit/` | pure logic: state machines, cost formula, cursor signing, audience matching, input bounds, retry and breaker timing with a fake clock | none |
+| Database | `tests/db/` | repositories, RLS per role, triggers, the hazard engine and routing queries, migrations | real PostGIS 18 |
+| API | `tests/api/` | each endpoint through HTTP: status codes, problem details, authorization matrix, idempotency, pagination, rate limits, query counts | real PostGIS 18 |
+| Events | `tests/api/events/` | event payloads, audience filtering, SSE resume, `since` catch-up | real PostGIS 18 |
+| Jobs | `tests/jobs/` | worker tasks, leases, retries, kill and restart, upload validation, AI client against the fake AI service | real PostGIS 18 + SeaweedFS container |
+| Flows | `tests/flows/` | the three flows end to end through Caddy, with slow network, constrained CPU and AI down (T5) | full Compose stack |
+| Contract | `contracts/` gates | OpenAPI drift, `oasdiff breaking`, event fixtures, AI golden requests, Schemathesis fuzzing | app in test mode |
+
+Tests never use the network (T3): push, SMS and e-mail go to fakes; the AI services are the fake service or a container on the private network.
+
+## Fixtures
+
+- **Database:** one container per test session (testcontainers) from the prebuilt image `rescuevision/postgis-test:18-3.6` with pgRouting and pgvector (roadmap 1.2), built with `build.sh --no-demo`; connections log in as the real application roles, never the owner; the schema, migrations and reference seed built once into a template database; each test gets its own copy. The demo scenario seed (`02_demo_scenario.sql`) is never used by tests (D7); tests build their own data with factories.
+- **Actors:** a factory per role and agency type, plus the hostile ones: a user of a non-participating agency, a withdrawn agency, a suspended user, an expired session, a citizen, an anonymous caller.
+- **Clock and seeds:** a fixed clock injected through `core/clock.py`; fixed random seeds; UUIDv7 generated from the fixed clock where order matters.
+- **Geography:** a small fixture area with buildings, a road graph, a power line and a flood polygon, and a generated 50,000-segment graph for the routing budget.
+
+## Required tests per endpoint
+
+Every endpoint PR adds, at minimum:
+
+1. **Allowed** and **denied** cases in the route matrix (B4): other agency, wrong role, citizen or staff on the wrong channel, suspended user, expired session. The matrix test fails if any OpenAPI operation lacks them.
+2. **Unknown field** returns 422 (B2), and each bounded field rejects a value just outside its bound.
+3. **Status codes** from the table in B13, including 404 for objects the user may not know exist.
+4. **Lists:** pagination with equal sort values, last page, invalid cursor (B3), and a **query-count** test that 1 and 25 rows use the same number of queries, under the budget (start at 6, B9).
+5. **Commands:** the event written with the right audience; the idempotency replay and conflict (where the key is required); the state-machine transitions that must be refused (409).
+6. **Writes:** the audit row exists for audited tables.
+
+## Safety decisions tested both ways (T2)
+
+| Decision | Below or denied | Above or allowed |
+|---|---|---|
+| Unknown power state counts as energised | `DE_ENERGIZED` line next to a flood: no alert | `UNKNOWN` and `ENERGIZED`: alert, closures, invalid routes |
+| Rule distance | 30.1 m: no alert | 29.9 m: alert |
+| Vehicle wading depth | flood deeper than the vehicle: segment excluded | shallower: route uses it |
+| Closures reversible only by resolving | observation or PATCH on a closed segment: refused | commander resolves: reopened unless another alert covers it |
+| AI result needs a person (A6) | worker output: proposals only; `DETECTED` case cannot be assigned | a person confirms: state moves |
+| Stale positions | 5:01 minutes: shown as stale | 4:59: current |
+| Session idle time | 30:01 minutes: 401 | 29:59: allowed |
+| One-time code | 6th attempt or expired: refused | valid within 5 minutes: accepted once |
+| Track freshness | last seen 10:01 minutes ago: flagged "last known position" | 9:59: current |
+| Image resolution for person detection | 5.1 cm per pixel: skipped, reason recorded | 4.9 cm per pixel: analysed |
+| AI-detected hazard (OD-18) | `SUSPECTED` from AI: no alert, no closure | a person confirms: engine runs |
+| Cost estimate disclaimer (NFR-SF-04) | an estimate without low and high range or disclaimer: refused by the model | with both: returned |
+| Geodesic distance | two points 29.9 m apart near the incident's latitude, measured as `geography`: inside | the same in degrees would be wrong: a test with planar maths fails |
+| Platform admin and operations (OD-27) | platform admin of a non-participating agency resolves an alert or approves a report: 403 | commander of the authoring or participating agency: allowed |
+| Mission state | complete a `PLANNED` mission: 409 | `IN_PROGRESS -> COMPLETED`: allowed |
+| Citizen request out of area | staff of any agency: invisible | platform admin: visible (OD-04) |
+
+## The three flows (T5)
+
+Each runs through Caddy with the full stack, then again with: the network slowed and dropping (toxiproxy), the CPU limited, and the AI services stopped.
+
+1. **Drone upload to damage map** (roadmap 8.8): session, uploads, analysis, progress events, proposed assessments, confirm and correct. With AI down: job waits, everything else answers.
+2. **Flood report to electrified-water alert and re-route** (5.7): report, alert, closures, invalid route, new route, resolve, roads reopen; within 60 seconds (target well under 1).
+3. **Offline field report to sync** (7.2): queue while offline, send twice, one effect each, catch up with `since`, "not sent" cleared only after confirmation.
+
+## Reliability tests
+
+- **Kill and restart** (B11): kill the worker during each job type and the API during a command; nothing acknowledged is lost (NFR-RL-02) and nothing is applied twice.
+- **Fake-clock** tests for deadlines, retries, the circuit breaker, leases, idle sessions, one-time codes and stale positions.
+- **Concurrency:** two transactions appending events; two duplicate idempotent requests; two analysts confirming the same assessment; two alerts closing the same segment.
+- **Old offline payloads (C4):** fixtures of commands queued by the previous released app version (and by each `schema_version` still supported) are replayed against the current API; they must be accepted or refused with a clear problem code, never 500.
+- **Retention (D6, OD-35):** a clock-advance test runs the retention task and proves each data class is deleted at its period and not before, `min_retained_seq` moves, and deleted objects leave storage.
+- **Data and migrations (D3):** every migration runs from empty and from the last release with realistic data; the model-drift test compares SQLAlchemy models with the live schema.
+- **Edge headers (B14):** through Caddy: HSTS, CSP, `nosniff`, `Cache-Control: no-store`, no compression and no buffering on the SSE route.
+- **Feature flags (X7):** each flag (vision jobs, similar-incident search) is tested on and off, and a test fails when a flag is past its expiry.
+- **Utility feed:** bad signature, old timestamp, replay, other operator's asset, unknown power state.
+- **Flaky tests:** a test that fails then passes on retry is a failure; SOS, auth, replay and restore tests are never quarantined (T4).
+
+## Performance budgets (measured, not assumed)
+
+| Budget | Source | Test |
+|---|---|---|
+| p95 reads under 500 ms while one heavy job runs | B13 | load test with a running `ANALYZE` job |
+| SOS durably accepted in under 1 s | B13 | same load test |
+| Position on the map within 10 s | NFR-PF-02 | SSE timing test |
+| Route on 50,000 segments within 5 s | NFR-PF-03 | routing benchmark |
+| Alert and notifications within 60 s | NFR-PF-04 | flow 2 timing |
+| Job progress at least every 30 s | NFR-PF-05 | fake-clock job test |
+
+Numbers are starting budgets. They are measured on the real server before they are treated as final (DECISIONS.md, last paragraph).
+
+## Gates
+
+| Gate | Runs | Built in |
+|---|---|---|
+| `make check-static` | Ruff lint and format with the locked `ruff.toml` | exists |
+| `make check-api` | `mypy --strict`, `lint-imports`, `pytest` (unit, db, api, events, jobs) with at least 80% branch coverage (T2) | step 1.1 (OD-14) |
+| `make check-db` | schema, migrations, seeds, `checks.sql` in a throwaway PostGIS | exists; extended in 1.3 and 1.4 |
+| contract gate | OpenAPI drift, `oasdiff breaking`, TypeScript client generation | step 1.5 |
+| `make check-auth` | every OpenAPI operation has allowed and denied cases | step 2.3 (OD-14) |
+| flows | the three flows and their failure variants | steps 5.7, 7.2, 8.8 |
+
+Each new gate is proved with a deliberately wrong change that makes it fail before it is trusted ([DEV_WORKFLOW.md](../DEV_WORKFLOW.md#ci)).
