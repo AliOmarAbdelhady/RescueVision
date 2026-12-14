@@ -78,3 +78,5 @@ addopts = [
 [tool.coverage.run]
 source = ["rescuevision_api"]
 branch = true
+# SQLAlchemy runs asyncpg event listeners (the privileged-login guard) in greenlets.
+concurrency = ["greenlet", "thread"]
