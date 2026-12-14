@@ -3,7 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from rescuevision_api.core.uow import PRE_IDENTITY_FUNCTIONS, _called_function
+from rescuevision_api.core.uow import (
+    CITIZEN_PRE_IDENTITY_FUNCTIONS,
+    STAFF_PRE_IDENTITY_FUNCTIONS,
+    _called_function,
+)
 
 
 @pytest.mark.parametrize(
@@ -44,8 +48,27 @@ def test_anything_more_than_one_bound_call_is_not_recognised(statement: str) -> 
 
 
 def test_the_allowlist_names_only_calls_that_run_before_sign_in() -> None:
-    assert "app.set_session_user" in PRE_IDENTITY_FUNCTIONS
-    assert all(name.startswith(("app.", "platform.")) for name in PRE_IDENTITY_FUNCTIONS)
-    # Functions that act for a signed-in user are never on it.
-    for name in ("platform.append_event", "platform.revoke_session", "app.respond_to_invitation"):
-        assert name not in PRE_IDENTITY_FUNCTIONS
+    assert all(name.startswith(("app.", "platform.")) for name in STAFF_PRE_IDENTITY_FUNCTIONS)
+    # The setters are only for Database._unit; functions that act for a
+    # signed-in user are never on it; the citizen channel has none yet.
+    for name in (
+        "app.set_session_user",
+        "app.set_session_citizen",
+        "platform.append_event",
+        "platform.revoke_session",
+        "app.respond_to_invitation",
+    ):
+        assert name not in STAFF_PRE_IDENTITY_FUNCTIONS
+    assert not CITIZEN_PRE_IDENTITY_FUNCTIONS
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "\u017fELECT 1",
+        "SELECT platform.issue_action_to\u212aen($1, $2, $3)",
+        "SELECT app.get_login($\u0661)",
+    ],
+)
+def test_non_ascii_look_alikes_are_not_recognised(statement: str) -> None:
+    assert _called_function(statement) is None

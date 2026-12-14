@@ -8,7 +8,8 @@ refused when the mappers are configured, which every test run does.
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import Any, Final
 
 from sqlalchemy import event
 from sqlalchemy.orm import DeclarativeBase, Mapper
@@ -28,14 +29,23 @@ def _refuse_lazy_relationships(mapper: Mapper[Any], class_: type[Any]) -> None:
             raise LazyRelationshipError(msg)
 
 
-def refuse_lazy_relationships(base: type[DeclarativeBase]) -> None:
-    """Refuse, at mapper configuration, any relationship of ``base``'s mappings
-    that is not ``lazy="raise"``."""
-    event.listen(base, "mapper_configured", _refuse_lazy_relationships, propagate=True)
+def refuse_lazy_relationships(base: type[DeclarativeBase]) -> Callable[..., None]:
+    """Refuse, once ``base``'s mappers are configured, any relationship that is
+    not ``lazy="raise"``. Checked after configuration as a whole, not mapper by
+    mapper, because a ``backref`` adds a relationship to its target after that
+    target was configured."""
+    registry = base.registry
+
+    def _check_all(*_args: object) -> None:
+        for mapper in registry.mappers:
+            _refuse_lazy_relationships(mapper, mapper.class_)
+
+    event.listen(base, "after_configured", _check_all, propagate=True)
+    return _check_all
 
 
 class Base(DeclarativeBase):
     """Base class of every table mapping."""
 
 
-refuse_lazy_relationships(Base)
+BASE_CHECK: Final = refuse_lazy_relationships(Base)
