@@ -18,6 +18,8 @@ Both must deny. Where the database wall is known to be too open, a test proves t
 | `notifications_mark_read` | other columns of the notification can change | OD-36 |
 | `mission_assignments` guard | allows assignees only `response`, so the new decline reason columns are refused | OD-34 |
 | `assistance_cases.building_id` | a `case.verify` holder can point it at another incident's building | OD-33 |
+| every incident write policy using `app.visible_incident_ids()` (`zones_write`, `missions_manage`, `hazards_report`, ...) | the function includes historical incidents, so any agency's role holder can write into a historical reference incident | OD-43 |
+| `missions_assignee_update` through `app.my_mission_ids()` | a responder who declined the assignment can still update the mission | OD-43 |
 
 ## Sign-in and sessions
 

@@ -11,15 +11,25 @@ so in the same transaction as the change:
   cases)? Their agency has actively joined it and it is not historical. The
   platform admin has no agency and so cannot act in any incident (OD-27).
 - ``own_mission``: is the mission in this incident and assigned to the user,
-  directly or through their active team?
+  directly or through their active team, by an assignment that is neither
+  released nor declined?
 - ``authoring_agency``: does an object in a visible incident belong to the
   user's own agency?
 
 An incident the user may not see, or an object outside it, is 404 so that its
 existence does not leak; an invited or withdrawn agency is treated the same as
-one that was never asked. A visible object that another agency owns is 403.
-RLS repeats each rule in the database (the second wall), so a check that races
-a withdrawal still cannot write into the incident.
+one that was never asked. An incident the user may see but not act in (a
+historical one, or any incident for the platform admin) is 403
+``incident_read_only``: its existence is no secret to them. A visible object
+that another agency owns is 403.
+RLS repeats most of these rules in the database (the second wall), so a check
+that races a withdrawal still cannot write into the incident. Two are not yet
+repeated there (OD-43): writes into historical incidents and declined
+assignments; until the owner changes the policies, these checks are the only
+wall, and tests/api/test_authorization.py proves they hold.
+
+Every check runs in the user's own unit of work (``db.as_user``); any other
+session is a programming error and is refused.
 """
 
 from __future__ import annotations
@@ -31,6 +41,7 @@ from uuid import UUID
 from sqlalchemy import text
 
 from rescuevision_api.core.errors import ForbiddenError, NotFoundError
+from rescuevision_api.core.uow import IDENTITY_KEY, Identity, IdentityNotSetError
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,6 +49,7 @@ if TYPE_CHECKING:
     from rescuevision_api.core.auth import Principal
 
 INCIDENT_NOT_FOUND: Final = "incident_not_found"
+INCIDENT_READ_ONLY: Final = "incident_read_only"
 MISSION_NOT_FOUND: Final = "mission_not_found"
 NOT_AUTHORING_AGENCY: Final = "not_authoring_agency"
 
@@ -48,13 +60,18 @@ _INCIDENT = text(
     " ia.participation::text AS participation"
     " FROM incidents i"
     " LEFT JOIN incident_agencies ia ON ia.incident_id = i.id"
-    "  AND ia.agency_id = :agency AND ia.status = 'ACTIVE'"
+    "  AND ia.agency_id = (SELECT app.current_agency_id()) AND ia.status = 'ACTIVE'"
     " WHERE i.id = :incident"
 )
+# app.my_mission_ids() without the declined assignments (OD-43): the same
+# assignment rows, directly or through a team the user has not left.
 _OWN_MISSION = text(
     "SELECT EXISTS (SELECT 1 FROM missions m"
+    " JOIN mission_assignments ma ON ma.mission_id = m.id"
+    " LEFT JOIN team_members tm ON tm.team_id = ma.team_id AND tm.left_at IS NULL"
     " WHERE m.id = :mission AND m.incident_id = :incident"
-    "  AND m.id = ANY ((SELECT app.my_mission_ids())::uuid[]))"
+    "  AND ma.released_at IS NULL AND ma.response <> 'DECLINED'"
+    "  AND (SELECT app.current_user_id()) IN (ma.user_id, tm.user_id))"
 )
 
 
@@ -73,10 +90,16 @@ class IncidentScope:
         return self.participation == "LEAD"
 
 
+async def _check_identity(session: AsyncSession, principal: Principal) -> None:
+    conn = await session.connection()
+    if conn.info.get(IDENTITY_KEY) != Identity("user", principal.user_id):
+        msg = "access checks run in the user's own unit of work (db.as_user)"
+        raise IdentityNotSetError(msg)
+
+
 async def _scope(session: AsyncSession, principal: Principal, incident_id: UUID) -> IncidentScope:
-    row = (
-        await session.execute(_INCIDENT, {"incident": incident_id, "agency": principal.agency_id})
-    ).one_or_none()
+    await _check_identity(session, principal)
+    row = (await session.execute(_INCIDENT, {"incident": incident_id})).one_or_none()
     if row is None:
         raise NotFoundError(INCIDENT_NOT_FOUND)
     return IncidentScope(
@@ -100,10 +123,14 @@ async def incident_member(
 async def participating_agency(
     session: AsyncSession, principal: Principal, incident_id: UUID
 ) -> IncidentScope:
-    """The incident if the user's agency actively takes part in it and it is live, else 404."""
-    scope = await _scope(session, principal, incident_id)
+    """The incident if the user's agency actively takes part in it and it is live.
+
+    An incident the user may see but not act in is 403 ``incident_read_only``;
+    one they may not see is 404.
+    """
+    scope = await incident_member(session, principal, incident_id)
     if scope.participation is None or scope.is_historical:
-        raise NotFoundError(INCIDENT_NOT_FOUND)
+        raise ForbiddenError(INCIDENT_READ_ONLY)
     return scope
 
 
