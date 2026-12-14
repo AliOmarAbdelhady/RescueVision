@@ -123,8 +123,15 @@ $$;
 -- Every change to a user's sessions or sign-in state takes this lock first,
 -- until the end of the transaction. Without it, a refresh committing while a
 -- revocation runs could leave a new session the revocation never saw.
+-- Lock order, always: the user's row, then the session lock, then session rows.
+-- The row lock comes first so that a transaction which updates the user (for
+-- example a suspension) and then revokes the sessions takes the locks in the
+-- same order as a sign-in, which updates the user after locking: no deadlock
+-- whichever of the two the caller does first. A caller that changes the
+-- user's row already holds the row lock, so taking it again here is free.
 CREATE FUNCTION platform.lock_user_sessions(p_user uuid) RETURNS void
 LANGUAGE sql VOLATILE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT 1 FROM public.users AS u WHERE u.id = p_user FOR NO KEY UPDATE;
   SELECT pg_advisory_xact_lock(hashtextextended('rescuevision.staff_sessions:' || p_user::text, 0));
 $$;
 
@@ -277,13 +284,21 @@ BEGIN
   END IF;
   IF s.client_kind = 'WEB' OR s.last_seen_at < now() - interval '1 minute' THEN
     PERFORM platform.lock_user_sessions(s.user_id);
-  END IF;
-  IF s.client_kind = 'WEB' THEN
+    -- The lock may have waited for a revocation or a suspension: check again
+    -- with what has committed since, and write only to a row still valid.
+    IF NOT platform.is_active_user(s.user_id) THEN
+      RETURN;
+    END IF;
     UPDATE platform.staff_sessions AS us
-       SET last_seen_at = now(), idle_expires_at = least(now() + interval '30 minutes', us.expires_at)
-     WHERE us.id = s.id;
-  ELSIF s.last_seen_at < now() - interval '1 minute' THEN
-    UPDATE platform.staff_sessions AS us SET last_seen_at = now() WHERE us.id = s.id;
+       SET last_seen_at = now(),
+           idle_expires_at = CASE WHEN us.client_kind = 'WEB'
+                                  THEN least(now() + interval '30 minutes', us.expires_at) END
+     WHERE us.id = s.id AND us.revoked_at IS NULL
+       AND us.access_expires_at > now() AND us.expires_at > now()
+       AND (us.client_kind = 'MOBILE' OR us.idle_expires_at > now());
+    IF NOT FOUND THEN
+      RETURN;
+    END IF;
   END IF;
   RETURN QUERY SELECT s.user_id, s.client_kind, s.expires_at;
 END $$;
@@ -503,10 +518,14 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'reset_password: not an Argon2id hash';
   END IF;
   v_user := platform.consume_action_token(p_token, p_token_hash, 'PASSWORD_RESET');
-  IF v_user IS NULL OR NOT platform.is_active_user(v_user) THEN
+  IF v_user IS NULL THEN
     RETURN NULL;
   END IF;
+  -- Lock first: a suspension committing meanwhile is then seen by the check.
   PERFORM platform.lock_user_sessions(v_user);
+  IF NOT platform.is_active_user(v_user) THEN
+    RETURN NULL;
+  END IF;
   UPDATE public.users AS u SET password_hash = p_password_hash WHERE u.id = v_user;
   UPDATE platform.user_security AS s SET failed_logins = 0, locked_until = NULL WHERE s.user_id = v_user;
   UPDATE platform.staff_sessions AS us SET revoked_at = now()

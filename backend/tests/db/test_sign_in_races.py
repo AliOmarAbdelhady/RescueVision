@@ -215,3 +215,128 @@ async def test_resolving_a_session_then_revoking_cannot_deadlock(
         await second.commit()
 
     assert not await _resolves(engines, web, "w")
+
+
+_ARGON2_SHAPED = "$argon2id$v=19$m=19456,t=2,p=1$" + "a" * 22 + "$" + "b" * 43
+
+
+async def _suspend_and_revoke(conn: AsyncConnection, admin: UUID, user: UUID) -> None:
+    """What an agency admin's suspension does: the user's row first, then the sessions."""
+    await conn.execute(text("SELECT app.set_session_user(:u)"), {"u": admin})
+    await conn.execute(text("UPDATE users SET status = 'SUSPENDED' WHERE id = :u"), {"u": user})
+    await conn.scalar(text("SELECT platform.revoke_user_sessions(:u)"), {"u": user})
+
+
+async def _colleagues(factory: Factory) -> tuple[UUID, UUID]:
+    agency = await factory.agency()
+    user = await factory.user(agency_id=agency)
+    admin = await factory.user(agency_id=agency, role="AGENCY_ADMIN")
+    return user, admin
+
+
+async def test_a_session_resolved_during_a_suspension_is_refused(
+    engines: Engines, factory: Factory
+) -> None:
+    user, admin = await _colleagues(factory)
+    async with engines.app.connect() as conn, conn.begin():
+        row = (
+            await conn.execute(
+                text("SELECT session_id FROM platform.create_session(:u, 'WEB', :a, NULL, NULL)"),
+                {"u": user, "a": _h("a-w")},
+            )
+        ).one()
+    web = UUID(str(row[0]))
+
+    async with engines.app.connect() as suspending:
+        await suspending.begin()
+        await _suspend_and_revoke(suspending, admin, user)
+
+        # A request with the session arrives while the suspension is in flight.
+        resolve = asyncio.create_task(_resolves(engines, web, "w"))
+        await asyncio.sleep(0.5)
+        assert not resolve.done(), "the request did not wait for the suspension in flight"
+
+        await suspending.commit()
+        assert await asyncio.wait_for(resolve, timeout=10) is False
+
+    async with engines.app.connect() as conn:
+        seen = await conn.scalar(
+            text("SELECT count(*) FROM platform.staff_sessions WHERE id = :s"), {"s": web}
+        )
+    assert seen == 0  # the staff API cannot see a revoked session at all
+
+
+async def test_a_password_reset_during_a_suspension_changes_nothing(
+    engines: Engines, factory: Factory
+) -> None:
+    user, admin = await _colleagues(factory)
+    async with engines.app.connect() as conn, conn.begin():
+        token = (
+            await conn.execute(
+                text("SELECT token_id FROM platform.issue_action_token(:u, 'PASSWORD_RESET', :h)"),
+                {"u": user, "h": _h("reset")},
+            )
+        ).one()[0]
+
+    async with engines.app.connect() as suspending, engines.app.connect() as resetting:
+        await suspending.begin()
+        await _suspend_and_revoke(suspending, admin, user)
+
+        await resetting.begin()
+        reset = asyncio.create_task(
+            resetting.scalar(
+                text("SELECT platform.reset_password(:t, :h, :p)"),
+                {"t": token, "h": _h("reset"), "p": _ARGON2_SHAPED},
+            )
+        )
+        await asyncio.sleep(0.5)
+        assert not reset.done(), "the reset did not wait for the suspension in flight"
+
+        await suspending.commit()
+        assert await asyncio.wait_for(reset, timeout=10) is None
+        await resetting.commit()
+
+    async with engines.app.connect() as conn, conn.begin():
+        login = (
+            await conn.execute(
+                text("SELECT password_hash FROM app.get_login(:e)"),
+                {"e": await _email_of(conn, user, admin)},
+            )
+        ).one()
+    assert login[0] != _ARGON2_SHAPED, "a suspended user's password was overwritten"
+
+
+async def _email_of(conn: AsyncConnection, user: UUID, admin: UUID) -> str:
+    await conn.execute(text("SELECT app.set_session_user(:u)"), {"u": admin})
+    email = await conn.scalar(text("SELECT email::text FROM users WHERE id = :u"), {"u": user})
+    assert isinstance(email, str)
+    return email
+
+
+async def test_a_sign_in_during_a_suspension_cannot_deadlock(
+    engines: Engines, factory: Factory
+) -> None:
+    user, admin = await _colleagues(factory)
+    async with engines.app.connect() as suspending, engines.app.connect() as signing_in:
+        # The admin updates the user's row first, then revokes the sessions.
+        await suspending.begin()
+        await suspending.execute(text("SELECT app.set_session_user(:u)"), {"u": admin})
+        await suspending.execute(
+            text("UPDATE users SET status = 'SUSPENDED' WHERE id = :u"), {"u": user}
+        )
+
+        # Meanwhile the user's correct password is recorded.
+        await signing_in.begin()
+        record = asyncio.create_task(
+            signing_in.execute(
+                text("SELECT * FROM platform.record_login_result(:u, true)"), {"u": user}
+            )
+        )
+        await asyncio.sleep(0.5)
+        assert not record.done(), "the sign-in did not wait for the suspension in flight"
+
+        await suspending.scalar(text("SELECT platform.revoke_user_sessions(:u)"), {"u": user})
+        await suspending.commit()
+        with pytest.raises(DBAPIError, match="not active"):
+            await asyncio.wait_for(record, timeout=10)
+        await signing_in.rollback()
