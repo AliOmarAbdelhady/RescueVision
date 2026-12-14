@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import math
+import unicodedata
 
 import pytest
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 from rescuevision_api.core.inputs import (
     MAX_BBOX_AREA_KM2,
     BBox,
+    BBoxParam,
     Code,
     Count,
+    Latitude,
     LongText,
+    Meters,
     Name,
+    Percent,
     Point,
+    ShortText,
     StrictInput,
     bbox_area_km2,
 )
@@ -98,3 +104,190 @@ def test_other_boxes_are_refused(text: str) -> None:
 
 def test_the_area_limit_is_the_documented_one() -> None:
     assert MAX_BBOX_AREA_KM2 == 25.0
+
+
+# --- step 2.4 review: F-05, F-06, F-12 and the surviving mutants ---------------------
+
+
+class _Everything(StrictInput):
+    name: Name | None = None
+    short: ShortText | None = None
+    long: LongText | None = None
+    tags: list[str] = []
+    labels: dict[str, str] = {}
+    percent: Percent | None = None
+    meters: Meters | None = None
+    count: Count | None = None
+    lat: Latitude | None = None
+
+
+def test_a_model_cannot_be_changed_after_validation() -> None:
+    form = _Everything(name="Cairo")
+    field = "name"
+    with pytest.raises(ValidationError):
+        setattr(form, field, "Giza")
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"tags": ["ok", "bad\x00"]},
+        {"labels": {"bad\x01key": "v"}},
+        {"labels": {"k": "bad\x02value"}},
+        {"tags": ["c1 \x85 next line"]},
+    ],
+)
+def test_control_characters_are_refused_inside_lists_and_dicts(
+    fields: dict[str, object],
+) -> None:
+    with pytest.raises(ValidationError):
+        _Everything.model_validate(fields)
+
+
+def test_short_text_is_bounded_at_200() -> None:
+    assert _Everything(short="x" * 200).short == "x" * 200
+    with pytest.raises(ValidationError):
+        _Everything(short="x" * 201)
+
+
+@pytest.mark.parametrize(
+    ("field", "good", "bad"),
+    [
+        ("percent", [0, 100, 55.5], [-0.01, 100.01, math.nan, math.inf]),
+        ("meters", [0, 100_000], [-1, 100_000.1, math.inf]),
+        ("count", [0, 1_000_000], [-1, 1_000_001]),
+    ],
+)
+def test_numbers_are_bounded(field: str, good: list[float], bad: list[float]) -> None:
+    for value in good:
+        assert _Everything.model_validate({field: value})
+    for value in bad:
+        with pytest.raises(ValidationError):
+            _Everything.model_validate({field: value})
+
+
+@pytest.mark.parametrize("field", ["percent", "meters", "count", "lat"])
+def test_true_and_false_are_not_numbers(field: str) -> None:
+    for value in (True, False):
+        with pytest.raises(ValidationError):
+            _Everything.model_validate({field: value})
+
+
+def test_negative_zero_is_plain_zero() -> None:
+    form = _Everything(percent=-0.0, lat=-0.0)
+    assert math.copysign(1, form.percent or 1) == 1
+    assert math.copysign(1, form.lat or 1) == 1
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "\u200b",  # zero-width space only
+        "\ufeff",  # byte order mark only
+        "\u3164",  # Hangul filler only
+        "\u2800",  # Braille blank only
+        "Cairo\u200bFire",
+        "Cairo\u0085Fire",  # C1 next line
+        "Cairo\u009b31mRed",  # C1 control sequence introducer
+        "Cairo\u2028Fire",  # line separator
+        "safe\u202efdp.exe",  # right-to-left override
+        "a\u2066b\u2069",  # isolates
+        "\u00adhyphen",  # soft hyphen
+        "x" + "\u0301" * 5,  # five combining marks in a row (no precomposed form)
+        "\u0301\u0301",  # marks with no letter
+    ],
+)
+def test_text_that_hides_or_disguises_itself_is_refused(text: str) -> None:
+    for kind in (Name, ShortText, LongText):
+        with pytest.raises(ValidationError):
+            TypeAdapter(kind).validate_python(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "\u0645\u064f\u062d\u064e\u0645\u0651\u064e\u062f",  # Arabic with harakat and shadda
+        "\u0647\u064a\u0626\u0629 \u0627\u0644\u062f\u0641\u0627\u0639 EMS-3",  # mixed scripts
+        "\u200fRTL mark is fine",  # right-to-left mark
+        "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",  # zero-width non-joiner (Persian)
+        "Caf\u00e9",
+    ],
+)
+def test_ordinary_arabic_and_mixed_text_is_accepted(text: str) -> None:
+    assert TypeAdapter(Name).validate_python(text) == unicodedata.normalize("NFC", text)
+
+
+def test_text_is_stored_in_nfc() -> None:
+    decomposed = "Cafe\u0301"
+    assert TypeAdapter(Name).validate_python(decomposed) == "Caf\u00e9"
+
+
+def test_standalone_text_types_check_themselves() -> None:
+    # F-12: a Name used as a query or path parameter has no StrictInput around it.
+    for kind in (Name, ShortText):
+        with pytest.raises(ValidationError):
+            TypeAdapter(kind).validate_python("abc\x00def")
+    with pytest.raises(ValidationError):
+        TypeAdapter(LongText).validate_python("abc\x00def")
+
+
+def test_long_text_turns_crlf_into_lf_and_refuses_a_bare_cr() -> None:
+    assert _Everything(long="one\r\ntwo").long == "one\ntwo"
+    with pytest.raises(ValidationError):
+        _Everything(long="one\rtwo")
+
+
+def test_multiline_tags_never_leak_out_of_collections() -> None:
+    class _Nested(StrictInput):
+        pair: tuple[LongText, LongText]
+        bag: frozenset[LongText]
+        by_key: dict[str, LongText]
+
+    nested = _Nested(pair=("a\nb", "c"), bag=frozenset({"d\ne"}), by_key={"k": "f\ng"})
+    assert all(type(v) is str for v in nested.pair)
+    assert all(type(v) is str for v in nested.bag)
+    assert all(type(v) is str for v in nested.by_key.values())
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "31.23,30.04,31.24,30.04",  # no height
+        "31.23,30.05,31.24,30.04",  # latitudes swapped
+        "-180,30.0,180,30.000001",  # a sliver round the globe (F-05)
+        "31.23,-90,31.230001,90",  # a sliver from pole to pole
+        "-180,89.99,180,90.0",  # a cap round the pole
+        "31.23,30.04,31.230000000000004,30.040000000000003",  # sides under a metre
+        "31.23,30.04,31.24,30.05,1",  # five numbers
+        " 31.23,30.04,31.24,30.05",  # a space
+        "3_1.23,30.04,31.24,30.05",  # an underscore
+        "\u0663\u0661,\u0663\u0660,\u0663\u0661.01,\u0663\u0660.01",  # Arabic-Indic digits
+        "31.23,30.04,31.24,3e1",  # an exponent
+        "31.23," + "0" * 60 + ",31.24," + "0" * 40,  # over 100 characters but four parts
+    ],
+)
+def test_more_boxes_are_refused(text: str) -> None:
+    with pytest.raises((ValidationError, ValueError)):
+        BBox.parse(text)
+
+
+def test_the_area_limit_is_tight() -> None:
+    # About 4.99 km by 4.99 km passes; about 5.1 km by 5.1 km does not.
+    side_lon = 4.99 / (111.320 * math.cos(math.radians(30.0)))
+    side_lat = 4.99 / 110.574
+    assert BBox(min_lon=31.0, min_lat=29.98, max_lon=31.0 + side_lon, max_lat=29.98 + side_lat)
+    with pytest.raises(ValidationError):
+        BBox(
+            min_lon=31.0,
+            min_lat=29.97,
+            max_lon=31.0 + side_lon * 1.03,
+            max_lat=29.97 + side_lat * 1.03,
+        )
+
+
+def test_a_bbox_query_parameter_parses_and_validates() -> None:
+    adapter = TypeAdapter(BBoxParam)
+    assert adapter.validate_python("31.230,30.040,31.240,30.050").max_lat == pytest.approx(30.05)
+    for bad in ("1,2,3", "nan,1,2,3", "-180,30.0,180,30.000001"):
+        with pytest.raises(ValidationError):
+            adapter.validate_python(bad)

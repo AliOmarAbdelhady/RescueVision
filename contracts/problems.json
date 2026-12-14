@@ -74,6 +74,13 @@
       404
     ]
   },
+  "incident_read_only": {
+    "meaning": "You can see this incident but not act in it (historical, or platform admin).",
+    "message_key": "errors.incident_read_only",
+    "statuses": [
+      403
+    ]
+  },
   "internal_error": {
     "meaning": "Something went wrong on our side.",
     "message_key": "errors.internal_error",
