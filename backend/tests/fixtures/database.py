@@ -139,6 +139,35 @@ def _database_archive() -> bytes:
     return buffer.getvalue()
 
 
+EXEC_EXIT_TIMEOUT_S = 30.0
+
+
+def _exec(container: DockerContainer, command: list[str], env: dict[str, str]) -> tuple[int, str]:
+    """Run a command in the container and return its exit code and output.
+
+    docker-py's ``exec_run`` reads the exit code once, straight after the output
+    ends; on a busy engine the process may not be recorded as finished yet and
+    the code comes back as ``None``. Poll until Docker reports the real code.
+    """
+    wrapped = container.get_wrapped_container()
+    if wrapped.client is None:
+        msg = "the test container has no Docker client"
+        raise HarnessError(msg)
+    api = wrapped.client.api
+    exec_id = api.exec_create(wrapped.id, command, environment=env)["Id"]
+    output = api.exec_start(exec_id)
+    text = output.decode(errors="replace") if isinstance(output, bytes) else str(output)
+    deadline = time.monotonic() + EXEC_EXIT_TIMEOUT_S
+    while True:
+        state = api.exec_inspect(exec_id)
+        if not state["Running"] and state["ExitCode"] is not None:
+            return int(state["ExitCode"]), text
+        if time.monotonic() >= deadline:
+            msg = f"{command[0]} did not report an exit code within {EXEC_EXIT_TIMEOUT_S:.0f} s"
+            raise HarnessError(msg)
+        time.sleep(0.05)
+
+
 def _run(
     container: DockerContainer,
     command: list[str],
@@ -149,8 +178,7 @@ def _run(
 ) -> str:
     """Run a command in the container; on failure raise with its output, with
     every string in ``hide`` (passwords psql may echo back) replaced."""
-    exit_code, output = container.get_wrapped_container().exec_run(command, environment=env)
-    text = output.decode(errors="replace") if isinstance(output, bytes) else str(output)
+    exit_code, text = _exec(container, command, env)
     if exit_code != 0:
         for secret in hide:
             text = text.replace(secret, "[hidden]")
@@ -170,7 +198,7 @@ def _wait_until_ready(container: DockerContainer, env: dict[str, str]) -> None:
     deadline = time.monotonic() + START_TIMEOUT_S
     command = ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
     while time.monotonic() < deadline:
-        exit_code, _ = container.get_wrapped_container().exec_run(command, environment=env)
+        exit_code, _ = _exec(container, command, env)
         if exit_code == 0:
             return
         time.sleep(0.5)
