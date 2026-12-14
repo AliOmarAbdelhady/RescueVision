@@ -20,9 +20,9 @@ One numbered item per PR into dev. Split a row by platform or drawer if needed. 
 | 12 | w6 mission list, creation, detail, status and history | 08,10–11, #37 INC-13,15–19 | Stale edit and cancellation |
 | 13 | Assignments and m1 acceptance | 05,12, INC-14,20–22 | Decline, release and loss of scope |
 
-## Unpublished dependencies
+## Additional backend dependencies
 
-Require prior foundation steps and each listed family. Integrate each extra panel only as its operations land. Dates and PR numbers are deliberately open.
+Require prior foundation steps and each listed family. Integrate each extra panel only as its operations land. See [the operation register](01-operations.md) for published revisions. Check merged dev before starting each slice. The optional SOS photo requires separate support beyond the initial SOS operation.
 
 | PR | Slice | Additional dependencies | Acceptance evidence |
 |---|---|---|---|
