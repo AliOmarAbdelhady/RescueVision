@@ -15,8 +15,9 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import make_url
 
-from rescuevision_api.core.settings import load_settings
-from rescuevision_api.jobs import delivery
+from rescuevision_api.core.settings import Settings, load_settings
+from rescuevision_api.core.storage import Quarantine, create_s3_client
+from rescuevision_api.jobs import delivery, uploads
 
 type Connection = AsyncConnection[tuple[Any, ...]]
 type Pool = AsyncConnectionPool[Connection]
@@ -221,11 +222,20 @@ def worker_pool(dsn: str) -> Pool:
 
 async def serve(handlers: Mapping[str, Handler]) -> None:
     settings = load_settings()
+    s3 = create_s3_client(settings)
+    try:
+        await _run(handlers, settings, Quarantine(s3, settings.s3_bucket))
+    finally:
+        s3.close()
+
+
+async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Quarantine) -> None:
     async with worker_pool(settings.database_url_worker.get_secret_value()) as pool:
         app = configure(pool, handlers)
         async with app.open_async(pool=pool), asyncio.TaskGroup() as group:
             stop = asyncio.Event()
             group.create_task(maintain(app, pool, stop))
+            group.create_task(uploads.process(pool, storage, stop))
             sender = (
                 delivery.UnconfiguredSender()
                 if settings.environment == "production"

@@ -578,6 +578,34 @@
       415
     ]
   },
+  "upload_closed": {
+    "meaning": "This upload has expired or already completed.",
+    "message_key": "errors.upload_closed",
+    "statuses": [
+      409
+    ]
+  },
+  "upload_incomplete": {
+    "meaning": "The object is missing or incomplete.",
+    "message_key": "errors.upload_incomplete",
+    "statuses": [
+      409
+    ]
+  },
+  "upload_not_found": {
+    "meaning": "No matching upload or open capture session.",
+    "message_key": "errors.upload_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "upload_parts_invalid": {
+    "meaning": "Supply the complete ordered list of parts.",
+    "message_key": "errors.upload_parts_invalid",
+    "statuses": [
+      422
+    ]
+  },
   "user_already_suspended": {
     "meaning": "The user is already suspended.",
     "message_key": "errors.user_already_suspended",

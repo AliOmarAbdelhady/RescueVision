@@ -118,3 +118,20 @@ Response: results per item with `confidence`, provenance (`model`, `version`, `d
 | Job keeps failing | `FAILED` with a reason | analyst retries after the cause is fixed |
 | Upload abandoned | intent expires | cleanup aborts any multipart upload and deletes the quarantine object |
 | Outbox relay down | job stays `QUEUED` | relay sweep picks it up on restart |
+
+### Staff upload implementation (4.3)
+
+The upload bucket covers creation and completion. The read bucket covers
+status. The idempotency store retains the intent UUID only. A retry of a
+pending creation signs new URLs for the remaining lifetime. PUT signatures
+bind the expected length. Clients send the declared content type on a
+single PUT. Multipart uses 8 MiB parts and ascending ETags. Completion checks
+the object length and returns a polling path. The worker needs the system
+file utility backed by libmagic, Pillow and rasterio. It promotes exactly
+the local bytes that passed checks. Quarantine cleanup waits until the
+signature expires to cover a second PUT using a still-valid URL.
+
+The staff endpoints cover capture images, incident photos and imports.
+Citizen routes depend on the citizen session in step 6.2. Base maps currently
+accept GeoJSON FeatureCollections up to 32 MiB after download. The importing
+domain must still validate individual geometries and attributes.

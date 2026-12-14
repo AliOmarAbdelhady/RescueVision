@@ -24,19 +24,6 @@
         "title": "AcceptInvitationIn",
         "type": "object"
       },
-      "Accepted": {
-        "properties": {
-          "accepted": {
-            "title": "Accepted",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "accepted"
-        ],
-        "title": "Accepted",
-        "type": "object"
-      },
       "AddMember": {
         "additionalProperties": false,
         "properties": {
@@ -643,6 +630,80 @@
         "title": "Batch",
         "type": "object"
       },
+      "Capture": {
+        "additionalProperties": false,
+        "properties": {
+          "client_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Sha256"
+          },
+          "declared_mime": {
+            "enum": [
+              "image/jpeg",
+              "image/tiff",
+              "image/png"
+            ],
+            "title": "Declared Mime",
+            "type": "string"
+          },
+          "frame_index": {
+            "anyOf": [
+              {
+                "maximum": 2147483647.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Index"
+          },
+          "media_kind": {
+            "enum": [
+              "PHOTO",
+              "VIDEO_FRAME"
+            ],
+            "title": "Media Kind",
+            "type": "string"
+          },
+          "multipart": {
+            "default": false,
+            "title": "Multipart",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "maximum": 524288000.0,
+            "minimum": 1.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "spectral_band": {
+            "enum": [
+              "RGB",
+              "THERMAL"
+            ],
+            "title": "Spectral Band",
+            "type": "string"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "declared_mime",
+          "media_kind",
+          "spectral_band"
+        ],
+        "title": "Capture",
+        "type": "object"
+      },
       "CatchUpOut": {
         "description": "Missed events after ``since``, filtered exactly like the stream.",
         "properties": {
@@ -672,6 +733,29 @@
           "resync_required"
         ],
         "title": "CatchUpOut",
+        "type": "object"
+      },
+      "Complete": {
+        "additionalProperties": false,
+        "properties": {
+          "multipart_etags": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Part"
+                },
+                "maxItems": 256,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multipart Etags"
+          }
+        },
+        "title": "Complete",
         "type": "object"
       },
       "Create": {
@@ -1070,6 +1154,57 @@
           "note"
         ],
         "title": "History",
+        "type": "object"
+      },
+      "Import": {
+        "additionalProperties": false,
+        "properties": {
+          "client_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Sha256"
+          },
+          "declared_mime": {
+            "enum": [
+              "image/tiff",
+              "application/geo+json"
+            ],
+            "title": "Declared Mime",
+            "type": "string"
+          },
+          "multipart": {
+            "default": false,
+            "title": "Multipart",
+            "type": "boolean"
+          },
+          "purpose": {
+            "enum": [
+              "RASTER_PRODUCT",
+              "BASE_MAP_IMPORT"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "size_bytes": {
+            "maximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "purpose",
+          "declared_mime"
+        ],
+        "title": "Import",
         "type": "object"
       },
       "IncidentCreate": {
@@ -2410,6 +2545,28 @@
         "title": "Page[Zone]",
         "type": "object"
       },
+      "Part": {
+        "additionalProperties": false,
+        "properties": {
+          "etag": {
+            "pattern": "^\"?[a-fA-F0-9]{32}\"?$",
+            "title": "Etag",
+            "type": "string"
+          },
+          "part_number": {
+            "maximum": 256.0,
+            "minimum": 1.0,
+            "title": "Part Number",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "part_number",
+          "etag"
+        ],
+        "title": "Part",
+        "type": "object"
+      },
       "Participant": {
         "properties": {
           "agency_id": {
@@ -2479,6 +2636,67 @@
         ],
         "title": "PermissionOut",
         "type": "object"
+      },
+      "Photo": {
+        "additionalProperties": false,
+        "properties": {
+          "client_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Sha256"
+          },
+          "declared_mime": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Declared Mime",
+            "type": "string"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "multipart": {
+            "default": false,
+            "title": "Multipart",
+            "type": "boolean"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/PhotoPurpose"
+          },
+          "size_bytes": {
+            "maximum": 15728640.0,
+            "minimum": 1.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "purpose",
+          "incident_id",
+          "declared_mime"
+        ],
+        "title": "Photo",
+        "type": "object"
+      },
+      "PhotoPurpose": {
+        "enum": [
+          "CASE_PHOTO",
+          "SOS_PHOTO",
+          "HAZARD_PHOTO"
+        ],
+        "type": "string"
       },
       "Point": {
         "additionalProperties": false,
@@ -2897,6 +3115,64 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "Status": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "intent_id": {
+            "format": "uuid",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "reject_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reject Code"
+          },
+          "result_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Id"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "UPLOADED",
+              "VERIFYING",
+              "ACCEPTED",
+              "REJECTED",
+              "EXPIRED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent_id",
+          "status",
+          "result_id",
+          "reject_code",
+          "expires_at"
+        ],
+        "title": "Status",
+        "type": "object"
+      },
       "StatusChange": {
         "additionalProperties": false,
         "properties": {
@@ -3232,6 +3508,46 @@
           "status"
         ],
         "title": "Transition",
+        "type": "object"
+      },
+      "Upload": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "intent_id": {
+            "format": "uuid",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "part_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Size"
+          },
+          "put_urls": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Put Urls",
+            "type": "array"
+          }
+        },
+        "required": [
+          "intent_id",
+          "expires_at",
+          "put_urls",
+          "part_size"
+        ],
+        "title": "Upload",
         "type": "object"
       },
       "UserOut": {
@@ -3971,6 +4287,25 @@
         "title": "ZonePolygon",
         "type": "object"
       },
+      "rescuevision_api__core__upload_models__Accepted": {
+        "properties": {
+          "intent_id": {
+            "format": "uuid",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "status_url": {
+            "title": "Status Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "intent_id",
+          "status_url"
+        ],
+        "title": "Accepted",
+        "type": "object"
+      },
       "rescuevision_api__identity__router__AgencyOut": {
         "properties": {
           "id": {
@@ -4068,6 +4403,19 @@
           "jurisdiction"
         ],
         "title": "AgencyOut",
+        "type": "object"
+      },
+      "rescuevision_api__incidents__field_models__Accepted": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "title": "Accepted",
         "type": "object"
       },
       "rescuevision_api__incidents__field_models__Receipt": {
@@ -5506,6 +5854,241 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents": {
+      "post": {
+        "operationId": "create_capture_upload_api_v1_incidents__incident_id__capture_sessions__session_id__upload_intents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Capture"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Capture Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents/{intent_id}": {
+      "get": {
+        "operationId": "get_capture_upload_api_v1_incidents__incident_id__capture_sessions__session_id__upload_intents__intent_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "intent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Intent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Capture Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents/{intent_id}/complete": {
+      "post": {
+        "operationId": "complete_capture_upload_api_v1_incidents__incident_id__capture_sessions__session_id__upload_intents__intent_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "intent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Intent Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Complete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__core__upload_models__Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Capture Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/events": {
       "get": {
         "operationId": "incident_events_api_v1_incidents__incident_id__events_get",
@@ -5616,6 +6199,211 @@
         "summary": "Incident Events",
         "tags": [
           "events"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/import-upload-intents": {
+      "post": {
+        "operationId": "create_imports_upload_api_v1_incidents__incident_id__import_upload_intents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Import"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Imports Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}": {
+      "get": {
+        "operationId": "get_imports_upload_api_v1_incidents__incident_id__import_upload_intents__intent_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "intent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Intent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Imports Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}/complete": {
+      "post": {
+        "operationId": "complete_imports_upload_api_v1_incidents__incident_id__import_upload_intents__intent_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "intent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Intent Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Complete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__core__upload_models__Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Imports Upload",
+        "tags": [
+          "uploads"
         ]
       }
     },
@@ -6462,7 +7250,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Accepted"
+                  "$ref": "#/components/schemas/rescuevision_api__incidents__field_models__Accepted"
                 }
               }
             },
@@ -7768,6 +8556,181 @@
         "summary": "Mark Notifications Read",
         "tags": [
           "notifications"
+        ]
+      }
+    },
+    "/api/v1/media/upload-intents": {
+      "post": {
+        "operationId": "create_media_upload_api_v1_media_upload_intents_post",
+        "parameters": [
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Photo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Media Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/media/upload-intents/{intent_id}": {
+      "get": {
+        "operationId": "get_media_upload_api_v1_media_upload_intents__intent_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "intent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Intent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Media Upload",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/media/upload-intents/{intent_id}/complete": {
+      "post": {
+        "operationId": "complete_media_upload_api_v1_media_upload_intents__intent_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "intent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Intent Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Complete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__core__upload_models__Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Media Upload",
+        "tags": [
+          "uploads"
         ]
       }
     },
