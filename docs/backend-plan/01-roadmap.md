@@ -197,7 +197,7 @@ Create from a track, a verified citizen request or a responder report; verify; a
 ## Phase 7: flow 3, offline field work
 
 ### 7.1 Catch-up and replay
-Hardening of `?since=` catch-up and the idempotent commands the phone queues: commands replayed in order after hours offline, expired keys rejected clearly, old payload versions still accepted (C4, with fixtures of old queued payloads). **Depends on:** 2.7, 3.5, 5.2, 5.3, 6.5.
+Hardening of `?since=` catch-up and the idempotent commands the phone queues: commands replayed in order after hours offline, expired keys rejected clearly, a command queued for more than the 7-day key life dropped by the app rather than sent (the server forgets a deleted key, so it would run again), old payload versions still accepted (C4, with fixtures of old queued payloads). **Depends on:** 2.7, 3.5, 5.2, 5.3, 6.5.
 
 ### 7.2 Flow 3 end to end (UC-09)
 A responder accepts a mission, goes offline, records a hazard report, a case update and an SOS; the connection returns; the client sends the queue twice (a crash after sending, before confirmation); the server applies each once; the client catches up with `since`. **Depends on:** 7.1.
