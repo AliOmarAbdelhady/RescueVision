@@ -38,9 +38,9 @@ def tools_image_tag(folder: Path = TOOLS_DIR) -> str:
 
 
 def build_tools_image() -> str:
-    """Build the image once. The tag is a content hash, so an image with that tag
-    is current; reusing it keeps later runs off the network (``ADD <url>`` would
-    otherwise re-check the download on every build)."""
+    """Build the image once. The tag is a content hash of the tools folder, so an
+    image with that tag is current; reusing it keeps later runs off the network
+    (the Dockerfile downloads oasdiff and checks its SHA-256 on every build)."""
     tag = tools_image_tag()
     client = docker.from_env()
     try:
