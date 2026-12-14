@@ -68,6 +68,9 @@ _ENTRIES: dict[str, Problem] = {
     "idempotency_key_reused": Problem(
         (409,), "This Idempotency-Key was already used for a different request."
     ),
+    "idempotency_key_expired": Problem(
+        (409,), "This Idempotency-Key is older than 7 days: send the command with a new key."
+    ),
     "idempotency_request_in_progress": Problem(
         (409,), "The first request with this Idempotency-Key is still running: retry later."
     ),
