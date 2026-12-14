@@ -8,11 +8,9 @@ ARG OASDIFF_VERSION=1.44.0
 ARG OASDIFF_SHA256_AMD64=d718efa02a133d67b3615a877f606be45ca413707ddc7bd86ea886c32700f680
 ARG OASDIFF_SHA256_ARM64=8d22c30f1ada854e6b42b6be493384f478def211819298a9d8961c6929194c12
 
-ADD https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz /tmp/oasdiff_amd64.tar.gz
-ADD https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_arm64.tar.gz /tmp/oasdiff_arm64.tar.gz
-
-# docker-py builds with the classic builder (no BuildKit, no TARGETARCH), so the
-# architecture comes from dpkg.
+# Only this architecture's archive is fetched, checked and unpacked in one layer,
+# so no unverified download stays in the image. docker-py builds with the
+# classic builder (no BuildKit, no TARGETARCH), so the architecture comes from dpkg.
 RUN set -eu; \
     arch="$(dpkg --print-architecture)"; \
     case "${arch}" in \
@@ -20,14 +18,15 @@ RUN set -eu; \
       arm64) sum="${OASDIFF_SHA256_ARM64}" ;; \
       *) echo "unsupported architecture: ${arch}" >&2; exit 1 ;; \
     esac; \
-    archive="/tmp/oasdiff_${arch}.tar.gz"; \
-    echo "${sum}  ${archive}" | sha256sum -c -; \
-    tar -xzf "${archive}" -C /usr/local/bin oasdiff; \
-    rm -f /tmp/oasdiff_*.tar.gz; \
+    url="https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_${arch}.tar.gz"; \
+    node -e 'fetch(process.argv[1]).then(async (r) => { if (!r.ok) throw new Error(`download failed: ${r.status}`); require("fs").writeFileSync("/tmp/oasdiff.tar.gz", Buffer.from(await r.arrayBuffer())); })' "${url}"; \
+    echo "${sum}  /tmp/oasdiff.tar.gz" | sha256sum -c -; \
+    tar --no-same-owner -xzf /tmp/oasdiff.tar.gz -C /usr/local/bin oasdiff; \
+    rm -f /tmp/oasdiff.tar.gz; \
     oasdiff --version
 
 WORKDIR /tools
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json severity-levels.txt ./
 RUN npm ci --ignore-scripts --no-audit --no-fund && npm cache clean --force
 ENV PATH="/tools/node_modules/.bin:${PATH}"
 
