@@ -55,9 +55,13 @@ NOT_AUTHORING_AGENCY: Final = "not_authoring_agency"
 
 # RLS already hides incidents the user may not see; the join says whether the
 # user's own agency is an active participant (NULL for the platform admin).
+# The admin flag is read in the same statement as the agency, so a role or
+# agency change committing during the request is seen consistently, never half
+# from the database and half from the principal loaded earlier.
 _INCIDENT = text(
     "SELECT i.status::text AS status, i.is_historical,"
-    " ia.participation::text AS participation"
+    " ia.participation::text AS participation,"
+    " coalesce((SELECT app.is_platform_admin()), false) AS is_platform_admin"
     " FROM incidents i"
     " LEFT JOIN incident_agencies ia ON ia.incident_id = i.id"
     "  AND ia.agency_id = (SELECT app.current_agency_id()) AND ia.status = 'ACTIVE'"
@@ -84,6 +88,8 @@ class IncidentScope:
     is_historical: bool
     # LEAD or SUPPORT when the user's agency takes part; None otherwise.
     participation: str | None
+    # Whether the database, in this transaction, sees the user as platform admin.
+    viewer_is_platform_admin: bool
 
     @property
     def is_lead(self) -> bool:
@@ -107,6 +113,7 @@ async def _scope(session: AsyncSession, principal: Principal, incident_id: UUID)
         status=cast("str", row.status),
         is_historical=cast("bool", row.is_historical),
         participation=cast("str | None", row.participation),
+        viewer_is_platform_admin=cast("bool", row.is_platform_admin),
     )
 
 
@@ -115,7 +122,11 @@ async def incident_member(
 ) -> IncidentScope:
     """The incident if the user may see it, else 404 (an invitation is not enough)."""
     scope = await _scope(session, principal, incident_id)
-    if scope.participation is None and not scope.is_historical and not principal.is_platform_admin:
+    if (
+        scope.participation is None
+        and not scope.is_historical
+        and not scope.viewer_is_platform_admin
+    ):
         raise NotFoundError(INCIDENT_NOT_FOUND)
     return scope
 

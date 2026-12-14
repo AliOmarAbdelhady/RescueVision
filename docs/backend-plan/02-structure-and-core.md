@@ -123,7 +123,7 @@ As built (step 2.3): `require(permission)` (`core/auth.py`) gives the route the 
 | `own_mission(..., mission_id)` | as above, and the mission is in this incident and assigned to the user directly or through a team they have not left, by an assignment neither released nor declined | 404 `mission_not_found` |
 | `authoring_agency(user, owning_agency_id)` | the object belongs to the user's agency | 403 `not_authoring_agency` |
 
-Each returns an `IncidentScope` (status, historical flag, the agency's participation) so the service can apply its state machine without a second read. A check that races a withdrawal cannot write into the incident: RLS checks membership again on the write itself. Two rules are not yet repeated by RLS (OD-43): writes into historical incidents, and declined assignments (`app.my_mission_ids()` still counts them); until the owner changes the policies these checks are the only wall, and `tests/api/test_authorization.py` proves they hold.
+Each returns an `IncidentScope` (status, historical flag, the agency's participation, and whether the database sees the user as platform admin) so the service can apply its state machine without a second read. The agency and the admin flag are read in one statement, so a role change committing during the request is never seen half from the database and half from the principal loaded earlier. A check that races a withdrawal cannot write into the incident: RLS checks membership again on the write itself. Two rules are not yet repeated by RLS (OD-43): writes into historical incidents, and declined assignments (`app.my_mission_ids()` still counts them); until the owner changes the policies these checks are the only wall, and `tests/api/test_authorization.py` proves they hold.
 
 ## Middleware
 

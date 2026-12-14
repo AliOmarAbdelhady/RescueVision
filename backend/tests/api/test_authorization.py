@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from rescuevision_api.core import access
 from rescuevision_api.core.auth import Principal, auth_services, require
 from rescuevision_api.core.db import Engines, ping_all
+from rescuevision_api.core.errors import NotFoundError
 from rescuevision_api.core.uow import Database, IdentityNotSetError
 from rescuevision_api.main import Replacements
 from sqlalchemy import text
@@ -181,6 +182,28 @@ async def test_an_agency_that_has_not_joined_gets_404(
     response = await api.get(f"/api/v1/_probe/incidents/{incident}", headers=viewer.headers)
     assert response.status_code == 404
     assert _code(response) == "incident_not_found"
+
+
+@pytest.mark.parametrize("participation", ["none", "INVITED", "WITHDRAWN", "unknown"])
+async def test_writes_answer_a_non_member_exactly_like_an_unknown_incident(
+    api: httpx.AsyncClient, factory: Factory, participation: str
+) -> None:
+    # Visibility is decided before write eligibility, for every write: an
+    # invitation or a withdrawal must not turn the 404 into a 403.
+    home, outside, incident = await _two_agencies(factory)
+    mission = await factory.mission(incident_id=incident, agency_id=home)
+    if participation == "INVITED":
+        await factory.join(incident, outside, status="INVITED")
+    elif participation == "WITHDRAWN":
+        await factory.join(incident, outside, status="WITHDRAWN")
+    target = home if participation == "unknown" else incident  # an id that is no incident
+    commander = await signed_in(api, factory, agency_id=outside, role="COMMANDER")
+    for url in (
+        f"/api/v1/_probe/incidents/{target}/alerts/resolve",
+        f"/api/v1/_probe/incidents/{target}/missions/{mission}/status",
+    ):
+        response = await api.post(url, headers=commander.headers)
+        assert (response.status_code, _code(response)) == (404, "incident_not_found"), url
 
 
 async def test_an_unknown_incident_answers_exactly_like_a_hidden_one(
@@ -473,7 +496,11 @@ async def test_an_assigned_mission_is_lost_when_the_agency_withdraws(
 )
 def test_the_scope_says_whether_the_agency_leads(participation: str | None, is_lead: bool) -> None:
     scope = access.IncidentScope(
-        incident_id=UUID(int=1), status="ACTIVE", is_historical=False, participation=participation
+        incident_id=UUID(int=1),
+        status="ACTIVE",
+        is_historical=False,
+        participation=participation,
+        viewer_is_platform_admin=False,
     )
     assert scope.is_lead is is_lead
 
@@ -517,3 +544,40 @@ async def test_access_checks_refuse_any_session_but_the_users_own(
     async with db.as_user(user) as session:
         scope = await access.participating_agency(session, principal, incident)
     assert scope.is_lead
+
+
+def _principal(user: UUID, agency: UUID | None, role: str) -> Principal:
+    return Principal(
+        user_id=user,
+        session_id=UUID(int=3),
+        client_kind="MOBILE",
+        agency_id=agency,
+        agency_name=None,
+        role_code=role,
+        full_name="User",
+        email="u@example.test",
+        phone=None,
+        permissions=frozenset(),
+    )
+
+
+async def test_visibility_follows_the_database_not_a_stale_principal(
+    engines: Engines, factory: Factory
+) -> None:
+    # N4 (retest): a platform admin demoted to commander of an invited agency
+    # while a request runs. The principal loaded at the start still says
+    # platform admin; the check must use what the database says now.
+    _, outside, incident = await _two_agencies(factory)
+    await factory.join(incident, outside, status="INVITED")
+    demoted = await factory.user(agency_id=outside, role="COMMANDER")
+    db = Database(engines)
+    async with db.as_user(demoted) as session:
+        with pytest.raises(NotFoundError):
+            await access.incident_member(session, _principal(demoted, None, "PLATFORM_ADMIN"), incident)
+    # And the other way round: promoted to platform admin, seen as one.
+    promoted = await factory.user(agency_id=None, role="PLATFORM_ADMIN")
+    async with db.as_user(promoted) as session:
+        scope = await access.incident_member(
+            session, _principal(promoted, outside, "COMMANDER"), incident
+        )
+    assert scope.viewer_is_platform_admin
