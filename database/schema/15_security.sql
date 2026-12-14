@@ -42,9 +42,14 @@ LANGUAGE sql VOLATILE AS $$
   SELECT set_config('app.citizen_id', p_citizen::text, true);
 $$;
 
+-- The signed-in user, or NULL when no user is set or the user is not ACTIVE
+-- (suspended, invited or deleted), so a suspended user loses access at once (OD-08).
+-- Reads users, which is under RLS, so it runs as the owner.
 CREATE OR REPLACE FUNCTION app.current_user_id() RETURNS uuid
-LANGUAGE sql STABLE AS $$
-  SELECT nullif(current_setting('app.user_id', true), '')::uuid;
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT u.id FROM users u
+  WHERE u.id = nullif(current_setting('app.user_id', true), '')::uuid
+    AND u.status = 'ACTIVE' AND u.deleted_at IS NULL;
 $$;
 
 CREATE OR REPLACE FUNCTION app.current_citizen_id() RETURNS uuid
@@ -58,13 +63,15 @@ $$;
 CREATE OR REPLACE FUNCTION app.current_agency_id() RETURNS uuid
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT agency_id FROM users
-  WHERE id = app.current_user_id() AND status = 'ACTIVE' AND deleted_at IS NULL;
+  WHERE id = nullif(current_setting('app.user_id', true), '')::uuid
+    AND status = 'ACTIVE' AND deleted_at IS NULL;
 $$;
 
 CREATE OR REPLACE FUNCTION app.current_role_code() RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT role_code FROM users
-  WHERE id = app.current_user_id() AND status = 'ACTIVE' AND deleted_at IS NULL;
+  WHERE id = nullif(current_setting('app.user_id', true), '')::uuid
+    AND status = 'ACTIVE' AND deleted_at IS NULL;
 $$;
 
 CREATE OR REPLACE FUNCTION app.is_platform_admin() RETURNS boolean
@@ -77,15 +84,18 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT EXISTS (
     SELECT 1 FROM users u
     JOIN role_permissions rp ON rp.role_code = u.role_code
-    WHERE u.id = app.current_user_id() AND u.status = 'ACTIVE' AND u.deleted_at IS NULL
+    WHERE u.id = nullif(current_setting('app.user_id', true), '')::uuid
+      AND u.status = 'ACTIVE' AND u.deleted_at IS NULL
       AND rp.permission_code = p_permission);
 $$;
 
 -- Incidents the current user may see: those their agency has ACTIVELY joined,
--- plus historical reference incidents. Platform Admin sees all.
+-- plus historical reference incidents. Platform Admin sees all. No active
+-- user: nothing, not even historical incidents (OD-08).
 CREATE OR REPLACE FUNCTION app.visible_incident_ids() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   SELECT CASE
+    WHEN app.current_user_id() IS NULL THEN '{}'::uuid[]
     WHEN app.is_platform_admin() THEN (SELECT coalesce(array_agg(id), '{}') FROM incidents)
     ELSE (SELECT coalesce(array_agg(DISTINCT x), '{}') FROM (
             SELECT ia.incident_id AS x FROM incident_agencies ia
@@ -133,7 +143,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   FROM mission_assignments ma
   LEFT JOIN team_members tm ON tm.team_id = ma.team_id AND tm.left_at IS NULL
   WHERE ma.released_at IS NULL
-    AND (ma.user_id = app.current_user_id() OR tm.user_id = app.current_user_id());
+    AND (SELECT app.current_user_id()) IN (ma.user_id, tm.user_id);
 $$;
 
 -- Sign-in lookup: the only way the API role can read a password hash.
@@ -169,8 +179,9 @@ LANGUAGE plpgsql AS $$
 DECLARE
   allowed text[] := TG_ARGV[1:];
 BEGIN
-  -- No user context = service / migration connection: not restricted here.
-  IF app.current_user_id() IS NULL OR app.has_permission(TG_ARGV[0]) THEN
+  -- No user set at all = service / migration connection: not restricted here.
+  -- A user who is set but not ACTIVE is restricted (has_permission is false).
+  IF nullif(current_setting('app.user_id', true), '') IS NULL OR app.has_permission(TG_ARGV[0]) THEN
     RETURN NEW;
   END IF;
   IF (to_jsonb(NEW) - allowed) IS DISTINCT FROM (to_jsonb(OLD) - allowed) THEN
@@ -259,10 +270,19 @@ GRANT USAGE ON SCHEMA public, app TO rescuevision_app, rescuevision_worker, resc
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO rescuevision_app, rescuevision_worker;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO rescuevision_readonly;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO rescuevision_app, rescuevision_worker, rescuevision_citizen;
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO rescuevision_app, rescuevision_worker, rescuevision_citizen, rescuevision_readonly;
+-- Least privilege on the session helpers (OD-08). Any role can call set_config()
+-- itself, so a helper a role can execute is a helper it can point at any user:
+-- the citizen channel gets only its own two functions, analytics gets none (its
+-- policies are USING (true)), and the worker keeps the helpers its column-guard
+-- triggers call but cannot take on a user's identity.
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA app TO rescuevision_app, rescuevision_worker;
+GRANT EXECUTE ON FUNCTION app.set_session_citizen(uuid), app.current_citizen_id() TO rescuevision_citizen;
 GRANT EXECUTE ON FUNCTION evaluate_hazard_rules(uuid), resolve_compound_alert(uuid, uuid, text, boolean)
   TO rescuevision_app, rescuevision_worker;
 REVOKE EXECUTE ON FUNCTION app.get_login(citext) FROM rescuevision_citizen, rescuevision_readonly, rescuevision_worker;
+-- Only the staff API may act as a staff user (OD-08).
+REVOKE EXECUTE ON FUNCTION app.set_session_user(uuid), app.set_session_citizen(uuid),
+  app.respond_to_invitation(uuid, boolean) FROM rescuevision_worker;
 
 -- Citizen channel: only its own tables.
 GRANT SELECT, UPDATE ON citizens TO rescuevision_citizen;
