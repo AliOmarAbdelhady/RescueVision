@@ -42,6 +42,7 @@ from rescuevision_api.events.stream import (
 )
 from rescuevision_api.identity.router import router as identity_router
 from rescuevision_api.identity.router.admin import router as admin_router
+from rescuevision_api.identity.router.teams import router as team_router
 
 API_PREFIX = "/api/v1"
 API_TITLE = "RescueVision API"
@@ -176,6 +177,7 @@ def build_routes(
     app.include_router(health.router)
     app.include_router(identity_router, prefix=API_PREFIX)
     app.include_router(admin_router, prefix=API_PREFIX)
+    app.include_router(team_router, prefix=API_PREFIX)
     app.include_router(events_router, prefix=API_PREFIX)
     return app
 

@@ -123,6 +123,13 @@ class Factory:
                 },
             )
 
+    async def vehicle(self, *, agency_id: UUID) -> UUID:
+        return await self._scalar(
+            "INSERT INTO vehicles (agency_id, call_sign, vehicle_type) "
+            "VALUES (:agency, :sign, 'AMBULANCE') RETURNING id",
+            {"agency": agency_id, "sign": f"Unit {self._next()}"},
+        )
+
     async def team(self, *, agency_id: UUID, members: tuple[UUID, ...] = ()) -> UUID:
         n = self._next()
         team_id = await self._scalar(
