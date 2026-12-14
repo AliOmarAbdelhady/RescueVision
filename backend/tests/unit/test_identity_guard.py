@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import pytest
 from rescuevision_api.core.uow import (
+    _PROBE,
     CITIZEN_PRE_IDENTITY_FUNCTIONS,
     STAFF_PRE_IDENTITY_FUNCTIONS,
     _called_function,
+    _changes_session_state,
 )
 
 
@@ -72,3 +74,65 @@ def test_the_allowlist_names_only_calls_that_run_before_sign_in() -> None:
 )
 def test_non_ascii_look_alikes_are_not_recognised(statement: str) -> None:
     assert _called_function(statement) is None
+    assert not _PROBE.match(statement)
+
+
+# What a unit with an identity may run: ordinary data statements, including
+# names that merely contain a refused word and PostGIS operators after ``u``.
+@pytest.mark.parametrize(
+    "statement",
+    [
+        "SELECT id, asset_config FROM infrastructure_assets WHERE id = $1::UUID",
+        "SELECT id FROM view_preset_config WHERE id = $1",
+        "SELECT id FROM zones u WHERE u&&$1",
+        "SELECT id FROM zones u WHERE u&<$1",
+        "SELECT id FROM agencies WHERE code = 'U&A'",
+        "SELECT current_setting('app.user_id', true)",
+        "SELECT pg_advisory_xact_lock($1)",
+        "SELECT id FROM missions WHERE id = $1 FOR UPDATE SKIP LOCKED",
+        "  (SELECT 1) UNION (SELECT 2)",
+        "WITH moved AS (UPDATE missions SET status = $1 RETURNING id) SELECT id FROM moved",
+        "INSERT INTO t (a) VALUES ($1) ON CONFLICT (a) DO UPDATE SET a = excluded.a",
+        "UPDATE missions SET status = $1 WHERE id = $2",
+        "DELETE FROM zones WHERE id = $1 RETURNING id",
+        "VALUES (1)",
+        "SHOW statement_timeout",
+        "SAVEPOINT sa_savepoint_1",
+        "RELEASE SAVEPOINT sa_savepoint_1",
+        "ROLLBACK TO SAVEPOINT sa_savepoint_1",
+        "INSERT INTO temporary_shelters (name) SELECT name FROM x",
+    ],
+)
+def test_ordinary_data_statements_pass_the_unit_guard(statement: str) -> None:
+    assert not _changes_session_state(statement)
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        # Six ways the step 2.1 re-test switched identity or left state behind.
+        "SELECT query_to_xml($1, false, true, '')",
+        "SELECT query_to_xml_and_xmlschema($1, false, true, '')",
+        "ALTER ROLE CURRENT_USER SET statement_timeout = 0",
+        "CREATE FUNCTION pg_temp.sw(u text) RETURNS void LANGUAGE sql AS 'SELECT 1'",
+        "CREATE TEMP TABLE leaked (secret text)",
+        "DECLARE leaked CURSOR WITH HOLD FOR SELECT id FROM incidents",
+        "SELECT pg_advisory_lock(777777)",
+        # The same classes, other spellings.
+        "SELECT pg_try_advisory_lock_shared(1)",
+        "SELECT pg_advisory_unlock_all()",
+        "SELECT cursor_to_xml($1, 1, false, true, '')",
+        "SELECT * INTO TEMP leaked FROM incidents",
+        "SELECT * INTO TABLE leaked FROM incidents",
+        "FETCH ALL FROM leaked",
+        "CLOSE leaked",
+        "GRANT SELECT ON incidents TO PUBLIC",
+        "DROP TABLE zones",
+        "SELECT lo_import($1)",
+        'SELECT "pg_catalog"."set_config"($1, $2, false)',
+        'SELECT U&"set\\005fconfig"($1, $2, false)',
+        "EXPLAIN ANALYZE SELECT 1",
+    ],
+)
+def test_the_unit_guard_refuses_everything_else(statement: str) -> None:
+    assert _changes_session_state(statement)

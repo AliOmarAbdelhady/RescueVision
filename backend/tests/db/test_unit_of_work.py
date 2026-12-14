@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import cast
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
@@ -16,7 +16,7 @@ from rescuevision_api.core.uow import (
     Identity,
     IdentityNotSetError,
 )
-from sqlalchemy import text
+from sqlalchemy import event, text
 from sqlalchemy.exc import DBAPIError, InvalidRequestError, PendingRollbackError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -445,3 +445,106 @@ async def test_the_app_wires_the_guarded_database(database: IsolatedDatabase) ->
             async with engine.connect() as conn:
                 with pytest.raises(IdentityNotSetError):
                     await conn.execute(text("SELECT id FROM users"))
+
+
+# --- Step 2.1 re-test fixes (K_retest.md) -------------------------------------------
+
+_LIVE_BYPASSES = [
+    "SELECT query_to_xml(CAST(:q AS text), false, true, '')",
+    "ALTER ROLE CURRENT_USER SET statement_timeout = 0",
+    "CREATE FUNCTION pg_temp.sw() RETURNS int LANGUAGE sql AS 'SELECT 1'",
+    "CREATE TEMP TABLE leaked (secret text)",
+    "DECLARE leaked CURSOR WITH HOLD FOR SELECT id FROM incidents",
+    "SELECT pg_advisory_lock(777777)",
+]
+
+
+@pytest.mark.parametrize("statement", _LIVE_BYPASSES)
+async def test_a_unit_leaves_nothing_behind_for_the_next_user(
+    db: Database, factory: Factory, owner: AsyncEngine, statement: str
+) -> None:
+    agency = await factory.agency()
+    user = await factory.user(agency_id=agency)
+    other = await factory.user(agency_id=agency)
+    async with db.as_user(user) as session:
+        pid = await session.scalar(text("SELECT pg_backend_pid()"))
+        with pytest.raises(IdentityNotSetError):
+            await session.execute(
+                text(statement).bindparams(q=f"SELECT app.set_session_user('{other}')")
+                if ":q" in statement
+                else text(statement)
+            )
+    async with db.as_user(other) as session:
+        assert await session.scalar(text("SELECT pg_backend_pid()")) == pid
+        assert await session.scalar(text("SELECT app.current_user_id()")) == other
+        assert await session.scalar(text("SHOW statement_timeout")) == "15s"
+    async with owner.connect() as admin:
+        leftovers = await admin.scalar(
+            text(
+                "SELECT (SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = :p)"
+                " + (SELECT count(*) FROM pg_db_role_setting s JOIN pg_roles r"
+                "    ON r.oid = s.setrole WHERE r.rolname = 'rv_api')"
+            ),
+            {"p": pid},
+        )
+    assert leftovers == 0
+
+
+async def test_a_failure_while_setting_the_identity_raises_the_real_error(
+    db: Database, engines: Engines, factory: Factory
+) -> None:
+    agency = await factory.agency()
+    user = await factory.user(agency_id=agency)
+    sync = engines.app.sync_engine
+
+    def drop_during_setter(conn: Any, *args: Any) -> None:
+        if "set_session_user" in str(args[1]):
+            conn.invalidate()
+            msg = "simulated connection loss"
+            raise ConnectionResetError(msg)
+
+    event.listen(sync, "before_cursor_execute", drop_during_setter)
+    try:
+        with pytest.raises(ConnectionResetError):
+            async with db.as_user(user):
+                pass
+    finally:
+        event.remove(sync, "before_cursor_execute", drop_during_setter)
+    async with db.as_user(user) as session:
+        assert await session.scalar(text("SELECT app.current_user_id()")) == user
+
+
+async def test_the_setter_mark_lives_only_for_the_setter_call(
+    db: Database, engines: Engines, factory: Factory
+) -> None:
+    agency = await factory.agency()
+    user = await factory.user(agency_id=agency)
+    async with db.as_user(user) as session:
+        conn = await session.connection()
+        assert SETTING_KEY not in conn.info
+        assert IDENTITY_KEY in conn.info
+    async with engines.app.connect() as raw:
+        assert SETTING_KEY not in raw.info
+        assert IDENTITY_KEY not in raw.info
+
+
+async def test_installing_the_guard_twice_adds_no_second_listener(engines: Engines) -> None:
+    sync = engines.app.sync_engine
+    Database(engines)
+    counts = (len(sync.dispatch.before_cursor_execute), len(sync.dispatch.commit))
+    Database(engines)
+    assert (len(sync.dispatch.before_cursor_execute), len(sync.dispatch.commit)) == counts
+
+
+@pytest.mark.parametrize("soft", [True, False])
+async def test_an_invalidated_connection_forgets_the_identity(
+    engines: Engines, *, soft: bool
+) -> None:
+    Database(engines)
+    async with engines.app.connect() as conn:
+        fairy = await conn.get_raw_connection()
+        fairy.info[IDENTITY_KEY] = "stale"
+        fairy.info[SETTING_KEY] = "user"
+        fairy.invalidate(soft=soft)
+        assert IDENTITY_KEY not in fairy.info
+        assert SETTING_KEY not in fairy.info
