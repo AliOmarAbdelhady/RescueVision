@@ -390,3 +390,33 @@ async def test_a_sign_in_during_a_suspension_cannot_deadlock(
         with pytest.raises(DBAPIError, match="not active"):
             await asyncio.wait_for(record, timeout=10)
         await signing_in.rollback()
+
+
+async def _fail(conn: AsyncConnection, user: UUID) -> bool:
+    row = (
+        await conn.execute(
+            text("SELECT just_locked FROM platform.record_login_result(:u, false)"), {"u": user}
+        )
+    ).one()
+    return bool(row[0])
+
+
+async def test_two_failures_racing_at_the_tenth_attempt_report_one_lock(
+    engines: Engines, factory: Factory
+) -> None:
+    # Re-test R1: the lock used to be judged from a read taken before the user
+    # lock, so both racers said they had locked the account (two audit rows).
+    user = await _user(factory)
+    async with engines.app.connect() as conn, conn.begin():
+        assert [await _fail(conn, user) for _ in range(9)] == [False] * 9
+
+    async with engines.app.connect() as first, engines.app.connect() as second:
+        await first.begin()
+        assert await _fail(first, user) is True
+        await second.begin()
+        waiting = asyncio.create_task(_fail(second, user))
+        await asyncio.sleep(0.2)
+        assert not waiting.done()  # the user lock holds it back
+        await first.commit()
+        assert await asyncio.wait_for(waiting, timeout=10) is False
+        await second.commit()

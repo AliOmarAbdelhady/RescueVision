@@ -1012,11 +1012,19 @@ BEGIN
 
   -- Lockout: nine failures leave the account open, the tenth locks it.
   PERFORM pg_temp.act_as('rescuevision_app', NULL);
-  FOR i IN 1..9 LOOP PERFORM platform.record_login_result(resp, false); END LOOP;
+  FOR i IN 1..8 LOOP PERFORM platform.record_login_result(resp, false); END LOOP;
+  SELECT * INTO st FROM platform.record_login_result(resp, false);
+  IF st.just_locked THEN RAISE EXCEPTION 'MIG-04: the ninth failure reported a lock'; END IF;
   SELECT * INTO st FROM platform.login_state(resp);
   IF st.failed_logins <> 9 OR st.locked_until IS NOT NULL THEN RAISE EXCEPTION 'MIG-04: locked too early'; END IF;
   SELECT * INTO st FROM platform.record_login_result(resp, false);
   IF st.locked_until IS NULL THEN RAISE EXCEPTION 'MIG-04: ten failures did not lock the account'; END IF;
+  IF st.just_locked IS NOT TRUE THEN RAISE EXCEPTION 'MIG-04: the locking failure did not say so'; END IF;
+  -- A failure while locked changes nothing and does not report a new lock.
+  SELECT * INTO st FROM platform.record_login_result(resp, false);
+  IF st.just_locked OR st.locked_until IS NULL THEN
+    RAISE EXCEPTION 'MIG-04: a failure while locked reported a new lock: %', row_to_json(st);
+  END IF;
   BEGIN
     PERFORM platform.create_session(resp, 'WEB', pg_temp.h('w'), NULL, 'test');
     RAISE EXCEPTION 'MIG-04: a locked account got a session';
