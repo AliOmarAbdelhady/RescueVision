@@ -1,0 +1,44 @@
+# 05 · Refusals, missing capabilities and backend answers
+
+Checked with the backend worker on 14 December 2026. The worker confirmed the OD list and replay limits in reply `msg_07daf281a6d2`. [Source key](README.md) and [operation register](01-operations.md) apply. P lines identify the exact problem in `contracts/problems.json`.
+
+For each R condition, explain the restriction next to the action using the translated catalogue key. If a request fails, display the actual returned code's translation, status and recovery advice. Preserve safe drafts and current server state. Stop retries and never synthesize a receipt. Authorization can fail earlier with a different code. Do not send a prohibited request to discover a permission.
+
+| OD | Affected action and available path | Expected code and evidence in S |
+|---|---|---|
+| 01 | HZ-02 responder evaluation. Participating analyst can report | `hazard_engine_owner_required` P:395, `hazards/service.py:42–47` |
+| 03 | RP-04/05 analyst draft edit or submit. Authoring commander handles these | `report_draft_owner_required` P:819, `reports/service.py:144`, catalogue:683 |
+| 04 | CIT-19/20 unmatched staff queue and triage. Retain citizen's own status | `unmatched_owner_required` P:1022, `citizens/service.py:244` |
+| 05 | CIT-21–23 citizen history, block and unblock. No local moderation | `citizen_moderation_owner_required` P:269, `citizens/service.py:330` |
+| 06 | RP-10 commander or agency admin queueing without analysis.run. Eligible analyst can export | `report_queue_owner_required` P:840, `reports/service.py:104`, catalogue:679 |
+| 07 | CS-03 detection review. Inspect evidence and keep CS-06 a separate decision | `detection_review_owner_required` P:325, `cases/service.py:84` |
+| 09 | CIT-02 registration after proof for a new number. Existing unblocked accounts only | `citizen_registration_owner_required` P:276, `citizens/service.py:79–93` |
+| 10 | ID-26/27/29–31/33–34 platform team, membership and vehicle writes. Agency managers only | `agency_team_manager_required` P:80, `identity/service/teams.py:65–69` |
+| 11 | INC-08 support agency self-withdrawal. Lead controls withdrawal | `incident_lead_required` P:504, `incidents/service/__init__.py:41–44,173–179` |
+| 12 | HZ-02 photo link. Never silently drop evidence and resubmit | `hazard_media_owner_required` P:402, `hazards/service.py:108` |
+| 25 | IMG-08/09 location correction and exclusion | `image_update_owner_required` P:490, `imagery/service/__init__.py:225` |
+| 26 | BLD-09 field proposal even though keyed | `assessment_proposal_owner_required` P:129, `buildings/service.py:174` |
+| 30 | RD-04 responder observation effects. Requires hazard.report, analysis.run and route.plan | `road_effects_owner_required` P:875, `roads/service.py:103`, catalogue:539–544 |
+| 31 | CIT-16 hazard or road conversion. Review case creation or linking separately | `citizen_conversion_owner_required` P:255, `citizens/service.py:285–296` |
+| 37 | HZ-09 utility integration. No utility credentials or simulator in frontend | `utility_owner_required` P:1099, `hazards/router.py:92–95` |
+| 43 | Historical or nonparticipating writes and declined/released assignment access wherever scoped, including INC-18 and assigned case actions. Re-read scope and stop queued work | `incident_read_only` P:525 or scoped 404 such as `mission_not_found` P:644, `core/access.py:25–29,51–53,70–80,134–157`, `cases/service.py:203–206`. No dedicated OD-43 code |
+
+OD-33 and OD-36 are database enforcement concerns. Keep building choices incident-scoped and recheck report authorship and published status after mutations. Neither creates a new frontend grant (S `cases/service.py:337–345`, `reports/service.py:125–165`, catalogue:683).
+
+## Replies on missing operations
+
+The backend worker answered the screen and event questions in `msg_1241e089c7e2` and discovery and media questions in `msg_bb7a367f3860`. Absence checks use the entire M paths section (13602–27127) and E payloads (151–910).
+
+| Screen need | Backend answer and frontend consequence |
+|---|---|
+| w0 / m0 second factor | Worker reported step 10.1 pending at S. Subsequently M added ID-02/10/11 and changed login. Block on merge and use the [challenge flow](03-client.md) (M identity/router/__init__.py:235–236,334–360) |
+| w1 overlapping incident | No join request. Use invitation and response only, INC-06/07 (S `incidents/router/__init__.py:66–71`, catalogue:529) |
+| w2 / m2 offline packs, tile streaming and shifts | No pack or shift API. IMG-10 signs packaged products including 3D. Restrict to bounded approved downloads and foreground location until shift authority exists (S `imagery/router/__init__.py:306–315`, catalogue:673) |
+| w3 detection crops and stationary event | No crop delivery or stationary classification/event. Inspect authorized original and box, refetch on layer.available and focus (S catalogue:591–595, `jobs/vision.py:149–150`) |
+| w6 / w9 roster and m1 inbox | No dedicated change events. Refresh on focus, command or relevant mission invalidation. Production delivery unconfigured, so no guaranteed push (S `jobs/worker.py:364–369`) |
+| c0 / c2 verification and status | No production SMS adapter or citizen SSE. Production phone proof blocked. Refresh CIT-09/10 on foreground and explicit request. No promised rejection message (S `main.py:78,119`, `citizens/service.py:64–77`, catalogue:606–608) |
+| m4 / m5 media | Worker update msg_0355d5d1f596 supersedes S. M allows an already accepted SOS_PHOTO at creation only. No post-send attachment route. OD-12 still blocks hazard photos (M `incidents/field_models.py:78–83,98–100`, `incidents/repository/field.py:130–146`). Worker corrected initial renewal advice. Replay pending creation, GET status only (`imagery/service/__init__.py:94–119`) |
+| w8 recipients and PDF | No global discovery for shared reports outside an incident. Open only a known authorized reference. No geographic PDF map rendering yet (S `reports/router.py:18–21,45–63`, `jobs/pdf.py:34–74`, catalogue:679–683) |
+| w2 similar results | RP-12 returns matches synchronously. Feature off by default, 409 `task_disabled`. EMBED uses regular jobs, scene vectors only. Keep building-crop search unavailable until supported (S `reports/router.py:114–116`, `reports/service.py:38–43`, catalogue:687) |
+
+Recheck each dependency when its backend PR merges. Do not translate a permission refusal into a missing feature, implement a client-side workaround for an owner decision, or expose secret-bearing integrations.
