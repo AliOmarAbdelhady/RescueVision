@@ -121,6 +121,7 @@ async def test_validation_error_never_echoes_the_input(client: httpx.AsyncClient
     assert "+201001234567" not in response.text
 
 
+@pytest.mark.uncatalogued
 async def test_typed_errors_keep_their_code_and_headers(client: httpx.AsyncClient) -> None:
     _assert_problem(await client.get("/test/conflict"), 409, "mission_not_planned")
     limited = await client.get("/test/limited")
@@ -182,6 +183,7 @@ async def test_conflicting_content_lengths_are_400(client: httpx.AsyncClient) ->
     _assert_problem(response, 400, "bad_request")
 
 
+@pytest.mark.uncatalogued
 async def test_non_standard_status_still_gives_a_problem(app: FastAPI) -> None:
     @app.get("/test/odd")
     async def odd() -> None:

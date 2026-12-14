@@ -42,15 +42,18 @@ FIXED_NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
-def log_stream() -> Iterator[io.StringIO]:
+def log_stream(request: pytest.FixtureRequest) -> Iterator[io.StringIO]:
     """Every test logs into its own buffer; tests that check logs read it."""
     stream = io.StringIO()
     configure_logging("DEBUG", stream=stream)
     yield stream
     configure_logging("INFO", stream=io.StringIO())
     # A problem code or status missing from the catalogue fails the test that
-    # sent it (core/errors.py logs it at the response boundary).
-    assert UNCATALOGUED_PROBLEM not in stream.getvalue(), stream.getvalue()
+    # sent it (core/errors.py logs it at the response boundary). A test marked
+    # ``uncatalogued`` sends one on purpose, and must see it logged.
+    logged = UNCATALOGUED_PROBLEM in stream.getvalue()
+    expected = request.node.get_closest_marker("uncatalogued") is not None
+    assert logged == expected, stream.getvalue()
 
 
 @pytest.fixture
