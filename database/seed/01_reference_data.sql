@@ -120,3 +120,11 @@ INSERT INTO ai_models (name, version, task, architecture, training_datasets, is_
   ('hazard-segmentation', '1.0.0', 'HAZARD_SEGMENTATION',   'SegFormer-B2',           ARRAY['FloodNet','RescueNet'], true),
   ('fire-smoke',          '1.0.0', 'FIRE_SMOKE_DETECTION',  'YOLOv8s',                ARRAY['D-Fire','FLAME 2'], true),
   ('scene-embedder',      '1.0.0', 'IMAGE_EMBEDDING',       'DINOv2 ViT-B/14 (768-d)', ARRAY['xBD'], true);
+
+-- MIG-12 can run after this seed on an upgrade from the frozen baseline.
+DO $$
+BEGIN
+  IF to_regprocedure('platform.seed_view_presets()') IS NOT NULL THEN
+    PERFORM platform.seed_view_presets();
+  END IF;
+END $$;

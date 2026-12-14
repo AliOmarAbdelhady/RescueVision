@@ -199,3 +199,10 @@ exhausts the shared floor, verifies an ordinary request receives 429, then
 times the SOS response and checks durability from another connection.
 This measures API acceptance. Push delivery and worker saturation need a
 separate exercise once phase 4 is deployed.
+
+### View presets (3.6)
+
+ID-14 uses the read bucket. A staff session selects its own role and agency
+type in one query. There is no caller-supplied role or agency parameter.
+A layout is presentation data. Even if a preset contains the audit widget,
+the audit API still requires its own permission.
