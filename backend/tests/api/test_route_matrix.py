@@ -92,6 +92,7 @@ class World:
     mission: UUID
     assignment: UUID
     sos: UUID
+    device: UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -587,6 +588,30 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         call=lambda _w: Call("/api/v1/view-presets/current"),
         ok_status=200,
     ),
+    ("POST", "/api/v1/me/devices"): RouteCases(
+        allowed=("own account",),
+        denied=("standard session denials",),
+        call=lambda w: Call("/api/v1/me/devices", {"platform": "IOS", "push_token": "fake"}),
+        ok_status=201,
+    ),
+    ("DELETE", "/api/v1/me/devices/{device_id}"): RouteCases(
+        allowed=("own account",),
+        denied=("standard session denials",),
+        call=lambda w: Call(f"/api/v1/me/devices/{w.device}"),
+        ok_status=200,
+    ),
+    ("GET", "/api/v1/me/notifications"): RouteCases(
+        allowed=("own account",),
+        denied=("standard session denials",),
+        call=lambda w: Call("/api/v1/me/notifications"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/me/notifications/read"): RouteCases(
+        allowed=("own account",),
+        denied=("standard session denials",),
+        call=lambda w: Call("/api/v1/me/notifications/read", {"notification_ids": [str(w.member)]}),
+        ok_status=200,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -948,6 +973,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "device_id": {str(world.device)},
         "sos_id": {str(world.sos)},
         "mission_id": {str(world.mission)},
         "assignment_id": {str(world.assignment)},
@@ -1008,6 +1034,7 @@ async def _run(
         mission=mission,
         assignment=uuid4(),
         sos=uuid4(),
+        device=uuid4(),
         guest=guest,
         zone=zone,
         member=member,
@@ -1021,7 +1048,18 @@ async def _run(
     )
     call = cases.call(world)
     _check_call(operation, call, world)
-    if denial is None and operation[1].endswith("/assignments/{assignment_id}/respond"):
+    if denial is None and "{device_id}" in operation[1]:
+        actor = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
+        headers = actor.headers
+        async with matrix_data.owner.begin() as conn:
+            await conn.execute(
+                text("""
+             INSERT INTO user_devices(id,user_id,platform,push_token)
+             VALUES (:id,:actor,'IOS','fake')
+            """),
+                {"id": world.device, "actor": actor.user_id},
+            )
+    elif denial is None and operation[1].endswith("/assignments/{assignment_id}/respond"):
         responder = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
         headers = responder.headers
         world = replace(world, colleague=responder.user_id)
@@ -1036,7 +1074,7 @@ async def _run(
             """),
                 {"id": world.sos, "incident": world.incident, "actor": world.colleague},
             )
-    if operation[0] == "POST" and operation[1].endswith(("/positions", "/sos")):
+    if operation[0] == "POST" and operation[1].endswith(("/positions", "/sos", "/devices")):
         headers["Idempotency-Key"] = str(uuid4())
     if "{assignment_id}" in operation[1]:
         await _prepare_assignment(matrix_data.owner, world)
@@ -1266,6 +1304,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         zone=UUID(int=11),
         assignment=UUID(int=12),
         sos=UUID(int=14),
+        device=UUID(int=15),
         mission=UUID(int=13),
         home_agency=UUID(int=1),
         incident=UUID(int=2),
