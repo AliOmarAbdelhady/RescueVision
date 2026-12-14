@@ -10,7 +10,7 @@ The owner accepted these recommendations on 2026-12-14 (roadmap steps 0.1 and 0.
 
 | ID | Answer | Where it is done |
 |---|---|---|
-| OD-14 | Accepted. `check-api` runs `uv sync --locked`, `mypy --strict`, `lint-imports` and `pytest` from `backend/`; `make check-auth` runs the tests marked `authz` (without the coverage floor, which applies to the full run); CI's python job runs the same gates. The test database image joins CI with step 1.2. | `Makefile`, `.github/workflows/ci.yml` |
+| OD-14 | Accepted. `check-api` runs `uv sync --locked`, `mypy --strict`, `lint-imports` and `pytest` from `backend/`; `make check-auth` runs the tests marked `authz` (without the coverage floor, which applies to the full run); CI's python job runs the same gates. Since step 1.2 the pytest session builds the test database image itself (`database/test-image`, cached by Docker), so CI needs only Docker, which its runners have; no locked file changed for it. | `Makefile`, `.github/workflows/ci.yml` |
 | OD-08 | Accepted as recommended. | `15_security.sql`; `database/tests/checks.sql` proves each part both ways |
 | OD-13 | Accepted. Agents write the RLS policies and `SECURITY DEFINER` functions for new tables in the migration itself; the owner reviews each such PR before merging. | Each migration PR from step 1.4 |
 | OD-15 | Accepted as recommended (asyncpg for the API, psycopg 3 for the worker, relay in one transaction). | Steps 4.1 and 8.4 |

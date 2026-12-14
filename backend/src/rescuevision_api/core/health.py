@@ -41,7 +41,12 @@ async def _run(name: str, probe: Probe) -> tuple[str, bool]:
     try:
         await probe()
     except (DatabaseUnavailableError, StorageUnavailableError) as err:
-        log.warning("dependency_unavailable", dependency=name, error=type(err).__name__)
+        log.warning(
+            "dependency_unavailable",
+            dependency=name,
+            error=type(err).__name__,
+            cause=type(err.__cause__).__name__ if err.__cause__ else None,
+        )
         return name, False
     return name, True
 
