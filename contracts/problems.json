@@ -175,6 +175,20 @@
       403
     ]
   },
+  "device_not_found": {
+    "meaning": "No registered device with this ID.",
+    "message_key": "errors.device_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "device_unavailable": {
+    "meaning": "This device cannot be registered.",
+    "message_key": "errors.device_unavailable",
+    "statuses": [
+      409
+    ]
+  },
   "email_taken": {
     "meaning": "Another account already uses this e-mail.",
     "message_key": "errors.email_taken",

@@ -219,3 +219,19 @@ next attempt starts. The default ceiling is three attempts. Explicit retries
 of failed work get a new identifier and retain the link to the failed row.
 The maintenance loop removes expired idempotency receipts in batches of 100.
 Further personal-data retention requires OD-35.
+
+### Devices and inbox (4.2)
+
+Registration uses the write bucket and a required idempotency key.
+Re-registering a token on the same account updates last_seen_at. A token
+held by another account returns 409 without identifying its owner. Receipts
+contain only a device identifier. Removing a device requires its owner.
+The read bucket covers inbox queries. The write bucket covers mark-read,
+which accepts at most 100 IDs or a timestamp and only sets read_at.
+
+The worker uses a separate loop for delivery with a five-second attempt
+deadline and at most five attempts. It resolves contact details from the
+active user at dispatch. The development adapter logs only identifiers and
+channel. Production without configured providers records a delivery error.
+One-time codes and invitation or password-reset links stay out of the
+outbox. Delivery of those secrets remains on the direct post-commit path.

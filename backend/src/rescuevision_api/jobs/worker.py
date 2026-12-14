@@ -16,6 +16,7 @@ from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import make_url
 
 from rescuevision_api.core.settings import load_settings
+from rescuevision_api.jobs import delivery
 
 type Connection = AsyncConnection[tuple[Any, ...]]
 type Pool = AsyncConnectionPool[Connection]
@@ -225,6 +226,14 @@ async def serve(handlers: Mapping[str, Handler]) -> None:
         async with app.open_async(pool=pool), asyncio.TaskGroup() as group:
             stop = asyncio.Event()
             group.create_task(maintain(app, pool, stop))
+            sender = (
+                delivery.UnconfiguredSender()
+                if settings.environment == "production"
+                else delivery.DevelopmentSender()
+            )
+            group.create_task(
+                delivery.deliver(pool, delivery.Providers(sender, sender, sender), stop)
+            )
             try:
                 await app.run_worker_async(queues=["heavy"], concurrency=1, listen_notify=False)
             finally:

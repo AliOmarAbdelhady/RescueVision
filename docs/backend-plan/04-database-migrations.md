@@ -216,3 +216,12 @@ path and runs as its owner to count queued work across incidents. It grants
 no direct EXECUTE permission. Review this new SECURITY DEFINER before merge.
 Revert the worker and producer images together and drain queued work before
 a forward migration retires any shared state. Keep failed jobs for audit.
+
+### MIG-22 notification delivery
+
+Migrations 20261214001100 through 20261214001102 add the INVITATION kind,
+limit application updates to read_at (OD-36) and give the worker indexed
+retry state. The worker creates the inbox rows and marks each PUSH outbox
+item dispatched in a single transaction. A failed provider call leaves the
+inbox row intact. Roll back consumers before producers and preserve read
+receipts. Retire unused columns with a forward migration only.
