@@ -42,7 +42,7 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 
 **0.2 Decide the items that block early steps:** OD-08, OD-13, OD-15, OD-21, OD-34. Record each answer in this folder or, for lasting decisions, in `DECISIONS.md` (owner).
 
-Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md#decided). Steps 1.1 to 1.5 and 2.1 to 2.5 are built (ID-02 moved to step 10.1, OD-41).
+Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md#decided). Steps 1.1 to 1.5 and 2.1 to 2.6 are built (ID-02 moved to step 10.1, OD-41).
 
 **0.3 Schedule the rest.** Every other OD has a "Blocks" step. The owner answers it before that step starts, so no step stalls halfway.
 
@@ -112,7 +112,7 @@ Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md
 - **Depends on:** 2.1.
 
 ### 2.6 Rate limits and resource caps
-- **Delivers:** per-account and per-IP limits by bucket (in memory, one API process, OD-21); durable counters in Postgres for sign-in and one-time codes; body limit (1 MiB, files never pass through the API); caps on open SSE streams, job queue depth and heavy jobs; reserved capacity for SOS; client IP trusted only from Caddy. 429 with `Retry-After`; 503 when saturated. Buckets in [07](07-security-and-rate-limits.md#rate-limits).
+- **Delivers:** per-account and per-IP limits by bucket (in memory, one API process, OD-21); durable counters in Postgres for sign-in and one-time codes; body limit (1 MiB, files never pass through the API); caps on open SSE streams, job queue depth and heavy jobs (built with the stream in 2.7 and the queue in 4.1, where they are used); reserved capacity for SOS; client IP trusted only from Caddy. 429 with `Retry-After`; 503 when saturated. Buckets in [07](07-security-and-rate-limits.md#rate-limits).
 - **Rules:** B6, B13, OWASP API4.
 - **Tests:** each bucket's limit and reset with a fake clock; SOS still accepted while the write bucket is exhausted; a spoofed `X-Forwarded-For` from outside Caddy is ignored; 413 for a large body.
 - **Depends on:** 2.3.

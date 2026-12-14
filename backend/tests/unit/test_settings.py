@@ -210,3 +210,35 @@ def test_refuses_a_console_origin_that_is_not_a_bare_https_origin(origin: str) -
 
 def test_accepts_a_local_development_origin() -> None:
     assert make_settings(console_origin="http://localhost:5173").console_origin
+
+
+def test_trusted_proxies_default_to_none() -> None:
+    assert make_settings().trusted_proxies == ()
+
+
+def test_accepts_proxy_addresses_and_narrow_networks() -> None:
+    proxies = ("172.18.0.2", "10.0.0.0/8", "fd00:1::/48")
+    assert make_settings(trusted_proxies=proxies).trusted_proxies == proxies
+
+
+@pytest.mark.parametrize(
+    "proxy", ["0.0.0.0/0", "10.0.0.0/7", "::/0", "fd00::/31", "caddy", "10.0.0.300", ""]
+)
+def test_refuses_a_malformed_or_too_wide_proxy_network(proxy: str) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(trusted_proxies=(proxy,))
+
+
+def test_refuses_more_than_sixteen_proxies() -> None:
+    proxies = tuple(f"10.0.0.{n}" for n in range(17))
+    with pytest.raises(ValidationError):
+        make_settings(trusted_proxies=proxies)
+
+
+def test_trusted_proxies_load_from_a_json_list_in_the_environment(
+    clean_env: pytest.MonkeyPatch,
+) -> None:
+    for name, value in GOOD_ENV.items():
+        clean_env.setenv(name, value)
+    clean_env.setenv("RV_TRUSTED_PROXIES", '["172.18.0.2", "10.0.0.0/24"]')
+    assert load_settings().trusted_proxies == ("172.18.0.2", "10.0.0.0/24")
