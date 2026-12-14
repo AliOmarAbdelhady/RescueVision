@@ -225,3 +225,12 @@ retry state. The worker creates the inbox rows and marks each PUSH outbox
 item dispatched in a single transaction. A failed provider call leaves the
 inbox row intact. Roll back consumers before producers and preserve read
 receipts. Retire unused columns with a forward migration only.
+
+### MIG-07 implementation
+
+Upload intents and the deletion queue live in platform. Staff and citizen
+roles can read their own records and move an unexpired PENDING upload to
+UPLOADED. Only the worker writes result identifiers and deletion receipts.
+UPLOADED rows are the durable validation queue. The worker claims one row
+with SKIP LOCKED and commits the promoted object reference, terminal status
+and cleanup request together. A crash releases the row for the next worker.

@@ -29,7 +29,7 @@ from rescuevision_api.core.ratelimit import (
     parse_networks,
 )
 from rescuevision_api.core.settings import Settings, SettingsError, load_settings
-from rescuevision_api.core.storage import create_s3_client, ping_bucket
+from rescuevision_api.core.storage import Quarantine, create_s3_client, ping_bucket
 from rescuevision_api.core.tokens import TokenHasher
 from rescuevision_api.core.uow import Database
 from rescuevision_api.events.hub import EventHub, EventListener
@@ -44,6 +44,7 @@ from rescuevision_api.identity.router import router as identity_router
 from rescuevision_api.identity.router.admin import router as admin_router
 from rescuevision_api.identity.router.devices import router as devices_router
 from rescuevision_api.identity.router.teams import router as team_router
+from rescuevision_api.imagery.router import router as upload_router
 from rescuevision_api.incidents.router import router as incident_router
 from rescuevision_api.incidents.router.field import router as field_router
 from rescuevision_api.incidents.router.inbox import router as inbox_router
@@ -82,6 +83,7 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engines = create_engines(settings)
         s3 = create_s3_client(settings)
+        app.state.quarantine = Quarantine(s3, settings.s3_bucket)
         timeout = settings.readiness_timeout_s
         app.state.engines = engines
         app.state.db = Database(engines)
@@ -184,6 +186,7 @@ def build_routes(
     app.include_router(devices_router, prefix=API_PREFIX)
     app.include_router(inbox_router, prefix=API_PREFIX)
     app.include_router(admin_router, prefix=API_PREFIX)
+    app.include_router(upload_router, prefix=API_PREFIX)
     app.include_router(team_router, prefix=API_PREFIX)
     app.include_router(incident_router, prefix=API_PREFIX)
     app.include_router(mission_router, prefix=API_PREFIX)

@@ -1,1 +1,168 @@
 """HTTP only: parse, call one service function, return the response model (B1)."""
+
+from dataclasses import dataclass
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import JSONResponse
+
+from rescuevision_api.core import upload_models as m
+from rescuevision_api.core.auth import (
+    AuthServices,
+    Principal,
+    auth_services,
+    current_principal,
+    require,
+)
+from rescuevision_api.core.idempotency import Answer, idempotency_key
+from rescuevision_api.core.ratelimit import LimitedRoute, limited
+from rescuevision_api.imagery.service import Scope, Uploads
+
+router = APIRouter(tags=["uploads"], route_class=LimitedRoute)
+MEDIA = "/media/upload-intents"
+CAPTURE = "/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents"
+IMPORT = "/incidents/{incident_id}/import-upload-intents"
+ITEM = "/{intent_id}"
+COMPLETE = ITEM + "/complete"
+Key = Annotated[str, Depends(idempotency_key)]
+
+
+def _uploads(
+    request: Request,
+    services: Annotated[AuthServices, Depends(auth_services)],
+    actor: Annotated[Principal, Depends(current_principal)],
+) -> Uploads:
+    return Uploads(services, actor, request.app.state.quarantine)
+
+
+Service = Annotated[Uploads, Depends(_uploads)]
+
+
+def _capture(incident_id: UUID, session_id: UUID) -> Scope:
+    return Scope("capture", incident_id, session_id)
+
+
+def _imports(incident_id: UUID) -> Scope:
+    return Scope("import", incident_id)
+
+
+def _media() -> Scope:
+    return Scope("media")
+
+
+def _accepted(answer: Answer, path: str) -> JSONResponse:
+    result = m.Accepted(
+        intent_id=UUID(answer.body["intent_id"]), status_url=path.removesuffix("/complete")
+    )
+    return Answer(answer.status, result.model_dump(mode="json"), answer.replayed).response()
+
+
+@dataclass(frozen=True, slots=True)
+class Completion:
+    identifier: UUID
+    path: str
+
+
+def _location(request: Request, intent_id: UUID) -> Completion:
+    return Completion(intent_id, request.url.path)
+
+
+Location = Annotated[Completion, Depends(_location)]
+
+
+@router.post(MEDIA, status_code=201, response_model=m.Upload, dependencies=limited("upload"))
+async def create_media_upload(
+    scope: Annotated[Scope, Depends(_media)], body: m.Photo, key: Key, service: Service
+) -> JSONResponse:
+    return (await service.create(scope, body, key)).response()
+
+
+@router.get(MEDIA + ITEM, dependencies=limited("read"))
+async def get_media_upload(
+    scope: Annotated[Scope, Depends(_media)], intent_id: UUID, service: Service
+) -> m.Status:
+    return await service.status(scope, intent_id)
+
+
+@router.post(
+    MEDIA + COMPLETE, status_code=202, response_model=m.Accepted, dependencies=limited("upload")
+)
+async def complete_media_upload(
+    scope: Annotated[Scope, Depends(_media)],
+    body: m.Complete,
+    key: Key,
+    service: Service,
+    location: Location,
+) -> JSONResponse:
+    return _accepted(await service.complete(scope, location.identifier, body, key), location.path)
+
+
+@router.post(
+    CAPTURE,
+    status_code=201,
+    response_model=m.Upload,
+    dependencies=[*limited("upload"), Depends(require("imagery.upload"))],
+)
+async def create_capture_upload(
+    scope: Annotated[Scope, Depends(_capture)], body: m.Capture, key: Key, service: Service
+) -> JSONResponse:
+    return (await service.create(scope, body, key)).response()
+
+
+@router.get(CAPTURE + ITEM, dependencies=[*limited("read"), Depends(require("imagery.upload"))])
+async def get_capture_upload(
+    scope: Annotated[Scope, Depends(_capture)], intent_id: UUID, service: Service
+) -> m.Status:
+    return await service.status(scope, intent_id)
+
+
+@router.post(
+    CAPTURE + COMPLETE,
+    status_code=202,
+    response_model=m.Accepted,
+    dependencies=[*limited("upload"), Depends(require("imagery.upload"))],
+)
+async def complete_capture_upload(
+    scope: Annotated[Scope, Depends(_capture)],
+    body: m.Complete,
+    key: Key,
+    service: Service,
+    location: Location,
+) -> JSONResponse:
+    return _accepted(await service.complete(scope, location.identifier, body, key), location.path)
+
+
+@router.post(
+    IMPORT,
+    status_code=201,
+    response_model=m.Upload,
+    dependencies=[*limited("upload"), Depends(require("analysis.run"))],
+)
+async def create_imports_upload(
+    scope: Annotated[Scope, Depends(_imports)], body: m.Import, key: Key, service: Service
+) -> JSONResponse:
+    return (await service.create(scope, body, key)).response()
+
+
+@router.get(IMPORT + ITEM, dependencies=[*limited("read"), Depends(require("analysis.run"))])
+async def get_imports_upload(
+    scope: Annotated[Scope, Depends(_imports)], intent_id: UUID, service: Service
+) -> m.Status:
+    return await service.status(scope, intent_id)
+
+
+@router.post(
+    IMPORT + COMPLETE,
+    status_code=202,
+    response_model=m.Accepted,
+    dependencies=[*limited("upload"), Depends(require("analysis.run"))],
+)
+async def complete_imports_upload(
+    scope: Annotated[Scope, Depends(_imports)],
+    body: m.Complete,
+    key: Key,
+    service: Service,
+    location: Location,
+) -> JSONResponse:
+    return _accepted(await service.complete(scope, location.identifier, body, key), location.path)
