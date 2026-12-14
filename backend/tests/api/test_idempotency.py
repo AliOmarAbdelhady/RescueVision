@@ -18,11 +18,11 @@ import pytest
 from asgi_lifespan import LifespanManager
 from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import Field
 from rescuevision_api.core.auth import Principal, auth_services, require
 from rescuevision_api.core.db import Engines, ping_all
 from rescuevision_api.core.errors import ConflictError
-from rescuevision_api.core.idempotency import claim, idempotency_key, run_once
+from rescuevision_api.core.idempotency import StorableAnswer, claim, idempotency_key, run_once
 from rescuevision_api.core.inputs import Name, StrictInput
 from rescuevision_api.main import Replacements
 from sqlalchemy import text
@@ -41,7 +41,7 @@ class IncidentIn(StrictInput):
     severity: int = Field(ge=1, le=5)
 
 
-class IncidentOut(BaseModel):
+class IncidentOut(StorableAnswer):
     id: UUID
     name: str
     padding: str = ""
@@ -82,7 +82,7 @@ def _create(controls: Controls, operation: str) -> Callable[..., Awaitable[JSONR
         key: Annotated[str, Depends(idempotency_key)],
         user: Annotated[Principal, Depends(require("incident.create"))],
     ) -> JSONResponse:
-        async def effect() -> tuple[int, BaseModel]:
+        async def effect() -> tuple[int, StorableAnswer]:
             new_id = (
                 await session.execute(
                     text(

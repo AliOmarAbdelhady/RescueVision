@@ -21,15 +21,31 @@ The actor comes from the unit's own RLS identity, and the table's policies
 bind every row to that actor, so one user's keys never meet another's. The
 claim, the effect and the answer run in a savepoint: an error rolls the key
 back with the effect even if the caller catches it, so a failed request can be
-retried. Keys live 7 days: an expired key is 409 ``idempotency_key_expired``
-(use a new key), and the retention task deletes it (step 10.4).
+retried. An actor suspended or blocked while the effect runs no longer sees
+its own key, so writing the answer fails: that is 401, and the effect is rolled
+back with the key.
 
-The stored answer is kept for 7 days, so it must hold no secret: a body with a
-token, password, one-time code, signature or URL field is refused (a
-programming error). Commands that hand out short-lived URLs (upload intents)
-store the intent and mint the URL after ``run_once``. Only a 2xx answer with a
-body is stored; the client finds everything it needs in that body (the new
-id), so no other response header is replayed.
+The request is fingerprinted exactly as validated (the bounded text types are
+already NFC), so a retry means the same thing as the first request; two
+spellings of one request are two requests, and the second is
+``idempotency_key_reused``. The answer is serialised once, stored, and read
+back: the first caller and every replay get the same JSON.
+
+Keys live 7 days. An expired key that still exists is 409
+``idempotency_key_expired`` (use a new key). Once the retention task has
+deleted it (step 10.4), the same key is new again and runs the command again:
+deduplication covers 7 days, not forever. A client must not resend a command
+queued for longer (step 7.1 enforces this on the mobile queue).
+
+The stored answer is kept for 7 days, so it must hold no secret. It must be a
+``StorableAnswer``, whose field names (aliases and nested models included) are
+checked once: a name that holds a token, password, one-time code, API key,
+signature or URL is a programming error. Keys of free-form maps are checked
+again on every answer. Commands that hand out short-lived URLs (upload
+intents) store the intent and mint the URL after ``run_once``. Only a 2xx
+answer with a body is stored (not 204 or 205, not JSON null); the client finds
+everything it needs in that body (the new id), so no other response header is
+replayed.
 """
 
 from __future__ import annotations
@@ -37,9 +53,9 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import unicodedata
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from functools import cache
 from http import HTTPStatus
 from typing import Annotated, Any, Final
 
@@ -66,7 +82,8 @@ _ACTOR_KIND: Final = {"user": "USER", "citizen": "CITIZEN"}
 _LOCK = text("SELECT pg_try_advisory_xact_lock(:lock)")
 # RLS refused the actor (suspended or blocked since the request began).
 _REFUSED = "42501"
-# Field names an answer kept for 7 days must not have.
+# Field names an answer kept for 7 days must not have: these words, these
+# pairs of words, and URL words, anywhere in the name ...
 _SECRET_WORDS: Final = frozenset(
     {
         "password",
@@ -84,7 +101,27 @@ _SECRET_WORDS: Final = frozenset(
         "credentials",
     }
 )
-_WORD_BOUNDARY: Final = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|[_.\-\s]+")
+_SECRET_PAIRS: Final = frozenset(
+    {
+        ("api", "key"),
+        ("access", "key"),
+        ("private", "key"),
+        ("secret", "key"),
+        ("session", "key"),
+        ("one", "time"),
+        ("auth", "code"),
+        ("verification", "code"),
+        ("reset", "code"),
+        ("recovery", "code"),
+    }
+)
+_URL_WORDS: Final = frozenset({"url", "urls", "uri", "uris", "href", "link", "links"})
+# ... unless the next word says it is only a fact about the secret.
+_METADATA_WORDS: Final = frozenset(
+    {"status", "count", "changed", "expires", "expiry", "expired", "at", "type", "kind"}
+)
+_CAMEL: Final = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+_NOT_ALNUM: Final = re.compile(r"[^A-Za-z0-9]+")
 _CLAIM = text(
     "INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash)"
     " VALUES (:actor_kind, :actor_id, :operation, :key, :request_hash)"
@@ -98,8 +135,18 @@ _STORED = text(
 _COMPLETE = text(
     "UPDATE platform.idempotency_keys SET status = 'COMPLETED',"
     " response_status = :status, response_body = CAST(:body AS jsonb)"
-    " WHERE id = :id RETURNING id"
+    " WHERE id = :id RETURNING response_body"
 )
+# Whether the unit's actor may still act: an active user, an unblocked citizen.
+_ACTOR_LIVE: Final = {
+    "USER": text("SELECT (SELECT app.current_user_id()) IS NOT NULL"),
+    "CITIZEN": text(
+        "SELECT EXISTS (SELECT 1 FROM citizens c"
+        " WHERE c.id = (SELECT app.current_citizen_id()) AND NOT c.is_blocked)"
+    ),
+}
+# A CHECK constraint refused the answer (idempotency_keys_response: too big).
+_CHECK_VIOLATION = "23514"
 
 
 def idempotency_key(
@@ -132,32 +179,31 @@ class Claim:
         return f"Claim(operation={self.operation!r})"
 
 
-def _normalised(value: object) -> object:
-    """One spelling per value: NFC text and no negative zero."""
-    if isinstance(value, str):
-        return unicodedata.normalize("NFC", value)
-    if isinstance(value, float):
-        return value + 0.0
-    if isinstance(value, list):
-        return [_normalised(item) for item in value]
-    if isinstance(value, dict):
-        return {_normalised(k): _normalised(v) for k, v in value.items()}
-    return value
-
-
 def _canonical(value: object) -> bytes:
+    """One byte string per JSON value: sorted keys, no spaces, no NaN."""
     return json.dumps(
-        _normalised(value),
-        sort_keys=True,
-        separators=(",", ":"),
-        ensure_ascii=False,
-        allow_nan=False,
+        value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     ).encode()
 
 
-def _stored_size(value: object) -> int:
-    """Bytes of the answer as PostgreSQL measures ``response_body::text``."""
-    return len(json.dumps(value, separators=(", ", ": "), ensure_ascii=False).encode())
+def _words(name: str) -> list[str]:
+    """``accessTokenExpiresAt``, ``OTPCode``, ``upload_url_v2`` -> lower-case words."""
+    return [w.lower() for w in _NOT_ALNUM.split(_CAMEL.sub(" ", name)) if w]
+
+
+def is_secret_name(name: str) -> bool:
+    """Whether a field called ``name`` would hold a secret or a URL."""
+    words = _words(name)
+    for i, word in enumerate(words):
+        end = i
+        if (word, words[i + 1] if i + 1 < len(words) else "") in _SECRET_PAIRS:
+            end = i + 1
+        elif word not in _SECRET_WORDS and word not in _URL_WORDS:
+            continue
+        following = words[end + 1] if end + 1 < len(words) else ""
+        if following not in _METADATA_WORDS:
+            return True
+    return False
 
 
 def _secret_fields(value: object, path: str = "") -> list[str]:
@@ -165,14 +211,54 @@ def _secret_fields(value: object, path: str = "") -> list[str]:
     if isinstance(value, dict):
         for key, item in value.items():
             name = str(key)
-            words = {w.lower() for w in _WORD_BOUNDARY.split(name) if w}
-            if words & _SECRET_WORDS or name.lower().endswith(("url", "urls")):
+            if is_secret_name(name):
                 found.append(f"{path}{name}")
             found += _secret_fields(item, f"{path}{name}.")
     elif isinstance(value, list):
         for item in value:
             found += _secret_fields(item, path)
     return found
+
+
+def _schema_names(schema: object) -> set[str]:
+    """Every property name in a JSON schema, nested definitions included."""
+    names: set[str] = set()
+    if isinstance(schema, dict):
+        properties = schema.get("properties")
+        if isinstance(properties, dict):
+            names |= {str(name) for name in properties}
+        for item in schema.values():
+            names |= _schema_names(item)
+    elif isinstance(schema, list):
+        for item in schema:
+            names |= _schema_names(item)
+    return names
+
+
+@cache
+def _check_answer_model(model: type[BaseModel]) -> None:
+    secrets = sorted(
+        name
+        for name in _schema_names(model.model_json_schema(mode="serialization"))
+        if is_secret_name(name)
+    )
+    if secrets:
+        msg = f"{model.__name__} is kept for 7 days and must not have the fields {secrets}"
+        raise TypeError(msg)
+
+
+class StorableAnswer(BaseModel):
+    """The answer of a command that ``run_once`` stores for 7 days.
+
+    Its field names (by alias, nested models included) are checked when the
+    class is defined, or on first use if it refers to a model defined later.
+    """
+
+    @classmethod
+    def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:
+        super().__pydantic_init_subclass__(**kwargs)
+        if cls.__pydantic_complete__:
+            _check_answer_model(cls)
 
 
 def claim(
@@ -209,7 +295,7 @@ class Answer:
         return JSONResponse(self.body, status_code=self.status, headers=headers)
 
 
-Effect = Callable[[], Awaitable[tuple[int, BaseModel]]]
+Effect = Callable[[], Awaitable[tuple[int, StorableAnswer]]]
 
 
 async def _actor(session: AsyncSession) -> dict[str, object]:
@@ -234,17 +320,38 @@ def lock_id(actor_kind: str, actor_id: object, operation: str, key: str) -> int:
     return int.from_bytes(hashlib.sha256(parts).digest()[:8], "big", signed=True)
 
 
-def _check_answer(operation: str, status: int, body: object) -> None:
-    if not HTTPStatus.OK <= status < HTTPStatus.MULTIPLE_CHOICES or status == HTTPStatus.NO_CONTENT:
+_NO_BODY: Final = frozenset({HTTPStatus.NO_CONTENT, HTTPStatus.RESET_CONTENT})
+
+
+def _check_answer(operation: str, status: int, model: BaseModel, body: object) -> str:
+    """The answer as stored, or a ValueError (a programming error, never the client's)."""
+    if not HTTPStatus.OK <= status < HTTPStatus.MULTIPLE_CHOICES or status in _NO_BODY:
         msg = f"{operation}: only a 2xx answer with a body is stored, not {status}"
+        raise ValueError(msg)
+    if not isinstance(model, StorableAnswer):
+        msg = f"{operation}: the answer must be a StorableAnswer, not {type(model).__name__}"
+        raise TypeError(msg)
+    _check_answer_model(type(model))
+    if body is None:
+        msg = f"{operation}: the answer must not be JSON null"
         raise ValueError(msg)
     secrets = _secret_fields(body)
     if secrets:
         msg = f"{operation}: an answer kept for 7 days must not hold {secrets}"
         raise ValueError(msg)
-    if _stored_size(body) > MAX_STORED_BODY:
+    stored = json.dumps(body, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+    # A first guard, spaced as PostgreSQL prints jsonb; the table's constraint
+    # measures the real jsonb text (numbers may print longer) and has the last word.
+    spaced = json.dumps(body, separators=(", ", ": "), ensure_ascii=False, allow_nan=False)
+    if len(spaced.encode()) > MAX_STORED_BODY:
         msg = f"{operation} answers more than {MAX_STORED_BODY} bytes: return less"
         raise ValueError(msg)
+    return stored
+
+
+def _sqlstate(err: DBAPIError) -> str | None:
+    state = getattr(err.orig, "sqlstate", None)
+    return state if isinstance(state, str) else None
 
 
 async def run_once(session: AsyncSession, request: Claim, effect: Effect) -> Answer:
@@ -260,24 +367,42 @@ async def run_once(session: AsyncSession, request: Claim, effect: Effect) -> Ans
                 await session.execute(_CLAIM, {**where, "request_hash": request.request_hash})
             ).scalar_one_or_none()
         except DBAPIError as err:
-            if getattr(err.orig, "sqlstate", None) == _REFUSED:
+            if _sqlstate(err) == _REFUSED:
                 raise UnauthenticatedError from None
             raise
         if row_id is None:
             return await _stored(session, where, request)
         status, model = await effect()
-        body = model.model_dump(mode="json")
-        _check_answer(request.operation, status, body)
-        await session.execute(
-            _COMPLETE, {"status": status, "body": _canonical(body).decode(), "id": row_id}
-        )
-    return Answer(status, body)
+        stored = _check_answer(request.operation, status, model, model.model_dump(mode="json"))
+        try:
+            body = (
+                await session.execute(_COMPLETE, {"status": status, "body": stored, "id": row_id})
+            ).one_or_none()
+        except DBAPIError as err:
+            if _sqlstate(err) == _CHECK_VIOLATION:
+                msg = f"{request.operation} answers more than {MAX_STORED_BODY} bytes as jsonb"
+                raise ValueError(msg) from err
+            if _sqlstate(err) == _REFUSED:
+                raise UnauthenticatedError from None
+            raise
+        if body is None:
+            # The policies no longer let this actor see its own key: it was
+            # suspended or blocked while the effect ran. Leaving the block by
+            # an exception rolls the effect back with the key.
+            raise UnauthenticatedError
+    return Answer(status, body.response_body)
 
 
 async def _stored(session: AsyncSession, where: dict[str, object], request: Claim) -> Answer:
     stored = (await session.execute(_STORED, where)).one_or_none()
-    if stored is None or stored.expired:
-        # Past its 7 days (perhaps deleted by the retention task a moment ago).
+    if stored is None:
+        # Hidden: the actor lost its rights since the claim, or the retention
+        # task deleted the key a moment ago (past its 7 days).
+        live = (await session.execute(_ACTOR_LIVE[str(where["actor_kind"])])).scalar_one()
+        if live is not True:
+            raise UnauthenticatedError
+        raise ConflictError("idempotency_key_expired")
+    if stored.expired:
         raise ConflictError("idempotency_key_expired")
     if bytes(stored.request_hash) != request.request_hash:
         raise ConflictError("idempotency_key_reused")

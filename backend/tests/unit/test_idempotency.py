@@ -6,15 +6,17 @@ import json
 from uuid import UUID
 
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, RootModel
 from rescuevision_api.core.errors import InvalidInputError
 from rescuevision_api.core.idempotency import (
     MAX_STORED_BODY,
     REPLAYED_HEADER,
     Answer,
+    StorableAnswer,
     _check_answer,
     claim,
     idempotency_key,
+    is_secret_name,
     lock_id,
 )
 from starlette.requests import Request
@@ -109,11 +111,25 @@ def test_leaving_a_field_out_and_sending_null_are_different_requests() -> None:
     assert claim("op", "k", body=omitted) != claim("op", "k", body=cleared)
 
 
-def test_one_value_has_one_fingerprint() -> None:
-    # F-15: NFC and NFD text, 0.0 and -0.0.
+def test_two_spellings_of_a_request_are_two_requests() -> None:
+    # O3 (retest): merging NFC and NFD spellings, or 0.0 and -0.0, let a retry
+    # mean something else than the first request; the bounded text types
+    # already store NFC, so only unchecked fields can differ.
     a = Patch.model_validate({"status": "Caf\u00e9", "weight": 0.0})
-    b = Patch.model_validate({"status": "Cafe\u0301", "weight": -0.0})
-    assert claim("op", "k", body=a) == claim("op", "k", body=b)
+    b = Patch.model_validate({"status": "Cafe\u0301", "weight": 0.0})
+    c = Patch.model_validate({"status": "Caf\u00e9", "weight": -0.0})
+    assert claim("op", "k", body=a) != claim("op", "k", body=b)
+    assert claim("op", "k", body=a) != claim("op", "k", body=c)
+
+
+class Labels(BaseModel):
+    labels: dict[str, int]
+
+
+def test_map_keys_that_normalise_alike_stay_apart() -> None:
+    both = Labels(labels={"\u0623": 1, "\u0627\u0654": 2})
+    one = Labels(labels={"\u0623": 2})
+    assert claim("op", "k", body=both) != claim("op", "k", body=one)
 
 
 def test_lock_ids_do_not_collide_across_the_separator() -> None:
@@ -124,37 +140,129 @@ def test_lock_ids_do_not_collide_across_the_separator() -> None:
     assert -(2**63) <= lock_id("USER", CASE_A, "op", "k") < 2**63
 
 
-@pytest.mark.parametrize("status", [199, 204, 300, 409, 500])
+class Created(StorableAnswer):
+    id: int
+    name: str = "Cairo"
+
+
+@pytest.mark.parametrize("status", [199, 204, 205, 300, 409, 500])
 def test_only_a_2xx_answer_with_a_body_is_stored(status: int) -> None:
     with pytest.raises(ValueError, match="only a 2xx"):
-        _check_answer("op", status, {"id": 1})
+        _check_answer("op", status, Created(id=1), {"id": 1})
+
+
+def test_a_null_answer_is_not_stored() -> None:
+    class Nothing(StorableAnswer, RootModel[None]):
+        pass
+
+    with pytest.raises(ValueError, match="JSON null"):
+        _check_answer("op", 201, Nothing(None), None)
+
+
+def test_only_a_storable_answer_is_stored() -> None:
+    class Plain(BaseModel):
+        id: int
+
+    with pytest.raises(TypeError, match="StorableAnswer"):
+        _check_answer("op", 201, Plain(id=1), {"id": 1})
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "access_token",
+        "accessToken",
+        "upload_url",
+        "upload_url_v2",
+        "presignedUrl",
+        "uploadURL",
+        "reset_link",
+        "password",
+        "otp",
+        "OTPCode",
+        "one_time_code",
+        "oneTimeCode",
+        "api_key",
+        "apiKey",
+        "APIKey",
+        "apikey",
+        "signature",
+        "client_secret",
+        "token",
+    ],
+)
+def test_names_that_would_hold_a_secret_or_a_url(name: str) -> None:
+    assert is_secret_name(name)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "id",
+        "name",
+        "status",
+        "authorization_status",
+        "signature_count",
+        "password_changed",
+        "password_changed_at",
+        "accessTokenExpiresAt",
+        "token_type",
+        "curl",
+        "footprint",
+        "hotspot",
+        "object_key",
+        "linked_case_id",
+        "otp_expires_at",
+    ],
+)
+def test_names_that_only_describe_a_secret_or_hold_none(name: str) -> None:
+    assert not is_secret_name(name)
+
+
+def test_a_storable_answer_with_a_secret_field_cannot_be_defined() -> None:
+    with pytest.raises(TypeError, match="upload_url"):
+
+        class Intent(StorableAnswer):
+            id: int
+            upload_url: str
+
+
+def test_aliases_and_nested_models_are_checked_too() -> None:
+    class Inner(BaseModel):
+        model_config = ConfigDict(populate_by_name=True)
+        value: str = Field(serialization_alias="apiKey")
+
+    with pytest.raises(TypeError, match="apiKey"):
+
+        class Outer(StorableAnswer):
+            inner: Inner
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        {"access_token": "x"},
-        {"upload_url": "https://s3/..."},
-        {"intent": {"presignedUrl": "https://s3/..."}},
-        {"items": [{"password": "x"}]},
-        {"otp": "123456"},
-        {"signature": "abc"},
+        {"labels": {"access_token": "x"}},
+        {"labels": {"nested": {"presignedUrl": "x"}}},
+        {"labels": {"items": [{"OTPCode": "1"}]}},
     ],
 )
-def test_an_answer_with_a_secret_is_never_stored(body: object) -> None:
-    # F-10: kept 7 days in plain JSON.
+def test_free_form_map_keys_are_checked_on_every_answer(body: object) -> None:
+    class Mapped(StorableAnswer):
+        labels: dict[str, object]
+
     with pytest.raises(ValueError, match="must not hold"):
-        _check_answer("op", 201, body)
+        _check_answer("op", 201, Mapped.model_validate(body), body)
 
 
 def test_ordinary_answers_are_stored() -> None:
-    _check_answer("op", 201, {"id": 1, "name": "Cairo", "status": "OPEN", "items": [{"n": 1}]})
+    stored = _check_answer("op", 201, Created(id=1), {"id": 1, "name": "Cairo"})
+    assert json.loads(stored) == {"id": 1, "name": "Cairo"}
 
 
-def test_the_size_limit_is_measured_as_postgres_measures_it() -> None:
+def test_the_size_guard_counts_spaces_as_postgres_prints_them() -> None:
     # F-13: jsonb::text adds a space after each comma; 25,000 ones are
     # 50,011 bytes compact but 75,010 bytes in PostgreSQL.
     body = [1] * 25_000
     assert len(json.dumps(body, separators=(",", ":"))) < MAX_STORED_BODY
     with pytest.raises(ValueError, match="more than"):
-        _check_answer("op", 201, body)
+        _check_answer("op", 201, Created(id=1), body)
