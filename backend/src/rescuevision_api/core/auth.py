@@ -27,7 +27,9 @@ from fastapi import Request
 from sqlalchemy import text
 
 from rescuevision_api.core import tokens
+from rescuevision_api.core.background import BackgroundRunner
 from rescuevision_api.core.errors import ForbiddenError, UnauthenticatedError
+from rescuevision_api.core.throttle import FailureCounter
 
 if TYPE_CHECKING:
     from rescuevision_api.core.email import EmailSender
@@ -61,6 +63,10 @@ class AuthServices:
     console_origin: str
     # Waits before answering a failed sign-in; tests replace it.
     sleep: Callable[[float], Awaitable[None]] = field(default=asyncio.sleep)
+    # Recent failures per e-mail, for the progressive delay.
+    failures: FailureCounter = field(default_factory=FailureCounter)
+    # Work after the response (the password-reset e-mail).
+    background: BackgroundRunner = field(default_factory=BackgroundRunner)
 
 
 @dataclass(frozen=True, slots=True)

@@ -7,12 +7,13 @@ token; the mobile app gets bearer and refresh tokens in the body (W11, M4).
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response, status
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, Request, Response, status
+from pydantic import BaseModel, Field, field_validator
 
 from rescuevision_api.core.auth import (
     SESSION_COOKIE,
@@ -22,25 +23,24 @@ from rescuevision_api.core.auth import (
     current_principal,
     require_same_origin,
 )
-from rescuevision_api.core.logging import get_logger
+from rescuevision_api.core.inputs import StrictInput
 from rescuevision_api.core.passwords import MAX_LENGTH as PASSWORD_MAX
 from rescuevision_api.core.tokens import MAX_TOKEN_LENGTH
 from rescuevision_api.identity import service
 
 router = APIRouter(tags=["identity"])
-log = get_logger(__name__)
 
 Services = Annotated[AuthServices, Depends(auth_services)]
 CurrentUser = Annotated[Principal, Depends(current_principal)]
 
-EMAIL_PATTERN = r"^[^@\s]{1,64}@[^@\s]{1,189}$"
+# A local part, then a domain of at least two dot-separated labels.
+EMAIL_PATTERN = r"^[^@\s]{1,64}@[^@\s.]{1,63}(?:\.[^@\s.]{1,63})+$"
 Email = Annotated[str, Field(min_length=3, max_length=254, pattern=EMAIL_PATTERN)]
 Password = Annotated[str, Field(min_length=1, max_length=PASSWORD_MAX)]
 Token = Annotated[str, Field(min_length=1, max_length=MAX_TOKEN_LENGTH)]
 
 
-class _Input(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+_Input = StrictInput
 
 
 class LoginIn(_Input):
@@ -100,9 +100,30 @@ class MeOut(BaseModel):
 
 class MeUpdateIn(_Input):
     full_name: Annotated[str | None, Field(min_length=1, max_length=120)] = None
+    # Empty or blank clears the phone; otherwise it must hold a digit.
     phone: Annotated[str | None, Field(max_length=32, pattern=r"^[0-9+()\- ]*$")] = None
     current_password: Password | None = None
     new_password: Password | None = None
+
+    @field_validator("full_name", mode="after")
+    @classmethod
+    def _name_is_not_blank(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        if not value.strip():
+            msg = "the name may not be blank"
+            raise ValueError(msg)
+        return value.strip()
+
+    @field_validator("phone", mode="after")
+    @classmethod
+    def _phone_has_a_digit(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        if not any(c.isdigit() for c in value):
+            msg = "a phone number needs digits"
+            raise ValueError(msg)
+        return value.strip()
 
 
 class MeUpdateOut(BaseModel):
@@ -187,7 +208,8 @@ async def logout(
         services, principal, all_sessions=body.all_sessions if body is not None else False
     )
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
-    _clear_session_cookie(response)
+    if principal.client_kind == "WEB":
+        _clear_session_cookie(response)
     return response
 
 
@@ -196,21 +218,15 @@ async def accept_invitation(body: AcceptInvitationIn, services: Services) -> Non
     await service.accept_invitation(services, token=body.token, password=body.password)
 
 
-async def _reset_in_background(services: AuthServices, email: str) -> None:
-    try:
-        await service.request_password_reset(services, email=email)
-    except Exception:
-        # After the response: nobody to tell but the log (X1).
-        log.exception("password_reset_request_failed")
-
-
 @router.post("/auth/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
-async def request_password_reset(
-    body: ResetRequestIn, services: Services, tasks: BackgroundTasks
-) -> Response:
-    # The same answer at the same speed whether or not the account exists.
-    tasks.add_task(_reset_in_background, services, body.email)
-    return Response(status_code=status.HTTP_202_ACCEPTED, background=tasks)
+async def request_password_reset(body: ResetRequestIn, services: Services) -> Response:
+    # The same answer at the same speed whether or not the account exists: the
+    # lookup and the e-mail run as an app-owned job, off this connection.
+    services.background.spawn(
+        "password_reset_request",
+        lambda: service.request_password_reset(services, email=body.email),
+    )
+    return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
 @router.post("/auth/password-reset/confirm", status_code=status.HTTP_204_NO_CONTENT)
@@ -227,29 +243,18 @@ async def me(principal: CurrentUser) -> MeOut:
 async def update_me(
     body: MeUpdateIn, principal: CurrentUser, services: Services, response: Response
 ) -> MeUpdateOut:
-    changed_password = await service.update_me(
+    result = await service.update_me(
         services,
         principal,
         service.ProfileChange(
             full_name=body.full_name,
             set_phone="phone" in body.model_fields_set,
-            phone=body.phone or None,
+            phone=body.phone,
             current_password=body.current_password,
             new_password=body.new_password,
         ),
     )
-    if changed_password:
+    if result.signed_out and principal.client_kind == "WEB":
         _clear_session_cookie(response)
-    updated = Principal(
-        user_id=principal.user_id,
-        session_id=principal.session_id,
-        client_kind=principal.client_kind,
-        agency_id=principal.agency_id,
-        agency_name=principal.agency_name,
-        role_code=principal.role_code,
-        full_name=body.full_name if body.full_name is not None else principal.full_name,
-        email=principal.email,
-        phone=(body.phone or None) if "phone" in body.model_fields_set else principal.phone,
-        permissions=principal.permissions,
-    )
-    return MeUpdateOut(me=_me(updated), signed_out=changed_password)
+    updated = replace(principal, full_name=result.full_name, phone=result.phone)
+    return MeUpdateOut(me=_me(updated), signed_out=result.signed_out)

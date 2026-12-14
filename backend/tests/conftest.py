@@ -13,10 +13,12 @@ import httpx
 import pytest
 from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
+from rescuevision_api.core.background import BackgroundRunner
 from rescuevision_api.core.clock import FixedClock
 from rescuevision_api.core.db import Engines, create_engines, ping_all
 from rescuevision_api.core.logging import configure_logging
 from rescuevision_api.core.settings import Settings
+from rescuevision_api.main import Replacements
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -144,26 +146,33 @@ def sleeps() -> RecordingSleep:
 
 
 @pytest.fixture
+def jobs() -> BackgroundRunner:
+    """The app's after-response jobs; ``await jobs.wait()`` lets them finish."""
+    return BackgroundRunner()
+
+
+@pytest.fixture
+def fakes(
+    clock: FixedClock, mailbox: FakeEmailSender, sleeps: RecordingSleep, jobs: BackgroundRunner
+) -> Replacements:
+    """A fixed clock, a fake mailbox, a recorded sign-in delay and visible
+    after-response jobs, all reachable from the test through their fixtures."""
+    return Replacements(clock=clock, email=mailbox, sleep=sleeps, background=jobs)
+
+
+@pytest.fixture
 async def db_client(
-    database: IsolatedDatabase,
-    engines: Engines,
-    clock: FixedClock,
-    mailbox: FakeEmailSender,
-    sleeps: RecordingSleep,
+    database: IsolatedDatabase, engines: Engines, fakes: Replacements
 ) -> AsyncIterator[httpx.AsyncClient]:
-    """The app against this test's database (real logins), with a fixed clock,
-    a fake mailbox and a recorded sign-in delay. Object storage is not part of
-    the harness, so its probe is a stub."""
-    settings = database.settings()
+    """The app against this test's database (real logins) with the ``fakes``.
+    Object storage is not part of the harness, so its probe is a stub."""
     app = build_app(
-        settings,
+        database.settings(),
         {
             "database": partial(ping_all, (engines.app, engines.citizen), 10),
             "storage": ok_probe,
         },
-        clock=clock,
-        email=mailbox,
-        sleep=sleeps,
+        fakes=fakes,
     )
     async with (
         LifespanManager(app) as manager,

@@ -3,15 +3,19 @@
 Parameters follow OWASP's minimum for Argon2id (19 MiB, 2 iterations,
 parallelism 1; 07, "Passwords"). Hashing runs in a worker thread, and at most
 ``max_concurrent`` hashes run at once, so a burst of sign-ins can neither block
-the event loop nor exhaust memory (B13). An unknown e-mail, or a stored value
-that is not an Argon2id hash, is checked against a dummy hash, so it costs the
-same time as a wrong password (NFR-SC-01).
+the event loop nor exhaust memory (B13). At most ``max_waiting`` requests queue
+for a slot, each for at most ``wait_timeout_s``; beyond that the request is
+refused at once with 503 and ``Retry-After`` instead of piling up. An unknown
+e-mail, or a stored value that is not an Argon2id hash, is checked against a
+dummy hash, so it costs the same time as a wrong password (NFR-SC-01).
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import secrets
+from collections.abc import AsyncIterator
 from functools import cache
 from importlib import resources
 from typing import Final
@@ -20,6 +24,7 @@ from pwdlib import PasswordHash
 from pwdlib.exceptions import PwdlibError
 from pwdlib.hashers.argon2 import Argon2Hasher
 
+from rescuevision_api.core.errors import UnavailableError
 from rescuevision_api.core.logging import get_logger
 
 MIN_LENGTH: Final = 12
@@ -49,13 +54,20 @@ def policy_problem(password: str) -> str | None:
         return "password_too_short"
     if len(password) > MAX_LENGTH:
         return "password_too_long"
-    if len(set(password)) < MIN_DISTINCT_CHARACTERS or password.lower() in _common_passwords():
+    # Padding a listed password with spaces does not make it less common.
+    common = password.strip().lower() in _common_passwords()
+    if len(set(password)) < MIN_DISTINCT_CHARACTERS or common:
         return "password_too_common"
     return None
 
 
+BUSY_RETRY_AFTER_S: Final = 2
+
+
 class PasswordHasher:
-    def __init__(self, *, max_concurrent: int = 4) -> None:
+    def __init__(
+        self, *, max_concurrent: int = 4, max_waiting: int = 64, wait_timeout_s: float = 5.0
+    ) -> None:
         self._hash = PasswordHash(
             (
                 Argon2Hasher(
@@ -64,10 +76,31 @@ class PasswordHasher:
             )
         )
         self._slots = asyncio.Semaphore(max_concurrent)
+        self._max_waiting = max_waiting
+        self._wait_timeout_s = wait_timeout_s
+        self._waiting = 0
         self._dummy = self._hash.hash(secrets.token_urlsafe(32))
 
+    @contextlib.asynccontextmanager
+    async def _slot(self) -> AsyncIterator[None]:
+        """One hashing slot, or 503 when the queue is full or the wait too long."""
+        if self._slots.locked() and self._waiting >= self._max_waiting:
+            raise _busy()
+        self._waiting += 1
+        try:
+            async with asyncio.timeout(self._wait_timeout_s):
+                await self._slots.acquire()
+        except TimeoutError:
+            raise _busy() from None
+        finally:
+            self._waiting -= 1
+        try:
+            yield
+        finally:
+            self._slots.release()
+
     async def hash(self, password: str) -> str:
-        async with self._slots:
+        async with self._slot():
             return await asyncio.to_thread(self._hash.hash, password)
 
     async def verify(self, password: str, stored: str | None) -> tuple[bool, str | None]:
@@ -76,7 +109,7 @@ class PasswordHasher:
         stored values fail, after the same work as a real check."""
         usable = stored is not None and stored.startswith(_ARGON2ID_PREFIX)
         target = stored if usable and stored is not None else self._dummy
-        async with self._slots:
+        async with self._slot():
             try:
                 ok, updated = await asyncio.to_thread(
                     self._hash.verify_and_update, password, target
@@ -89,3 +122,8 @@ class PasswordHasher:
         if not usable:
             return False, None
         return ok, updated
+
+
+def _busy() -> UnavailableError:
+    log.warning("password_hashing_saturated")
+    return UnavailableError("busy", headers={"Retry-After": str(BUSY_RETRY_AFTER_S)})

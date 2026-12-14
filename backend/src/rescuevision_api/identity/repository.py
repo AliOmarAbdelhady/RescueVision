@@ -50,13 +50,21 @@ _AUDIT = text("SELECT platform.write_security_audit(:action, :user_id, CAST(:det
 _UPDATE_PROFILE = text(
     "UPDATE users SET full_name = coalesce(:full_name, full_name),"
     " phone = CASE WHEN :set_phone THEN :phone ELSE phone END"
-    " WHERE id = :user_id"
+    " WHERE id = :user_id RETURNING full_name, phone"
 )
-_SET_PASSWORD = text("UPDATE users SET password_hash = :password_hash WHERE id = :user_id")
+_SET_PASSWORD = text(
+    "UPDATE users SET password_hash = :password_hash WHERE id = :user_id RETURNING id"
+)
+_NOT_ALLOWED = "42501"
 
 
 class SignInRefusedError(Exception):
     """The database refused to record a success or open a session."""
+
+
+class UserGoneError(Exception):
+    """The user stopped being active during the request: RLS hid their row, or
+    a session function refused (SQLSTATE 42501)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -166,7 +174,12 @@ async def revoke_session(session: AsyncSession, session_id: UUID) -> bool:
 
 
 async def revoke_user_sessions(session: AsyncSession, user_id: UUID) -> int:
-    return int(await session.scalar(_REVOKE_ALL, {"user_id": user_id}) or 0)
+    try:
+        return int(await session.scalar(_REVOKE_ALL, {"user_id": user_id}) or 0)
+    except DBAPIError as err:
+        if getattr(err.orig, "sqlstate", None) == _NOT_ALLOWED:
+            raise UserGoneError from err
+        raise
 
 
 async def issue_action_token(
@@ -208,12 +221,22 @@ async def update_profile(
     full_name: str | None,
     set_phone: bool,
     phone: str | None,
-) -> None:
-    await session.execute(
-        _UPDATE_PROFILE,
-        {"user_id": user_id, "full_name": full_name, "set_phone": set_phone, "phone": phone},
-    )
+) -> tuple[str, str | None]:
+    """The stored name and phone after the change, as the database has them."""
+    row = (
+        await session.execute(
+            _UPDATE_PROFILE,
+            {"user_id": user_id, "full_name": full_name, "set_phone": set_phone, "phone": phone},
+        )
+    ).one_or_none()
+    if row is None:
+        raise UserGoneError
+    return str(row.full_name), row.phone
 
 
 async def set_password_hash(session: AsyncSession, user_id: UUID, password_hash: str) -> None:
-    await session.execute(_SET_PASSWORD, {"user_id": user_id, "password_hash": password_hash})
+    updated = await session.scalar(
+        _SET_PASSWORD, {"user_id": user_id, "password_hash": password_hash}
+    )
+    if updated is None:
+        raise UserGoneError
