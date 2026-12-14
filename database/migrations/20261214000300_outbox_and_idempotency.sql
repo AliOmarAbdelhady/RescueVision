@@ -86,43 +86,43 @@ GRANT UPDATE (status, response_status, response_body) ON platform.idempotency_ke
   TO rescuevision_app, rescuevision_citizen;
 GRANT SELECT, DELETE ON platform.idempotency_keys TO rescuevision_worker;
 
--- The signed-in actor: an active user on the staff login, an unblocked
--- citizen on the citizen login. Anything else owns no key.
-CREATE FUNCTION platform.idempotency_actor_is_current(p_kind text, p_actor uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = platform, public, pg_temp AS $$
-  SELECT coalesce(CASE p_kind
-    WHEN 'USER' THEN p_actor = app.current_user_id()
-    WHEN 'CITIZEN' THEN p_actor = app.current_citizen_id()
-         AND EXISTS (SELECT 1 FROM public.citizens c WHERE c.id = p_actor AND NOT c.is_blocked)
-  END, false);
-$$;
-GRANT EXECUTE ON FUNCTION platform.idempotency_actor_is_current(text, uuid)
-  TO rescuevision_app, rescuevision_citizen;
-
+-- The actor is the signed-in one: an active user on the staff login
+-- (app.current_user_id() is NULL for anyone else), an unblocked citizen on the
+-- citizen login (read through the citizen's own RLS view of citizens). Both
+-- checks run with the caller's rights, so neither login learns anything about
+-- the other channel's people.
 -- A key is created IN_PROGRESS with its standard 7-day life, and its answer is
 -- written once: IN_PROGRESS becomes COMPLETED, and a COMPLETED key no longer
 -- matches the update policies.
 CREATE POLICY idempotency_keys_user_read ON platform.idempotency_keys FOR SELECT TO rescuevision_app
-  USING (actor_kind = 'USER' AND platform.idempotency_actor_is_current(actor_kind, actor_id));
+  USING (actor_kind = 'USER' AND actor_id = (SELECT app.current_user_id()));
 CREATE POLICY idempotency_keys_user_create ON platform.idempotency_keys FOR INSERT TO rescuevision_app
-  WITH CHECK (actor_kind = 'USER' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+  WITH CHECK (actor_kind = 'USER' AND actor_id = (SELECT app.current_user_id())
               AND status = 'IN_PROGRESS' AND created_at = now()
               AND expires_at = now() + interval '7 days');
 CREATE POLICY idempotency_keys_user_complete ON platform.idempotency_keys FOR UPDATE TO rescuevision_app
-  USING (actor_kind = 'USER' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+  USING (actor_kind = 'USER' AND actor_id = (SELECT app.current_user_id())
          AND status = 'IN_PROGRESS')
-  WITH CHECK (actor_kind = 'USER' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+  WITH CHECK (actor_kind = 'USER' AND actor_id = (SELECT app.current_user_id())
               AND status = 'COMPLETED');
 CREATE POLICY idempotency_keys_citizen_read ON platform.idempotency_keys FOR SELECT TO rescuevision_citizen
-  USING (actor_kind = 'CITIZEN' AND platform.idempotency_actor_is_current(actor_kind, actor_id));
+  USING (actor_kind = 'CITIZEN' AND actor_id = (SELECT app.current_citizen_id())
+         AND EXISTS (SELECT 1 FROM public.citizens c
+                     WHERE c.id = (SELECT app.current_citizen_id()) AND NOT c.is_blocked));
 CREATE POLICY idempotency_keys_citizen_create ON platform.idempotency_keys FOR INSERT TO rescuevision_citizen
-  WITH CHECK (actor_kind = 'CITIZEN' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+  WITH CHECK (actor_kind = 'CITIZEN' AND actor_id = (SELECT app.current_citizen_id())
+         AND EXISTS (SELECT 1 FROM public.citizens c
+                     WHERE c.id = (SELECT app.current_citizen_id()) AND NOT c.is_blocked)
               AND status = 'IN_PROGRESS' AND created_at = now()
               AND expires_at = now() + interval '7 days');
 CREATE POLICY idempotency_keys_citizen_complete ON platform.idempotency_keys FOR UPDATE TO rescuevision_citizen
-  USING (actor_kind = 'CITIZEN' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+  USING (actor_kind = 'CITIZEN' AND actor_id = (SELECT app.current_citizen_id())
+         AND EXISTS (SELECT 1 FROM public.citizens c
+                     WHERE c.id = (SELECT app.current_citizen_id()) AND NOT c.is_blocked)
          AND status = 'IN_PROGRESS')
-  WITH CHECK (actor_kind = 'CITIZEN' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+  WITH CHECK (actor_kind = 'CITIZEN' AND actor_id = (SELECT app.current_citizen_id())
+         AND EXISTS (SELECT 1 FROM public.citizens c
+                     WHERE c.id = (SELECT app.current_citizen_id()) AND NOT c.is_blocked)
               AND status = 'COMPLETED');
 
 -- The worker removes expired keys only.

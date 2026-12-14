@@ -185,14 +185,15 @@ GRANT EXECUTE ON FUNCTION platform.append_event_worker(uuid, text, bigint, jsonb
 -- A citizen's request reaches staff as an event (05: citizen_request.received,
 -- for case.verify holders). The owner appends it: the citizen role cannot see
 -- the incident and must not call append_event. Only IDs and the request type
--- go into the payload. A request outside every live incident has no incident
--- and so no event.
+-- go into the payload. Only a live incident gets the event: never a closed or
+-- historical one.
 CREATE FUNCTION platform.citizen_request_received() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = platform, public, pg_temp AS $$
 DECLARE
   v_correlation text := current_setting('app.correlation_id', true);
 BEGIN
-  IF NEW.incident_id IS NOT NULL THEN
+  IF EXISTS (SELECT 1 FROM public.incidents i
+             WHERE i.id = NEW.incident_id AND i.status <> 'CLOSED' AND NOT i.is_historical) THEN
     PERFORM platform.append_event_system(
       NEW.incident_id, 'citizen_request.received', 1, '[{"permission": "case.verify"}]',
       jsonb_build_object('citizen_request_id', NEW.id, 'request_type', NEW.request_type),
@@ -205,22 +206,46 @@ END $$;
 CREATE TRIGGER z_citizen_request_received AFTER INSERT ON public.citizen_requests
   FOR EACH ROW EXECUTE FUNCTION platform.citizen_request_received();
 
--- Whether the signed-in user is in an event's audience. The read policy below
+-- OD-40: a citizen does not choose the incident. On the citizen channel the
+-- incident always comes from the location (citizen_requests_match_incident
+-- runs next, a_ sorting first), so a citizen cannot file a request, or raise
+-- an event, in a closed, historical or unrelated incident.
+CREATE FUNCTION platform.citizen_request_incident_from_location() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF nullif(current_setting('app.citizen_id', true), '') IS NOT NULL THEN
+    NEW.incident_id := NULL;
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER a_citizen_request_incident_from_location BEFORE INSERT ON public.citizen_requests
+  FOR EACH ROW EXECUTE FUNCTION platform.citizen_request_incident_from_location();
+
+-- Whether the signed-in user is in an event's audience. Anything that is not
+-- a valid audience matches nobody (is_valid_audience runs first, so the
+-- entries below always have the expected types). The read policy below
 -- uses it, so the database and the SSE endpoint apply the same rule (05): an
 -- event addressed to one agency, some users or a permission never reaches
 -- anyone else. The platform admin receives every event. No active user: none.
 CREATE FUNCTION platform.can_receive_event(p_audience jsonb) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT coalesce(app.current_user_id() IS NOT NULL
-         AND (app.is_platform_admin()
-              OR EXISTS (
-                SELECT 1 FROM jsonb_array_elements(p_audience) AS a(e)
-                WHERE e = '{"all": true}'::jsonb
-                   OR (e ? 'agency' AND (e ->> 'agency')::uuid = app.current_agency_id())
-                   OR (e ? 'users' AND (e -> 'users') ? app.current_user_id()::text)
-                   OR (e ? 'permission' AND app.has_permission(e ->> 'permission')))), false);
+  -- CASE, not AND: SQL does not promise to evaluate AND left to right, and the
+  -- casts below are only safe once the audience is known to be valid.
+  SELECT CASE
+    WHEN app.current_user_id() IS NULL OR platform.is_valid_audience(p_audience) IS NOT TRUE THEN false
+    ELSE coalesce(app.is_platform_admin()
+                  OR EXISTS (
+                    SELECT 1 FROM jsonb_array_elements(p_audience) AS a(e)
+                    WHERE e = '{"all": true}'::jsonb
+                       OR (e ? 'agency' AND (e ->> 'agency')::uuid = app.current_agency_id())
+                       OR (e ? 'users' AND (e -> 'users') ? app.current_user_id()::text)
+                       OR (e ? 'permission' AND app.has_permission(e ->> 'permission'))), false)
+  END;
 $$;
 GRANT EXECUTE ON FUNCTION platform.can_receive_event(jsonb) TO rescuevision_app;
+-- The read policy calls can_receive_event with the reader's rights, so the
+-- reader needs the (pure) shape check too.
+GRANT EXECUTE ON FUNCTION platform.is_valid_audience(jsonb) TO rescuevision_app;
 
 -- Reading: the API reads the events of incidents its user may see that are
 -- addressed to that user; the worker reads all. Nobody but the owner writes.
