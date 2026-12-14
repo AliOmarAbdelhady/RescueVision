@@ -20,9 +20,9 @@ Every path below follows `/api/v1`. IDs are shorthand for these exact operations
 | ID-09 | `PATCH /me` | #28 66d05a3:671 | 25134 | – |
 | ID-10 | `POST /me/mfa/enroll` | D | 25437 | – |
 | ID-11 | `POST /me/mfa/confirm` | D | 25396 | – |
-| ID-12 | `POST /me/devices` | D | 25282 | 25288 |
-| ID-13 | `DELETE /me/devices/{device_id}` | D | 25353 | – |
-| ID-14 | `GET /view-presets/current` | D | 27106 | – |
+| ID-12 | `POST /me/devices` | #42 ba00baa:7403 | 25282 | 25288 |
+| ID-13 | `DELETE /me/devices/{device_id}` | #42 ba00baa:7474 | 25353 | – |
+| ID-14 | `GET /view-presets/current` | #40 c63126c:8365 | 27106 | – |
 | ID-15 | `GET /roles` | #34 76edc34:2264 | 25977 | – |
 | ID-16 | `GET /agencies` | #34 76edc34:1652 | 14260 | – |
 | ID-17 | `POST /admin/agencies` | #34 76edc34:1440 | 13604 | – |
@@ -66,20 +66,20 @@ Every path below follows `/api/v1`. IDs are shorthand for these exact operations
 | INC-20 | `POST /incidents/{incident_id}/missions/{mission_id}/assignments` | #37 b8a5f0a:5129 | 21865 | – |
 | INC-21 | `POST /incidents/{incident_id}/missions/{mission_id}/assignments/{assignment_id}/respond` | #37 b8a5f0a:5255 | 21991 | 22027 |
 | INC-22 | `POST /incidents/{incident_id}/missions/{mission_id}/assignments/{assignment_id}/release` | #37 b8a5f0a:5192 | 21928 | – |
-| INC-23 | `POST /incidents/{incident_id}/positions` | D | 22246 | 22262 |
-| INC-24 | `GET /incidents/{incident_id}/positions/latest` | D | 22444 | – |
-| INC-25 | `GET /incidents/{incident_id}/positions/history` | D | 22317 | – |
-| INC-26 | `POST /incidents/{incident_id}/sos` | D | 24328 | 24344 |
-| INC-27 | `GET /incidents/{incident_id}/sos` | D | 24236 | – |
-| INC-28 | `POST /incidents/{incident_id}/sos/{sos_id}/acknowledge` | D | 24399 | – |
-| INC-29 | `POST /incidents/{incident_id}/sos/{sos_id}/resolve` | D | 24452 | – |
-| INC-30 | `GET /me/notifications` | D | 25604 | – |
-| INC-31 | `POST /me/notifications/read` | D | 25718 | – |
+| INC-23 | `POST /incidents/{incident_id}/positions` | #39 9efc924:6038 | 22246 | 22262 |
+| INC-24 | `GET /incidents/{incident_id}/positions/latest` | #39 9efc924:6236 | 22444 | – |
+| INC-25 | `GET /incidents/{incident_id}/positions/history` | #39 9efc924:6109 | 22317 | – |
+| INC-26 | `POST /incidents/{incident_id}/sos` | #39 9efc924:6445 | 24328 | 24344 |
+| INC-27 | `GET /incidents/{incident_id}/sos` | #39 9efc924:6353 | 24236 | – |
+| INC-28 | `POST /incidents/{incident_id}/sos/{sos_id}/acknowledge` | #39 9efc924:6516 | 24399 | – |
+| INC-29 | `POST /incidents/{incident_id}/sos/{sos_id}/resolve` | #39 9efc924:6569 | 24452 | – |
+| INC-30 | `GET /me/notifications` | #42 ba00baa:7620 | 25604 | – |
+| INC-31 | `POST /me/notifications/read` | #42 ba00baa:7734 | 25718 | – |
 | IMG-01 | `GET /incidents/{incident_id}/capture-sessions` | D | 17491 | – |
 | IMG-02 | `POST /incidents/{incident_id}/capture-sessions` | D | 17626 | – |
 | IMG-03 | `GET /incidents/{incident_id}/capture-sessions/{session_id}` | D | 17679 | – |
-| IMG-04 | `POST /incidents/{incident_id}/capture-sessions/{session_id}/upload-intents` | D | 17962 | 17988 |
-| IMG-05 | `POST /incidents/{incident_id}/capture-sessions/{session_id}/upload-intents/{intent_id}/complete` | D | 18106 | 18142 |
+| IMG-04 | `POST /incidents/{incident_id}/capture-sessions/{session_id}/upload-intents` | #43 42be92c:5858 | 17962 | 17988 |
+| IMG-05 | `POST /incidents/{incident_id}/capture-sessions/{session_id}/upload-intents/{intent_id}/complete` | #43 42be92c:6002 | 18106 | 18142 |
 | IMG-06 | `GET /incidents/{incident_id}/capture-sessions/{session_id}/images` | D | 17732 | – |
 | IMG-07 | `GET /incidents/{incident_id}/images/{image_id}` | D | 20438 | – |
 | IMG-08 | `PATCH /incidents/{incident_id}/images/{image_id}/location` | R 25 | 20501 | – |
@@ -94,10 +94,10 @@ Every path below follows `/api/v1`. IDs are shorthand for these exact operations
 | IMG-17 | `POST /admin/ai-models` | D | 13645 | – |
 | IMG-18 | `PATCH /admin/ai-models/{model_id}` | D | 13686 | – |
 | IMG-19 | `POST /admin/ai-models/{model_id}/activate` | D | 13739 | – |
-| IMG-20 | `GET /incidents/{incident_id}/capture-sessions/{session_id}/upload-intents/{intent_id}` | D | 18043 | – |
-| IMG-21 | `POST /incidents/{incident_id}/import-upload-intents` | D | 20562 | 20578 |
-| IMG-22 | `POST /incidents/{incident_id}/import-upload-intents/{intent_id}/complete` | D | 20686 | 20712 |
-| IMG-23 | `GET /incidents/{incident_id}/import-upload-intents/{intent_id}` | D | 20633 | – |
+| IMG-20 | `GET /incidents/{incident_id}/capture-sessions/{session_id}/upload-intents/{intent_id}` | #43 42be92c:5939 | 18043 | – |
+| IMG-21 | `POST /incidents/{incident_id}/import-upload-intents` | #43 42be92c:6206 | 20562 | 20578 |
+| IMG-22 | `POST /incidents/{incident_id}/import-upload-intents/{intent_id}/complete` | #43 42be92c:6330 | 20686 | 20712 |
+| IMG-23 | `GET /incidents/{incident_id}/import-upload-intents/{intent_id}` | #43 42be92c:6277 | 20633 | – |
 | IMG-24 | `GET /incidents/{incident_id}/layers` | D | 21461 | – |
 | CIT-01 | `POST /citizen/auth/otp/request` | D | 14875 | – |
 | CIT-02 | `POST /citizen/auth/otp/verify` | D / R 09 | 14916 | – |
@@ -109,8 +109,8 @@ Every path below follows `/api/v1`. IDs are shorthand for these exact operations
 | CIT-08 | `POST /citizen/requests` | D | 15277 | 15283 |
 | CIT-09 | `GET /citizen/requests` | D | 15192 | – |
 | CIT-10 | `GET /citizen/requests/{request_id}` | D | 15338 | – |
-| CIT-11 | `POST /media/upload-intents` | D | 25759 | 25765 |
-| CIT-12 | `POST /media/upload-intents/{intent_id}/complete` | D | 25863 | 25879 |
+| CIT-11 | `POST /media/upload-intents` | #43 42be92c:8563 | 25759 | 25765 |
+| CIT-12 | `POST /media/upload-intents/{intent_id}/complete` | #43 42be92c:8667 | 25863 | 25879 |
 | CIT-13 | `GET /media/{media_id}/download-url` | D | 25934 | – |
 | CIT-14 | `GET /incidents/{incident_id}/citizen-requests` | D | 19072 | – |
 | CIT-15 | `GET /incidents/{incident_id}/citizen-requests/{request_id}` | D | 19210 | – |
@@ -123,7 +123,7 @@ Every path below follows `/api/v1`. IDs are shorthand for these exact operations
 | CIT-22 | `POST /admin/citizens/{citizen_id}/block` | R 05 | 14023 | – |
 | CIT-23 | `POST /admin/citizens/{citizen_id}/unblock` | R 05 | 14115 | – |
 | CIT-24 | `GET /citizen/media/upload-intents/{intent_id}` | D | 15078 | – |
-| CIT-25 | `GET /media/upload-intents/{intent_id}` | D | 25820 | – |
+| CIT-25 | `GET /media/upload-intents/{intent_id}` | #43 42be92c:8624 | 25820 | – |
 | BLD-01 | `GET /incidents/{incident_id}/buildings` | D | 16639 | – |
 | BLD-02 | `POST /incidents/{incident_id}/buildings` | D | 16817 | – |
 | BLD-03 | `POST /incidents/{incident_id}/buildings/import` | D | 16870 | 16886 |
