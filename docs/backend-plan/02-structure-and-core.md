@@ -82,23 +82,19 @@ The service owns the transaction (B1), so the commit happens before the response
 ## Database session and RLS identity
 
 - **Three engines**, each with its own login role that is a member of one group role from `15_security.sql`: `rv_api` (in `rescuevision_app`), `rv_citizen_api` (in `rescuevision_citizen`), `rv_worker` (in `rescuevision_worker`). No application login has `BYPASSRLS` or owns tables (B8). Migrations run with a separate owner credential. Since step 1.2 every new connection runs a check (`core/db.py`) and is refused if the login, or the role it starts as, is or inherits from a superuser or `BYPASSRLS` role, or owns any table in any non-system schema. Readiness pings the staff and the citizen login.
-- **Unit of work** (sketch):
+- **Unit of work** (built in step 2.1, `core/uow.py`). `app.state.db` is a `Database`; a service opens exactly one unit per request:
 
 ```python
-@asynccontextmanager
-async def staff_unit_of_work(principal: Principal) -> AsyncIterator[AsyncSession]:
-    async with app_sessionmaker() as session, session.begin():
-        conn = await session.connection()
-        await conn.execute(text("SELECT app.set_session_user(:uid)"), {"uid": principal.user_id})
-        conn.info["rv_identity"] = principal.user_id   # on the DBAPI connection record
-        try:
-            yield session        # commit on normal exit, rollback on any exception
-        finally:
-            conn.info.pop("rv_identity", None)
+async with request.app.state.db.as_user(principal.user_id) as session:   # or as_citizen(...)
+    ...  # repository calls; commit on normal exit, rollback on any exception
 ```
 
-- `set_config(..., true)` inside `app.set_session_user` is transaction-local, so a pooled connection cannot carry one user's identity into the next request.
-- **Identity guard.** A `before_cursor_execute` listener on the app and citizen engines reads `conn.info["rv_identity"]` (the connection's own info dictionary, which the listener can see; `session.info` is not visible there). If it is missing, the statement is refused with `IdentityNotSet` unless it is on a short allowlist of pre-identity calls: `app.set_session_user`, `app.set_session_citizen`, `app.get_login`, `platform.apply_utility_power_states` (OD-37), and the `platform.*` sign-in functions (`login_state`, `record_login_result`, `resolve_session`, `create_session`, `rotate_session`, `accept_invitation`, `reset_password`, `write_security_audit`, `register_citizen`, and the one-time-code functions). The allowlist is matched on the statement's leading `SELECT <function>(` text, and a test proves an ordinary query and a query that merely mentions an allowed name are both refused. A pool `checkin` listener clears `rv_identity` as a second safety net. This is the API side of OD-08.
+  `as_user` and `as_citizen` open a transaction, run the constant statement `SELECT app.set_session_user($1)` (or `app.set_session_citizen`), and only then record `Identity(kind, subject)` under `conn.info["rv_identity"]`. The subject must be a `UUID`. `pre_identity()` opens a unit with no identity for the sign-in calls; `as_worker()` opens one on the worker login. Sessions use `expire_on_commit=False` and `autoflush=False`.
+- `set_config(..., true)` inside `app.set_session_user` is transaction-local, so a pooled connection cannot carry one user's identity into the next request. The API forgets the identity at the same moment: listeners on the engine's `commit` and `rollback` events drop `rv_identity`, and a pool `checkin` listener drops it again as a safety net.
+- **Identity guard.** A `before_cursor_execute` listener on the app and citizen engines reads `conn.info["rv_identity"]` (the connection's own info dictionary; `session.info` is not visible there). With an identity set, it refuses only a second call to a setter, so a unit can never switch identity. With no identity, a statement runs only if the whole statement is one allowlisted call, `SELECT [* FROM] schema.function($1, $2::type, CAST($3 AS type)) [AS alias]` with nothing but bind parameters as arguments, or the readiness probe `SELECT 1`. Anything else raises `IdentityNotSetError`. The allowlist is `app.set_session_user`, `app.set_session_citizen`, `app.get_login` and the sign-in functions `platform.login_state`, `record_login_result`, `create_session`, `resolve_session`, `rotate_session`, `accept_invitation`, `reset_password`, `write_security_audit`, `issue_action_token`; later steps add their own (`register_citizen` and the one-time-code functions in 2.3, `apply_utility_power_states` in 5.3, OD-37) with a test each. Tests prove an ordinary query, a query that only mentions an allowed name, and a call with a literal or sub-query argument are all refused. This is the API side of OD-08.
+- **Session resolution runs first, on its own.** `platform.resolve_session` takes the user's session lock to slide the idle window, so the API calls it in its own short pre-identity transaction and commits before opening the request's unit. The lock is then never held across business work (MIG-04).
+- **Lazy loading is refused.** `core/models.Base` installs a `mapper_configured` listener that raises `LazyRelationshipError` for any relationship not declared `lazy="raise"`, so a model that could issue an N+1 query fails at start-up and in tests instead of reaching production (B9). Relationships load explicitly with `selectinload` or `joinedload` where they are needed.
+- **Time limits.** Every connection starts with `statement_timeout` (`RESCUEVISION_DB_STATEMENT_TIMEOUT_MS`, 15 s; the worker login uses `RESCUEVISION_DB_WORKER_STATEMENT_TIMEOUT_MS`, 5 minutes) and `idle_in_transaction_session_timeout` (`RESCUEVISION_DB_IDLE_IN_TRANSACTION_TIMEOUT_MS`, 1 minute), and `application_name=rescuevision-api`, so one slow query or a forgotten transaction cannot hold locks or pool slots for long.
 - **Never share a session between tasks** (B8). Background work started by a request goes through the job queue, never `asyncio.create_task` with the request's session.
 - **asyncpg and prepared statements:** connect directly to PostgreSQL (no PgBouncer). If a pooler is ever added, set `prepared_statement_cache_size=0` in the SQLAlchemy URL and `statement_cache_size=0` in asyncpg's connect arguments (both are needed).
 - **Geometry:** GeoAlchemy2 types; all inputs and outputs in WGS 84 (SRID 4326) as GeoJSON; distances in metres using `geography` casts or the existing views (IR-CM-04).

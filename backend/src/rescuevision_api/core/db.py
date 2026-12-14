@@ -4,8 +4,7 @@ No login may be a superuser, have BYPASSRLS, or own (or be able to act as the
 owner of) an application table: RLS would not apply to it. Every new connection
 is checked and refused if it is, so a wrong secret fails loudly instead of
 silently turning Row-Level Security off. The unit of work that sets the RLS
-identity, and the identity guard, come in step 2.1
-(docs/backend-plan/02-structure-and-core.md).
+identity, and the identity guard, are in ``core/uow.py``.
 """
 
 from __future__ import annotations
@@ -72,14 +71,23 @@ class Engines:
         await asyncio.gather(self.app.dispose(), self.citizen.dispose(), self.worker.dispose())
 
 
-def _engine(url: str, connect_timeout_s: float) -> AsyncEngine:
+def _engine(
+    url: str, connect_timeout_s: float, statement_timeout_ms: int, idle_in_transaction_ms: int
+) -> AsyncEngine:
     engine = create_async_engine(
         url,
         pool_pre_ping=True,
         pool_size=5,
         max_overflow=5,
         pool_timeout=connect_timeout_s,
-        connect_args={"timeout": connect_timeout_s},
+        connect_args={
+            "timeout": connect_timeout_s,
+            "server_settings": {
+                "statement_timeout": str(statement_timeout_ms),
+                "idle_in_transaction_session_timeout": str(idle_in_transaction_ms),
+                "application_name": "rescuevision-api",
+            },
+        },
         hide_parameters=True,
     )
     event.listen(engine.sync_engine, "connect", _refuse_privileged_login)
@@ -89,10 +97,17 @@ def _engine(url: str, connect_timeout_s: float) -> AsyncEngine:
 def create_engines(settings: Settings) -> Engines:
     """Engines connect lazily, so creating them never blocks startup on the database."""
     timeout = settings.readiness_timeout_s
+    idle = settings.db_idle_in_transaction_timeout_ms
+    api = settings.db_statement_timeout_ms
     return Engines(
-        app=_engine(settings.database_url_app.get_secret_value(), timeout),
-        citizen=_engine(settings.database_url_citizen.get_secret_value(), timeout),
-        worker=_engine(settings.database_url_worker.get_secret_value(), timeout),
+        app=_engine(settings.database_url_app.get_secret_value(), timeout, api, idle),
+        citizen=_engine(settings.database_url_citizen.get_secret_value(), timeout, api, idle),
+        worker=_engine(
+            settings.database_url_worker.get_secret_value(),
+            timeout,
+            settings.db_worker_statement_timeout_ms,
+            idle,
+        ),
     )
 
 
