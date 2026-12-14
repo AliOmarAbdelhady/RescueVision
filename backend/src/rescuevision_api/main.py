@@ -88,7 +88,7 @@ def create_app(
             app.state,
             LIMITER_STATE_KEY,
             LimiterState(
-                limiter if limiter is not None else RateLimiter(app.state.clock),
+                limiter if limiter is not None else RateLimiter(app.state.clock.monotonic_ns),
                 parse_networks(settings.trusted_proxies),
             ),
         )

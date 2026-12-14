@@ -53,12 +53,13 @@ def _strong_key(value: SecretStr) -> SecretStr:
 
 # A trusted proxy network wider than this would believe X-Forwarded-For from
 # far more than the proxy itself (0.0.0.0/0 would believe everyone).
-MIN_PROXY_PREFIX: Final = {4: 8, 6: 32}
+MIN_PROXY_PREFIX: Final = {4: 16, 6: 64}
 
 
 def _network(value: str) -> str:
     try:
-        network = ipaddress.ip_network(value, strict=False)
+        # strict: "10.0.0.1/16" (host bits set) is a mistake, not 10.0.0.0/16.
+        network = ipaddress.ip_network(value)
     except ValueError as err:
         msg = f"not an IP address or network: {value!r}"
         raise ValueError(msg) from err

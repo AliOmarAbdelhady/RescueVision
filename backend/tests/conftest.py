@@ -18,6 +18,7 @@ from rescuevision_api.core.clock import FixedClock
 from rescuevision_api.core.db import Engines, create_engines, ping_all
 from rescuevision_api.core.errors import UNCATALOGUED_PROBLEM
 from rescuevision_api.core.logging import configure_logging
+from rescuevision_api.core.ratelimit import RateLimiter
 from rescuevision_api.core.settings import Settings
 from rescuevision_api.main import Replacements
 from sqlalchemy import text
@@ -36,7 +37,6 @@ from tests.fixtures.database import (
 )
 from tests.fixtures.email import FakeEmailSender, RecordingSleep
 from tests.fixtures.factories import Factory
-from tests.fixtures.limits import UnlimitedLimiter
 
 # The fixed "now" for every test that takes the clock fixture (T3).
 FIXED_NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
@@ -160,15 +160,24 @@ def jobs() -> BackgroundRunner:
 
 
 @pytest.fixture
+def limiter(clock: FixedClock) -> RateLimiter:
+    """The real rate limiter on the test clock. A module that repeats sign-ins
+    on purpose overrides this fixture with ``UnlimitedLimiter``."""
+    return RateLimiter(clock.monotonic_ns)
+
+
+@pytest.fixture
 def fakes(
-    clock: FixedClock, mailbox: FakeEmailSender, sleeps: RecordingSleep, jobs: BackgroundRunner
+    clock: FixedClock,
+    mailbox: FakeEmailSender,
+    sleeps: RecordingSleep,
+    jobs: BackgroundRunner,
+    limiter: RateLimiter,
 ) -> Replacements:
     """A fixed clock, a fake mailbox, a recorded sign-in delay, visible
-    after-response jobs and no rate limits (tests/api/test_rate_limits.py uses
-    the real limiter), all reachable from the test through their fixtures."""
-    return Replacements(
-        clock=clock, email=mailbox, sleep=sleeps, background=jobs, limiter=UnlimitedLimiter(clock)
-    )
+    after-response jobs and the rate limiter, all reachable from the test
+    through their fixtures."""
+    return Replacements(clock=clock, email=mailbox, sleep=sleeps, background=jobs, limiter=limiter)
 
 
 @pytest.fixture

@@ -25,11 +25,17 @@ from rescuevision_api.core.auth import (
 )
 from rescuevision_api.core.inputs import StrictInput
 from rescuevision_api.core.passwords import MAX_LENGTH as PASSWORD_MAX
-from rescuevision_api.core.ratelimit import RESET_ADDRESS, limited, limiter_state
+from rescuevision_api.core.ratelimit import (
+    RESET_ADDRESS,
+    RESET_ADDRESS_RULE,
+    LimitedRoute,
+    limited,
+    limiter_state,
+)
 from rescuevision_api.core.tokens import MAX_TOKEN_LENGTH
 from rescuevision_api.identity import service
 
-router = APIRouter(tags=["identity"])
+router = APIRouter(tags=["identity"], route_class=LimitedRoute)
 
 Services = Annotated[AuthServices, Depends(auth_services)]
 CurrentUser = Annotated[Principal, Depends(current_principal)]
@@ -250,12 +256,16 @@ async def request_password_reset(
     # lookup and the e-mail run as an app-owned job, off this connection. One
     # e-mail per address per two minutes, counted for every address alike, so
     # nobody can flood an inbox or learn from the limit which accounts exist.
-    address = services.tokens.hash(f"reset:{body.email.strip().casefold()}")
-    if limiter_state(request).limiter.check([("reset_address", address, RESET_ADDRESS)]) is None:
-        services.background.spawn(
-            "password_reset_request",
-            lambda: service.request_password_reset(services, email=body.email),
-        )
+    address = services.tokens.hash(f"reset:{body.email.casefold()}")
+    cooldown = [(RESET_ADDRESS_RULE, address, RESET_ADDRESS)]
+    limiter = limiter_state(request).limiter
+    # The cooldown is spent only when the job is accepted, so a job dropped
+    # under load does not silence the next request (no await in between).
+    if limiter.peek(cooldown) is None and services.background.spawn(
+        "password_reset_request",
+        lambda: service.request_password_reset(services, email=body.email),
+    ):
+        limiter.check(cooldown)
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
