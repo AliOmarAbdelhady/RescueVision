@@ -21,13 +21,12 @@ and proves the runner fails when a guard is missing.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
 from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
 from functools import partial
 from typing import Annotated, Literal
-from uuid import UUID
-
-import re
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
@@ -35,7 +34,14 @@ from asgi_lifespan import LifespanManager
 from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.routing import APIRoute, iter_route_contexts
 from rescuevision_api.core import access
-from rescuevision_api.core.auth import Permission, Principal, RequirePermission, auth_services, current_principal, require
+from rescuevision_api.core.auth import (
+    Permission,
+    Principal,
+    RequirePermission,
+    auth_services,
+    current_principal,
+    require,
+)
 from rescuevision_api.core.db import Engines, ping_all
 from rescuevision_api.main import Replacements
 from sqlalchemy import text
@@ -68,10 +74,15 @@ PUBLIC: frozenset[tuple[str, str]] = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class World:
-    """What a case needs to build its request: the incident and the home agency."""
+    """What a case needs to build its request: the incident, the home agency,
+    and three field responders of the home agency (active, suspended, invited)
+    for the user-administration routes to act on."""
 
     home_agency: UUID
     incident: UUID
+    colleague: UUID
+    suspended_colleague: UUID
+    invited_colleague: UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +155,119 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         ok_status=200,
         incident_scoped=True,
     ),
+    # Agencies, users, roles and the audit log (step 3.1). Route-specific denials
+    # are proven by the tests of tests/api/test_admin.py they name.
+    ("GET", "/api/v1/roles"): RouteCases(
+        allowed=("any active staff user",),
+        denied=("covered by the standard denials",),
+        call=lambda _w: Call("/api/v1/roles"),
+        ok_status=200,
+    ),
+    ("GET", "/api/v1/agencies"): RouteCases(
+        allowed=("any active staff user",),
+        denied=("a cursor carried to another filter",),
+        call=lambda _w: Call("/api/v1/agencies", params={"limit": "5"}),
+        ok_status=200,
+    ),
+    ("GET", "/api/v1/agencies/{agency_id}"): RouteCases(
+        allowed=("any active staff user",),
+        denied=("an unknown agency",),
+        call=lambda w: Call(f"/api/v1/agencies/{w.home_agency}"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/admin/agencies"): RouteCases(
+        allowed=("platform admin",),
+        denied=("test_a_bad_new_agency_is_refused",),
+        call=lambda _w: Call(
+            "/api/v1/admin/agencies", {"name": f"Matrix {uuid4()}", "agency_type": "EMS"}
+        ),
+        ok_status=201,
+        role="PLATFORM_ADMIN",
+        permission="agency.manage",
+        denied_role="AGENCY_ADMIN",
+    ),
+    ("PATCH", "/api/v1/agencies/{agency_id}"): RouteCases(
+        allowed=("agency admin of the agency", "platform admin"),
+        denied=("test_an_agency_admin_edits_only_some_fields_of_their_own_agency",),
+        call=lambda w: Call(f"/api/v1/agencies/{w.home_agency}", {"phone": "+20 100"}),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="user.manage",
+        denied_role="COMMANDER",
+    ),
+    ("GET", "/api/v1/users"): RouteCases(
+        allowed=("any active staff user, within RLS",),
+        denied=("test_users_see_their_agency_and_partners_and_contacts_only_where_they_manage",),
+        call=lambda _w: Call("/api/v1/users", params={"limit": "5"}),
+        ok_status=200,
+    ),
+    ("GET", "/api/v1/users/{user_id}"): RouteCases(
+        allowed=("a colleague", "a partner agency's user", "platform admin"),
+        denied=("test_users_see_their_agency_and_partners_and_contacts_only_where_they_manage",),
+        call=lambda w: Call(f"/api/v1/users/{w.colleague}"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/users"): RouteCases(
+        allowed=("agency admin into their agency", "platform admin"),
+        denied=("test_a_bad_invitation_is_refused",),
+        call=lambda _w: Call(
+            "/api/v1/users",
+            {
+                "full_name": "Matrix Invitee",
+                "email": f"matrix-{uuid4().hex[:12]}@example.test",
+                "role_code": "ANALYST",
+            },
+        ),
+        ok_status=201,
+        role="AGENCY_ADMIN",
+        permission="user.manage",
+        denied_role="COMMANDER",
+    ),
+    ("PATCH", "/api/v1/users/{user_id}"): RouteCases(
+        allowed=("agency admin of the user's agency", "platform admin"),
+        denied=("test_a_bad_user_change_is_refused",),
+        call=lambda w: Call(f"/api/v1/users/{w.colleague}", {"job_title": "Medic"}),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="user.manage",
+        denied_role="COMMANDER",
+    ),
+    ("POST", "/api/v1/users/{user_id}/suspend"): RouteCases(
+        allowed=("agency admin of the user's agency", "platform admin"),
+        denied=("test_suspension_and_reactivation_are_refused_outside_the_rules",),
+        call=lambda w: Call(f"/api/v1/users/{w.colleague}/suspend"),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="user.manage",
+        denied_role="COMMANDER",
+    ),
+    ("POST", "/api/v1/users/{user_id}/reactivate"): RouteCases(
+        allowed=("agency admin of the user's agency", "platform admin"),
+        denied=("test_suspension_and_reactivation_are_refused_outside_the_rules",),
+        call=lambda w: Call(f"/api/v1/users/{w.suspended_colleague}/reactivate"),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="user.manage",
+        denied_role="COMMANDER",
+    ),
+    ("POST", "/api/v1/users/{user_id}/invitation"): RouteCases(
+        allowed=("agency admin of the user's agency", "platform admin"),
+        denied=("test_a_resent_invitation_replaces_the_old_link",),
+        call=lambda w: Call(f"/api/v1/users/{w.invited_colleague}/invitation"),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="user.manage",
+        denied_role="COMMANDER",
+    ),
+    ("GET", "/api/v1/admin/audit-log"): RouteCases(
+        allowed=("platform admin",),
+        denied=("test_only_the_platform_admin_reads_the_audit_trail",),
+        call=lambda _w: Call("/api/v1/admin/audit-log", params={"limit": "5"}),
+        ok_status=200,
+        role="PLATFORM_ADMIN",
+        permission="agency.manage",
+        denied_role="AGENCY_ADMIN",
+    ),
 }
 
 
@@ -204,9 +328,7 @@ def _required_permissions(app: FastAPI) -> dict[tuple[str, str], set[str]]:
     return found
 
 
-def _matrix_mismatches(
-    app: FastAPI, matrix: dict[tuple[str, str], RouteCases]
-) -> list[str]:
+def _matrix_mismatches(app: FastAPI, matrix: dict[tuple[str, str], RouteCases]) -> list[str]:
     problems: list[str] = []
     required = _required_permissions(app)
     for op, cases in matrix.items():
@@ -277,9 +399,7 @@ def test_a_missing_permission_or_scope_in_an_entry_is_caught() -> None:
 
 
 def test_a_route_that_needs_a_permission_names_a_role_without_it() -> None:
-    missing = [
-        op for op, cases in MATRIX.items() if cases.permission and cases.denied_role is None
-    ]
+    missing = [op for op, cases in MATRIX.items() if cases.permission and cases.denied_role is None]
     assert not missing
 
 
@@ -312,14 +432,25 @@ def _cases() -> list[object]:
     return params
 
 
+@dataclass(frozen=True)
+class MatrixData:
+    factory: Factory
+    owner: AsyncEngine
+
+
+@pytest.fixture
+def matrix_data(factory: Factory, owner: AsyncEngine) -> MatrixData:
+    return MatrixData(factory, owner)
+
+
 async def _headers_for(
     denial: Denial | None,
     cases: RouteCases,
     world: World,
     client: httpx.AsyncClient,
-    factory: Factory,
-    owner: AsyncEngine,
+    matrix_data: MatrixData,
 ) -> dict[str, str]:
+    factory, owner = matrix_data.factory, matrix_data.owner
     if denial == "no session":
         return {}
     if denial == "forged token":
@@ -333,7 +464,9 @@ async def _headers_for(
         )
         return user.headers
     agency = await factory.agency() if denial == "other agency" else world.home_agency
-    user = await signed_in(client, factory, agency_id=_agency_for(cases.role, world, agency), role=cases.role)
+    user = await signed_in(
+        client, factory, agency_id=_agency_for(cases.role, world, agency), role=cases.role
+    )
     async with owner.begin() as conn:
         if denial == "expired session":
             await conn.execute(
@@ -370,10 +503,19 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
     if match is None:
         msg = f"{operation}: the case calls {call.path}"
         raise WrongRouteError(msg)
-    incident = match.groupdict().get("incident_id")
-    if incident is not None and incident != str(world.incident):
-        msg = f"{operation}: the case calls incident {incident}, not the test's own"
-        raise WrongRouteError(msg)
+    own = {
+        "incident_id": {str(world.incident)},
+        "agency_id": {str(world.home_agency)},
+        "user_id": {
+            str(world.colleague),
+            str(world.suspended_colleague),
+            str(world.invited_colleague),
+        },
+    }
+    for name, value in match.groupdict().items():
+        if value not in own.get(name, {value}):
+            msg = f"{operation}: the case calls {name} {value}, not the test's own"
+            raise WrongRouteError(msg)
 
 
 async def _run(
@@ -381,14 +523,20 @@ async def _run(
     cases: RouteCases,
     denial: Denial | None,
     client: httpx.AsyncClient,
-    factory: Factory,
-    owner: AsyncEngine,
+    matrix_data: MatrixData,
 ) -> httpx.Response:
+    factory = matrix_data.factory
     home = await factory.agency()
-    world = World(home_agency=home, incident=await factory.incident(lead_agency_id=home))
+    world = World(
+        home_agency=home,
+        incident=await factory.incident(lead_agency_id=home),
+        colleague=await factory.user(agency_id=home),
+        suspended_colleague=await factory.user(agency_id=home, status="SUSPENDED"),
+        invited_colleague=await factory.user(agency_id=home, status="INVITED"),
+    )
     call = cases.call(world)
     _check_call(operation, call, world)
-    headers = await _headers_for(denial, cases, world, client, factory, owner)
+    headers = await _headers_for(denial, cases, world, client, matrix_data)
     return await client.request(
         operation[0], call.path, json=call.json, params=call.params, headers=headers
     )
@@ -399,11 +547,10 @@ async def test_matrix_case(
     operation: tuple[str, str],
     denial: Denial | None,
     db_client: httpx.AsyncClient,
-    factory: Factory,
-    owner: AsyncEngine,
+    matrix_data: MatrixData,
 ) -> None:
     cases = MATRIX[operation]
-    response = await _run(operation, cases, denial, db_client, factory, owner)
+    response = await _run(operation, cases, denial, db_client, matrix_data)
     expected = cases.ok_status if denial is None else EXPECTED[denial]
     assert response.status_code == expected, response.text
 
@@ -536,10 +683,10 @@ def _self_test_cases() -> list[object]:
     params: list[object] = []
     for op, cases in GUARDED_MATRIX.items():
         params.append(pytest.param(op, cases, None, id=f"{op[1]} allowed"))
-        params.extend(
-            pytest.param(op, cases, d, id=f"{op[1]} {d}") for d in GUARDED_DENIALS[op]
-        )
-    params.append(pytest.param(next(iter(GUARDED_MATRIX)), ADMIN_ACTS, "wrong role", id="admin acts"))
+        params.extend(pytest.param(op, cases, d, id=f"{op[1]} {d}") for d in GUARDED_DENIALS[op])
+    params.append(
+        pytest.param(next(iter(GUARDED_MATRIX)), ADMIN_ACTS, "wrong role", id="admin acts")
+    )
     return params
 
 
@@ -549,10 +696,9 @@ async def test_the_runner_runs_every_denial_against_a_guarded_route(
     cases: RouteCases,
     denial: Denial | None,
     matrix_client: httpx.AsyncClient,
-    factory: Factory,
-    owner: AsyncEngine,
+    matrix_data: MatrixData,
 ) -> None:
-    response = await _run(operation, cases, denial, matrix_client, factory, owner)
+    response = await _run(operation, cases, denial, matrix_client, matrix_data)
     expected = cases.ok_status if denial is None else EXPECTED[denial]
     assert response.status_code == expected, response.text
 
@@ -585,11 +731,10 @@ async def test_the_runner_fails_a_route_without_its_guard(
     operation: tuple[str, str],
     denial: Denial,
     matrix_client: httpx.AsyncClient,
-    factory: Factory,
-    owner: AsyncEngine,
+    matrix_data: MatrixData,
 ) -> None:
     cases = _unguarded_cases(operation)
-    response = await _run(operation, cases, denial, matrix_client, factory, owner)
+    response = await _run(operation, cases, denial, matrix_client, matrix_data)
     # Without its guard the route lets the denied identity through, so the
     # matrix case (which expects EXPECTED[denial]) would fail: the missing
     # guard is visible.
@@ -597,21 +742,35 @@ async def test_the_runner_fails_a_route_without_its_guard(
 
 
 async def test_the_runner_refuses_a_case_that_calls_another_route(
-    matrix_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+    matrix_client: httpx.AsyncClient, matrix_data: MatrixData
 ) -> None:
     # N1: the unguarded route filed with its guarded twin's call would
     # otherwise pass every denial by testing the twin.
     operation = ("POST", "/api/v1/_matrix_unguarded/incidents/{incident_id}/act")
     swapped = GUARDED_MATRIX[("POST", "/api/v1/_matrix/incidents/{incident_id}/act")]
     with pytest.raises(WrongRouteError, match="the case calls"):
-        await _run(operation, swapped, "other agency", matrix_client, factory, owner)
+        await _run(operation, swapped, "other agency", matrix_client, matrix_data)
 
 
 def test_a_case_must_call_the_tests_own_incident() -> None:
-    world = World(home_agency=UUID(int=1), incident=UUID(int=2))
+    world = World(
+        home_agency=UUID(int=1),
+        incident=UUID(int=2),
+        colleague=UUID(int=4),
+        suspended_colleague=UUID(int=5),
+        invited_colleague=UUID(int=6),
+    )
     operation = ("POST", "/api/v1/_matrix/incidents/{incident_id}/act")
     _check_call(operation, Call(f"/api/v1/_matrix/incidents/{world.incident}/act"), world)
     with pytest.raises(WrongRouteError, match="not the test's own"):
         _check_call(operation, Call(f"/api/v1/_matrix/incidents/{UUID(int=3)}/act"), world)
     with pytest.raises(WrongRouteError, match="the case calls"):
         _check_call(("GET", "/api/v1/me"), Call("/api/v1/me/extra"), world)
+    users = ("GET", "/api/v1/users/{user_id}")
+    _check_call(users, Call(f"/api/v1/users/{world.colleague}"), world)
+    with pytest.raises(WrongRouteError, match="not the test's own"):
+        _check_call(users, Call(f"/api/v1/users/{UUID(int=7)}"), world)
+    agencies = ("PATCH", "/api/v1/agencies/{agency_id}")
+    _check_call(agencies, Call(f"/api/v1/agencies/{world.home_agency}"), world)
+    with pytest.raises(WrongRouteError, match="not the test's own"):
+        _check_call(agencies, Call(f"/api/v1/agencies/{UUID(int=8)}"), world)

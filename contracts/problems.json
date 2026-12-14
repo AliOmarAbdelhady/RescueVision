@@ -14,6 +14,69 @@
       403
     ]
   },
+  "agency_field_forbidden": {
+    "meaning": "Only the platform admin changes an agency's type or turns it off.",
+    "message_key": "errors.agency_field_forbidden",
+    "statuses": [
+      403
+    ]
+  },
+  "agency_inactive": {
+    "meaning": "The agency is turned off: nobody can be invited to it.",
+    "message_key": "errors.agency_inactive",
+    "statuses": [
+      409
+    ]
+  },
+  "agency_name_taken": {
+    "meaning": "Another agency already has this name.",
+    "message_key": "errors.agency_name_taken",
+    "statuses": [
+      409
+    ]
+  },
+  "agency_not_found": {
+    "meaning": "No such agency.",
+    "message_key": "errors.agency_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "agency_not_managed": {
+    "meaning": "You may manage only your own agency and its users.",
+    "message_key": "errors.agency_not_managed",
+    "statuses": [
+      403
+    ]
+  },
+  "agency_parent_loop": {
+    "meaning": "That parent agency would make a loop.",
+    "message_key": "errors.agency_parent_loop",
+    "statuses": [
+      409
+    ]
+  },
+  "agency_parent_unknown": {
+    "meaning": "The parent agency does not exist.",
+    "message_key": "errors.agency_parent_unknown",
+    "statuses": [
+      422
+    ]
+  },
+  "agency_required": {
+    "meaning": "Name the agency the new user belongs to.",
+    "message_key": "errors.agency_required",
+    "statuses": [
+      422
+    ]
+  },
+  "agency_unknown": {
+    "meaning": "The agency does not exist.",
+    "message_key": "errors.agency_unknown",
+    "statuses": [
+      422
+    ]
+  },
   "bad_request": {
     "meaning": "The request is malformed.",
     "message_key": "errors.bad_request",
@@ -26,6 +89,20 @@
     "message_key": "errors.busy",
     "statuses": [
       503
+    ]
+  },
+  "cannot_change_own_role": {
+    "meaning": "You cannot change your own role.",
+    "message_key": "errors.cannot_change_own_role",
+    "statuses": [
+      409
+    ]
+  },
+  "cannot_suspend_self": {
+    "meaning": "You cannot suspend yourself.",
+    "message_key": "errors.cannot_suspend_self",
+    "statuses": [
+      409
     ]
   },
   "conflict": {
@@ -47,6 +124,13 @@
     "message_key": "errors.current_password_wrong",
     "statuses": [
       403
+    ]
+  },
+  "email_taken": {
+    "meaning": "Another account already uses this e-mail.",
+    "message_key": "errors.email_taken",
+    "statuses": [
+      409
     ]
   },
   "forbidden": {
@@ -133,6 +217,13 @@
   "invalid_cursor": {
     "meaning": "The page cursor was altered, or belongs to another list or filter.",
     "message_key": "errors.invalid_cursor",
+    "statuses": [
+      422
+    ]
+  },
+  "invalid_geometry": {
+    "meaning": "The area's rings cross themselves or are not valid.",
+    "message_key": "errors.invalid_geometry",
     "statuses": [
       422
     ]
@@ -249,6 +340,27 @@
       429
     ]
   },
+  "role_not_assignable": {
+    "meaning": "Only the platform admin gives the platform admin role.",
+    "message_key": "errors.role_not_assignable",
+    "statuses": [
+      403
+    ]
+  },
+  "role_scope_mismatch": {
+    "meaning": "A platform role has no agency, and an agency role needs one.",
+    "message_key": "errors.role_scope_mismatch",
+    "statuses": [
+      422
+    ]
+  },
+  "role_unknown": {
+    "meaning": "No such role.",
+    "message_key": "errors.role_unknown",
+    "statuses": [
+      422
+    ]
+  },
   "streams_full": {
     "meaning": "The server has no room for another live stream right now.",
     "message_key": "errors.streams_full",
@@ -282,6 +394,41 @@
     "message_key": "errors.unsupported_media_type",
     "statuses": [
       415
+    ]
+  },
+  "user_already_suspended": {
+    "meaning": "The user is already suspended.",
+    "message_key": "errors.user_already_suspended",
+    "statuses": [
+      409
+    ]
+  },
+  "user_not_found": {
+    "meaning": "No such user, or one you may not see.",
+    "message_key": "errors.user_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "user_not_invited": {
+    "meaning": "The user has already accepted the invitation.",
+    "message_key": "errors.user_not_invited",
+    "statuses": [
+      409
+    ]
+  },
+  "user_not_managed": {
+    "meaning": "You may not manage this user.",
+    "message_key": "errors.user_not_managed",
+    "statuses": [
+      403
+    ]
+  },
+  "user_not_suspended": {
+    "meaning": "Only a suspended user can be reactivated.",
+    "message_key": "errors.user_not_suspended",
+    "statuses": [
+      409
     ]
   }
 }

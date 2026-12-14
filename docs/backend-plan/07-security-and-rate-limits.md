@@ -51,6 +51,14 @@ Both must deny. Where the database wall is known to be too open, a test proves t
 - Every response carries `Cache-Control: no-store` unless its route sets its own (`RequestContextMiddleware`); Caddy sets it too.
 - Accepted: presenting a web token as a bearer header is refused (401), but session resolution has already moved that web session's idle deadline. Whoever holds the token could move it by using the cookie anyway, so this gives nothing away; checking the kind inside `platform.resolve_session` would need a new migration for no security gain.
 
+### First administrator and staff management (step 3.1)
+
+Run `rescuevision-admin invite-platform-admin --email ADDRESS --name NAME` in a private owner terminal with `RV_ADMIN_DATABASE_URL` (a postgresql+asyncpg owner DSN), `RV_SESSION_TOKEN_PEPPER` and `RV_CONSOLE_ORIGIN`. Keep the owner DSN out of the API and worker environments. Use the console origin and pepper configured for the API. Disable terminal recording and keep the one-time link out of logs.
+
+The command creates an invited platform admin or replaces a seeded placeholder. It refuses other roles, deleted users and accounts with usable passwords. It replaces unused INVITE tokens, stores only a keyed digest for 72 hours and records INVITATION_SENT before printing the link once. Use password reset for existing credentials. Staff invitations and resends use the API after bootstrap.
+
+Only the user, a manager in scope or a platform admin can see contact details and last sign-in. Agency administrators cannot change agency type or activation (OD-36). The owner still needs to decide whether deactivation should prevent staff sign-in.
+
 ## CSRF and browser rules
 
 Cookie-authenticated writes (POST, PATCH, DELETE) must carry an `Origin` that matches the configured console origin and a `Sec-Fetch-Site` of `same-origin`; otherwise 403. Bearer-token requests are not cookie-based and skip this check. CORS allows only the configured origins. Caddy sets HSTS, a strict CSP, `X-Content-Type-Options: nosniff`, a frame policy and `Cache-Control: no-store` on API responses (B14).

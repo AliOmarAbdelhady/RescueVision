@@ -971,7 +971,8 @@ DECLARE
     'platform.resolve_session(uuid,text)', 'platform.rotate_session(uuid,text,text,text)',
     'platform.revoke_session(uuid)', 'platform.revoke_user_sessions(uuid)',
     'platform.issue_action_token(uuid,text,text)', 'platform.accept_invitation(uuid,text,text)',
-    'platform.reset_password(uuid,text,text)', 'platform.session_is_live(uuid)'];
+    'platform.reset_password(uuid,text,text)', 'platform.session_is_live(uuid)',
+    'platform.suspend_user(uuid)', 'platform.reactivate_user(uuid)'];
 BEGIN
   EXECUTE 'RESET ROLE';
   INSERT INTO agencies (name, agency_type) VALUES ('MIG04 Agency', 'EMS') RETURNING id INTO ag;
@@ -1718,6 +1719,179 @@ BEGIN
   EXECUTE 'RESET ROLE';
 
   RAISE NOTICE 'Stream session check passed (MIG-19)';
+END $$;
+
+ROLLBACK;
+
+BEGIN;
+CREATE FUNCTION pg_temp.act_as(p_role text, p_user uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.user_id', coalesce(p_user::text, ''), true);
+  PERFORM set_config('app.citizen_id', '', true);
+  EXECUTE format('SET LOCAL ROLE %I', p_role);
+END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.act_as(text, uuid) TO PUBLIC;
+CREATE FUNCTION pg_temp.h(p text) RETURNS text LANGUAGE sql AS $$ SELECT encode(sha256(p::bytea), 'hex') $$;
+GRANT EXECUTE ON FUNCTION pg_temp.h(text) TO PUBLIC;
+CREATE FUNCTION pg_temp.refused(p_sql text, p_state text) RETURNS boolean LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE p_sql;
+  RETURN false;
+EXCEPTION WHEN OTHERS THEN
+  IF SQLSTATE <> p_state THEN
+    RAISE EXCEPTION 'expected SQLSTATE % from %, got % (%)', p_state, p_sql, SQLSTATE, SQLERRM;
+  END IF;
+  RETURN true;
+END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.refused(text, text) TO PUBLIC;
+
+-- MIG-20: agency guard (OD-36), no loops in the agency tree, suspension and
+-- reactivation.
+DO $$
+DECLARE
+  ag uuid; other_ag uuid; child uuid; admin uuid; other_admin uuid; padmin uuid; resp uuid;
+  invited uuid; other_resp uuid; cmd uuid; n bigint; s user_status; sess uuid;
+  argon text := '$argon2id$v=19$m=19456,t=2,p=1$' || repeat('a', 22) || '$' || repeat('b', 43);
+BEGIN
+  EXECUTE 'RESET ROLE';
+  INSERT INTO agencies (name, agency_type) VALUES ('MIG20 EMS', 'EMS') RETURNING id INTO ag;
+  INSERT INTO agencies (name, agency_type) VALUES ('MIG20 Fire', 'FIRE') RETURNING id INTO other_ag;
+  INSERT INTO agencies (name, agency_type, parent_agency_id) VALUES ('MIG20 Child', 'EMS', ag) RETURNING id INTO child;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'AGENCY_ADMIN', 'A', 'admin@mig20.test', argon, 'ACTIVE') RETURNING id INTO admin;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (other_ag, 'AGENCY_ADMIN', 'B', 'admin2@mig20.test', argon, 'ACTIVE') RETURNING id INTO other_admin;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (NULL, 'PLATFORM_ADMIN', 'P', 'padmin@mig20.test', argon, 'ACTIVE') RETURNING id INTO padmin;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'R', 'resp@mig20.test', argon, 'ACTIVE') RETURNING id INTO resp;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'I', 'invited@mig20.test', '!', 'INVITED') RETURNING id INTO invited;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (other_ag, 'FIELD_RESPONDER', 'O', 'other@mig20.test', argon, 'ACTIVE') RETURNING id INTO other_resp;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'COMMANDER', 'C', 'cmd@mig20.test', argon, 'ACTIVE') RETURNING id INTO cmd;
+
+  -- 1. OD-36: the agency admin edits name, phone, jurisdiction and parent only.
+  PERFORM pg_temp.act_as('rescuevision_app', admin);
+  UPDATE agencies SET name = 'MIG20 EMS Renamed', phone = '+20 100' WHERE id = ag;
+  IF NOT pg_temp.refused(format('UPDATE agencies SET agency_type = %L WHERE id = %L', 'FIRE', ag), '42501') THEN
+    RAISE EXCEPTION 'MIG-20: an agency admin changed the agency type';
+  END IF;
+  IF NOT pg_temp.refused(format('UPDATE agencies SET is_active = false WHERE id = %L', ag), '42501') THEN
+    RAISE EXCEPTION 'MIG-20: an agency admin deactivated the agency';
+  END IF;
+  UPDATE agencies SET name = 'hijacked' WHERE id = other_ag;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 0 THEN RAISE EXCEPTION 'MIG-20: an agency admin changed another agency'; END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', padmin);
+  UPDATE agencies SET agency_type = 'GOVERNMENT', is_active = false WHERE id = other_ag;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION 'MIG-20: the platform admin could not change type and state'; END IF;
+
+  -- 2. No loops: direct, through a child, and the agency as its own parent.
+  IF NOT pg_temp.refused(format('UPDATE agencies SET parent_agency_id = %L WHERE id = %L', child, ag), '23514') THEN
+    RAISE EXCEPTION 'MIG-20: a two-agency loop was accepted';
+  END IF;
+  UPDATE agencies SET parent_agency_id = other_ag WHERE id = ag;
+  IF NOT pg_temp.refused(format('UPDATE agencies SET parent_agency_id = %L WHERE id = %L', child, other_ag), '23514') THEN
+    RAISE EXCEPTION 'MIG-20: a three-agency loop was accepted';
+  END IF;
+  IF NOT pg_temp.refused(format('UPDATE agencies SET parent_agency_id = %L WHERE id = %L', ag, ag), '23514') THEN
+    RAISE EXCEPTION 'MIG-20: an agency became its own parent';
+  END IF;
+  UPDATE agencies SET parent_agency_id = NULL WHERE id = ag;
+
+  -- 3. Suspension: who may, and what it ends.
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  SELECT session_id INTO sess FROM platform.create_session(resp, 'WEB', pg_temp.h('mig20w'), NULL, 'b');
+  PERFORM platform.create_session(resp, 'MOBILE', pg_temp.h('mig20m'), pg_temp.h('mig20r'), 'p');
+  PERFORM platform.record_login_result(resp, false);
+  PERFORM pg_temp.act_as('rescuevision_app', admin);
+  PERFORM platform.issue_action_token(invited, 'INVITE', pg_temp.h('mig20i'));
+
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF NOT pg_temp.refused(format('SELECT platform.suspend_user(%L)', resp), '42501') THEN
+    RAISE EXCEPTION 'MIG-20: suspended with no identity';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', cmd);
+  IF NOT pg_temp.refused(format('SELECT platform.suspend_user(%L)', resp), '42501') THEN
+    RAISE EXCEPTION 'MIG-20: a commander suspended a user';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', other_admin);
+  IF NOT pg_temp.refused(format('SELECT platform.suspend_user(%L)', resp), '42501') THEN
+    RAISE EXCEPTION 'MIG-20: an admin suspended another agency''s user';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', admin);
+  IF NOT pg_temp.refused(format('SELECT platform.suspend_user(%L)', padmin), '42501') THEN
+    RAISE EXCEPTION 'MIG-20: an agency admin suspended the platform admin';
+  END IF;
+  IF NOT pg_temp.refused(format('SELECT platform.suspend_user(%L)', admin), '55000') THEN
+    RAISE EXCEPTION 'MIG-20: an admin suspended themself';
+  END IF;
+  IF NOT pg_temp.refused(format('SELECT platform.suspend_user(%L)', uuidv7()), '22023') THEN
+    RAISE EXCEPTION 'MIG-20: an unknown user was not refused';
+  END IF;
+  n := platform.suspend_user(resp);
+  IF n <> 2 THEN RAISE EXCEPTION 'MIG-20: suspension ended % sessions, not 2', n; END IF;
+  IF NOT pg_temp.refused(format('SELECT platform.suspend_user(%L)', resp), '55000') THEN
+    RAISE EXCEPTION 'MIG-20: a suspended user was suspended again';
+  END IF;
+  PERFORM platform.suspend_user(invited);
+  EXECUTE 'RESET ROLE';
+  IF (SELECT status FROM users WHERE id = resp) <> 'SUSPENDED' THEN
+    RAISE EXCEPTION 'MIG-20: the user is not suspended';
+  END IF;
+  IF EXISTS (SELECT 1 FROM platform.staff_sessions WHERE user_id = resp AND revoked_at IS NULL) THEN
+    RAISE EXCEPTION 'MIG-20: a session outlived the suspension';
+  END IF;
+  IF EXISTS (SELECT 1 FROM platform.user_action_tokens WHERE user_id = invited AND consumed_at IS NULL) THEN
+    RAISE EXCEPTION 'MIG-20: an invitation outlived the suspension';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM audit_log WHERE entity_table = 'users' AND entity_id = resp::text
+                   AND actor_user_id = admin AND after ->> 'status' = 'SUSPENDED') THEN
+    RAISE EXCEPTION 'MIG-20: the suspension is not in the audit trail under the admin';
+  END IF;
+
+  -- Reactivation: back to ACTIVE with a password (lockout cleared), to INVITED without.
+  UPDATE platform.user_security SET locked_until = now() + interval '15 minutes' WHERE user_id = resp;
+  PERFORM pg_temp.act_as('rescuevision_app', other_admin);
+  IF NOT pg_temp.refused(format('SELECT platform.reactivate_user(%L)', resp), '42501') THEN
+    RAISE EXCEPTION 'MIG-20: an admin reactivated another agency''s user';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', admin);
+  IF NOT pg_temp.refused(format('SELECT platform.reactivate_user(%L)', cmd), '55000') THEN
+    RAISE EXCEPTION 'MIG-20: an active user was reactivated';
+  END IF;
+  s := platform.reactivate_user(resp);
+  IF s <> 'ACTIVE' THEN RAISE EXCEPTION 'MIG-20: reactivated to %, not ACTIVE', s; END IF;
+  s := platform.reactivate_user(invited);
+  IF s <> 'INVITED' THEN RAISE EXCEPTION 'MIG-20: a user without a password became %', s; END IF;
+  EXECUTE 'RESET ROLE';
+  IF (SELECT locked_until FROM platform.login_state(resp)) IS NOT NULL
+     OR (SELECT failed_logins FROM platform.login_state(resp)) <> 0 THEN
+    RAISE EXCEPTION 'MIG-20: reactivation kept the lockout';
+  END IF;
+  IF (SELECT status FROM users WHERE id = resp) <> 'ACTIVE' THEN
+    RAISE EXCEPTION 'MIG-20: the reactivated user is not active';
+  END IF;
+
+  -- The platform admin manages any agency's users, but not another's as an agency admin would.
+  PERFORM pg_temp.act_as('rescuevision_app', padmin);
+  PERFORM platform.suspend_user(other_resp);
+  IF platform.reactivate_user(other_resp) <> 'ACTIVE' THEN
+    RAISE EXCEPTION 'MIG-20: the platform admin could not reactivate';
+  END IF;
+  EXECUTE 'RESET ROLE';
+  IF has_function_privilege('rescuevision_citizen', 'platform.suspend_user(uuid)', 'EXECUTE')
+     OR has_function_privilege('rescuevision_worker', 'platform.reactivate_user(uuid)', 'EXECUTE')
+     OR has_function_privilege('rescuevision_app', 'platform.lock_managed_user(uuid, text)', 'EXECUTE')
+     OR has_function_privilege('rescuevision_app', 'platform.may_manage_user(uuid, text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'MIG-20: a function is executable by a role that must not have it';
+  END IF;
+
+  RAISE NOTICE 'Agency and user administration passed (MIG-20)';
 END $$;
 
 ROLLBACK;

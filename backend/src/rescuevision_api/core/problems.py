@@ -92,6 +92,34 @@ _ENTRIES: dict[str, Problem] = {
         (429,), "You already have the most live streams allowed: close one first."
     ),
     "streams_full": Problem((503,), "The server has no room for another live stream right now."),
+    # Agencies and users (step 3.1).
+    "agency_not_found": Problem((404,), "No such agency."),
+    "agency_not_managed": Problem((403,), "You may manage only your own agency and its users."),
+    "agency_field_forbidden": Problem(
+        (403,), "Only the platform admin changes an agency's type or turns it off."
+    ),
+    "agency_name_taken": Problem((409,), "Another agency already has this name."),
+    "agency_parent_unknown": Problem((422,), "The parent agency does not exist."),
+    "agency_parent_loop": Problem((409,), "That parent agency would make a loop."),
+    "agency_unknown": Problem((422,), "The agency does not exist."),
+    "agency_inactive": Problem((409,), "The agency is turned off: nobody can be invited to it."),
+    "agency_required": Problem((422,), "Name the agency the new user belongs to."),
+    "invalid_geometry": Problem((422,), "The area's rings cross themselves or are not valid."),
+    "user_not_found": Problem((404,), "No such user, or one you may not see."),
+    "user_not_managed": Problem((403,), "You may not manage this user."),
+    "email_taken": Problem((409,), "Another account already uses this e-mail."),
+    "role_unknown": Problem((422,), "No such role."),
+    "role_not_assignable": Problem(
+        (403,), "Only the platform admin gives the platform admin role."
+    ),
+    "role_scope_mismatch": Problem(
+        (422,), "A platform role has no agency, and an agency role needs one."
+    ),
+    "cannot_change_own_role": Problem((409,), "You cannot change your own role."),
+    "cannot_suspend_self": Problem((409,), "You cannot suspend yourself."),
+    "user_already_suspended": Problem((409,), "The user is already suspended."),
+    "user_not_suspended": Problem((409,), "Only a suspended user can be reactivated."),
+    "user_not_invited": Problem((409,), "The user has already accepted the invitation."),
     # Lists (step 2.4).
     "invalid_cursor": Problem(
         (422,), "The page cursor was altered, or belongs to another list or filter."
