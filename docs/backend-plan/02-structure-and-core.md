@@ -114,16 +114,16 @@ async def resolve_alert(incident_id: UUID, alert_id: UUID, body: ResolveAlertIn,
 
 The service then checks the object: the incident is one the user's agency has actively joined (404 if not, so existence does not leak), the alert belongs to that incident, and the transition is allowed by the state machine (409 if not). RLS is the second wall and is never the only one (B4).
 
-As built (step 2.3): `require(permission)` (`core/auth.py`) gives the route the `Principal` or answers 403 `permission_denied`; the role's permissions are read on every request, so a role change applies at once. The object checks live in `core/access.py` and run inside the service's own unit of work, in the same transaction as the change:
+As built (step 2.3): `require(permission)` (`core/auth.py`) gives the route the `Principal` or answers 403 `permission_denied`; the role's permissions are read on every request, so a role change applies at once. `permission` is a `Permission` literal of the 27 seeded codes (a test keeps it equal to the `permissions` table), so a misspelt permission fails type checking and app start-up instead of locking everyone out. Every check runs in the user's own unit of work; any other session raises `IdentityNotSetError`. The object checks live in `core/access.py` and run inside the service's own unit of work, in the same transaction as the change:
 
 | Check | Passes when | Otherwise |
 |---|---|---|
 | `incident_member(session, user, incident_id)` | the user's agency has actively joined the incident, or it is a historical reference incident (read-only), or the user is the platform admin | 404 `incident_not_found` (an invited or withdrawn agency is treated like one never asked; an unknown id answers the same) |
-| `participating_agency(...)` | the user's agency actively takes part and the incident is not historical; the platform admin has no agency, so never (OD-27) | 404 `incident_not_found` |
-| `own_mission(..., mission_id)` | as above, and the mission is in this incident and assigned to the user directly or through their active team (`app.my_mission_ids()`, the function RLS uses) | 404 `mission_not_found` |
+| `participating_agency(...)` | the user's agency actively takes part and the incident is not historical; the platform admin has no agency, so never (OD-27) | 404 `incident_not_found` if the user may not see it; 403 `incident_read_only` if they may see it but not act (a historical incident, or the platform admin), since its existence is no secret to them |
+| `own_mission(..., mission_id)` | as above, and the mission is in this incident and assigned to the user directly or through a team they have not left, by an assignment neither released nor declined | 404 `mission_not_found` |
 | `authoring_agency(user, owning_agency_id)` | the object belongs to the user's agency | 403 `not_authoring_agency` |
 
-Each returns an `IncidentScope` (status, historical flag, the agency's participation) so the service can apply its state machine without a second read. A check that races a withdrawal cannot write into the incident: RLS checks membership again on the write itself.
+Each returns an `IncidentScope` (status, historical flag, the agency's participation) so the service can apply its state machine without a second read. A check that races a withdrawal cannot write into the incident: RLS checks membership again on the write itself. Two rules are not yet repeated by RLS (OD-43): writes into historical incidents, and declined assignments (`app.my_mission_ids()` still counts them); until the owner changes the policies these checks are the only wall, and `tests/api/test_authorization.py` proves they hold.
 
 ## Middleware
 

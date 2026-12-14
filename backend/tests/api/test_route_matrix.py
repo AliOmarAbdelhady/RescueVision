@@ -11,25 +11,37 @@ protected route; a route that needs a permission also refuses a role without
 it, and an incident-scoped route also refuses another agency. Route-specific
 denials (a wrong current password, a cross-site cookie write) are proven by the
 tests the entry names.
+
+The entries are checked against the routes themselves: the permission an entry
+names must be the one the route's ``require()`` checks, and a route under
+``{incident_id}`` must be incident-scoped, so an entry cannot skip a denial by
+leaving a field out. A self-test runs every denial against guarded test routes
+and proves the runner fails when a guard is missing.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
+from functools import partial
 from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
 import pytest
-from fastapi import APIRouter, Depends, FastAPI
+from asgi_lifespan import LifespanManager
+from fastapi import APIRouter, Depends, FastAPI, Request, Response
 from fastapi.routing import APIRoute, iter_route_contexts
-from rescuevision_api.core.auth import Principal, require
+from rescuevision_api.core import access
+from rescuevision_api.core.auth import Permission, Principal, RequirePermission, auth_services, current_principal, require
+from rescuevision_api.core.db import Engines, ping_all
+from rescuevision_api.main import Replacements
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.routing import Mount, Route, WebSocketRoute
 
-from tests.fixtures.app import build_app, make_settings
+from tests.fixtures.app import build_app, make_settings, ok_probe
+from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory, RoleCode
 from tests.fixtures.staff import signed_in
 
@@ -86,7 +98,7 @@ class RouteCases:
     ok_status: int
     # The role that is allowed; None means any active staff user.
     role: RoleCode = "FIELD_RESPONDER"
-    permission: str | None = None
+    permission: Permission | None = None
     incident_scoped: bool = False
     # A role that lacks ``permission``; required when ``permission`` is set.
     denied_role: RoleCode | None = None
@@ -162,6 +174,41 @@ def _unaccounted(app: FastAPI) -> set[tuple[str, str]]:
     return _operations_of(app) - PUBLIC - MATRIX.keys()
 
 
+def _required_permissions(app: FastAPI) -> dict[tuple[str, str], set[str]]:
+    """The permissions each route's ``require()`` checks, read from its dependency tree."""
+    found: dict[tuple[str, str], set[str]] = {}
+    for context in iter_route_contexts(app.routes):
+        route = context.route
+        if not isinstance(route, APIRoute) or not context.path:
+            continue
+        permissions: set[str] = set()
+        stack = [route.dependant]
+        while stack:
+            dependant = stack.pop()
+            if isinstance(dependant.call, RequirePermission):
+                permissions.add(dependant.call.permission)
+            stack.extend(dependant.dependencies)
+        for method in context.methods or ():
+            found[(method, context.path)] = permissions
+    return found
+
+
+def _matrix_mismatches(
+    app: FastAPI, matrix: dict[tuple[str, str], RouteCases]
+) -> list[str]:
+    problems: list[str] = []
+    required = _required_permissions(app)
+    for op, cases in matrix.items():
+        declared = {cases.permission} if cases.permission is not None else set()
+        if required.get(op, set()) != declared:
+            problems.append(f"{op}: route requires {required.get(op)}, matrix says {declared}")
+        if "{incident_id}" in op[1] and not cases.incident_scoped:
+            problems.append(f"{op}: an incident route must be incident_scoped")
+        if cases.permission is not None and cases.denied_role is None:
+            problems.append(f"{op}: name a role without {cases.permission}")
+    return problems
+
+
 @pytest.mark.parametrize("environment", ["development", "test", "production"])
 def test_every_route_is_public_on_purpose_or_in_the_matrix(environment: str) -> None:
     unaccounted = _unaccounted(build_app(make_settings(environment=environment)))
@@ -197,6 +244,25 @@ def test_the_matrix_names_no_route_that_does_not_exist() -> None:
 def test_every_matrix_entry_has_allowed_and_denied_cases() -> None:
     incomplete = [op for op, cases in MATRIX.items() if not cases.allowed or not cases.denied]
     assert not incomplete
+
+
+def test_each_entry_matches_its_route_permission_and_scope() -> None:
+    assert _matrix_mismatches(build_app(make_settings()), MATRIX) == []
+
+
+def test_a_missing_permission_or_scope_in_an_entry_is_caught() -> None:
+    app = build_app(make_settings())
+    app.include_router(GUARDED)
+    loose = {
+        op: RouteCases(
+            allowed=c.allowed, denied=c.denied, call=c.call, ok_status=c.ok_status, role=c.role
+        )
+        for op, c in GUARDED_MATRIX.items()
+    }
+    problems = _matrix_mismatches(app, loose)
+    assert any("requires {'mission.create'}" in p for p in problems)
+    assert any("incident_scoped" in p for p in problems)
+    assert any("requires {'agency.manage'}" in p for p in problems)
 
 
 def test_a_route_that_needs_a_permission_names_a_role_without_it() -> None:
@@ -251,10 +317,12 @@ async def _headers_for(
         if cases.denied_role is None:
             msg = "a permission route must name a role without the permission"
             raise AssertionError(msg)
-        user = await signed_in(client, factory, agency_id=world.home_agency, role=cases.denied_role)
+        user = await signed_in(
+            client, factory, agency_id=_agency_for(cases.denied_role, world), role=cases.denied_role
+        )
         return user.headers
     agency = await factory.agency() if denial == "other agency" else world.home_agency
-    user = await signed_in(client, factory, agency_id=agency, role=cases.role)
+    user = await signed_in(client, factory, agency_id=_agency_for(cases.role, world, agency), role=cases.role)
     async with owner.begin() as conn:
         if denial == "expired session":
             await conn.execute(
@@ -271,6 +339,28 @@ async def _headers_for(
     return user.headers
 
 
+def _agency_for(role: RoleCode, world: World, agency: UUID | None = None) -> UUID | None:
+    # The platform admin belongs to no agency (users_platform_admin_has_no_agency).
+    if role == "PLATFORM_ADMIN":
+        return None
+    return agency if agency is not None else world.home_agency
+
+
+async def _run(
+    operation: tuple[str, str],
+    cases: RouteCases,
+    denial: Denial | None,
+    client: httpx.AsyncClient,
+    factory: Factory,
+    owner: AsyncEngine,
+) -> httpx.Response:
+    home = await factory.agency()
+    world = World(home_agency=home, incident=await factory.incident(lead_agency_id=home))
+    call = cases.call(world)
+    headers = await _headers_for(denial, cases, world, client, factory, owner)
+    return await client.request(operation[0], call.path, json=call.json, headers=headers)
+
+
 @pytest.mark.parametrize(("operation", "denial"), _cases())
 async def test_matrix_case(
     operation: tuple[str, str],
@@ -280,10 +370,158 @@ async def test_matrix_case(
     owner: AsyncEngine,
 ) -> None:
     cases = MATRIX[operation]
-    home = await factory.agency()
-    world = World(home_agency=home, incident=await factory.incident(lead_agency_id=home))
-    call = cases.call(world)
-    headers = await _headers_for(denial, cases, world, db_client, factory, owner)
-    response = await db_client.request(operation[0], call.path, json=call.json, headers=headers)
+    response = await _run(operation, cases, denial, db_client, factory, owner)
     expected = cases.ok_status if denial is None else EXPECTED[denial]
     assert response.status_code == expected, response.text
+
+
+# --- The runner itself: every denial branch, against guarded and unguarded routes ----
+
+GUARDED = APIRouter(prefix="/api/v1/_matrix")
+UNGUARDED = APIRouter(prefix="/api/v1/_matrix_unguarded")
+
+
+@GUARDED.post("/incidents/{incident_id}/act", status_code=204)
+async def guarded_act(
+    incident_id: UUID,
+    request: Request,
+    user: Annotated[Principal, Depends(require("mission.create"))],
+) -> Response:
+    async with auth_services(request).db.as_user(user.user_id) as session:
+        await access.participating_agency(session, user, incident_id)
+    return Response(status_code=204)
+
+
+@GUARDED.post("/agencies", status_code=204)
+async def guarded_admin(
+    user: Annotated[Principal, Depends(require("agency.manage"))],
+) -> Response:
+    del user
+    return Response(status_code=204)
+
+
+@UNGUARDED.post("/incidents/{incident_id}/act", status_code=204)
+async def unguarded_act(
+    incident_id: UUID, user: Annotated[Principal, Depends(current_principal)]
+) -> Response:
+    del incident_id, user
+    return Response(status_code=204)
+
+
+@UNGUARDED.post("/agencies", status_code=204)
+async def unguarded_admin(user: Annotated[Principal, Depends(current_principal)]) -> Response:
+    del user
+    return Response(status_code=204)
+
+
+def _act(prefix: str) -> Callable[[World], Call]:
+    return lambda w: Call(f"{prefix}/incidents/{w.incident}/act")
+
+
+GUARDED_MATRIX: dict[tuple[str, str], RouteCases] = {
+    ("POST", "/api/v1/_matrix/incidents/{incident_id}/act"): RouteCases(
+        allowed=("commander of the lead agency",),
+        denied=(),
+        call=_act("/api/v1/_matrix"),
+        ok_status=204,
+        role="COMMANDER",
+        permission="mission.create",
+        incident_scoped=True,
+        denied_role="FIELD_RESPONDER",
+    ),
+    ("POST", "/api/v1/_matrix/agencies"): RouteCases(
+        allowed=("platform admin",),
+        denied=(),
+        call=lambda _w: Call("/api/v1/_matrix/agencies"),
+        ok_status=204,
+        role="PLATFORM_ADMIN",
+        permission="agency.manage",
+        denied_role="COMMANDER",
+    ),
+}
+# The platform admin holds every permission but takes part in no incident (OD-27).
+ADMIN_ACTS = RouteCases(
+    allowed=(),
+    denied=(),
+    call=_act("/api/v1/_matrix"),
+    ok_status=204,
+    role="COMMANDER",
+    permission="mission.create",
+    incident_scoped=True,
+    denied_role="PLATFORM_ADMIN",
+)
+
+
+@pytest.fixture
+async def matrix_client(
+    database: IsolatedDatabase, engines: Engines, fakes: Replacements
+) -> AsyncIterator[httpx.AsyncClient]:
+    app = build_app(
+        database.settings(),
+        {"database": partial(ping_all, (engines.app, engines.citizen), 10), "storage": ok_probe},
+        fakes=fakes,
+    )
+    app.include_router(GUARDED)
+    app.include_router(UNGUARDED)
+    async with (
+        LifespanManager(app) as manager,
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=manager.app), base_url="https://test"
+        ) as http,
+    ):
+        yield http
+
+
+def _self_test_cases() -> list[object]:
+    params: list[object] = []
+    for op, cases in GUARDED_MATRIX.items():
+        params.append(pytest.param(op, cases, None, id=f"{op[1]} allowed"))
+        params.extend(
+            pytest.param(op, cases, d, id=f"{op[1]} {d}") for d in cases.denials()
+        )
+    params.append(pytest.param(next(iter(GUARDED_MATRIX)), ADMIN_ACTS, "wrong role", id="admin acts"))
+    return params
+
+
+@pytest.mark.parametrize(("operation", "cases", "denial"), _self_test_cases())
+async def test_the_runner_runs_every_denial_against_a_guarded_route(
+    operation: tuple[str, str],
+    cases: RouteCases,
+    denial: Denial | None,
+    matrix_client: httpx.AsyncClient,
+    factory: Factory,
+    owner: AsyncEngine,
+) -> None:
+    response = await _run(operation, cases, denial, matrix_client, factory, owner)
+    expected = cases.ok_status if denial is None else EXPECTED[denial]
+    assert response.status_code == expected, response.text
+
+
+@pytest.mark.parametrize(
+    ("denial", "prefix"),
+    [("wrong role", "/api/v1/_matrix_unguarded"), ("other agency", "/api/v1/_matrix_unguarded")],
+)
+async def test_the_runner_fails_a_route_without_its_guard(
+    denial: Denial,
+    prefix: str,
+    matrix_client: httpx.AsyncClient,
+    factory: Factory,
+    owner: AsyncEngine,
+) -> None:
+    guarded = GUARDED_MATRIX[("POST", "/api/v1/_matrix/incidents/{incident_id}/act")]
+    cases = RouteCases(
+        allowed=guarded.allowed,
+        denied=guarded.denied,
+        call=_act(prefix),
+        ok_status=204,
+        role=guarded.role,
+        permission=guarded.permission,
+        incident_scoped=True,
+        denied_role=guarded.denied_role,
+    )
+    response = await _run(
+        ("POST", f"{prefix}/incidents/{{incident_id}}/act"), cases, denial, matrix_client, factory, owner
+    )
+    # Without its guard the route lets the denied identity through: the
+    # matrix case would fail, which is what makes a missing guard visible.
+    assert response.status_code != EXPECTED[denial]
