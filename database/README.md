@@ -97,9 +97,9 @@ No application role writes them except as listed; the read-only role sees none.
 
 | Table | Written by | Read by |
 |---|---|---|
-| `incident_event_counters`, `incident_events` | `platform.append_event()` (API, the signed-in user) and `append_event_worker()` (worker) | API for incidents its user may see; worker |
-| `outbox` | API inserts fresh rows | worker (claims, dispatches, deletes) |
-| `idempotency_keys` | API (own keys) and citizen channel (own keys) | the same; worker deletes expired keys |
+| `incident_event_counters`, `incident_events` | `platform.append_event()` (API, a user whose agency takes part in the live incident), `append_event_worker()` (worker), and the `citizen_requests` insert trigger | API: incidents its user may see, events whose audience includes that user; worker |
+| `outbox` | API inserts fresh rows, for a signed-in active user only | worker (claims, dispatches, deletes) |
+| `idempotency_keys` | API (an active user's own keys) and citizen channel (an unblocked citizen's own keys); the answer is written once | the same; worker deletes expired keys |
 | `staff_sessions` | sign-in functions only | API: the user's own sessions, never a token hash |
 | `user_security`, `user_action_tokens` | sign-in functions only | nobody |
 

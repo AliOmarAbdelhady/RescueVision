@@ -29,12 +29,18 @@ CREATE TABLE platform.outbox (
 CREATE INDEX outbox_pending_idx ON platform.outbox (available_at) WHERE dispatched_at IS NULL;
 
 ALTER TABLE platform.outbox ENABLE ROW LEVEL SECURITY;
--- The API only adds rows, and only fresh ones; it never reads them back (no
--- RETURNING), so a compromised API connection cannot read queued messages.
+-- The API only adds rows, only for a signed-in active user, and only fresh
+-- ones: dated now (no jumping the queue with an old date) and due within a
+-- day. It never reads them back (no RETURNING), so a compromised API
+-- connection cannot read queued messages. E-mails that carry a token
+-- (invitation, password reset) are sent by the API after commit, never queued
+-- here, because a payload holds IDs only.
 GRANT INSERT ON platform.outbox TO rescuevision_app;
 CREATE POLICY outbox_enqueue ON platform.outbox FOR INSERT TO rescuevision_app
-  WITH CHECK (dispatched_at IS NULL AND attempts = 0 AND last_error IS NULL
-              AND available_at >= created_at);
+  WITH CHECK ((SELECT app.current_user_id()) IS NOT NULL
+              AND dispatched_at IS NULL AND attempts = 0 AND last_error IS NULL
+              AND created_at = now()
+              AND available_at >= now() AND available_at <= now() + interval '1 day');
 -- The worker claims rows with FOR UPDATE SKIP LOCKED, marks them dispatched,
 -- records failures and deletes old dispatched rows.
 GRANT SELECT, UPDATE, DELETE ON platform.outbox TO rescuevision_worker;
@@ -56,7 +62,7 @@ CREATE TABLE platform.idempotency_keys (
   response_status bigint,
   response_body   jsonb,
   created_at      timestamptz NOT NULL DEFAULT now(),
-  expires_at      timestamptz NOT NULL,
+  expires_at      timestamptz NOT NULL DEFAULT now() + interval '7 days',
   CONSTRAINT idempotency_keys_actor_kind CHECK (actor_kind IN ('USER', 'CITIZEN')),
   CONSTRAINT idempotency_keys_operation CHECK (length(operation) BETWEEN 1 AND 200),
   -- Printable ASCII only, as the Idempotency-Key header allows.
@@ -73,16 +79,52 @@ CREATE TABLE platform.idempotency_keys (
 CREATE INDEX idempotency_keys_expiry_idx ON platform.idempotency_keys (expires_at);
 
 ALTER TABLE platform.idempotency_keys ENABLE ROW LEVEL SECURITY;
-GRANT SELECT, INSERT, UPDATE ON platform.idempotency_keys TO rescuevision_app, rescuevision_citizen;
+-- Completing a key writes the answer and nothing else: who, what, which
+-- request and when it expires are not updatable.
+GRANT SELECT, INSERT ON platform.idempotency_keys TO rescuevision_app, rescuevision_citizen;
+GRANT UPDATE (status, response_status, response_body) ON platform.idempotency_keys
+  TO rescuevision_app, rescuevision_citizen;
 GRANT SELECT, DELETE ON platform.idempotency_keys TO rescuevision_worker;
 
--- A user sees and writes only their own keys; a citizen likewise.
-CREATE POLICY idempotency_keys_user ON platform.idempotency_keys FOR ALL TO rescuevision_app
-  USING (actor_kind = 'USER' AND actor_id = (SELECT app.current_user_id()))
-  WITH CHECK (actor_kind = 'USER' AND actor_id = (SELECT app.current_user_id()));
-CREATE POLICY idempotency_keys_citizen ON platform.idempotency_keys FOR ALL TO rescuevision_citizen
-  USING (actor_kind = 'CITIZEN' AND actor_id = (SELECT app.current_citizen_id()))
-  WITH CHECK (actor_kind = 'CITIZEN' AND actor_id = (SELECT app.current_citizen_id()));
+-- The signed-in actor: an active user on the staff login, an unblocked
+-- citizen on the citizen login. Anything else owns no key.
+CREATE FUNCTION platform.idempotency_actor_is_current(p_kind text, p_actor uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = platform, public, pg_temp AS $$
+  SELECT coalesce(CASE p_kind
+    WHEN 'USER' THEN p_actor = app.current_user_id()
+    WHEN 'CITIZEN' THEN p_actor = app.current_citizen_id()
+         AND EXISTS (SELECT 1 FROM public.citizens c WHERE c.id = p_actor AND NOT c.is_blocked)
+  END, false);
+$$;
+GRANT EXECUTE ON FUNCTION platform.idempotency_actor_is_current(text, uuid)
+  TO rescuevision_app, rescuevision_citizen;
+
+-- A key is created IN_PROGRESS with its standard 7-day life, and its answer is
+-- written once: IN_PROGRESS becomes COMPLETED, and a COMPLETED key no longer
+-- matches the update policies.
+CREATE POLICY idempotency_keys_user_read ON platform.idempotency_keys FOR SELECT TO rescuevision_app
+  USING (actor_kind = 'USER' AND platform.idempotency_actor_is_current(actor_kind, actor_id));
+CREATE POLICY idempotency_keys_user_create ON platform.idempotency_keys FOR INSERT TO rescuevision_app
+  WITH CHECK (actor_kind = 'USER' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+              AND status = 'IN_PROGRESS' AND created_at = now()
+              AND expires_at = now() + interval '7 days');
+CREATE POLICY idempotency_keys_user_complete ON platform.idempotency_keys FOR UPDATE TO rescuevision_app
+  USING (actor_kind = 'USER' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+         AND status = 'IN_PROGRESS')
+  WITH CHECK (actor_kind = 'USER' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+              AND status = 'COMPLETED');
+CREATE POLICY idempotency_keys_citizen_read ON platform.idempotency_keys FOR SELECT TO rescuevision_citizen
+  USING (actor_kind = 'CITIZEN' AND platform.idempotency_actor_is_current(actor_kind, actor_id));
+CREATE POLICY idempotency_keys_citizen_create ON platform.idempotency_keys FOR INSERT TO rescuevision_citizen
+  WITH CHECK (actor_kind = 'CITIZEN' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+              AND status = 'IN_PROGRESS' AND created_at = now()
+              AND expires_at = now() + interval '7 days');
+CREATE POLICY idempotency_keys_citizen_complete ON platform.idempotency_keys FOR UPDATE TO rescuevision_citizen
+  USING (actor_kind = 'CITIZEN' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+         AND status = 'IN_PROGRESS')
+  WITH CHECK (actor_kind = 'CITIZEN' AND platform.idempotency_actor_is_current(actor_kind, actor_id)
+              AND status = 'COMPLETED');
+
 -- The worker removes expired keys only.
 CREATE POLICY idempotency_keys_worker_read ON platform.idempotency_keys FOR SELECT TO rescuevision_worker
   USING (expires_at < now());

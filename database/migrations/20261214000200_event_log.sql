@@ -128,8 +128,10 @@ END $$;
 REVOKE EXECUTE ON FUNCTION platform.append_event_system(uuid, text, bigint, jsonb, jsonb, uuid, uuid, timestamptz)
   FROM PUBLIC;
 
--- The API, for the signed-in user: only for an incident that user may see,
--- and the actor is always that user (never a parameter).
+-- The API, for the signed-in user: only for a live incident the user's agency
+-- has actively joined (or any incident for the platform admin). Seeing a
+-- historical incident is not enough to write to it. The actor is always that
+-- user (never a parameter).
 CREATE FUNCTION platform.append_event(
   p_incident       uuid,
   p_type           text,
@@ -143,9 +145,14 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = platform, public, p
 DECLARE
   v_user uuid := app.current_user_id();
 BEGIN
-  IF v_user IS NULL OR (p_incident = ANY (app.visible_incident_ids())) IS NOT TRUE THEN
+  IF v_user IS NULL
+     OR (app.is_platform_admin()
+         OR EXISTS (SELECT 1 FROM public.incident_agencies ia
+                    JOIN public.incidents i ON i.id = ia.incident_id
+                    WHERE ia.incident_id = p_incident AND ia.agency_id = app.current_agency_id()
+                      AND ia.status = 'ACTIVE' AND NOT i.is_historical)) IS NOT TRUE THEN
     RAISE EXCEPTION USING ERRCODE = '42501',
-      MESSAGE = 'append_event: the current user cannot see this incident';
+      MESSAGE = 'append_event: the current user does not take part in this incident';
   END IF;
   RETURN platform.append_event_system(p_incident, p_type, p_schema_version, p_audience,
                                       p_payload, p_correlation, v_user, p_expires_at);
@@ -175,8 +182,48 @@ REVOKE EXECUTE ON FUNCTION platform.append_event_worker(uuid, text, bigint, json
 GRANT EXECUTE ON FUNCTION platform.append_event_worker(uuid, text, bigint, jsonb, jsonb, uuid, timestamptz)
   TO rescuevision_worker;
 
--- Reading: the API reads events of incidents its user may see (it then filters
--- by audience); the worker reads all. Nobody but the owner writes.
+-- A citizen's request reaches staff as an event (05: citizen_request.received,
+-- for case.verify holders). The owner appends it: the citizen role cannot see
+-- the incident and must not call append_event. Only IDs and the request type
+-- go into the payload. A request outside every live incident has no incident
+-- and so no event.
+CREATE FUNCTION platform.citizen_request_received() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = platform, public, pg_temp AS $$
+DECLARE
+  v_correlation text := current_setting('app.correlation_id', true);
+BEGIN
+  IF NEW.incident_id IS NOT NULL THEN
+    PERFORM platform.append_event_system(
+      NEW.incident_id, 'citizen_request.received', 1, '[{"permission": "case.verify"}]',
+      jsonb_build_object('citizen_request_id', NEW.id, 'request_type', NEW.request_type),
+      CASE WHEN v_correlation ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           THEN v_correlation::uuid ELSE uuidv7() END,
+      NULL, NULL);
+  END IF;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER z_citizen_request_received AFTER INSERT ON public.citizen_requests
+  FOR EACH ROW EXECUTE FUNCTION platform.citizen_request_received();
+
+-- Whether the signed-in user is in an event's audience. The read policy below
+-- uses it, so the database and the SSE endpoint apply the same rule (05): an
+-- event addressed to one agency, some users or a permission never reaches
+-- anyone else. The platform admin receives every event. No active user: none.
+CREATE FUNCTION platform.can_receive_event(p_audience jsonb) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT coalesce(app.current_user_id() IS NOT NULL
+         AND (app.is_platform_admin()
+              OR EXISTS (
+                SELECT 1 FROM jsonb_array_elements(p_audience) AS a(e)
+                WHERE e = '{"all": true}'::jsonb
+                   OR (e ? 'agency' AND (e ->> 'agency')::uuid = app.current_agency_id())
+                   OR (e ? 'users' AND (e -> 'users') ? app.current_user_id()::text)
+                   OR (e ? 'permission' AND app.has_permission(e ->> 'permission')))), false);
+$$;
+GRANT EXECUTE ON FUNCTION platform.can_receive_event(jsonb) TO rescuevision_app;
+
+-- Reading: the API reads the events of incidents its user may see that are
+-- addressed to that user; the worker reads all. Nobody but the owner writes.
 ALTER TABLE platform.incident_event_counters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE platform.incident_events ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON platform.incident_event_counters, platform.incident_events
@@ -189,7 +236,8 @@ CREATE POLICY incident_event_counters_worker ON platform.incident_event_counters
   FOR SELECT TO rescuevision_worker USING (true);
 CREATE POLICY incident_events_visible ON platform.incident_events
   FOR SELECT TO rescuevision_app
-  USING (incident_id = ANY ((SELECT app.visible_incident_ids())::uuid[]));
+  USING (incident_id = ANY ((SELECT app.visible_incident_ids())::uuid[])
+         AND platform.can_receive_event(audience));
 CREATE POLICY incident_events_worker ON platform.incident_events
   FOR SELECT TO rescuevision_worker USING (true);
 

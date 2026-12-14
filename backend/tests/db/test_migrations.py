@@ -169,6 +169,87 @@ def test_dbmate_upgrades_from_every_earlier_release(
     assert _schema_dump(postgres_container, database) == built_schema
 
 
+# Rows a live database could hold before step 1.4, in states the new
+# constraints only accept once backfilled: an answered assignment without a
+# time, a rejected request without a reason, a blocked citizen without a date.
+_LEGACY_ROWS = """
+INSERT INTO agencies (id, name, agency_type)
+VALUES ('00000000-0000-4000-8000-0000000000a1', 'Legacy Agency', 'FIRE');
+INSERT INTO users (id, agency_id, role_code, full_name, email, password_hash, status)
+VALUES ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000a1',
+        'COMMANDER', 'Legacy', 'legacy@upgrade.test', 'x', 'ACTIVE');
+INSERT INTO incidents (id, code, name, disaster_type, severity, lead_agency_id, area)
+VALUES ('00000000-0000-4000-8000-0000000000c1', 'LEGACY-1', 'Legacy', 'FLOOD', 2,
+        '00000000-0000-4000-8000-0000000000a1',
+        ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326)));
+INSERT INTO missions (id, incident_id, agency_id, code, title, mission_type)
+VALUES ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000c1',
+        '00000000-0000-4000-8000-0000000000a1', 'LEGACY-M1', 'Legacy', 'DAMAGE_SURVEY');
+INSERT INTO mission_assignments (mission_id, user_id, assigned_by, assigned_at, response)
+VALUES ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000b1',
+        '00000000-0000-4000-8000-0000000000b1', '2026-11-01 10:00+00', 'ACCEPTED');
+INSERT INTO citizens (id, phone, is_blocked, created_at)
+VALUES ('00000000-0000-4000-8000-0000000000e1', '+20 100 000 9901', true, '2026-11-02 10:00+00');
+INSERT INTO citizen_requests (citizen_id, request_type, location, status)
+VALUES ('00000000-0000-4000-8000-0000000000e1', 'HAZARD',
+        ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326), 'REJECTED');
+"""
+
+
+def test_dbmate_upgrades_a_database_that_holds_data(
+    postgres_container: RunningServer, baseline: str, fresh: list[str]
+) -> None:
+    """The migrations backfill existing rows before validating their constraints."""
+    database = _copy(postgres_container, baseline, fresh)
+    postgres_container.run(
+        ["psql", "-v", "ON_ERROR_STOP=1", "-X", "-q", "-d", database,
+         "-f", "/database/seed/01_reference_data.sql"],
+        "reference data",
+    )  # fmt: skip
+    _sql(postgres_container, database, _LEGACY_ROWS)
+
+    code, output = _dbmate(postgres_container, database, "up")
+
+    assert code == 0, f"exit {code}: {output!r}"
+    answered = _sql(
+        postgres_container, database, "SELECT responded_at = assigned_at FROM mission_assignments"
+    )
+    assert answered == "t"
+    reason = _sql(postgres_container, database, "SELECT rejection_reason FROM citizen_requests")
+    assert reason == "Rejected before reasons were recorded"
+    blocked = _sql(
+        postgres_container,
+        database,
+        "SELECT blocked_at = created_at AND blocked_reason IS NOT NULL FROM citizens",
+    )
+    assert blocked == "t"
+
+
+def test_builder_and_dbmate_refuse_two_migrations_with_one_version(
+    postgres_container: RunningServer, baseline: str, fresh: list[str]
+) -> None:
+    folder = _scratch("duplicate")
+    body = "-- migrate:up\nCREATE TABLE public.zz_{0} (id bigint);\n\n-- migrate:down\n"
+    postgres_container.put_files(
+        folder,
+        {
+            "20990101000000_first.sql": body.format("first"),
+            "20990101000000_second.sql": body.format("second"),
+        },
+    )
+    for runner in ("builder", "dbmate"):
+        database = _copy(postgres_container, baseline, fresh)
+        if runner == "builder":
+            code, output = _apply(postgres_container, database, folder)
+        else:
+            code, output = _dbmate(postgres_container, database, "up", migrations=folder)
+        assert code != 0, runner
+        assert "duplicate" in output.lower(), runner
+        assert _sql(postgres_container, database, "SELECT to_regclass('public.zz_first')") == "", (
+            runner
+        )
+
+
 _CONCURRENT_INDEX = """-- migrate:up transaction:false
 CREATE INDEX CONCURRENTLY zz_agencies_name_idx ON public.agencies (name);
 
