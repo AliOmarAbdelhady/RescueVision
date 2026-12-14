@@ -115,6 +115,8 @@ _ENTRIES: dict[str, Problem] = {
     "too_many_streams": Problem(
         (429,), "You already have the most live streams allowed: close one first."
     ),
+    "queue_full": Problem((503,), "The heavy job queue is full."),
+    "job_not_failed": Problem((409,), "Only a failed job can be retried."),
     "streams_full": Problem((503,), "The server has no room for another live stream right now."),
     # Agencies and users (step 3.1).
     "team_not_found": Problem((404,), "No visible team with this ID."),
