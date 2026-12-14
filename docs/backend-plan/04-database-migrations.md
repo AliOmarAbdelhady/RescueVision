@@ -7,7 +7,9 @@ The schema files `database/schema/00-15` are the frozen baseline. Everything bel
 `database/build.sh` applies the schema files, then every migration with `psql --single-transaction`, then the seeds. Three consequences:
 
 - **Seeds run after migrations.** A migration that adds a constraint must not depend on seed data, and a seed that would break a new constraint is fixed in the same PR (MIG-10).
-- **`transaction:false`.** A migration whose header says `-- migrate:up transaction:false` (needed for `CREATE INDEX CONCURRENTLY`) must run without `--single-transaction`. Step 1.3 teaches `build.sh` this.
+- **`transaction:false`.** A migration whose header says `-- migrate:up transaction:false` (needed for `CREATE INDEX CONCURRENTLY`) runs without a transaction. dbmate sends the file as one query, which PostgreSQL wraps in an implicit transaction when it holds several statements, so such a file holds exactly one statement and takes its timeouts from the connection. Since step 1.3, `build.sh` applies migrations through `database/tools/apply_migrations.sh`, which behaves the same way and records each in `dbmate.schema_migrations`.
+- **A down block is required.** dbmate refuses a file without `-- migrate:down`; ours holds only a forward-only comment.
+- **New functions are not executable by default.** Migration `20261214000100` (step 1.3) revokes the default `EXECUTE` to `PUBLIC` for functions the owner creates, so each migration grants its functions to named roles.
 - **`CREATE OR REPLACE FUNCTION` resets attributes.** It resets `SECURITY DEFINER` and `SET search_path` to whatever the new statement says (omitted means `INVOKER` and no search path); existing grants are kept. Every replaced function restates its attributes in full, and a check in `checks.sql` asserts each function's `prosecdef`, `proconfig` and grants after the migration.
 
 dbmate's table lives in schema `dbmate` (`DBMATE_MIGRATIONS_TABLE=dbmate.schema_migrations`). dbmate creates the schema itself when it is missing (`CREATE SCHEMA IF NOT EXISTS`, in its PostgreSQL driver), so the migration role needs `CREATE` on the database.
