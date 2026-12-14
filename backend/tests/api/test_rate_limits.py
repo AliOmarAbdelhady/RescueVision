@@ -414,6 +414,11 @@ ROUTE_BUCKETS = {
     "POST /api/v1/incidents/{incident_id}/import-upload-intents": "upload",
     "GET /api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}": "read",
     "POST /api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}/complete": "upload",
+    "GET /api/v1/incidents/{incident_id}/roads": "read",
+    "GET /api/v1/incidents/{incident_id}/roads/{segment_id}": "read",
+    "GET /api/v1/incidents/{incident_id}/roads/{segment_id}/observations": "read",
+    "POST /api/v1/incidents/{incident_id}/roads/{segment_id}/observations": "write",
+    "POST /api/v1/incidents/{incident_id}/roads/import": "write",
     "GET /api/v1/admin/audit-log": "admin",
 }
 

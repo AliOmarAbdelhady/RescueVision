@@ -49,6 +49,7 @@ from rescuevision_api.incidents.router import router as incident_router
 from rescuevision_api.incidents.router.field import router as field_router
 from rescuevision_api.incidents.router.inbox import router as inbox_router
 from rescuevision_api.incidents.router.missions import router as mission_router
+from rescuevision_api.roads.router import router as roads_router
 
 API_PREFIX = "/api/v1"
 API_TITLE = "RescueVision API"
@@ -190,6 +191,7 @@ def build_routes(
     app.include_router(team_router, prefix=API_PREFIX)
     app.include_router(incident_router, prefix=API_PREFIX)
     app.include_router(mission_router, prefix=API_PREFIX)
+    app.include_router(roads_router, prefix=API_PREFIX)
     app.include_router(field_router, prefix=API_PREFIX)
     app.include_router(events_router, prefix=API_PREFIX)
     return app

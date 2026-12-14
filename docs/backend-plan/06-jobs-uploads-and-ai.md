@@ -135,3 +135,14 @@ The staff endpoints cover capture images, incident photos and imports.
 Citizen routes depend on the citizen session in step 6.2. Base maps currently
 accept GeoJSON FeatureCollections up to 32 MiB after download. The importing
 domain must still validate individual geometries and attributes.
+
+### IMPORT_ROADS
+
+Provide a FeatureCollection of LineString roads split at junctions. Endpoints
+with the same WGS 84 coordinates become a shared node. Each feature requires
+speed_kmh (1 through 160), with optional name, road_class and oneway. Supply
+one-way roads in the permitted direction. The worker verifies the promoted
+object digest and current requester access. It rolls back the graph if any
+edge falls outside the incident, loops, has no travel time, or exceeds storage
+limits. It leaves an existing network intact. A successful import publishes
+one layer.available event naming the job and the roads layer.

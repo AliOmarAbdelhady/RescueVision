@@ -121,6 +121,12 @@ _ENTRIES: dict[str, Problem] = {
     "upload_incomplete": Problem((409,), "The object is missing or incomplete."),
     "upload_closed": Problem((409,), "This upload has expired or already completed."),
     "device_not_found": Problem((404,), "No registered device with this ID."),
+    "road_effects_owner_required": Problem(
+        (403,), "Responder road changes await an owner decision under OD-30."
+    ),
+    "road_not_found": Problem((404,), "The road segment was not found."),
+    "road_hazard_closed": Problem((409,), "An active hazard controls this segment."),
+    "road_import_missing": Problem((409,), "An accepted base map is required."),
     "queue_full": Problem((503,), "The heavy job queue is full."),
     "job_not_failed": Problem((409,), "Only a failed job can be retried."),
     "streams_full": Problem((503,), "The server has no room for another live stream right now."),
