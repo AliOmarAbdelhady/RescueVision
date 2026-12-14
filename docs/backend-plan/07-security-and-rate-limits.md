@@ -70,6 +70,7 @@ Power companies push asset power states (IR-SW-04) without a user session. Each 
 - Separate output models: a response never includes a column just because the table has it (OWASP API3). Citizen data appears only in endpoints for `case.verify` holders, and the phone number only where the use case needs it.
 - Untrusted text (descriptions, notes) is stored and returned as plain text; the clients render it as text (W11).
 - No SQL is built from strings (B1, Ruff `S608`). Filters and sorts come from allowlists.
+- As built (step 2.4): `StrictInput`, the bounded field types, `BBox` and the list query models are described in [02](02-structure-and-core.md#pagination-filters-and-bounds). Query strings are bounded like bodies: an unknown parameter, `limit` above 100, a sort or filter value outside the allowlist, or a cursor over 512 characters is 422.
 
 ## Rate limits
 
