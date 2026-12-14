@@ -231,6 +231,31 @@
       "schema_version": 1,
       "type": "incident.updated"
     },
+    "layer.available@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "layer": {
+            "const": "roads",
+            "title": "Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "layer"
+        ],
+        "title": "LayerAvailable",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "layer.available"
+    },
     "mission.created@1": {
       "schema": {
         "additionalProperties": false,
@@ -328,6 +353,43 @@
       },
       "schema_version": 1,
       "type": "position.updated"
+    },
+    "road.condition_changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "segment_id": {
+            "title": "Segment Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "segment_id"
+        ],
+        "title": "RoadConditionChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "road.condition_changed"
+    },
+    "route.invalidated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "route_id": {
+            "format": "uuid",
+            "title": "Route Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "route_id"
+        ],
+        "title": "RouteInvalidated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "route.invalidated"
     },
     "sos.acknowledged@1": {
       "schema": {

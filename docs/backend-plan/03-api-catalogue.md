@@ -533,3 +533,17 @@ Note: `EV-02` is reserved (merged into `EV-01`).
 9. **Facility capacity updates (`CS-19`, `CS-20`):** Hospitals are non-user stakeholders (report, chapter 3) and `facilities_manage` RLS restricts edits to `team.manage` (`database/schema/15_security.sql:547-551`). Confirm whether Agency Admin (`team.manage`) owns capacity updates or whether Commanders/Analysts also need access.
 10. **Runtime editing of `view_presets` (`ID-14`):** `DEC-12` (`docs/DECISIONS.md:18`) and `docs/DATABASE.md:39` specify role/agency presets, with no UC for runtime editing. Confirm whether presets are read-only seeded data (`ID-14`) or also need Platform Admin `PATCH` endpoints.
 11. **`UC-06` duplicate-person suggestion contract (`CS-06`):** `fig5-17` shows the API suggesting an existing citizen request instead of creating a new case from a track (`docs/documentation/chapter5/figures/src/`). `CS-06` uses `409 Conflict` with candidate IDs unless `force_create = true`; confirm if `200` preview is preferred.
+
+### RD-01 to RD-05 implementation
+
+Road reads use a viewport, a bounded nearby point search or keyset pagination.
+Observation times in the future are refused. Late samples stay in history and
+cannot change current costs. A hazard closure returns 409. OD-30 is pending,
+so only participating staff with hazard.report, analysis.run and route.plan
+can submit an observation. Other reporters receive 403
+`road_effects_owner_required` before any row is inserted.
+
+RD-05 takes a caller-owned accepted BASE_MAP_IMPORT intent for this incident,
+defaulting to the most recent one. The write bucket and server-wide heavy job
+limit both apply. A missing source returns 409. The worker accepts normalized
+OSM or Overture GeoJSON for an empty incident graph.
