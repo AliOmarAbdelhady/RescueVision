@@ -1,0 +1,9 @@
+{
+  "name": "rescuevision-contract-tools",
+  "private": true,
+  "description": "Pinned tools for the contract gate (rule C1): generate and compile the TypeScript client.",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

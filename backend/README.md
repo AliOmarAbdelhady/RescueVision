@@ -12,6 +12,16 @@ make check-static check-api check-auth    # from the repository root
 
 Tests that take the `database` fixture run against a real PostGIS 18 in Docker (`tests/db/`), so `check-api` needs a running Docker daemon. The first run builds `database/test-image` (this needs the network once). The image is amd64 only: on Apple silicon use colima or Docker Desktop with amd64 emulation; the session then takes about 30 seconds. If the database cannot start, those tests fail with the reason; they are never skipped.
 
+## The API contract (rule C1)
+
+`contracts/openapi.json` is generated from the code and committed. After changing a route or a model:
+
+```
+uv run rescuevision-openapi ../contracts/openapi.json
+```
+
+`tests/contract` (part of `check-api`) fails when the committed file differs from the code, when `oasdiff` finds a breaking change against `contracts/released/openapi.json` (C4), or when the TypeScript client does not generate and compile. Those tools run in the `contracts/tools` image, built on the first run (this needs the network once). See [contracts/README.md](../contracts/README.md).
+
 ## Run the API locally
 
 ```
