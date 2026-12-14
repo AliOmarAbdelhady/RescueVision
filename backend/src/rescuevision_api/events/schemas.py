@@ -123,3 +123,20 @@ class CatchUpOut(BaseModel):
         description="The cursor is older than the retained events: reload the incident, "
         "then continue from next_since."
     )
+
+
+class IncidentUpdated(EventPayload):
+    event_type: ClassVar[str] = "incident.updated"
+    status: Literal["ACTIVE", "CONTAINED", "CLOSED"]
+
+
+class ParticipationChanged(EventPayload):
+    event_type: ClassVar[str] = "participation.changed"
+    agency_id: UUID
+    status: Literal["ACTIVE", "INVITED", "WITHDRAWN"]
+
+
+class ZoneChanged(EventPayload):
+    event_type: ClassVar[str] = "zone.changed"
+    zone_id: UUID
+    action: Literal["created", "updated", "deleted"]

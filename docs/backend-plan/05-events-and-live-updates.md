@@ -41,7 +41,7 @@ The SSE endpoint filters with the same function as RLS so the two walls cannot d
 | Type | Raised when (endpoint or job) | Audience | Push | Requirement |
 |---|---|---|---|---|
 | `incident.updated` | incident edited, contained or closed | all | no | FR-AC-03 |
-| `participation.changed` | agency invited, joins, declines or withdraws | all (active members). The invited agency is not yet a member, so it learns through a notification row and push, and sees the invitation in its incident list | invited agency's commanders (notification) | FR-AC-04, FR-AC-05 |
+| `participation.changed` | agency invited, joins or is withdrawn by the lead | all (active members). The invited agency is not yet a member, so it learns through a notification row and push, and sees the invitation in its incident list | invited agency's commanders (notification) | FR-AC-04, FR-AC-05 |
 | `zone.changed` | zone drawn, edited or removed | all | no | FR-MR-05 |
 | `mission.created`, `mission.updated` | mission created or its status changes | the mission's agency; assignees | assignees on status change | FR-AC-06, FR-AC-09 |
 | `assignment.created` | team or responder assigned | assignees; the mission's agency | yes | FR-FC-01 |
@@ -106,6 +106,8 @@ A domain service calls `events.service.append(session, NewEvent(...))` in its ow
 ## Contract (C2)
 
 `uv run rescuevision-events ../contracts/events` writes `events.schema.json` (the envelope, the catch-up answer, the `resync.required` frame and every payload with its type and version) and `fixtures/` (a recorded stream and catch-up answers). A contract test fails when the committed files differ from the code, when a payload model is defined outside `events/schemas.py`, or when the generated TypeScript client does not type both answers of EV-01.
+
+An invited agency lacks append rights both before and after a decline. Until the owner provides that capability, the lead console refreshes incident detail to see declined invitations. The live stream closes when active participation ends. Support self-withdrawal remains blocked by OD-11.
 
 ## Retention and resync
 

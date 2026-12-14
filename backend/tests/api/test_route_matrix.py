@@ -51,6 +51,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 from tests.fixtures.app import build_app, make_settings, ok_probe
 from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory, RoleCode
+from tests.fixtures.incidents import CREATE, ZONE
 from tests.fixtures.staff import signed_in
 
 pytestmark = pytest.mark.authz
@@ -86,6 +87,8 @@ class World:
     team: UUID
     vehicle: UUID
     member: UUID
+    guest: UUID
+    zone: UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -240,6 +243,130 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         role="AGENCY_ADMIN",
         permission="team.manage",
         denied_role="COMMANDER",
+    ),
+    ("GET", "/api/v1/incidents"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call("/api/v1/incidents"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=False,
+    ),
+    ("POST", "/api/v1/incidents"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call("/api/v1/incidents", {**CREATE, "confirm_overlap": True}),
+        ok_status=201,
+        role="COMMANDER",
+        permission="incident.create",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=False,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("PATCH", "/api/v1/incidents/{incident_id}"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}", {"severity": 3}),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.create",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/status"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/status", {"status": "CONTAINED"}),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.create",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/agencies"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/agencies", {"agency_id": str(w.guest)}
+        ),
+        ok_status=201,
+        role="COMMANDER",
+        permission="incident.invite",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/invitations/respond"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/invitations/respond", {"accept": True}
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.invite",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/agencies/{agency_id}/withdraw"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/agencies/{w.guest}/withdraw"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.invite",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/zones"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/zones"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/zones"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/zones", ZONE),
+        ok_status=201,
+        role="COMMANDER",
+        permission="mission.create",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("PATCH", "/api/v1/incidents/{incident_id}/zones/{zone_id}"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/zones/{w.zone}", {"name": "Assembly"}),
+        ok_status=200,
+        role="COMMANDER",
+        permission="mission.create",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("DELETE", "/api/v1/incidents/{incident_id}/zones/{zone_id}"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without the required permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/zones/{w.zone}"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="mission.create",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
     ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
@@ -543,6 +670,16 @@ async def _headers_for(
         if cases.denied_role is None:
             msg = "a permission route must name a role without the permission"
             raise AssertionError(msg)
+        if cases.permission == "incident.view":
+            # All seeded roles have this permission. Revoke it for this case only.
+            async with owner.begin() as conn:
+                await conn.execute(
+                    text(
+                        "DELETE FROM role_permissions WHERE role_code=:role "
+                        "AND permission_code='incident.view'"
+                    ),
+                    {"role": cases.denied_role},
+                )
         user = await signed_in(
             client, factory, agency_id=_agency_for(cases.denied_role, world), role=cases.denied_role
         )
@@ -589,7 +726,10 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         raise WrongRouteError(msg)
     own = {
         "incident_id": {str(world.incident)},
-        "agency_id": {str(world.home_agency)},
+        "agency_id": {str(world.guest)}
+        if "/withdraw" in operation[1]
+        else {str(world.home_agency)},
+        "zone_id": {str(world.zone)},
         "team_id": {str(world.team)},
         "vehicle_id": {str(world.vehicle)},
         "user_id": {
@@ -615,12 +755,22 @@ async def _run(
     factory = matrix_data.factory
     home = await factory.agency()
     member = await factory.user(agency_id=home)
+    guest = await factory.agency()
+    answering = operation[1].endswith("/invitations/respond")
+    incident = await factory.incident(lead_agency_id=guest if answering else home)
+    if answering:
+        await factory.join(incident, home, status="INVITED")
+    if operation[1].endswith("/withdraw"):
+        await factory.join(incident, guest)
+    zone = await factory.zone(incident) if "{zone_id}" in operation[1] else uuid4()
     world = World(
+        guest=guest,
+        zone=zone,
         member=member,
         team=await factory.team(agency_id=home, members=(member,)),
         vehicle=await factory.vehicle(agency_id=home),
         home_agency=home,
-        incident=await factory.incident(lead_agency_id=home),
+        incident=incident,
         colleague=await factory.user(agency_id=home),
         suspended_colleague=await factory.user(agency_id=home, status="SUSPENDED"),
         invited_colleague=await factory.user(agency_id=home, status="INVITED"),
@@ -848,6 +998,8 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         team=UUID(int=7),
         vehicle=UUID(int=8),
         member=UUID(int=9),
+        guest=UUID(int=10),
+        zone=UUID(int=11),
         home_agency=UUID(int=1),
         incident=UUID(int=2),
         colleague=UUID(int=4),
