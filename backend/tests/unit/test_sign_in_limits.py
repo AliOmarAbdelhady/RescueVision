@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import io
+import re
 import threading
 import time
 
@@ -15,6 +16,8 @@ from rescuevision_api.core.errors import UnavailableError
 from rescuevision_api.core.inputs import StrictInput
 from rescuevision_api.core.passwords import PasswordHasher
 from rescuevision_api.core.throttle import FailureCounter
+from rescuevision_api.identity.router import EMAIL_PATTERN
+from rescuevision_api.identity.service import MAX_DELAY_S, failure_delay
 
 # --- FailureCounter ------------------------------------------------------------------
 
@@ -199,3 +202,35 @@ def test_strict_input_accepts_ordinary_text_in_any_script() -> None:
         {"name": "إنقاذ — rescue 🚑", "tags": ["a b"], "labels": {"k": "v"}, "count": 2}
     )
     assert body.name.startswith("إنقاذ")
+
+
+@pytest.mark.parametrize("failures", [9, 10, 20, 1028, 10_000, 10**9])
+def test_the_delay_never_overflows_and_stays_at_the_maximum(failures: int) -> None:
+    # N1: a counter in the thousands once raised OverflowError (a 500).
+    assert failure_delay(failures) == MAX_DELAY_S
+
+
+def test_the_delay_grows_from_half_a_second() -> None:
+    assert [failure_delay(n) for n in range(1, 10)] == [0, 0, 0, 0.5, 1, 2, 4, 8, 8]
+
+
+@pytest.mark.parametrize(
+    "address",
+    ["o'brien+ops@example.test", "a.b-c_d@sub-domain.example.test", "X@EXAMPLE.TEST"],
+)
+def test_ordinary_ascii_addresses_match_the_pattern(address: str) -> None:
+    assert re.fullmatch(EMAIL_PATTERN, address)
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "adm\u0130n@example.test",
+        "stra\u00dfe@example.test",
+        "a@b\u00fccher.test",
+        "a b@example.test",
+        "a@-",
+    ],
+)
+def test_non_ascii_or_malformed_addresses_do_not(address: str) -> None:
+    assert re.fullmatch(EMAIL_PATTERN, address) is None
