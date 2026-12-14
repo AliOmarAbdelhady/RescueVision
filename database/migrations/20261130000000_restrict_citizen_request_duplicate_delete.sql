@@ -7,3 +7,6 @@ ALTER TABLE public.citizen_requests
   ADD CONSTRAINT citizen_requests_duplicate_of_id_fkey
     FOREIGN KEY (duplicate_of_id) REFERENCES public.citizen_requests (id)
     ON DELETE RESTRICT;
+
+-- migrate:down
+-- Forward-only (rule D1): a mistake is fixed by a new migration, never by rolling back.

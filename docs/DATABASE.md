@@ -41,4 +41,4 @@ Found by the architecture review; each fix needs a regression test in `checks.sq
 
 ## Gate
 
-`make check-db` builds the schema and seeds in a throwaway PostGIS 18 container (with pgRouting and pgvector) and runs `checks.sql`. `checks.sql` expects exactly 56 tables, so dbmate's migration table must live in its own schema or the count must be updated by the owner.
+`make check-db` builds the schema and seeds in a throwaway PostGIS 18 container (with pgRouting and pgvector) and runs `checks.sql`. `checks.sql` expects exactly 56 tables in `public`; dbmate's table lives in schema `dbmate` and the backend's machinery tables in schema `platform`. How migrations are written and applied: [database/README.md](../database/README.md#migrations).

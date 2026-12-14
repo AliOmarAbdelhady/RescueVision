@@ -12,6 +12,7 @@ The owner connection exists only to arrange test data and to create databases.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import os
 import re
@@ -34,7 +35,7 @@ from tests.fixtures.app import make_settings
 
 REPO_ROOT: Final = Path(__file__).resolve().parents[3]
 DATABASE_DIR: Final = REPO_ROOT / "database"
-IMAGE_TAG: Final = "rescuevision/postgis-test:18-3.6"
+IMAGE_DIR: Final = DATABASE_DIR / "test-image"
 # The PostGIS image is published for amd64 only; Apple silicon runs it emulated.
 PLATFORM: Final = "linux/amd64"
 TEMPLATE_DB: Final = "rv_template"
@@ -206,21 +207,59 @@ def _wait_until_ready(container: DockerContainer, env: dict[str, str]) -> None:
     raise HarnessError(msg)
 
 
-def build_image() -> None:
+def image_tag() -> str:
+    """The tag names the Dockerfile's content, so two branches with different test
+    images never overwrite each other's tag, and a changed Dockerfile is rebuilt."""
+    digest = hashlib.sha256((IMAGE_DIR / "Dockerfile").read_bytes()).hexdigest()[:12]
+    return f"rescuevision/postgis-test:18-3.6-{digest}"
+
+
+def build_image() -> str:
     """Build (or reuse from the Docker cache) the test image. Needs the network only once."""
+    tag = image_tag()
     client = docker.from_env()
     try:
-        client.images.build(
-            path=str(DATABASE_DIR / "test-image"), tag=IMAGE_TAG, platform=PLATFORM, rm=True
-        )
+        client.images.build(path=str(IMAGE_DIR), tag=tag, platform=PLATFORM, rm=True)
     finally:
         client.close()
+    return tag
 
 
 @dataclass(frozen=True, slots=True)
 class RunningServer:
     container: DockerContainer
     server: PostgresServer
+
+    @property
+    def admin_env(self) -> dict[str, str]:
+        """libpq settings for the owner, from inside the container."""
+        return {
+            "PGUSER": "postgres",
+            "PGPASSWORD": self.server.admin_password,
+            "PGHOST": "127.0.0.1",
+        }
+
+    def run(self, command: list[str], step: str, env: dict[str, str] | None = None) -> str:
+        """Run a command in the container as the owner; raise with its output on failure."""
+        return _run(self.container, command, {**self.admin_env, **(env or {})}, step)
+
+    def try_run(self, command: list[str], env: dict[str, str] | None = None) -> tuple[int, str]:
+        """Run a command in the container and return its exit code and output."""
+        return _exec(self.container, command, {**self.admin_env, **(env or {})})
+
+    def put_files(self, folder: str, files: dict[str, str]) -> None:
+        """Write text files into a new folder in the container."""
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w") as tar:
+            for name, content in files.items():
+                data = content.encode()
+                info = tarfile.TarInfo(f"{folder.strip('/')}/{name}")
+                info.size = len(data)
+                info.mode = 0o644
+                tar.addfile(info, io.BytesIO(data))
+        if not self.container.get_wrapped_container().put_archive("/", buffer.getvalue()):
+            msg = f"writing files into {folder} failed"
+            raise HarnessError(msg)
 
 
 def _point_ryuk_at_the_vm_socket() -> None:
@@ -239,12 +278,12 @@ def _point_ryuk_at_the_vm_socket() -> None:
 
 
 def start_server() -> RunningServer:
-    build_image()
+    tag = build_image()
     _point_ryuk_at_the_vm_socket()
     admin_password = secrets.token_urlsafe(24)
     login_password = secrets.token_urlsafe(24)
     container = (
-        DockerContainer(IMAGE_TAG)
+        DockerContainer(tag)
         .with_env("POSTGRES_PASSWORD", admin_password)
         .with_exposed_ports(5432)
         .with_kwargs(platform=PLATFORM)
@@ -290,9 +329,9 @@ def start_server() -> RunningServer:
     return RunningServer(container=container, server=server)
 
 
-def server_session() -> Iterator[PostgresServer]:
+def server_session() -> Iterator[RunningServer]:
     running = start_server()
     try:
-        yield running.server
+        yield running
     finally:
         running.container.stop()

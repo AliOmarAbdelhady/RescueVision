@@ -471,3 +471,56 @@ BEGIN
 END $$;
 
 ROLLBACK;
+
+-- Step 1.3: migrations are recorded by dbmate outside `public`, and the
+-- `platform` schema is closed to everyone but the roles that need it.
+BEGIN;
+DO $$
+DECLARE
+  r text;
+  missing text;
+BEGIN
+  IF to_regclass('dbmate.schema_migrations') IS NULL THEN
+    RAISE EXCEPTION 'Migrations: dbmate.schema_migrations is missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM dbmate.schema_migrations WHERE version = '20261214000100') THEN
+    RAISE EXCEPTION 'Migrations: the platform schema migration is not recorded';
+  END IF;
+
+  IF to_regnamespace('platform') IS NULL THEN
+    RAISE EXCEPTION 'Platform: schema platform is missing';
+  END IF;
+  IF has_schema_privilege('public', 'platform', 'USAGE')
+     OR has_schema_privilege('public', 'platform', 'CREATE') THEN
+    RAISE EXCEPTION 'Platform: PUBLIC may use or create in schema platform';
+  END IF;
+  FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen'] LOOP
+    IF NOT has_schema_privilege(r, 'platform', 'USAGE') THEN
+      RAISE EXCEPTION 'Platform: % cannot use schema platform', r;
+    END IF;
+  END LOOP;
+  FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
+                           'rescuevision_readonly'] LOOP
+    IF has_schema_privilege(r, 'platform', 'CREATE') THEN
+      RAISE EXCEPTION 'Platform: % may create objects in schema platform', r;
+    END IF;
+  END LOOP;
+  IF has_schema_privilege('rescuevision_readonly', 'platform', 'USAGE') THEN
+    RAISE EXCEPTION 'Platform: the read-only role can use schema platform';
+  END IF;
+
+  -- A function the owner creates in platform is not executable by any
+  -- application role until a migration grants it (the default privilege).
+  CREATE FUNCTION platform.zz_check_default_privilege() RETURNS int
+    LANGUAGE sql SECURITY DEFINER SET search_path = platform, pg_temp AS 'SELECT 1';
+  SELECT string_agg(x, ', ') INTO missing
+  FROM unnest(ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
+                    'rescuevision_readonly']) AS x
+  WHERE has_function_privilege(x, 'platform.zz_check_default_privilege()', 'EXECUTE');
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Platform: new functions are executable by default by %', missing;
+  END IF;
+
+  RAISE NOTICE 'Migration checks passed: dbmate table outside public; platform schema closed to PUBLIC and the read-only role';
+END $$;
+ROLLBACK;
