@@ -1,0 +1,224 @@
+{
+  "account_inactive": {
+    "meaning": "The account is not active.",
+    "message_key": "errors.account_inactive",
+    "statuses": [
+      403
+    ]
+  },
+  "account_locked": {
+    "meaning": "Too many failed sign-ins: the account is locked for a while.",
+    "message_key": "errors.account_locked",
+    "statuses": [
+      401,
+      403
+    ]
+  },
+  "bad_request": {
+    "meaning": "The request is malformed.",
+    "message_key": "errors.bad_request",
+    "statuses": [
+      400
+    ]
+  },
+  "busy": {
+    "meaning": "Too many sign-ins at once: try again shortly.",
+    "message_key": "errors.busy",
+    "statuses": [
+      503
+    ]
+  },
+  "conflict": {
+    "meaning": "The request conflicts with the current state.",
+    "message_key": "errors.conflict",
+    "statuses": [
+      409
+    ]
+  },
+  "current_password_required": {
+    "meaning": "Changing the password needs the current one.",
+    "message_key": "errors.current_password_required",
+    "statuses": [
+      422
+    ]
+  },
+  "current_password_wrong": {
+    "meaning": "The current password is wrong.",
+    "message_key": "errors.current_password_wrong",
+    "statuses": [
+      403
+    ]
+  },
+  "forbidden": {
+    "meaning": "The request is not allowed.",
+    "message_key": "errors.forbidden",
+    "statuses": [
+      403
+    ]
+  },
+  "http_error": {
+    "meaning": "Another HTTP error.",
+    "message_key": "errors.http_error",
+    "statuses": [
+      400,
+      404,
+      405,
+      406,
+      409
+    ]
+  },
+  "incident_not_found": {
+    "meaning": "No such incident, or you do not take part in it.",
+    "message_key": "errors.incident_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "internal_error": {
+    "meaning": "Something went wrong on our side.",
+    "message_key": "errors.internal_error",
+    "statuses": [
+      500
+    ]
+  },
+  "invalid_credentials": {
+    "meaning": "The e-mail or password is wrong.",
+    "message_key": "errors.invalid_credentials",
+    "statuses": [
+      401
+    ]
+  },
+  "invalid_cursor": {
+    "meaning": "The page cursor was altered, or belongs to another list or filter.",
+    "message_key": "errors.invalid_cursor",
+    "statuses": [
+      422
+    ]
+  },
+  "invalid_input": {
+    "meaning": "A field is missing, unknown or out of bounds.",
+    "message_key": "errors.invalid_input",
+    "statuses": [
+      422
+    ]
+  },
+  "invalid_token": {
+    "meaning": "The link or token is invalid, used or expired.",
+    "message_key": "errors.invalid_token",
+    "statuses": [
+      401
+    ]
+  },
+  "method_not_allowed": {
+    "meaning": "This method is not allowed here.",
+    "message_key": "errors.method_not_allowed",
+    "statuses": [
+      405
+    ]
+  },
+  "mission_not_found": {
+    "meaning": "No such mission, or it is not assigned to you.",
+    "message_key": "errors.mission_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "new_password_required": {
+    "meaning": "A current password was sent without a new one.",
+    "message_key": "errors.new_password_required",
+    "statuses": [
+      422
+    ]
+  },
+  "not_authoring_agency": {
+    "meaning": "Only the agency that wrote this record may change it.",
+    "message_key": "errors.not_authoring_agency",
+    "statuses": [
+      403
+    ]
+  },
+  "not_found": {
+    "meaning": "Nothing here, or nothing you may see.",
+    "message_key": "errors.not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "not_ready": {
+    "meaning": "The API is up but a dependency is not ready (readiness probe).",
+    "message_key": "errors.not_ready",
+    "statuses": [
+      503
+    ]
+  },
+  "origin_not_allowed": {
+    "meaning": "A browser write that did not come from the console.",
+    "message_key": "errors.origin_not_allowed",
+    "statuses": [
+      403
+    ]
+  },
+  "password_too_common": {
+    "meaning": "The password is too common or too simple.",
+    "message_key": "errors.password_too_common",
+    "statuses": [
+      422
+    ]
+  },
+  "password_too_long": {
+    "meaning": "The password has more than 128 characters.",
+    "message_key": "errors.password_too_long",
+    "statuses": [
+      422
+    ]
+  },
+  "password_too_short": {
+    "meaning": "The password has fewer than 12 characters.",
+    "message_key": "errors.password_too_short",
+    "statuses": [
+      422
+    ]
+  },
+  "payload_too_large": {
+    "meaning": "The request body is too large.",
+    "message_key": "errors.payload_too_large",
+    "statuses": [
+      413
+    ]
+  },
+  "permission_denied": {
+    "meaning": "Your role does not have this permission.",
+    "message_key": "errors.permission_denied",
+    "statuses": [
+      403
+    ]
+  },
+  "rate_limited": {
+    "meaning": "Too many requests: wait for Retry-After.",
+    "message_key": "errors.rate_limited",
+    "statuses": [
+      429
+    ]
+  },
+  "unauthenticated": {
+    "meaning": "No valid session: sign in again.",
+    "message_key": "errors.unauthenticated",
+    "statuses": [
+      401
+    ]
+  },
+  "unavailable": {
+    "meaning": "The service is busy or a dependency is down.",
+    "message_key": "errors.unavailable",
+    "statuses": [
+      503
+    ]
+  },
+  "unsupported_media_type": {
+    "meaning": "The request body has the wrong media type.",
+    "message_key": "errors.unsupported_media_type",
+    "statuses": [
+      415
+    ]
+  }
+}
