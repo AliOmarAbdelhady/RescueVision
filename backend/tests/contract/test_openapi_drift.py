@@ -5,13 +5,15 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import httpx
 import pytest
+from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from pydantic import BaseModel
 from rescuevision_api import openapi
 from rescuevision_api.main import build_routes
 
-from tests.fixtures.app import build_app, make_settings
+from tests.fixtures.app import build_app, make_settings, ok_probe
 from tests.fixtures.contract_tools import CONTRACT, RELEASED_CONTRACT
 
 
@@ -19,15 +21,48 @@ def test_the_committed_contract_matches_the_code(capsys: pytest.CaptureFixture[s
     assert openapi.main(["--check", str(CONTRACT)]) == 0, capsys.readouterr().err
 
 
-def test_the_contract_is_the_one_the_running_app_serves() -> None:
-    served = build_app(make_settings()).openapi()
+ENVIRONMENTS = ("development", "test", "production")
+
+
+@pytest.mark.parametrize("environment", ENVIRONMENTS)
+def test_the_contract_is_the_one_the_app_has_in_every_environment(environment: str) -> None:
+    # Production does not serve the document, but its routes must still match it.
+    served = build_app(make_settings(environment=environment)).openapi()
     assert served == openapi.document()
 
 
-def test_production_serves_no_contract_or_docs() -> None:
-    app = build_app(make_settings(environment="production"))
+@pytest.mark.parametrize("environment", ["development", "test"])
+async def test_the_contract_is_served_over_http_through_the_middleware(environment: str) -> None:
+    app = build_app(make_settings(environment=environment), {"database": ok_probe})
+    async with (
+        LifespanManager(app) as manager,
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=manager.app), base_url="https://test"
+        ) as http,
+    ):
+        response = await http.get("/api/v1/openapi.json")
+    assert response.status_code == 200
+    assert response.json() == openapi.document()
+
+
+async def test_production_serves_no_contract_or_docs() -> None:
+    app = build_app(make_settings(environment="production"), {"database": ok_probe})
     assert app.openapi_url is None
     assert app.docs_url is None
+    assert app.redoc_url is None
+    assert app.swagger_ui_oauth2_redirect_url is None
+    async with (
+        LifespanManager(app) as manager,
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=manager.app), base_url="https://test"
+        ) as http,
+    ):
+        for path in ("/api/v1/openapi.json", "/api/v1/docs", "/redoc", "/docs/oauth2-redirect"):
+            assert (await http.get(path)).status_code == 404, path
+
+
+def test_the_contract_keeps_non_ascii_text_readable() -> None:
+    assert '"إنقاذ"' in openapi.render({"x": "إنقاذ"})
 
 
 def test_the_released_baseline_is_a_rendered_contract() -> None:
