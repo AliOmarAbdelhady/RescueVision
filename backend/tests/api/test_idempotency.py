@@ -7,7 +7,7 @@ count rows rather than calls.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from functools import partial
 from typing import Annotated
@@ -57,10 +57,25 @@ class Controls:
     oversize: bool = False
 
 
+OTHER_PATH = "/api/v1/_probe/incidents-other"
+
+
 def probe(controls: Controls) -> APIRouter:
     router = APIRouter(prefix="/api/v1/_probe")
+    for path, operation in (
+        (PATH, "probe.incident.create"),
+        (OTHER_PATH, "probe.incident.create.other"),
+    ):
+        router.add_api_route(
+            path.removeprefix("/api/v1/_probe"),
+            _create(controls, operation),
+            methods=["POST"],
+            status_code=201,
+        )
+    return router
 
-    @router.post(PATH.removeprefix("/api/v1/_probe"), status_code=201)
+
+def _create(controls: Controls, operation: str) -> Callable[..., Awaitable[JSONResponse]]:
     async def create(
         body: IncidentIn,
         request: Request,
@@ -93,10 +108,10 @@ def probe(controls: Controls) -> APIRouter:
             return 201, IncidentOut(id=new_id, name=body.name, padding=padding)
 
         async with auth_services(request).db.as_user(user.user_id) as session:
-            answer = await run_once(session, claim("probe.incident.create", key, body=body), effect)
+            answer = await run_once(session, claim(operation, key, body=body), effect)
         return answer.response()
 
-    return router
+    return create
 
 
 @pytest.fixture
@@ -314,3 +329,27 @@ async def test_two_users_with_the_same_key_do_not_collide(
             text("SELECT count(DISTINCT actor_id) FROM platform.idempotency_keys WHERE key = 'shared-key'")
         )
         assert actors.scalar_one() == 2
+
+
+
+@pytest.mark.parametrize("second", ["another user", "another operation"])
+async def test_a_held_key_does_not_block_another_user_or_operation(
+    api: httpx.AsyncClient, factory: Factory, owner: AsyncEngine, controls: Controls, second: str
+) -> None:
+    # D07, D11: the lock is per actor and per operation, tested while the first runs.
+    first_headers = _with_key(await _commander(api, factory), "shared-1")
+    if second == "another user":
+        second_headers, second_path = _with_key(await _commander(api, factory), "shared-1"), PATH
+    else:
+        second_headers, second_path = first_headers, OTHER_PATH
+    gate = asyncio.Event()
+    controls.hold = gate
+    first = asyncio.create_task(api.post(PATH, json=BODY, headers=first_headers))
+    await asyncio.wait_for(controls.entered.wait(), 30)
+    controls.hold = None  # the first request keeps waiting on the gate
+    other = await api.post(second_path, json=BODY, headers=second_headers)
+    assert other.status_code == 201, other.text
+    assert "Idempotent-Replayed" not in other.headers
+    gate.set()
+    assert (await first).status_code == 201
+    assert await _incidents(owner, NAME) == 2

@@ -67,6 +67,13 @@
       409
     ]
   },
+  "idempotency_key_expired": {
+    "meaning": "This Idempotency-Key is older than 7 days: send the command with a new key.",
+    "message_key": "errors.idempotency_key_expired",
+    "statuses": [
+      409
+    ]
+  },
   "idempotency_key_invalid": {
     "meaning": "The Idempotency-Key must be 1 to 128 printable ASCII characters.",
     "message_key": "errors.idempotency_key_invalid",
