@@ -114,6 +114,17 @@ async def resolve_alert(incident_id: UUID, alert_id: UUID, body: ResolveAlertIn,
 
 The service then checks the object: the incident is one the user's agency has actively joined (404 if not, so existence does not leak), the alert belongs to that incident, and the transition is allowed by the state machine (409 if not). RLS is the second wall and is never the only one (B4).
 
+As built (step 2.3): `require(permission)` (`core/auth.py`) gives the route the `Principal` or answers 403 `permission_denied`; the role's permissions are read on every request, so a role change applies at once. The object checks live in `core/access.py` and run inside the service's own unit of work, in the same transaction as the change:
+
+| Check | Passes when | Otherwise |
+|---|---|---|
+| `incident_member(session, user, incident_id)` | the user's agency has actively joined the incident, or it is a historical reference incident (read-only), or the user is the platform admin | 404 `incident_not_found` (an invited or withdrawn agency is treated like one never asked; an unknown id answers the same) |
+| `participating_agency(...)` | the user's agency actively takes part and the incident is not historical; the platform admin has no agency, so never (OD-27) | 404 `incident_not_found` |
+| `own_mission(..., mission_id)` | as above, and the mission is in this incident and assigned to the user directly or through their active team (`app.my_mission_ids()`, the function RLS uses) | 404 `mission_not_found` |
+| `authoring_agency(user, owning_agency_id)` | the object belongs to the user's agency | 403 `not_authoring_agency` |
+
+Each returns an `IncidentScope` (status, historical flag, the agency's participation) so the service can apply its state machine without a second read. A check that races a withdrawal cannot write into the incident: RLS checks membership again on the write itself.
+
 ## Middleware
 
 Only pure ASGI middleware (a class with `async def __call__(scope, receive, send)`). Never `BaseHTTPMiddleware` or `@app.middleware("http")`: they wrap the response body and break SSE streaming and cancellation. The body-size limit counts bytes as they arrive and answers 413 without reading the rest.

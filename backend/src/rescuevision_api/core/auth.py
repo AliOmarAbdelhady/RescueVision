@@ -18,12 +18,12 @@ profile and permissions are then read once under the user's own RLS identity.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Final, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Final, Literal, cast
 from uuid import UUID
 
-from fastapi import Request
+from fastapi import Depends, Request
 from sqlalchemy import text
 
 from rescuevision_api.core import tokens
@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 SESSION_COOKIE: Final = "__Host-rv_session"
 AUTH_STATE_KEY: Final = "auth"
 UNSAFE_METHODS: Final = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+PLATFORM_ADMIN: Final = "PLATFORM_ADMIN"
 ClientKind = Literal["WEB", "MOBILE"]
 
 _RESOLVE = text("SELECT * FROM platform.resolve_session(:session, :access_hash)")
@@ -86,6 +87,10 @@ class Principal:
 
     def can(self, permission: str) -> bool:
         return permission in self.permissions
+
+    @property
+    def is_platform_admin(self) -> bool:
+        return self.role_code == PLATFORM_ADMIN
 
 
 def auth_services(request: Request) -> AuthServices:
@@ -153,3 +158,22 @@ async def current_principal(request: Request) -> Principal:
         phone=profile.phone,
         permissions=frozenset(profile.permissions),
     )
+
+
+def require(permission: str) -> Callable[[Principal], Coroutine[None, None, Principal]]:
+    """FastAPI dependency factory: the signed-in user if their role grants ``permission``.
+
+    No session is 401; a role without the permission is 403 ``permission_denied``.
+    The incident and the object are checked by the service (``core.access``), in
+    the same transaction as the change.
+    """
+
+    async def dependency(
+        principal: Annotated[Principal, Depends(current_principal)],
+    ) -> Principal:
+        if not principal.can(permission):
+            raise ForbiddenError("permission_denied")
+        return principal
+
+    dependency.__name__ = f"require_{permission.replace('.', '_')}"
+    return dependency
