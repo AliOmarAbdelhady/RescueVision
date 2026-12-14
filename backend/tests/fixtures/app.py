@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 
 from fastapi import FastAPI
 from pydantic import SecretStr
 from rescuevision_api.core.clock import Clock
+from rescuevision_api.core.email import EmailSender
 from rescuevision_api.core.health import Probe
 from rescuevision_api.core.settings import Settings
 from rescuevision_api.main import create_app
@@ -14,6 +15,7 @@ from rescuevision_api.main import create_app
 # Port 1 on the loopback refuses connections at once: a dependency that is down.
 DOWN_DSN = "postgresql+asyncpg://rv_api:not-used@127.0.0.1:1/rescuevision"
 DOWN_S3 = "http://127.0.0.1:1"
+CONSOLE_ORIGIN = "https://console.rescuevision.test"
 
 
 def make_settings(**overrides: object) -> Settings:
@@ -29,6 +31,7 @@ def make_settings(**overrides: object) -> Settings:
         "s3_bucket": "rescuevision",
         "s3_access_key_id": SecretStr("test-access-key"),
         "s3_secret_access_key": SecretStr("test-secret-key"),
+        "console_origin": CONSOLE_ORIGIN,
         "readiness_timeout_s": 0.5,
         "max_request_body_bytes": 2048,
     }
@@ -45,5 +48,7 @@ def build_app(
     probes: Mapping[str, Probe] | None = None,
     *,
     clock: Clock | None = None,
+    email: EmailSender | None = None,
+    sleep: Callable[[float], Awaitable[None]] | None = None,
 ) -> FastAPI:
-    return create_app(settings, probes=probes, clock=clock)
+    return create_app(settings, probes=probes, clock=clock, email=email, sleep=sleep)
