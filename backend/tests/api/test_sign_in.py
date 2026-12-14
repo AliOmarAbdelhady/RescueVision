@@ -22,13 +22,16 @@ from pwdlib import PasswordHash
 from pwdlib.hashers.argon2 import Argon2Hasher
 from rescuevision_api.core.auth import SESSION_COOKIE
 from rescuevision_api.core.background import BackgroundRunner
+from rescuevision_api.core.clock import FixedClock
 from rescuevision_api.core.passwords import PasswordHasher
+from rescuevision_api.core.ratelimit import RateLimiter
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.fixtures.app import CONSOLE_ORIGIN
 from tests.fixtures.email import FakeEmailSender, RecordingSleep
 from tests.fixtures.factories import Factory, UserStatus
+from tests.fixtures.limits import UnlimitedLimiter
 
 EMAIL = "staff@example.test"
 PASSWORD = "correct horse battery staple"
@@ -41,6 +44,14 @@ _EVERY_SECRET_TABLE = (
     text("SELECT * FROM audit_log"),
     text("SELECT * FROM users"),
 )
+
+
+@pytest.fixture
+def limiter(clock: FixedClock) -> RateLimiter:
+    """These tests repeat failed sign-ins from one address on purpose; the
+    sign-in limit itself is tested in test_rate_limits.py."""
+    return UnlimitedLimiter(clock.monotonic_ns)
+
 
 
 @cache

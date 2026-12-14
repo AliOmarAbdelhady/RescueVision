@@ -78,29 +78,31 @@ One API process holds the counters in memory (OD-21); sign-in and one-time-code 
 
 How it is built (`core/ratelimit.py`, step 2.6; no extra library):
 
-- Each route names one bucket with `dependencies=limited("<bucket>")`. A test walks every `/api/` route and fails if one has no bucket.
-- Every request is first counted per client IP, before the session lookup and before any database work, against a shared floor of 600 per minute per IP and the bucket's own per-IP rate. A flood of forged tokens is refused there. Buckets with an account rate are then counted per signed-in user.
-- The counters are GCRA (one due time per key, in whole nanoseconds): a key may spend its whole count at once, then one every `period / count`. A refused request spends nothing, and a request that hits several rules is counted against all of them or none.
-- The store keeps at most 100,000 keys and forgets the least recently used one, so a flood of new addresses cannot exhaust memory.
-- The SOS bucket is reserved: it is not counted against the floor, so another bucket or a flood from the same address never blocks an SOS; it only has its own limit.
-- The client IP is the TCP peer. Only when the peer is in `RV_TRUSTED_PROXIES` (Caddy's address; at most 16 entries; networks wider than /8 for IPv4 or /32 for IPv6 are refused at start-up) is the right-most `X-Forwarded-For` hop that is not a trusted proxy used instead. A malformed hop falls back to the peer, and anyone else's `X-Forwarded-For` is ignored.
-- The counters live in one process: running more than one API worker process multiplies every limit, so production runs one (OD-21).
+- Each route names one bucket with `dependencies=limited("<bucket>")`, and every router uses `route_class=LimitedRoute`, so the address check runs before FastAPI reads or parses the body. A test pins every `/api/` route to its bucket in a table written by hand, checks the limit dependencies come first and in order, and pins every bucket's rates, so a route that loses its bucket or moves to a looser one fails.
+- Every request is first counted per client address, before the body is read, before the session lookup and before any database work, against a shared floor of 600 per minute and the bucket's own per-address rate. An IPv6 client is also counted per /64 network at 4 times those rates, so a host that owns a prefix cannot mint fresh budgets by changing address. A flood of forged tokens or malformed bodies is refused there. Buckets with an account rate are then counted per signed-in user, whatever address the user comes from.
+- The limits count **attempts, not successes**: a request refused later (by its account limit, a bad body or a wrong password) has still used its place in the address limits, because it still cost work.
+- `Retry-After` says when the gate that refused the request opens. A request refused at the address check may still meet its account limit when it comes back.
+- The counters are GCRA (one due time per key), in exact integers on a monotonic clock: a key may spend its whole count at once, then one every `period / count`, with no rounding drift, and a change of the wall clock neither forgives nor invents debt. A refused request spends nothing, and a request that hits several rules is counted against all of them or none.
+- The store keeps at most 100,000 keys per class of rule, with sign-in and reset rules in a store of their own, so a flood of new addresses cannot push them out. When a store is full it first forgets keys whose limit has fully recovered (which loses nothing), and only then the least recently used one, logging `rate_limit_store_full`.
+- The SOS bucket is reserved: it is not counted against the floor, so another bucket or a flood from the same address never blocks an SOS. It has its own generous per-address limit (120 per minute, before the session lookup, so a flood of forged SOS tokens never reaches the database) and its own per-account limit.
+- The client address is the TCP peer. Only when the peer is in `RV_TRUSTED_PROXIES` (Caddy's address; at most 16 entries; host bits must be zero; networks wider than /16 for IPv4 or /64 for IPv6 are refused at start-up) is the right-most `X-Forwarded-For` hop that is not a trusted proxy used instead. Addresses are normalised (an IPv4-mapped IPv6 address is its IPv4 address, on both paths); a malformed, scoped or overlong hop, or a header over 1,024 bytes, falls back to the peer, and anyone else's `X-Forwarded-For` is ignored.
+- The counters live in one process: running more than one API worker process multiplies every limit, so production runs one (OD-21). The in-memory counters are a first wall; the durable ones in Postgres are account failures (lockout, step 2.2) and, from step 6.2, one-time codes.
 
 Starting budgets (measure on the real server before trusting them, as the area docs say):
 
 | Bucket | Key | Limit | Notes |
 |---|---|---|---|
-| `auth_login` | IP; e-mail | 10 per minute per IP; lockout per account | durable |
+| `auth_login` | IP; account | 10 per minute per IP; lockout per account | the lockout is durable (step 2.2) |
 | floor | IP | 600 per minute per IP, shared by every route except SOS | stops one address flooding every bucket at once |
 | `auth_refresh` | IP | 60 per minute per IP | |
 | `auth_token` | IP | 10 per minute per IP, shared by `/auth/invitations/accept` and `/auth/password-reset/confirm` | each runs Argon2 before the token is checked, so bogus tokens must not buy free hashes |
-| `reset_request` | IP; e-mail | 5 per hour per IP; 1 e-mail per address per 2 minutes, counted the same way whether or not the account exists | stops mail bombing and the drop-oldest saturation of the job runner; delivery moves to the outbox in step 4.2 |
+| `reset_request` | IP; e-mail | 5 per hour per IP; 1 e-mail per address per 2 minutes, counted the same way whether or not the account exists | stops mail bombing and keeps reset jobs from filling the job runner, which refuses new work when full; the cooldown is spent only when the job is accepted; delivery moves to the outbox in step 4.2 |
 | `otp_send` | phone; IP | 3 per 15 min per phone; 10 per hour per IP | durable; stops SMS pumping |
 | `otp_verify` | challenge | 5 attempts | durable |
 | `read` | account | 300 per minute | lists and map layers |
 | `write` | account | 60 per minute | ordinary commands |
 | `position` | account | 30 batches per minute | phones send batches (M5) |
-| `sos` | account | 10 per minute, **reserved**: never blocked by other buckets, by load shedding or by the queue limit | durable acceptance under 1 s (B13) |
+| `sos` | IP; account | 120 per minute per IP; 10 per minute per account, **reserved**: never blocked by other buckets, by load shedding or by the queue limit | durable acceptance under 1 s (B13); load-tested in step 3.5 |
 | `upload` | account | 30 intents per minute; size and type limits per purpose | |
 | `heavy_job` | server | 1 running, queue depth 5 | 503 above the depth; built with the job queue in step 4.1 |
 | `sse` | account; server | 5 streams per user; 200 per server | 429 per user, 503 per server; built with the stream in step 2.7 |

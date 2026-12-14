@@ -112,9 +112,9 @@ Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md
 - **Depends on:** 2.1.
 
 ### 2.6 Rate limits and resource caps
-- **Delivers:** per-account and per-IP limits by bucket (in memory, one API process, OD-21); durable counters in Postgres for sign-in and one-time codes; body limit (1 MiB, files never pass through the API); caps on open SSE streams, job queue depth and heavy jobs (built with the stream in 2.7 and the queue in 4.1, where they are used); reserved capacity for SOS; client IP trusted only from Caddy. 429 with `Retry-After`; 503 when saturated. Buckets in [07](07-security-and-rate-limits.md#rate-limits).
+- **Delivers:** per-account and per-IP limits by bucket (in memory, one API process, OD-21), checked before the body is read; the durable counters are the account failures of step 2.2 (one-time codes get theirs in step 6.2); body limit (1 MiB, files never pass through the API); caps on open SSE streams, job queue depth and heavy jobs (built with the stream in 2.7 and the queue in 4.1, where they are used); reserved capacity for SOS; client IP trusted only from Caddy. 429 with `Retry-After`; 503 when saturated. Buckets in [07](07-security-and-rate-limits.md#rate-limits).
 - **Rules:** B6, B13, OWASP API4.
-- **Tests:** each bucket's limit and reset with a fake clock; SOS still accepted while the write bucket is exhausted; a spoofed `X-Forwarded-For` from outside Caddy is ignored; 413 for a large body.
+- **Tests:** each bucket's limit and reset with a fake clock; exact rates with no drift; every route pinned to its bucket and every bucket to its rates; a refused request's body is never read; SOS still accepted while the write bucket is exhausted, with its own per-address limit; IPv6 /64 aggregation; a spoofed `X-Forwarded-For` from outside Caddy is ignored; reset cooldowns per recipient, not spent by a dropped job; 413 for a large body.
 - **Depends on:** 2.3.
 
 ### 2.7 Event log and live updates
@@ -138,7 +138,7 @@ Declare an incident with its area, invite agencies (the invited agency learns th
 Create, assign a team or a responder (never both) with an optional vehicle, accept or decline (with the time and note, MIG-16, OD-34), start, complete, cancel (also from `IN_PROGRESS`, OD-28), return to `PLANNED` when every assignment is declined or released. The service enforces the state machine; the column guard stops a responder from retargeting a mission; the history row carries the actor and note (MIG-15). Notification rows and outbox entries for the assignees (sent once 4.2 lands). **Depends on:** 3.2, 3.3.
 
 ### 3.5 Positions and SOS (UC-13, FR-FC-02, FR-FC-03)
-Position batches (idempotent, at most one event per responder every 5 seconds, OD-20), latest positions with age, stale after 5 minutes. SOS raise (idempotent, reserved capacity, durable in under 1 second, with location accuracy, MIG-16), acknowledge, resolve with a note. A photo on an SOS is attached when 4.3 lands. **Tests:** SOS budget under load (B13); a queued SOS replayed twice creates one alert. **Depends on:** 3.4, 2.6.
+Position batches (idempotent, at most one event per responder every 5 seconds, OD-20), latest positions with age, stale after 5 minutes. SOS raise (idempotent, reserved capacity, durable in under 1 second, with location accuracy, MIG-16), acknowledge, resolve with a note. A photo on an SOS is attached when 4.3 lands. **Tests:** SOS budget under load (B13): a load test on the real server shows SOS accepted in under 1 second while the floor and the job queue are saturated; a queued SOS replayed twice creates one alert. **Depends on:** 3.4, 2.6.
 
 ### 3.6 View presets (DEC-12, W12)
 `GET /api/v1/view-presets/current` returns the widgets, accent and default layers for the user's agency type and role (MIG-12). Presentation only: the server still authorizes every call. **Depends on:** 3.1.
