@@ -98,6 +98,20 @@
       409
     ]
   },
+  "assignment_not_pending": {
+    "meaning": "This assignment is no longer pending or is not yours.",
+    "message_key": "errors.assignment_not_pending",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_unavailable": {
+    "meaning": "The assignment is unavailable or already exists.",
+    "message_key": "errors.assignment_unavailable",
+    "statuses": [
+      409
+    ]
+  },
   "bad_request": {
     "meaning": "The request is malformed.",
     "message_key": "errors.bad_request",
@@ -117,6 +131,13 @@
     "message_key": "errors.call_sign_taken",
     "statuses": [
       409
+    ]
+  },
+  "cancellation_note_required": {
+    "meaning": "Cancelling an active mission requires a reason.",
+    "message_key": "errors.cancellation_note_required",
+    "statuses": [
+      422
     ]
   },
   "cannot_change_own_role": {
@@ -319,11 +340,32 @@
       405
     ]
   },
+  "mission_cancel_forbidden": {
+    "meaning": "Only an owning commander may cancel this mission.",
+    "message_key": "errors.mission_cancel_forbidden",
+    "statuses": [
+      403
+    ]
+  },
   "mission_not_found": {
     "meaning": "No such mission, or it is not assigned to you.",
     "message_key": "errors.mission_not_found",
     "statuses": [
       404
+    ]
+  },
+  "mission_target_invalid": {
+    "meaning": "The target must be inside this incident.",
+    "message_key": "errors.mission_target_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "mission_transition": {
+    "meaning": "This mission status change is not allowed.",
+    "message_key": "errors.mission_transition",
+    "statuses": [
+      409
     ]
   },
   "new_password_required": {
