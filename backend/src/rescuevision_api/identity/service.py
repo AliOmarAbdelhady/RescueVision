@@ -6,8 +6,14 @@ Staff sign-in (step 2.2, ID-01 and ID-03 to ID-09). Rules that matter here:
   password all give the same 401 ``invalid_credentials`` after the same
   Argon2id work, so the answer reveals nothing (NFR-SC-01). Only someone who
   knows the password learns that the account is locked or not active.
-- Failures are recorded in their own committed transaction before the answer,
-  and each failure after the third waits longer before answering (07, "Lockout").
+- Failures of active accounts are recorded in their own committed
+  transaction before the answer (the lockout). Invited and suspended accounts
+  are never locked, so nobody can lock an invitation before it is accepted.
+- Each failure after the third for the same e-mail waits longer before
+  answering (07, "Lockout"). The count lives in ``AuthServices.failures`` and
+  treats unknown, inactive and active accounts alike, so the delay reveals
+  nothing either. A wrong current password on ``PATCH /me`` counts as a failed
+  sign-in, and a lockout there ends every session of the user.
 - No transaction is open while a password is hashed.
 - Tokens are created here, stored only as peppered hashes, and returned once.
 """
@@ -63,19 +69,40 @@ def _check_password_policy(password: str) -> None:
         raise InvalidInputError(problem)
 
 
-async def _refusal(services: AuthServices, login: repo.Login | None) -> UnauthenticatedError:
-    """Record a failed sign-in and wait the progressive delay; returns the error to raise."""
+def _failure_key(services: AuthServices, email: str) -> str:
+    # A peppered hash: the counter never holds an address.
+    return services.tokens.hash(f"sign-in:{email.strip().casefold()}")
+
+
+async def _record_failure(
+    services: AuthServices, login: repo.Login | None, detail: str | None = None
+) -> bool:
+    """Audit a failed password check and count it towards the lockout when the
+    account is active. Returns whether the account is now locked."""
     async with services.db.pre_identity() as session:
         if login is None:
-            await repo.write_security_audit(session, "LOGIN_FAILED", None, None)
-            failed = 0
-        else:
+            await repo.write_security_audit(session, "LOGIN_FAILED", None, detail)
+            return False
+        locked = False
+        if login.status == "ACTIVE":
             state = await repo.record_login_result(session, login.user_id, ok=False)
-            failed = state.failed_logins
-            await repo.write_security_audit(session, "LOGIN_FAILED", login.user_id, None)
-            if state.locked_until is not None:
-                await repo.write_security_audit(session, "LOCKED_OUT", login.user_id, None)
-    await services.sleep(failure_delay(failed))
+            locked = state.locked_until is not None
+        await repo.write_security_audit(session, "LOGIN_FAILED", login.user_id, detail)
+        if locked:
+            await repo.write_security_audit(session, "LOCKED_OUT", login.user_id, detail)
+    return locked
+
+
+async def _wait_after_failure(services: AuthServices, email: str) -> None:
+    await services.sleep(failure_delay(services.failures.fail(_failure_key(services, email))))
+
+
+async def _refusal(
+    services: AuthServices, email: str, login: repo.Login | None
+) -> UnauthenticatedError:
+    """Record a failed sign-in and wait the progressive delay; returns the error to raise."""
+    await _record_failure(services, login)
+    await _wait_after_failure(services, email)
     return UnauthenticatedError("invalid_credentials")
 
 
@@ -93,7 +120,8 @@ async def login(
         password, found.password_hash if found is not None else None
     )
     if found is None or not ok:
-        raise await _refusal(services, found)
+        raise await _refusal(services, email, found)
+    services.failures.clear(_failure_key(services, email))
     if found.status != "ACTIVE":
         raise ForbiddenError("account_inactive")
 
@@ -123,8 +151,12 @@ async def login(
         raise ForbiddenError("account_locked") from None
 
     if rehashed is not None:
-        async with services.db.as_user(found.user_id) as session:
-            await repo.set_password_hash(session, found.user_id, rehashed)
+        try:
+            async with services.db.as_user(found.user_id) as session:
+                await repo.set_password_hash(session, found.user_id, rehashed)
+        except repo.UserGoneError:
+            # Suspended a moment ago: the new session will not resolve either.
+            log.info("password_rehash_skipped")
     return IssuedSession(
         client_kind=client_kind,
         access_token=tokens.compose(created.session_id, access_secret),
@@ -172,6 +204,14 @@ async def refresh(services: AuthServices, *, refresh_token: str) -> IssuedSessio
 
 
 async def logout(services: AuthServices, principal: Principal, *, all_sessions: bool) -> None:
+    try:
+        await _logout(services, principal, all_sessions=all_sessions)
+    except repo.UserGoneError:
+        # Suspended during the request: their sessions are already ended.
+        raise UnauthenticatedError from None
+
+
+async def _logout(services: AuthServices, principal: Principal, *, all_sessions: bool) -> None:
     async with services.db.as_user(principal.user_id) as session:
         if all_sessions:
             await repo.revoke_user_sessions(session, principal.user_id)
@@ -245,28 +285,73 @@ class ProfileChange:
     new_password: str | None = None
 
 
-async def update_me(services: AuthServices, principal: Principal, change: ProfileChange) -> bool:
-    """Update the caller's own profile. Returns whether the password changed,
-    in which case every session of the user has ended (07, "Revocation")."""
-    full_name, set_phone, phone = change.full_name, change.set_phone, change.phone
-    current_password, new_password = change.current_password, change.new_password
-    new_hash: str | None = None
-    if new_password is not None:
-        _check_password_policy(new_password)
-        if current_password is None:
-            raise InvalidInputError("current_password_required")
-        async with services.db.as_user(principal.user_id) as session:
-            found = await repo.get_login(session, principal.email)
-        ok, _ = await services.passwords.verify(
-            current_password, found.password_hash if found is not None else None
-        )
-        if not ok:
-            raise ForbiddenError("current_password_wrong")
-        new_hash = await services.passwords.hash(new_password)
+@dataclass(frozen=True, slots=True)
+class ProfileResult:
+    """The profile as stored after the change."""
+
+    full_name: str
+    phone: str | None
+    signed_out: bool
+
+
+async def update_me(
+    services: AuthServices, principal: Principal, change: ProfileChange
+) -> ProfileResult:
+    """Update the caller's own profile. When the password changes, every
+    session of the user ends (07, "Revocation") and ``signed_out`` is true."""
+    try:
+        return await _update_me(services, principal, change)
+    except repo.UserGoneError:
+        # Suspended or removed during the request.
+        raise UnauthenticatedError from None
+
+
+async def _check_current_password(
+    services: AuthServices, principal: Principal, current_password: str
+) -> None:
     async with services.db.as_user(principal.user_id) as session:
-        if full_name is not None or set_phone:
-            await repo.update_profile(
-                session, principal.user_id, full_name=full_name, set_phone=set_phone, phone=phone
+        found = await repo.get_login(session, principal.email)
+    ok, _ = await services.passwords.verify(
+        current_password, found.password_hash if found is not None else None
+    )
+    if ok:
+        services.failures.clear(_failure_key(services, principal.email))
+        return
+    # Someone holding the session is guessing the password: count it like a
+    # failed sign-in, and a lockout ends every session.
+    locked = await _record_failure(services, found, _detail(reason="wrong_current_password"))
+    await _wait_after_failure(services, principal.email)
+    if locked:
+        async with services.db.as_user(principal.user_id) as session:
+            await repo.revoke_user_sessions(session, principal.user_id)
+            await repo.write_security_audit(
+                session, "SESSIONS_REVOKED", principal.user_id, _detail(reason="locked_out")
+            )
+        raise UnauthenticatedError("account_locked")
+    raise ForbiddenError("current_password_wrong")
+
+
+async def _update_me(
+    services: AuthServices, principal: Principal, change: ProfileChange
+) -> ProfileResult:
+    new_hash: str | None = None
+    if change.new_password is None and change.current_password is not None:
+        raise InvalidInputError("new_password_required")
+    if change.new_password is not None:
+        _check_password_policy(change.new_password)
+        if change.current_password is None:
+            raise InvalidInputError("current_password_required")
+        await _check_current_password(services, principal, change.current_password)
+        new_hash = await services.passwords.hash(change.new_password)
+    full_name, phone = principal.full_name, principal.phone
+    async with services.db.as_user(principal.user_id) as session:
+        if change.full_name is not None or change.set_phone:
+            full_name, phone = await repo.update_profile(
+                session,
+                principal.user_id,
+                full_name=change.full_name,
+                set_phone=change.set_phone,
+                phone=change.phone,
             )
         if new_hash is not None:
             await repo.set_password_hash(session, principal.user_id, new_hash)
@@ -274,6 +359,6 @@ async def update_me(services: AuthServices, principal: Principal, change: Profil
             await repo.write_security_audit(
                 session, "SESSIONS_REVOKED", principal.user_id, _detail(reason="password_changed")
             )
-    if new_password is not None:
+    if new_hash is not None:
         log.info("password_changed")
-    return new_hash is not None
+    return ProfileResult(full_name=full_name, phone=phone, signed_out=new_hash is not None)

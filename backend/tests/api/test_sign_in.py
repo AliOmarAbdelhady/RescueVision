@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import asyncio
 import io
 import statistics
 import time
@@ -20,6 +21,7 @@ import pytest
 from pwdlib import PasswordHash
 from pwdlib.hashers.argon2 import Argon2Hasher
 from rescuevision_api.core.auth import SESSION_COOKIE
+from rescuevision_api.core.background import BackgroundRunner
 from rescuevision_api.core.passwords import PasswordHasher
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -153,8 +155,9 @@ async def test_ten_failures_lock_the_account_with_a_growing_delay(
     for _ in range(10):
         response = await _login_mobile(db_client, password="not the password at all")
         assert response.status_code == 401
-    # No delay for the first three; then doubling; the tenth locks and resets.
-    assert sleeps.calls == [0.0, 0.0, 0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 8.0, 0.0]
+    # No delay for the first three; then doubling up to 8 s. The tenth locks the
+    # account, and the delay stays at its maximum (it never falls back to 0).
+    assert sleeps.calls == [0.0, 0.0, 0.0, 0.5, 1.0, 2.0, 4.0, 8.0, 8.0, 8.0]
 
     locked = await _login_mobile(db_client)
     assert locked.status_code == 403
@@ -391,12 +394,13 @@ async def test_signing_out_needs_a_session(db_client: httpx.AsyncClient) -> None
 
 
 async def test_password_reset_end_to_end(
-    db_client: httpx.AsyncClient, factory: Factory, mailbox: FakeEmailSender
+    db_client: httpx.AsyncClient, factory: Factory, mailbox: FakeEmailSender, jobs: BackgroundRunner
 ) -> None:
     await _staff(factory)
     old_session = (await _login_mobile(db_client)).json()["access_token"]
 
     requested = await db_client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
+    await jobs.wait()
     assert requested.status_code == 202
     assert len(mailbox.sent) == 1
     link = mailbox.sent[0].params["link"]
@@ -424,13 +428,18 @@ async def test_password_reset_end_to_end(
 
 @pytest.mark.parametrize("status", ["SUSPENDED", "INVITED"])
 async def test_password_reset_answers_the_same_for_unknown_and_inactive_accounts(
-    db_client: httpx.AsyncClient, factory: Factory, mailbox: FakeEmailSender, status: UserStatus
+    db_client: httpx.AsyncClient,
+    factory: Factory,
+    mailbox: FakeEmailSender,
+    jobs: BackgroundRunner,
+    status: UserStatus,
 ) -> None:
     await _staff(factory, status=status)
     for email in (EMAIL, "nobody@example.test"):
         response = await db_client.post("/api/v1/auth/password-reset/request", json={"email": email})
         assert response.status_code == 202
         assert response.content == b""
+    await jobs.wait()
     assert mailbox.sent == []
 
 
@@ -550,6 +559,7 @@ async def test_tokens_and_passwords_never_reach_the_logs_or_the_database_in_plai
     owner: AsyncEngine,
     log_stream: io.StringIO,
     mailbox: FakeEmailSender,
+    jobs: BackgroundRunner,
 ) -> None:
     await _staff(factory)
     mobile = (await _login_mobile(db_client)).json()
@@ -557,6 +567,7 @@ async def test_tokens_and_passwords_never_reach_the_logs_or_the_database_in_plai
         await db_client.post("/api/v1/auth/refresh", json={"refresh_token": mobile["refresh_token"]})
     ).json()
     await db_client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
+    await jobs.wait()
     reset_token = mailbox.sent[0].params["link"].split("#token=", 1)[1]
     await _login_mobile(db_client, password="not the password at all")
 
@@ -585,6 +596,7 @@ async def test_a_failing_reset_e_mail_is_logged_not_shown(
     mailbox: FakeEmailSender,
     monkeypatch: pytest.MonkeyPatch,
     log_stream: io.StringIO,
+    jobs: BackgroundRunner,
 ) -> None:
     await _staff(factory)
 
@@ -595,4 +607,286 @@ async def test_a_failing_reset_e_mail_is_logged_not_shown(
     monkeypatch.setattr(mailbox, "send", broken)
     response = await db_client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
     assert response.status_code == 202
-    assert "password_reset_request_failed" in log_stream.getvalue()
+    await jobs.wait()
+    logged = log_stream.getvalue()
+    assert "background_job_failed" in logged
+    assert "password_reset_request" in logged
+    assert "mail server down" not in response.text
+
+
+# --- Step 2.2 review fixes (Gemini L_test.md) ----------------------------------------
+
+
+async def test_the_delay_is_the_same_for_unknown_and_existing_e_mails(
+    db_client: httpx.AsyncClient, factory: Factory, sleeps: RecordingSleep
+) -> None:
+    # F1: the delay must not reveal whether an account exists.
+    await _staff(factory)
+    for _ in range(11):
+        await _login_mobile(db_client, password="not the password at all")
+    existing = list(sleeps.calls)
+    sleeps.calls.clear()
+    for _ in range(11):
+        await _login_mobile(db_client, "nobody@example.test", "not the password at all")
+    assert sleeps.calls == existing
+    assert existing[-3:] == [8.0, 8.0, 8.0]
+
+
+async def test_a_right_password_resets_the_delay(
+    db_client: httpx.AsyncClient, factory: Factory, sleeps: RecordingSleep
+) -> None:
+    await _staff(factory)
+    for _ in range(5):
+        await _login_mobile(db_client, password="not the password at all")
+    assert (await _login_mobile(db_client)).status_code == 200
+    sleeps.calls.clear()
+    await _login_mobile(db_client, password="not the password at all")
+    assert sleeps.calls == [0.0]
+
+
+async def test_nobody_can_lock_an_invitation_before_it_is_accepted(
+    db_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    # F2: failures on an invited (or suspended) account do not count to the lockout.
+    user = await _staff(factory, status="INVITED")
+    for _ in range(12):
+        await _login_mobile(db_client, password="not the password at all")
+    secret = "i" * 43
+    async with owner.begin() as conn:
+        token_id = await conn.scalar(
+            text(
+                "INSERT INTO platform.user_action_tokens (user_id, purpose, token_hash, expires_at)"
+                " VALUES (:u, 'INVITE', :h, now() + interval '72 hours') RETURNING id"
+            ),
+            {"u": user, "h": _token_hash(secret)},
+        )
+        failures = await conn.scalar(
+            text(
+                "SELECT coalesce((SELECT failed_logins FROM platform.user_security"
+                " WHERE user_id = :u), 0)"
+            ),
+            {"u": user},
+        )
+    assert failures == 0
+    accepted = await db_client.post(
+        "/api/v1/auth/invitations/accept",
+        json={"token": f"{token_id}.{secret}", "password": NEW_PASSWORD},
+    )
+    assert accepted.status_code == 204
+    assert (await _login_mobile(db_client, password=NEW_PASSWORD)).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("path", "body"),
+    [
+        ("/api/v1/auth/login", {"email": "a\x00@example.test", "password": "x", "client_type": "MOBILE"}),
+        (
+            "/api/v1/auth/login",
+            {"email": EMAIL, "password": "x", "client_type": "MOBILE", "device_info": "a\x00b"},
+        ),
+        ("/api/v1/auth/login", {"email": EMAIL, "password": "x\x00y", "client_type": "MOBILE"}),
+        ("/api/v1/auth/login", {"email": "a@b", "password": "x", "client_type": "MOBILE"}),
+        ("/api/v1/auth/password-reset/request", {"email": "a\x00@example.test"}),
+        ("/api/v1/auth/password-reset/request", {"email": "a@example."}),
+    ],
+)
+async def test_control_characters_and_bad_addresses_are_refused_with_422(
+    db_client: httpx.AsyncClient, path: str, body: dict[str, object]
+) -> None:
+    # F3: no NUL byte reaches PostgreSQL; the answer is a 422, never a 500.
+    response = await db_client.post(path, json=body)
+    assert response.status_code == 422
+    assert "\x00" not in response.text
+
+
+async def test_a_profile_name_with_a_control_character_is_refused(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    await _staff(factory)
+    token = (await _login_mobile(db_client)).json()["access_token"]
+    response = await db_client.patch(
+        "/api/v1/me", json={"full_name": "Bad\x00Name"}, headers=_bearer(token)
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize("path", ["/api/v1/auth/login", "/api/v1/me", "/healthz"])
+async def test_no_response_may_be_cached(
+    db_client: httpx.AsyncClient, factory: Factory, path: str
+) -> None:
+    # F5: tokens, cookies and profiles never sit in a browser or proxy cache.
+    await _staff(factory)
+    login = await _login_mobile(db_client)
+    assert login.headers["cache-control"] == "no-store"
+    token = login.json()["access_token"]
+    response = (
+        await db_client.get(path, headers=_bearer(token))
+        if path != "/api/v1/auth/login"
+        else login
+    )
+    assert response.headers["cache-control"] == "no-store"
+    refreshed = await db_client.post(
+        "/api/v1/auth/refresh", json={"refresh_token": login.json()["refresh_token"]}
+    )
+    assert refreshed.headers["cache-control"] == "no-store"
+
+
+async def test_guessing_the_current_password_counts_as_failed_sign_ins(
+    db_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine, sleeps: RecordingSleep
+) -> None:
+    # F6: a stolen session cannot try passwords for free.
+    user = await _staff(factory)
+    token = (await _login_mobile(db_client)).json()["access_token"]
+    other = (await _login_mobile(db_client)).json()["access_token"]
+    sleeps.calls.clear()
+    statuses = []
+    for _ in range(10):
+        response = await db_client.patch(
+            "/api/v1/me",
+            json={"current_password": "not the password at all", "new_password": NEW_PASSWORD},
+            headers=_bearer(token),
+        )
+        statuses.append(response.status_code)
+    assert statuses == [403] * 9 + [401]
+    assert sleeps.calls[3:5] == [0.5, 1.0]
+    # The lockout ended every session, not only the guessing one.
+    assert (await db_client.get("/api/v1/me", headers=_bearer(other))).status_code == 401
+    async with owner.connect() as conn:
+        audited = await conn.scalar(
+            text(
+                "SELECT count(*) FROM audit_log WHERE entity_table = 'security'"
+                " AND entity_id = :u AND action = 'LOGIN_FAILED'"
+                " AND after->>'reason' = 'wrong_current_password'"
+            ),
+            {"u": str(user)},
+        )
+    assert audited == 10
+
+
+async def test_a_wrong_current_password_without_a_new_one_is_refused(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    # F8: nothing is silently ignored.
+    await _staff(factory)
+    token = (await _login_mobile(db_client)).json()["access_token"]
+    response = await db_client.patch(
+        "/api/v1/me", json={"current_password": "whatever it is"}, headers=_bearer(token)
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "new_password_required"
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "stored"),
+    [
+        ({"full_name": "   "}, 422, None),
+        ({"full_name": "  Mona Saleh  "}, 200, ("Mona Saleh", None)),
+        ({"phone": "   "}, 200, (None, None)),
+        ({"phone": " +20 100 000 0000 "}, 200, (None, "+20 100 000 0000")),
+        ({"phone": "() -"}, 422, None),
+    ],
+)
+async def test_profile_text_is_trimmed_and_must_mean_something(
+    db_client: httpx.AsyncClient,
+    factory: Factory,
+    body: dict[str, str],
+    status: int,
+    stored: tuple[str | None, str | None] | None,
+) -> None:
+    await _staff(factory)
+    token = (await _login_mobile(db_client)).json()["access_token"]
+    response = await db_client.patch("/api/v1/me", json=body, headers=_bearer(token))
+    assert response.status_code == status
+    if stored is not None:
+        name, phone = stored
+        me = response.json()["me"]
+        if name is not None:
+            assert me["full_name"] == name
+        assert me["phone"] == phone
+
+
+async def test_a_weak_new_password_is_refused_on_the_profile(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    # F10 (ML6).
+    await _staff(factory)
+    token = (await _login_mobile(db_client)).json()["access_token"]
+    for weak in ("short", " password1234 "):
+        response = await db_client.patch(
+            "/api/v1/me",
+            json={"current_password": PASSWORD, "new_password": weak},
+            headers=_bearer(token),
+        )
+        assert response.status_code == 422
+
+
+async def test_a_cookie_profile_change_from_elsewhere_is_refused(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    # F10 (ML2): PATCH is a write, so the cookie needs the console's origin.
+    await _staff(factory)
+    await _login_web(db_client)
+    response = await db_client.patch(
+        "/api/v1/me",
+        json={"full_name": "Changed"},
+        headers={"Origin": "https://evil.example", "Sec-Fetch-Site": "cross-site"},
+    )
+    assert response.status_code == 403
+    assert response.json()["code"] == "origin_not_allowed"
+
+
+async def test_a_web_password_change_clears_the_cookie(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    # F10 (ML5).
+    await _staff(factory)
+    await _login_web(db_client)
+    response = await db_client.patch(
+        "/api/v1/me",
+        json={"current_password": PASSWORD, "new_password": NEW_PASSWORD},
+        headers=SAME_ORIGIN,
+    )
+    assert response.status_code == 200
+    assert response.json()["signed_out"] is True
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith(f"{SESSION_COOKIE}=")
+    assert "max-age=0" in cookie.lower()
+
+
+async def test_mobile_sign_out_sets_no_cookie(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    # F9 (b).
+    await _staff(factory)
+    token = (await _login_mobile(db_client)).json()["access_token"]
+    response = await db_client.post("/api/v1/auth/logout", headers=_bearer(token))
+    assert response.status_code == 204
+    assert "set-cookie" not in response.headers
+
+
+async def test_the_reset_answer_does_not_wait_for_the_e_mail(
+    db_client: httpx.AsyncClient,
+    factory: Factory,
+    mailbox: FakeEmailSender,
+    monkeypatch: pytest.MonkeyPatch,
+    jobs: BackgroundRunner,
+) -> None:
+    # F7 (b): the lookup and the e-mail run off the connection.
+    await _staff(factory)
+    release = asyncio.Event()
+    sent: list[object] = []
+
+    async def slow(message: object) -> None:
+        await release.wait()
+        sent.append(message)
+
+    monkeypatch.setattr(mailbox, "send", slow)
+    response = await db_client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
+    assert response.status_code == 202
+    assert jobs.pending == 1
+    health = await db_client.get("/healthz")
+    assert health.status_code == 200
+    assert sent == []
+    release.set()
+    await jobs.wait()
+    assert len(sent) == 1

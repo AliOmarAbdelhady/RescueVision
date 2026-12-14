@@ -1,7 +1,8 @@
 """Pure ASGI middleware (never BaseHTTPMiddleware, which buffers SSE and breaks cancellation).
 
 ``RequestContextMiddleware`` is the outer HTTP boundary: it gives every request a
-correlation ID, logs one access line, and turns an unexpected exception into a
+correlation ID, marks every response ``Cache-Control: no-store`` unless the
+route chose otherwise, logs one access line, and turns an unexpected exception into a
 generic 500 problem after logging it once with its stack (X1, X2, X3).
 ``BodySizeLimitMiddleware`` answers 413 without reading more than the limit (B2).
 """
@@ -67,7 +68,11 @@ class RequestContextMiddleware:
             if message["type"] == "http.response.start":
                 response_started = True
                 status = int(message["status"])
-                MutableHeaders(scope=message)[CORRELATION_HEADER] = correlation_id
+                headers = MutableHeaders(scope=message)
+                headers[CORRELATION_HEADER] = correlation_id
+                # Every answer is personal or live (tokens, profiles, incidents):
+                # no browser or proxy may keep a copy unless a route says so.
+                headers.setdefault("Cache-Control", "no-store")
             await send(message)
 
         try:

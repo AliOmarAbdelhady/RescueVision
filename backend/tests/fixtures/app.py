@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Mapping
+from dataclasses import replace
 
 from fastapi import FastAPI
 from pydantic import SecretStr
 from rescuevision_api.core.clock import Clock
-from rescuevision_api.core.email import EmailSender
 from rescuevision_api.core.health import Probe
 from rescuevision_api.core.settings import Settings
-from rescuevision_api.main import create_app
+from rescuevision_api.main import Replacements, create_app
 
 # Port 1 on the loopback refuses connections at once: a dependency that is down.
 DOWN_DSN = "postgresql+asyncpg://rv_api:not-used@127.0.0.1:1/rescuevision"
@@ -48,7 +48,8 @@ def build_app(
     probes: Mapping[str, Probe] | None = None,
     *,
     clock: Clock | None = None,
-    email: EmailSender | None = None,
-    sleep: Callable[[float], Awaitable[None]] | None = None,
+    fakes: Replacements | None = None,
 ) -> FastAPI:
-    return create_app(settings, probes=probes, clock=clock, email=email, sleep=sleep)
+    if clock is not None:
+        fakes = replace(fakes or Replacements(), clock=clock)
+    return create_app(settings, probes=probes, replacements=fakes)

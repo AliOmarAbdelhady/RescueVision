@@ -122,3 +122,12 @@ class Factory:
                     "joined": status == "ACTIVE",
                 },
             )
+
+    async def email_of(self, user_id: UUID) -> str:
+        async with self.owner.connect() as conn:
+            value = (
+                await conn.execute(
+                    text("SELECT email::text FROM users WHERE id = :u"), {"u": user_id}
+                )
+            ).scalar_one()
+        return str(value)

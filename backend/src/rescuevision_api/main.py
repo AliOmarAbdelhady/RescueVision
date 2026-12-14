@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 
 import uvicorn
@@ -13,6 +13,7 @@ from fastapi import FastAPI
 
 from rescuevision_api.core import health
 from rescuevision_api.core.auth import AUTH_STATE_KEY, AuthServices
+from rescuevision_api.core.background import BackgroundRunner
 from rescuevision_api.core.clock import Clock, SystemClock
 from rescuevision_api.core.db import create_engines, ping_all
 from rescuevision_api.core.email import EmailSender, LogOnlyEmailSender
@@ -33,16 +34,25 @@ API_VERSION = "0.1.0"
 log = get_logger(__name__)
 
 
+@dataclass(frozen=True, slots=True)
+class Replacements:
+    """Collaborators a test puts in place of the real ones; None keeps the real one."""
+
+    clock: Clock | None = None
+    email: EmailSender | None = None
+    sleep: Callable[[float], Awaitable[None]] | None = None
+    background: BackgroundRunner | None = None
+
+
 def create_app(
     settings: Settings,
     *,
     probes: Mapping[str, health.Probe] | None = None,
-    clock: Clock | None = None,
-    email: EmailSender | None = None,
-    sleep: Callable[[float], Awaitable[None]] | None = None,
+    replacements: Replacements | None = None,
 ) -> FastAPI:
-    """Build the app. ``probes``, ``clock``, ``email`` and ``sleep`` replace
-    the real ones (tests only)."""
+    """Build the app. ``probes`` and ``replacements`` are for tests only."""
+    fakes = replacements or Replacements()
+    clock, email, sleep, background = fakes.clock, fakes.email, fakes.sleep, fakes.background
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -60,6 +70,8 @@ def create_app(
         )
         if sleep is not None:
             services = replace(services, sleep=sleep)
+        if background is not None:
+            services = replace(services, background=background)
         setattr(app.state, AUTH_STATE_KEY, services)
         app.state.clock = clock or SystemClock()
         setattr(
@@ -78,6 +90,7 @@ def create_app(
         try:
             yield
         finally:
+            await services.background.close()
             await engines.dispose()
             s3.close()
             log.info("shutdown")
