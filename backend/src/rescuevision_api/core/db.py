@@ -11,6 +11,7 @@ identity, and the identity guard, come in step 2.1
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -29,14 +30,23 @@ class PrivilegedLoginError(RuntimeError):
     """The login bypasses Row-Level Security; the application must never use it (B8)."""
 
 
-# True when the current login would bypass RLS: superuser, BYPASSRLS, or a member of
-# a role that owns an application table (an owner is not subject to its own policies).
-_BYPASSES_RLS = """
-SELECT r.rolsuper OR r.rolbypassrls OR EXISTS (
-         SELECT 1 FROM pg_class c
-         WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r', 'p')
-           AND pg_has_role(current_user, c.relowner, 'MEMBER'))
-FROM pg_roles r WHERE r.rolname = current_user
+# True when the login could bypass RLS. Both the login (session_user) and the
+# role it starts as (current_user, which ALTER ROLE ... SET role can change) are
+# checked, through every role either is a member of: a superuser or BYPASSRLS
+# role anywhere in the chain, or the owner of any table in any non-system
+# schema (an owner is not subject to its own table's policies).
+_BYPASSES_RLS = r"""
+SELECT EXISTS (
+         SELECT 1 FROM pg_roles r
+         WHERE (r.rolsuper OR r.rolbypassrls)
+           AND (pg_has_role(session_user, r.oid, 'MEMBER')
+                OR pg_has_role(current_user, r.oid, 'MEMBER')))
+    OR EXISTS (
+         SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE c.relkind IN ('r', 'p')
+           AND n.nspname <> 'information_schema' AND n.nspname NOT LIKE 'pg\_%'
+           AND (pg_has_role(session_user, c.relowner, 'MEMBER')
+                OR pg_has_role(current_user, c.relowner, 'MEMBER')))
 """
 
 
@@ -93,3 +103,12 @@ async def ping(engine: AsyncEngine, timeout_s: float) -> None:
             await conn.execute(text("SELECT 1"))
     except (SQLAlchemyError, OSError, TimeoutError, PrivilegedLoginError) as err:
         raise DatabaseUnavailableError from err
+
+
+async def ping_all(engines: Sequence[AsyncEngine], timeout_s: float) -> None:
+    """Ping every engine at once; raise ``DatabaseUnavailableError`` if any fails
+    (the original error, not an ``ExceptionGroup`` the readiness probe would miss)."""
+    results = await asyncio.gather(*(ping(e, timeout_s) for e in engines), return_exceptions=True)
+    for result in results:
+        if isinstance(result, BaseException):
+            raise result

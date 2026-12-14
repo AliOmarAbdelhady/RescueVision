@@ -20,7 +20,7 @@ import tarfile
 import time
 import uuid
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
 
@@ -41,8 +41,16 @@ TEMPLATE_DB: Final = "rv_template"
 START_TIMEOUT_S: Final = 180.0
 _DB_NAME = re.compile(r"^t_[0-9a-f]{16}$")
 
-# Login role -> the group role from 15_security.sql it belongs to. The last two
-# exist only to prove the privileged-login guard refuses them.
+# Group roles that exist only so the guard tests can inherit from them: a
+# superuser and a BYPASSRLS role that own nothing.
+GROUPS: Final = {
+    "rv_super_group": "NOLOGIN SUPERUSER",
+    "rv_bypass_group": "NOLOGIN BYPASSRLS",
+}
+
+# Login role -> how it is created. The first four are the real application
+# logins (one per group role in 15_security.sql); every other one exists only to
+# prove the privileged-login guard refuses it.
 LOGINS: Final = {
     "rv_api": "IN ROLE rescuevision_app",
     "rv_citizen_api": "IN ROLE rescuevision_citizen",
@@ -50,7 +58,19 @@ LOGINS: Final = {
     "rv_bi": "IN ROLE rescuevision_readonly",
     "rv_bypass": "BYPASSRLS IN ROLE rescuevision_app",
     "rv_owner_member": "IN ROLE postgres",
+    "rv_chain_super": "IN ROLE rv_super_group, rescuevision_app",
+    "rv_chain_bypass": "IN ROLE rv_bypass_group, rescuevision_app",
+    # Start as rescuevision_app (ALTER ROLE ... SET role) but are a superuser
+    # or have BYPASSRLS themselves.
+    "rv_masked_super": "SUPERUSER IN ROLE rescuevision_app",
+    "rv_masked_bypass": "BYPASSRLS IN ROLE rescuevision_app",
+    # Owns a table in a schema other than public (created by the test).
+    "rv_other_owner": "IN ROLE rescuevision_app",
 }
+_LOGIN_SETUP: Final = [
+    "ALTER ROLE rv_masked_super SET role = 'rescuevision_app'",
+    "ALTER ROLE rv_masked_bypass SET role = 'rescuevision_app'",
+]
 
 
 class HarnessError(RuntimeError):
@@ -61,8 +81,9 @@ class HarnessError(RuntimeError):
 class PostgresServer:
     host: str
     port: int
-    admin_password: str
-    login_password: str
+    # Throwaway per-session passwords, still kept out of reprs and tracebacks.
+    admin_password: str = field(repr=False)
+    login_password: str = field(repr=False)
 
     def admin_url(self, database: str) -> str:
         """The owner (superuser). Only for creating databases and arranging data."""
@@ -118,10 +139,21 @@ def _database_archive() -> bytes:
     return buffer.getvalue()
 
 
-def _run(container: DockerContainer, command: list[str], env: dict[str, str], step: str) -> str:
+def _run(
+    container: DockerContainer,
+    command: list[str],
+    env: dict[str, str],
+    step: str,
+    *,
+    hide: tuple[str, ...] = (),
+) -> str:
+    """Run a command in the container; on failure raise with its output, with
+    every string in ``hide`` (passwords psql may echo back) replaced."""
     exit_code, output = container.get_wrapped_container().exec_run(command, environment=env)
     text = output.decode(errors="replace") if isinstance(output, bytes) else str(output)
     if exit_code != 0:
+        for secret in hide:
+            text = text.replace(secret, "[hidden]")
         msg = f"{step} failed (exit {exit_code}):\n{text[-4000:]}"
         raise HarnessError(msg)
     return text
@@ -169,7 +201,9 @@ def _point_ryuk_at_the_vm_socket() -> None:
     Docker Desktop forward a socket that lives under the user's home folder, which does
     not exist inside their VM; there the socket is /var/run/docker.sock. Rootless
     Docker on Linux (/run/user/...) and an explicit override are left alone."""
-    if os.environ.get("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE"):
+    if os.environ.get("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE") or os.environ.get(
+        "RYUK_DOCKER_SOCKET"
+    ):
         return
     detected = Path(testcontainers_config.ryuk_docker_socket)
     if detected.is_relative_to(Path.home()):
@@ -198,15 +232,23 @@ def start_server() -> RunningServer:
             {**env, "DB_NAME": TEMPLATE_DB},
             "database/build.sh --no-demo",
         )
-        logins = "; ".join(
-            f"CREATE ROLE {name} LOGIN PASSWORD '{login_password}' {membership}"
-            for name, membership in LOGINS.items()
+        roles = "; ".join(
+            [f"CREATE ROLE {name} {options}" for name, options in GROUPS.items()]
+            + [
+                f"CREATE ROLE {name} LOGIN PASSWORD '{login_password}' {membership}"
+                for name, membership in LOGINS.items()
+            ]
+            + _LOGIN_SETUP
+            # Nobody connects to the template, so copying it never races (CREATE
+            # DATABASE ... TEMPLATE fails while another session is connected).
+            + [f"ALTER DATABASE {TEMPLATE_DB} WITH IS_TEMPLATE true ALLOW_CONNECTIONS false"]
         )
         _run(
             container,
-            ["psql", "-v", "ON_ERROR_STOP=1", "-X", "-q", "-d", "postgres", "-c", logins],
+            ["psql", "-v", "ON_ERROR_STOP=1", "-X", "-q", "-d", "postgres", "-c", roles],
             env,
             "creating the login roles",
+            hide=(login_password, admin_password),
         )
         server = PostgresServer(
             host=container.get_container_host_ip(),

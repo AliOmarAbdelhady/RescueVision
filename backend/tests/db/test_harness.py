@@ -16,13 +16,14 @@ from rescuevision_api.core.db import (
     PrivilegedLoginError,
     create_engines,
     ping,
+    ping_all,
 )
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from tests.fixtures.app import build_app, ok_probe
-from tests.fixtures.database import TEMPLATE_DB, IsolatedDatabase
+from tests.fixtures.app import build_app
+from tests.fixtures.database import TEMPLATE_DB, IsolatedDatabase, new_database_name
 from tests.fixtures.factories import Factory
 
 
@@ -105,9 +106,31 @@ async def test_each_engine_logs_in_as_its_real_role(engines: Engines) -> None:
         assert tuple(row) == (login, False, False, True), name
 
 
-@pytest.mark.parametrize("login", ["owner", "rv_bypass", "rv_owner_member"])
-async def test_a_login_that_bypasses_rls_is_refused(database: IsolatedDatabase, login: str) -> None:
-    """Superuser (the owner), BYPASSRLS, and a member of the owner role are all refused."""
+PRIVILEGED = [
+    "owner",  # the superuser that owns the schema
+    "rv_bypass",  # BYPASSRLS itself
+    "rv_owner_member",  # a member of the owner role
+    "rv_chain_super",  # a member of a superuser group that owns nothing
+    "rv_chain_bypass",  # a member of a BYPASSRLS group that owns nothing
+    "rv_masked_super",  # a superuser that starts as rescuevision_app (ALTER ROLE ... SET role)
+    "rv_masked_bypass",  # the same with BYPASSRLS
+    "rv_other_owner",  # owns a table in a schema other than public
+]
+
+
+async def _own_a_table_outside_public(owner: AsyncEngine, login: str) -> None:
+    async with owner.begin() as conn:
+        await conn.execute(text("CREATE SCHEMA zz_elsewhere"))
+        await conn.execute(text("CREATE TABLE zz_elsewhere.owned (id int)"))
+        await conn.execute(text(f"ALTER TABLE zz_elsewhere.owned OWNER TO {login}"))
+
+
+@pytest.mark.parametrize("login", PRIVILEGED)
+async def test_a_login_that_could_bypass_rls_is_refused(
+    database: IsolatedDatabase, owner: AsyncEngine, login: str
+) -> None:
+    if login == "rv_other_owner":
+        await _own_a_table_outside_public(owner, login)
     url = database.owner_url if login == "owner" else database.login_url(login)
     engines = create_engines(database.settings(database_url_app=SecretStr(url)))
     try:
@@ -119,6 +142,87 @@ async def test_a_login_that_bypasses_rls_is_refused(database: IsolatedDatabase, 
         assert isinstance(caught.value.__cause__, PrivilegedLoginError)
     finally:
         await engines.dispose()
+
+
+async def test_the_same_login_is_allowed_until_it_owns_a_table(
+    database: IsolatedDatabase, owner: AsyncEngine
+) -> None:
+    """The control for rv_other_owner: what the guard refuses is the ownership."""
+    engines = create_engines(
+        database.settings(database_url_app=SecretStr(database.login_url("rv_other_owner")))
+    )
+    try:
+        await ping(engines.app, 10)
+        await engines.app.dispose()
+        await _own_a_table_outside_public(owner, "rv_other_owner")
+        with pytest.raises(PrivilegedLoginError):
+            async with engines.app.connect():
+                pass
+    finally:
+        await engines.dispose()
+
+
+async def test_readiness_pings_the_staff_and_the_citizen_login(
+    database: IsolatedDatabase,
+) -> None:
+    """Both logins the API uses are checked; a privileged citizen login is not ready."""
+    good = create_engines(database.settings())
+    bad = create_engines(
+        database.settings(database_url_citizen=SecretStr(database.login_url("rv_bypass")))
+    )
+    try:
+        await ping_all((good.app, good.citizen), 10)
+        with pytest.raises(DatabaseUnavailableError) as caught:
+            await ping_all((bad.app, bad.citizen), 10)
+        assert isinstance(caught.value.__cause__, PrivilegedLoginError)
+    finally:
+        await good.dispose()
+        await bad.dispose()
+
+
+async def test_the_default_database_probe_covers_both_api_logins(
+    database: IsolatedDatabase,
+) -> None:
+    app = build_app(database.settings(), None)
+    async with LifespanManager(app):
+        probe = app.state.readiness_probes["database"]
+        assert isinstance(probe, partial)
+        assert probe.func is ping_all
+        assert probe.args[0] == (app.state.engines.app, app.state.engines.citizen)
+
+
+async def _sees(engines: Engines, user: UUID, incident: UUID) -> bool:
+    """Whether ``user`` may see ``incident`` through participation (the function
+    behind every child table's policy, not only the incidents table)."""
+    async with engines.app.connect() as conn, conn.begin():
+        await conn.execute(text("SELECT app.set_session_user(:u)"), {"u": user})
+        visible = await conn.scalar(
+            text("SELECT CAST(:i AS uuid) = ANY (app.visible_incident_ids())"), {"i": incident}
+        )
+    return bool(visible)
+
+
+async def test_participation_decides_who_sees_an_incident(
+    engines: Engines, factory: Factory
+) -> None:
+    lead = await factory.agency(agency_type="FIRE")
+    support = await factory.agency(agency_type="EMS")
+    invited = await factory.agency(agency_type="POLICE")
+    withdrawn = await factory.agency(agency_type="GOVERNMENT")
+    incident = await factory.incident(lead_agency_id=lead)
+    await factory.join(incident, support, status="ACTIVE")
+    await factory.join(incident, invited, status="INVITED")
+    await factory.join(incident, withdrawn, status="WITHDRAWN")
+
+    assert await _sees(engines, await factory.user(agency_id=lead), incident)
+    assert await _sees(engines, await factory.user(agency_id=support, role="COMMANDER"), incident)
+    assert not await _sees(engines, await factory.user(agency_id=invited), incident)
+    assert not await _sees(engines, await factory.user(agency_id=withdrawn), incident)
+    assert await _sees(engines, await factory.user(agency_id=None, role="PLATFORM_ADMIN"), incident)
+    for status in ("SUSPENDED", "INVITED"):
+        assert not await _sees(
+            engines, await factory.user(agency_id=lead, status=status), incident
+        ), status
 
 
 async def test_the_demo_scenario_is_absent(owner: AsyncEngine) -> None:
@@ -134,18 +238,34 @@ async def test_the_demo_scenario_is_absent(owner: AsyncEngine) -> None:
 async def test_a_write_in_one_test_database_never_reaches_the_template(
     database: IsolatedDatabase, factory: Factory
 ) -> None:
+    """Nobody may connect to the template (that would race with copying it), so
+    a second copy made after the write shows the template is unchanged."""
     await factory.agency(name="Only in this test")
-    template = create_async_engine(database.server.admin_url(TEMPLATE_DB), poolclass=NullPool)
+    admin = create_async_engine(
+        database.server.admin_url("postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool
+    )
+    second = new_database_name()
     try:
-        async with template.connect() as conn:
-            leaked = (
-                await conn.execute(
+        async with admin.connect() as conn:
+            await conn.execute(text(f'CREATE DATABASE "{second}" TEMPLATE {TEMPLATE_DB}'))
+        copy = create_async_engine(database.server.admin_url(second), poolclass=NullPool)
+        try:
+            async with copy.connect() as conn:
+                leaked = await conn.scalar(
                     text("SELECT count(*) FROM agencies WHERE name = 'Only in this test'")
                 )
-            ).scalar_one()
+        finally:
+            await copy.dispose()
+        async with admin.connect() as conn:
+            allowed = await conn.scalar(
+                text("SELECT datallowconn FROM pg_database WHERE datname = :t"), {"t": TEMPLATE_DB}
+            )
     finally:
-        await template.dispose()
+        async with admin.connect() as conn:
+            await conn.execute(text(f'DROP DATABASE IF EXISTS "{second}" WITH (FORCE)'))
+        await admin.dispose()
     assert leaked == 0
+    assert allowed is False
 
 
 async def test_the_server_has_the_tested_versions(owner: AsyncEngine) -> None:
@@ -161,19 +281,7 @@ async def test_the_server_has_the_tested_versions(owner: AsyncEngine) -> None:
     assert "citext" in extensions
 
 
-async def test_readyz_is_ready_against_the_real_database(database: IsolatedDatabase) -> None:
-    settings = database.settings()
-    engines = create_engines(settings)
-    try:
-        app = build_app(settings, {"database": partial(ping, engines.app, 10), "storage": ok_probe})
-        async with (
-            LifespanManager(app) as manager,
-            httpx.AsyncClient(
-                transport=httpx.ASGITransport(app=manager.app), base_url="https://test"
-            ) as http,
-        ):
-            response = await http.get("/readyz")
-    finally:
-        await engines.dispose()
+async def test_readyz_is_ready_against_the_real_database(db_client: httpx.AsyncClient) -> None:
+    response = await db_client.get("/readyz")
     assert response.status_code == 200
     assert response.json()["checks"] == {"database": "ok", "storage": "ok"}

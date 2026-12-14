@@ -12,7 +12,7 @@ from fastapi import FastAPI
 
 from rescuevision_api.core import health
 from rescuevision_api.core.clock import Clock, SystemClock
-from rescuevision_api.core.db import create_engines, ping
+from rescuevision_api.core.db import create_engines, ping_all
 from rescuevision_api.core.errors import install_error_handlers
 from rescuevision_api.core.logging import configure_logging, get_logger
 from rescuevision_api.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
@@ -45,7 +45,9 @@ def create_app(
             probes
             if probes is not None
             else {
-                "database": partial(ping, engines.app, timeout),
+                # The API uses the staff and the citizen login; the worker's
+                # login is checked by the worker process itself.
+                "database": partial(ping_all, (engines.app, engines.citizen), timeout),
                 "storage": partial(ping_bucket, s3, settings.s3_bucket, timeout),
             },
         )

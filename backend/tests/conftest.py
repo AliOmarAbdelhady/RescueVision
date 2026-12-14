@@ -7,13 +7,14 @@ import io
 import random
 from collections.abc import AsyncIterator, Iterator
 from datetime import UTC, datetime
+from functools import partial
 
 import httpx
 import pytest
 from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from rescuevision_api.core.clock import FixedClock
-from rescuevision_api.core.db import Engines, create_engines
+from rescuevision_api.core.db import Engines, create_engines, ping_all
 from rescuevision_api.core.logging import configure_logging
 from rescuevision_api.core.settings import Settings
 from sqlalchemy import text
@@ -93,9 +94,12 @@ async def database(postgres_server: PostgresServer) -> AsyncIterator[IsolatedDat
             await conn.execute(
                 text(f'CREATE DATABASE "{db.name}" TEMPLATE {TEMPLATE_DB} STRATEGY FILE_COPY')
             )
-        yield db
-        async with admin.connect() as conn:
-            await conn.execute(text(f'DROP DATABASE "{db.name}" WITH (FORCE)'))
+        try:
+            yield db
+        finally:
+            # Also when the test is cancelled or interrupted.
+            async with admin.connect() as conn:
+                await conn.execute(text(f'DROP DATABASE IF EXISTS "{db.name}" WITH (FORCE)'))
     finally:
         await admin.dispose()
 
@@ -113,6 +117,30 @@ async def owner(database: IsolatedDatabase) -> AsyncIterator[AsyncEngine]:
 @pytest.fixture
 def factory(owner: AsyncEngine) -> Factory:
     return Factory.for_engine(owner)
+
+
+@pytest.fixture
+async def db_client(
+    database: IsolatedDatabase, engines: Engines, clock: FixedClock
+) -> AsyncIterator[httpx.AsyncClient]:
+    """The app against this test's database (real logins), with a fixed clock.
+    Object storage is not part of the harness, so its probe is a stub."""
+    settings = database.settings()
+    app = build_app(
+        settings,
+        {
+            "database": partial(ping_all, (engines.app, engines.citizen), 10),
+            "storage": ok_probe,
+        },
+        clock=clock,
+    )
+    async with (
+        LifespanManager(app) as manager,
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=manager.app), base_url="https://test"
+        ) as http,
+    ):
+        yield http
 
 
 @pytest.fixture
