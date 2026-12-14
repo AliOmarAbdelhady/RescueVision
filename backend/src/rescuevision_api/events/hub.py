@@ -105,10 +105,14 @@ class EventListener:
 
     async def stop(self) -> None:
         if self._task is not None:
-            self._task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._task
+            task = self._task
+            task.cancel()
+            # Only the listener's own cancellation is expected. Preserve
+            # cancellation of the caller and surface any listener failure.
+            await asyncio.wait({task})
             self._task = None
+            if not task.cancelled():
+                task.result()
 
     def _notified(self, _conn: object, _pid: int, _channel: str, payload: str) -> None:
         try:

@@ -124,3 +124,5 @@ Events are kept 30 days, position events 24 hours (OD-20), unless the owner sets
 - A Caddy-level test proves the stream is not buffered or compressed (B14).
 - The same fixture stream replays identically on web and mobile (`contracts/events/`).
 - Through Caddy: events arrive unbuffered (roadmap 5.7 and 8.8 flow tests run through the proxy).
+- A short page advances past trailing hidden events. An event committed after the head was read appears exactly once on the next page.
+- Each notification is consumed before the next read. A lost connection wakes subscribers before reconnecting, and application shutdown closes the hub.
