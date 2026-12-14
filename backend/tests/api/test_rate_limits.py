@@ -391,6 +391,13 @@ ROUTE_BUCKETS = {
         "POST /api/v1/incidents/{incident_id}/missions/{mission_id}"
         "/assignments/{assignment_id}/release"
     ): "write",
+    "POST /api/v1/incidents/{incident_id}/positions": "position",
+    "GET /api/v1/incidents/{incident_id}/positions/latest": "read",
+    "GET /api/v1/incidents/{incident_id}/positions/history": "read",
+    "POST /api/v1/incidents/{incident_id}/sos": "sos",
+    "GET /api/v1/incidents/{incident_id}/sos": "read",
+    "POST /api/v1/incidents/{incident_id}/sos/{sos_id}/acknowledge": "sos",
+    "POST /api/v1/incidents/{incident_id}/sos/{sos_id}/resolve": "sos",
     "GET /api/v1/admin/audit-log": "admin",
 }
 
