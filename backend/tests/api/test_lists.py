@@ -31,7 +31,7 @@ from rescuevision_api.core.pagination import (
     position,
 )
 from rescuevision_api.main import Replacements
-from sqlalchemy import DateTime, Text, Uuid, column, event, select, table, text
+from sqlalchemy import Column, DateTime, MetaData, Table, Text, Uuid, event, select, text
 from sqlalchemy.dialects.postgresql import ENUM
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -40,28 +40,32 @@ from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory
 from tests.fixtures.staff import signed_in
 
-AGENCIES = table(
+AGENCY_TYPE = ENUM("GOVERNMENT", "POLICE", "EMS", "FIRE", name="agency_type", create_type=False)
+AGENCIES = Table(
     "agencies",
-    column("id", Uuid()),
-    column("name", Text()),
-    column("agency_type", ENUM(name="agency_type", create_type=False)),
-    column("created_at", DateTime(timezone=True)),
+    MetaData(),
+    Column("id", Uuid(), primary_key=True, nullable=False),
+    Column("name", Text(), nullable=False),
+    Column("agency_type", AGENCY_TYPE, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
 )
 SORTS = {
     "created_at": Keyset(AGENCIES.c.created_at, AGENCIES.c.id),
     "-created_at": Keyset(AGENCIES.c.created_at, AGENCIES.c.id, descending=True),
     "name": Keyset(AGENCIES.c.name, AGENCIES.c.id),
+    "agency_type": Keyset(AGENCIES.c.agency_type, AGENCIES.c.id),
 }
 
 
 class AgencyQuery(PageQuery):
     agency_type: Literal["GOVERNMENT", "POLICE", "EMS", "FIRE"] | None = None
-    sort: Literal["created_at", "-created_at", "name"] = "created_at"
+    sort: Literal["created_at", "-created_at", "name", "agency_type"] = "created_at"
 
 
 class AgencyOut(BaseModel):
     id: UUID
     name: str
+    agency_type: str
     created_at: datetime
 
 
@@ -72,8 +76,10 @@ async def _list(
     operation: str, query: AgencyQuery, request: Request, user: Principal, codec: CursorCodec
 ) -> Page[AgencyOut]:
     keyset = SORTS[query.sort]
-    scope = query.scope(operation)
-    statement = select(AGENCIES.c.id, AGENCIES.c.name, AGENCIES.c.created_at)
+    scope = query.scope(operation, actor=user.user_id)
+    statement = select(
+        AGENCIES.c.id, AGENCIES.c.name, AGENCIES.c.agency_type, AGENCIES.c.created_at
+    )
     if query.agency_type is not None:
         statement = statement.where(AGENCIES.c.agency_type == query.agency_type)
     statement = keyset.apply(statement, position(query, scope, codec), query.limit)
@@ -282,3 +288,56 @@ async def test_one_row_and_a_full_page_take_the_same_number_of_queries(
         assert statements.count == one
     finally:
         event.remove(sync, "before_cursor_execute", statements)
+
+
+async def _named(owner: AsyncEngine, names: list[str], agency_type: str = "FIRE") -> None:
+    async with owner.begin() as conn:
+        for name in names:
+            await conn.execute(
+                text("INSERT INTO agencies (name, agency_type) VALUES (:n, CAST(:t AS agency_type))"),
+                {"n": name, "t": agency_type},
+            )
+
+
+async def test_long_arabic_names_page_through(
+    api: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    # F-01: 120-character Arabic names (the longest Name) as the sort value.
+    names = [f"{n:03d}" + "\u0647\u064a\u0626\u0629" * 29 for n in range(7)]
+    assert all(len(name) <= 120 for name in names)
+    await _named(owner, names)
+    headers = await _viewer(api, factory)
+    seen = await _walk(api, headers, {"limit": 2, "sort": "name", "agency_type": "FIRE"})
+    assert len(seen) == 7
+
+
+async def test_an_enum_sort_pages_through(
+    api: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    # F-02: the cursor's value is compared as agency_type, not as varchar.
+    for kind in ("GOVERNMENT", "POLICE", "EMS", "FIRE"):
+        await _named(owner, [f"Enum {kind} {n}" for n in range(3)], kind)
+    headers = await _viewer(api, factory)
+    seen = await _walk(api, headers, {"limit": 4, "sort": "agency_type"})
+    # Every agency once, the viewer's own included.
+    async with owner.connect() as conn:
+        total = await conn.scalar(text("SELECT count(*) FROM agencies"))
+    assert len(seen) == len(set(seen)) == total
+
+
+async def test_another_users_cursor_is_refused(
+    api: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    # F-03: a cursor is bound to the caller who received it.
+    await _agencies(owner, 5)
+    alice = await _viewer(api, factory)
+    bob = await _viewer(api, factory)
+    params: dict[str, str | int] = {"limit": 2, "agency_type": "FIRE"}
+    cursor = (await api.get("/api/v1/_probe/agencies", params=params, headers=alice)).json()[
+        "next_cursor"
+    ]
+    response = await api.get(
+        "/api/v1/_probe/agencies", params={**params, "cursor": cursor}, headers=bob
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "invalid_cursor"

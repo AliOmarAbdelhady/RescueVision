@@ -1,9 +1,19 @@
 """The base for every request body and query model, and the bounded field types (B2).
 
-Unknown fields are refused, models are frozen, and no string may contain an
-ASCII control character: PostgreSQL refuses NUL in text, and control
+Unknown fields are refused, models are frozen, and no string may contain a
+control character (C0 or C1): PostgreSQL refuses NUL in text, and control
 characters have no place in names, e-mails, tokens or passwords. The 422 names
 the field and never echoes the value (X2).
+
+The text types (``Name``, ``ShortText``, ``LongText``) also check themselves,
+wherever they are used (a body, a query or a path): the text is normalised to
+NFC, must show at least one visible character, and may not hold characters
+that hide or disguise text in a bilingual console: Unicode line and paragraph
+separators, bidirectional embeddings, overrides and isolates (U+202A-U+202E,
+U+2066-U+2069), invisible fillers (zero-width space, word joiner, BOM, soft
+hyphen, Hangul fillers, Braille blank), or long runs of combining marks. The
+marks Arabic needs (right-to-left and left-to-right marks, zero-width joiner
+and non-joiner, up to four combining marks on a letter) are allowed.
 
 Every field an endpoint accepts uses one of the bounded types below (or its
 own ``Field`` bounds): text has a maximum length, numbers are finite and
@@ -16,11 +26,13 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from typing import Annotated, Any, Final, Self
 
 from pydantic import (
     AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
@@ -28,10 +40,27 @@ from pydantic import (
     model_validator,
 )
 
-CONTROL_CHARACTERS: Final = re.compile(r"[\x00-\x1f\x7f]")
-# Line breaks and tabs are fine in long free text (descriptions, notes).
-CONTROL_CHARACTERS_EXCEPT_LINES: Final = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+CONTROL_CHARACTERS: Final = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+# Line breaks and tabs are fine in long free text (descriptions, notes); a
+# carriage return is accepted only as part of CRLF, which becomes LF.
+CONTROL_CHARACTERS_EXCEPT_LINES: Final = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+_DISGUISING: Final = (
+    "\u2028\u2029"  # line and paragraph separators
+    "\u202a-\u202e\u2066-\u2069"  # bidirectional embeddings, overrides, isolates
+    "\u200b\u2060\ufeff\u00ad\u180e"  # zero-width space, word joiner, BOM, soft hyphen, MVS
+    "\u115f\u1160\u3164\uffa0\u2800"  # Hangul fillers, Braille blank
+)
+_REFUSED_IN_TEXT: Final = re.compile(f"[\\x00-\\x1f\\x7f-\\x9f{_DISGUISING}]")
+_REFUSED_IN_LONG_TEXT: Final = re.compile(f"[\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f{_DISGUISING}]")
+MAX_COMBINING_RUN: Final = 4
+_COMBINING: Final = frozenset({"Mn", "Me"})
+_NOT_VISIBLE: Final = frozenset({"Mn", "Me", "Cf", "Zs", "Zl", "Zp", "Cc"})
 MAX_BBOX_AREA_KM2: Final = 25.0
+# Each side at most this long, so a box cannot be a thin sliver round the globe.
+MAX_BBOX_SIDE_KM: Final = 25.0
+MAX_BBOX_SIDE_DEGREES: Final = 1.0
+# And at least a metre: anything smaller is not a viewport.
+MIN_BBOX_SIDE_KM: Final = 0.001
 KM_PER_DEGREE_LATITUDE: Final = 110.574
 KM_PER_DEGREE_LONGITUDE_AT_EQUATOR: Final = 111.320
 
@@ -63,6 +92,12 @@ def _plain(value: Any) -> Any:
         return str(value)
     if isinstance(value, list):
         return [_plain(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_plain(item) for item in value)
+    if isinstance(value, set | frozenset):
+        return type(value)(_plain(item) for item in value)
+    if isinstance(value, dict):
+        return {_plain(key): _plain(item) for key, item in value.items()}
     return value
 
 
@@ -78,27 +113,75 @@ class StrictInput(BaseModel):
         return _plain(value)
 
 
+def _clean(value: str, *, multiline: bool) -> str:
+    text = unicodedata.normalize("NFC", value)
+    if multiline:
+        text = text.replace("\r\n", "\n")
+    refused = _REFUSED_IN_LONG_TEXT if multiline else _REFUSED_IN_TEXT
+    if refused.search(text) is not None:
+        msg = "the text holds a control, invisible or direction-changing character"
+        raise ValueError(msg)
+    run = 0
+    for char in text:
+        run = run + 1 if unicodedata.category(char) in _COMBINING else 0
+        if run > MAX_COMBINING_RUN:
+            msg = f"more than {MAX_COMBINING_RUN} combining marks in a row"
+            raise ValueError(msg)
+    if all(unicodedata.category(char) in _NOT_VISIBLE for char in text):
+        msg = "the text has no visible character"
+        raise ValueError(msg)
+    return text
+
+
+def _single_line(value: str) -> str:
+    return _clean(value, multiline=False)
+
+
 def _multiline(value: str) -> MultilineText:
-    return MultilineText(value)
+    # Tags the value so the model-wide check allows its line breaks and tabs.
+    return MultilineText(_clean(value, multiline=True))
 
 
-# Bounded text. Leading and trailing spaces are removed; an empty name is refused.
-Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+# Bounded text. Leading and trailing spaces are removed; empty or invisible text is refused.
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
+    AfterValidator(_single_line),
+]
+ShortText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    AfterValidator(_single_line),
+]
 LongText = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
-    # Tags the value so the control-character check allows line breaks and tabs.
     AfterValidator(_multiline),
 ]
 Code = Annotated[
     str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 ]
-Latitude = Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
-Longitude = Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
-Count = Annotated[int, Field(ge=0, le=1_000_000)]
-Percent = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
-Meters = Annotated[float, Field(ge=0, le=100_000, allow_inf_nan=False)]
+
+
+def _not_bool(value: Any) -> Any:
+    # JSON true is not the number 1.
+    if value is True or value is False:
+        msg = "a number is required, not true or false"
+        raise ValueError(msg)
+    return value
+
+
+def _no_negative_zero(value: float) -> float:
+    return value + 0.0
+
+
+NotBool = BeforeValidator(_not_bool)
+PositiveZero = AfterValidator(_no_negative_zero)
+Latitude = Annotated[float, NotBool, Field(ge=-90, le=90, allow_inf_nan=False), PositiveZero]
+Longitude = Annotated[float, NotBool, Field(ge=-180, le=180, allow_inf_nan=False), PositiveZero]
+Count = Annotated[int, NotBool, Field(ge=0, le=1_000_000)]
+Percent = Annotated[float, NotBool, Field(ge=0, le=100, allow_inf_nan=False), PositiveZero]
+Meters = Annotated[float, NotBool, Field(ge=0, le=100_000, allow_inf_nan=False), PositiveZero]
 
 
 class Point(StrictInput):
@@ -106,16 +189,25 @@ class Point(StrictInput):
     lon: Longitude
 
 
-def bbox_area_km2(min_lon: float, min_lat: float, max_lon: float, max_lat: float) -> float:
-    """Approximate area of a small box (equirectangular, good to a few percent)."""
+def bbox_sides_km(
+    min_lon: float, min_lat: float, max_lon: float, max_lat: float
+) -> tuple[float, float]:
+    """Approximate width and height of a small box (equirectangular, a few percent)."""
     mid = math.radians((min_lat + max_lat) / 2)
-    width = (max_lon - min_lon) * KM_PER_DEGREE_LONGITUDE_AT_EQUATOR * math.cos(mid)
-    height = (max_lat - min_lat) * KM_PER_DEGREE_LATITUDE
-    return abs(width * height)
+    width = abs(max_lon - min_lon) * KM_PER_DEGREE_LONGITUDE_AT_EQUATOR * math.cos(mid)
+    height = abs(max_lat - min_lat) * KM_PER_DEGREE_LATITUDE
+    return width, height
+
+
+def bbox_area_km2(min_lon: float, min_lat: float, max_lon: float, max_lat: float) -> float:
+    width, height = bbox_sides_km(min_lon, min_lat, max_lon, max_lat)
+    return width * height
 
 
 class BBox(StrictInput):
-    """A map viewport: ordered corners, not empty, at most ``MAX_BBOX_AREA_KM2``."""
+    """A map viewport: ordered corners, not empty, at most ``MAX_BBOX_AREA_KM2``,
+    and no side longer than ``MAX_BBOX_SIDE_KM`` or ``MAX_BBOX_SIDE_DEGREES``.
+    A box never crosses the antimeridian (``min_lon < max_lon``)."""
 
     min_lon: Longitude
     min_lat: Latitude
@@ -127,10 +219,21 @@ class BBox(StrictInput):
         if self.min_lon >= self.max_lon or self.min_lat >= self.max_lat:
             msg = "the box corners must be min_lon,min_lat,max_lon,max_lat with min < max"
             raise ValueError(msg)
-        if bbox_area_km2(self.min_lon, self.min_lat, self.max_lon, self.max_lat) > (
-            MAX_BBOX_AREA_KM2
+        corners = (self.min_lon, self.min_lat, self.max_lon, self.max_lat)
+        width, height = bbox_sides_km(*corners)
+        if (
+            max(width, height) > MAX_BBOX_SIDE_KM
+            or self.max_lon - self.min_lon > MAX_BBOX_SIDE_DEGREES
+            or self.max_lat - self.min_lat > MAX_BBOX_SIDE_DEGREES
         ):
+            msg = f"a side of the box is longer than {MAX_BBOX_SIDE_KM:g} km"
+            raise ValueError(msg)
+        area = width * height
+        if area > MAX_BBOX_AREA_KM2:
             msg = f"the box is larger than {MAX_BBOX_AREA_KM2:g} km²"
+            raise ValueError(msg)
+        if min(width, height) < MIN_BBOX_SIDE_KM:
+            msg = "the box is empty"
             raise ValueError(msg)
         return self
 
@@ -141,8 +244,20 @@ class BBox(StrictInput):
             msg = "the box is too long"
             raise ValueError(msg)
         parts = text.split(",")
-        if len(parts) != 4:
-            msg = "the box needs four numbers"
+        if len(parts) != 4 or not all(_DECIMAL.fullmatch(part) for part in parts):
+            msg = "the box needs four plain decimal numbers"
             raise ValueError(msg)
         min_lon, min_lat, max_lon, max_lat = (float(part) for part in parts)
         return cls(min_lon=min_lon, min_lat=min_lat, max_lon=max_lon, max_lat=max_lat)
+
+
+# ASCII digits only: no spaces, underscores, exponents or other scripts' digits.
+_DECIMAL: Final = re.compile(r"-?[0-9]{1,3}(?:\.[0-9]{1,15})?", re.ASCII)
+
+
+def _bbox_from_query(value: Any) -> Any:
+    return BBox.parse(value) if isinstance(value, str) else value
+
+
+# A ``?bbox=minLon,minLat,maxLon,maxLat`` query parameter; malformed is a 422.
+BBoxParam = Annotated[BBox, BeforeValidator(_bbox_from_query)]

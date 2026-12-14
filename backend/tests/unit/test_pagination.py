@@ -6,6 +6,7 @@ import base64
 import json
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from typing import Any, cast
 from uuid import UUID
 
 import pytest
@@ -14,11 +15,13 @@ from rescuevision_api.core.errors import InvalidInputError
 from rescuevision_api.core.pagination import (
     MAX_CURSOR_LENGTH,
     CursorCodec,
+    Keyset,
     PageQuery,
     Position,
     SortValue,
     page_of,
 )
+from sqlalchemy import Column, MetaData, Table, Text, Uuid, column
 
 KEY = SecretStr("c" * 16 + "k" * 16)
 ID = UUID("01936f5e-0000-7000-8000-000000000001")
@@ -91,18 +94,126 @@ def test_a_cursor_signed_with_another_key_is_refused() -> None:
         CursorCodec(KEY).decode(other, "op")
 
 
-def test_a_cursor_from_another_list_or_filter_is_refused() -> None:
+ALICE = UUID(int=11)
+BOB = UUID(int=12)
+INCIDENT_A = UUID(int=21)
+INCIDENT_B = UUID(int=22)
+
+
+def test_a_cursor_from_another_list_filter_caller_or_resource_is_refused() -> None:
     codec = CursorCodec(KEY)
     first = _Filtered(status="OPEN")
-    cursor = codec.encode(first.scope("incidents"), Position(1, ID))
-    assert codec.decode(cursor, _Filtered(status="OPEN", limit=5).scope("incidents"))
+    cursor = codec.encode(
+        first.scope("missions", actor=ALICE, path={"incident_id": INCIDENT_A}), Position(1, ID)
+    )
+    assert codec.decode(
+        cursor,
+        _Filtered(status="OPEN", limit=5).scope(
+            "missions", actor=ALICE, path={"incident_id": INCIDENT_A}
+        ),
+    )
     for scope in (
-        _Filtered(status="OPEN").scope("missions"),
-        _Filtered(status="CLOSED").scope("incidents"),
-        _Filtered(status="OPEN", sort="-created_at").scope("incidents"),
+        _Filtered(status="OPEN").scope("cases", actor=ALICE, path={"incident_id": INCIDENT_A}),
+        _Filtered(status="CLOSED").scope("missions", actor=ALICE, path={"incident_id": INCIDENT_A}),
+        _Filtered(status="OPEN", sort="-created_at").scope(
+            "missions", actor=ALICE, path={"incident_id": INCIDENT_A}
+        ),
+        # F-03: another incident, another caller.
+        _Filtered(status="OPEN").scope("missions", actor=ALICE, path={"incident_id": INCIDENT_B}),
+        _Filtered(status="OPEN").scope("missions", actor=BOB, path={"incident_id": INCIDENT_A}),
     ):
         with pytest.raises(InvalidInputError):
             codec.decode(cursor, scope)
+
+
+def _signed(codec: CursorCodec, payload: bytes) -> str:
+    signature = base64.urlsafe_b64encode(codec._sign(payload)).rstrip(b"=").decode()
+    return base64.urlsafe_b64encode(payload).rstrip(b"=").decode() + "." + signature
+
+
+def _payload(codec: CursorCodec, **changes: object) -> bytes:
+    """A complete, valid payload for scope "op", with ``changes`` applied."""
+    data: dict[str, object] = {
+        "v": 1,
+        "s": codec._scope_digest("op"),
+        "k": ["i", "1"],
+        "i": str(ID),
+    }
+    data.update(changes)
+    return json.dumps(data, separators=(",", ":")).encode()
+
+
+def test_the_complete_valid_payload_is_accepted() -> None:
+    codec = CursorCodec(KEY)
+    assert codec.decode(_signed(codec, _payload(codec)), "op") == Position(1, ID)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"v": 2},
+        {"v": True},  # F-11: True == 1 in Python
+        {"v": "1"},
+        {"k": ["zz", "1"]},
+        {"k": ["t", "2026-12-14T09:00:00"]},  # naive time
+        {"k": ["f", "nan"]},
+        {"k": ["f", "inf"]},
+        {"k": ["n", "NaN"]},
+        {"k": ["n", "not a number"]},  # decimal.InvalidOperation, once a 500
+        {"i": "not-a-uuid"},
+    ],
+)
+def test_a_signed_cursor_with_a_wrong_field_is_refused(changes: dict[str, object]) -> None:
+    codec = CursorCodec(KEY)
+    with pytest.raises(InvalidInputError) as caught:
+        codec.decode(_signed(codec, _payload(codec, **changes)), "op")
+    assert caught.value.problem_code == "invalid_cursor"
+
+
+def test_the_scope_digest_is_128_bits() -> None:
+    codec = CursorCodec(KEY)
+    payload = json.loads(
+        base64.urlsafe_b64decode(codec.encode("op", Position(1, ID)).split(".")[0] + "==")
+    )
+    assert len(payload["s"]) == 32
+
+
+def test_only_the_canonical_spelling_of_a_cursor_is_accepted() -> None:
+    codec = CursorCodec(KEY)
+    cursor = codec.encode("op", Position(1, ID))
+    head, signature = cursor.split(".")
+    # The last base64 character of a 32-byte signature carries 2 unused bits.
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    twin = signature[:-1] + alphabet[alphabet.index(signature[-1]) ^ 1]
+    for bad in (f"{head}.{twin}", f"{head}!.{signature}", cursor + "\n", "a" * 3000 + ".b"):
+        with pytest.raises(InvalidInputError):
+            codec.decode(bad, "op")
+
+
+def test_a_short_signing_key_is_refused() -> None:
+    with pytest.raises(ValueError, match="at least 32 bytes"):
+        CursorCodec(SecretStr("short"))
+
+
+def test_non_finite_sort_values_are_refused_when_encoding() -> None:
+    codec = CursorCodec(KEY)
+    for value in (float("nan"), float("inf"), Decimal("NaN")):
+        with pytest.raises(TypeError):
+            codec.encode("op", Position(value, ID))
+
+
+def test_long_non_ascii_sort_values_fit_in_a_cursor() -> None:
+    # F-01: a 120-character Arabic name or 200 four-byte characters.
+    codec = CursorCodec(KEY)
+    for value in ("\u0647" * 120, "\U0001d400" * 200):
+        cursor = codec.encode("op", Position(value, ID))
+        assert PageQuery(cursor=cursor).cursor == cursor
+        assert codec.decode(cursor, "op").sort_value == value
+
+
+def test_a_sort_value_too_long_for_a_cursor_is_a_programming_error() -> None:
+    with pytest.raises(ValueError, match="over"):
+        CursorCodec(KEY).encode("op", Position("x" * 2000, ID))
 
 
 def test_a_signed_cursor_of_an_unknown_format_is_refused() -> None:
@@ -147,8 +258,27 @@ def test_the_default_page_is_25() -> None:
 
 
 def test_the_scope_ignores_the_position_but_not_the_criteria() -> None:
-    assert _Filtered(limit=3, cursor="a.b").scope("x") == _Filtered().scope("x")
-    assert _Filtered(status="A").scope("x") != _Filtered().scope("x")
+    assert _Filtered(limit=3, cursor="a.b").scope("x", actor=ALICE) == _Filtered().scope(
+        "x", actor=ALICE
+    )
+    assert _Filtered(status="A").scope("x", actor=ALICE) != _Filtered().scope("x", actor=ALICE)
+
+
+def test_a_keyset_needs_not_null_table_columns() -> None:
+    metadata = MetaData()
+    things = Table(
+        "things",
+        metadata,
+        Column("id", Uuid(), primary_key=True, nullable=False),
+        Column("name", Text(), nullable=False),
+        Column("phone", Text(), nullable=True),
+    )
+    assert Keyset(things.c.name, things.c.id)
+    with pytest.raises(TypeError, match="NOT NULL"):
+        Keyset(things.c.phone, things.c.id)
+    with pytest.raises(TypeError, match="NOT NULL"):
+        # A bare column clause has no NOT NULL declaration to trust.
+        Keyset(cast("Column[Any]", column("loose")), things.c.id)
 
 
 def test_a_page_has_a_cursor_only_when_more_rows_exist() -> None:

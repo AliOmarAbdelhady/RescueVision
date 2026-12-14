@@ -63,6 +63,9 @@ _ENTRIES: dict[str, Problem] = {
     # Authorization and scope (step 2.3). Outsiders get 404 so ids do not leak.
     "permission_denied": Problem((403,), "Your role does not have this permission."),
     "incident_not_found": Problem((404,), "No such incident, or you do not take part in it."),
+    "incident_read_only": Problem(
+        (403,), "You can see this incident but not act in it (historical, or platform admin)."
+    ),
     "mission_not_found": Problem((404,), "No such mission, or it is not assigned to you."),
     "not_authoring_agency": Problem(
         (403,), "Only the agency that wrote this record may change it."

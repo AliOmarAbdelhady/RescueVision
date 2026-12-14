@@ -10,12 +10,19 @@ The query fetches ``limit + 1`` rows to learn whether a next page exists; the
 last page has no cursor.
 
 A cursor is ``base64url(payload) "." base64url(HMAC-SHA256(key, payload))``.
-The payload holds the format version, a digest of the *scope* (the operation,
-its sort and its filters), and the last row's sort value and id. A cursor that
-was altered, signed with another key, made for another endpoint, or carried
-over to a changed sort or filter is refused with 422 ``invalid_cursor``. The
-cursor is not encrypted: it reveals only the sort value and id of a row the
-caller has already seen.
+The payload holds the format version, a digest of the *scope* (the caller, the
+operation, its path parameters, its sort and its filters), and the last row's
+sort value and id. A cursor that was altered, signed with another key, made
+for another caller, endpoint or resource, or carried over to a changed sort or
+filter is refused with 422 ``invalid_cursor``.
+
+The cursor is signed, not encrypted: it reveals the sort value and id of a row
+the caller has already seen. So a list never offers a sort on personal data
+(names of people, phone numbers, exact locations); sorts are on times, codes,
+states and other non-personal columns.
+
+The sort column must be NOT NULL (``Keyset`` refuses a nullable column): row
+comparison with NULL would silently drop rows.
 """
 
 from __future__ import annotations
@@ -25,6 +32,8 @@ import binascii
 import hashlib
 import hmac
 import json
+import math
+import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -34,15 +43,18 @@ from uuid import UUID
 
 from fastapi import Request
 from pydantic import BaseModel, Field, SecretStr
-from sqlalchemy import Select, tuple_
-from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy import Column, Select, bindparam, tuple_
 
 from rescuevision_api.core.errors import InvalidInputError
 from rescuevision_api.core.inputs import StrictInput
 
 DEFAULT_LIMIT: Final = 25
 MAX_LIMIT: Final = 100
-MAX_CURSOR_LENGTH: Final = 512
+# The longest sort text (ShortText: 200 characters, up to 4 UTF-8 bytes each)
+# fits with room to spare; encode() refuses anything longer.
+MAX_CURSOR_LENGTH: Final = 2048
+_CURSOR_PATTERN: Final = r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$"
+MIN_KEY_BYTES: Final = 32
 CURSOR_VERSION: Final = 1
 INVALID_CURSOR: Final = "invalid_cursor"
 CURSORS_STATE_KEY: Final = "cursors"
@@ -55,14 +67,27 @@ class PageQuery(StrictInput):
 
     cursor: Annotated[
         str | None,
-        Field(max_length=MAX_CURSOR_LENGTH, pattern=r"^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$"),
+        Field(max_length=MAX_CURSOR_LENGTH, pattern=_CURSOR_PATTERN),
     ] = None
     limit: Annotated[int, Field(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT
 
-    def scope(self, operation: str) -> str:
-        """The operation with this query's filters and sort, not its position."""
+    def scope(
+        self, operation: str, *, actor: UUID, path: Mapping[str, object] | None = None
+    ) -> str:
+        """Who lists what: the caller, the operation, its path parameters and this
+        query's filters and sort, not its position or page size."""
         criteria = self.model_dump(mode="json", exclude={"cursor", "limit"})
-        return operation + "?" + json.dumps(criteria, sort_keys=True, separators=(",", ":"))
+        return json.dumps(
+            {
+                "actor": str(actor),
+                "operation": operation,
+                "path": {name: str(value) for name, value in (path or {}).items()},
+                "criteria": criteria,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        )
 
 
 class Page[T](BaseModel):
@@ -85,7 +110,16 @@ def _b64(data: bytes) -> str:
 
 
 def _unb64(text: str) -> bytes:
-    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    """Strict base64url: only the alphabet, and only the one canonical spelling."""
+    data = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
+    if _b64(data) != text:
+        msg = "not canonical base64url"
+        raise ValueError(msg)
+    return data
+
+
+def _finite(value: float | Decimal) -> bool:
+    return value.is_finite() if isinstance(value, Decimal) else math.isfinite(value)
 
 
 # Checked in order: datetime before date (a datetime is a date), bool refused
@@ -108,6 +142,9 @@ def _tagged(value: SortValue) -> list[str]:
     if isinstance(value, datetime) and value.tzinfo is None:
         msg = "keyset timestamps must be timezone-aware"
         raise TypeError(msg)
+    if isinstance(value, float | Decimal) and not _finite(value):
+        msg = "a keyset sort value must be finite"
+        raise TypeError(msg)
     for kind, tag, to_text in _TAGS:
         if isinstance(value, kind):
             return [tag, to_text(value)]
@@ -115,13 +152,32 @@ def _tagged(value: SortValue) -> list[str]:
     raise TypeError(msg)
 
 
+def _aware(text: str) -> datetime:
+    value = datetime.fromisoformat(text)
+    if value.tzinfo is None:
+        msg = "naive timestamp"
+        raise ValueError(msg)
+    return value
+
+
+def _finite_number[N: (float, Decimal)](kind: Callable[[str], N]) -> Callable[[str], N]:
+    def parse(text: str) -> N:
+        value = kind(text)
+        if not _finite(value):
+            msg = "not finite"
+            raise ValueError(msg)
+        return value
+
+    return parse
+
+
 _UNTAG: Final[Mapping[str, Callable[[str], SortValue]]] = {
-    "t": datetime.fromisoformat,
+    "t": _aware,
     "d": date.fromisoformat,
     "u": UUID,
     "i": int,
-    "n": Decimal,
-    "f": float,
+    "n": _finite_number(Decimal),
+    "f": _finite_number(float),
     "s": str,
 }
 
@@ -129,6 +185,9 @@ _UNTAG: Final[Mapping[str, Callable[[str], SortValue]]] = {
 class CursorCodec:
     def __init__(self, key: SecretStr) -> None:
         self._key = key.get_secret_value().encode()
+        if len(self._key) < MIN_KEY_BYTES:
+            msg = f"the cursor signing key needs at least {MIN_KEY_BYTES} bytes"
+            raise ValueError(msg)
 
     def __repr__(self) -> str:
         return "CursorCodec(key=***)"
@@ -149,11 +208,19 @@ class CursorCodec:
                 "i": str(position.last_id),
             },
             separators=(",", ":"),
+            ensure_ascii=False,
         ).encode()
-        return f"{_b64(payload)}.{_b64(self._sign(payload))}"
+        cursor = f"{_b64(payload)}.{_b64(self._sign(payload))}"
+        if len(cursor) > MAX_CURSOR_LENGTH:
+            # A sort value this long is a design error: sort on a shorter column.
+            msg = f"a cursor of {len(cursor)} characters is over {MAX_CURSOR_LENGTH}"
+            raise ValueError(msg)
+        return cursor
 
     def decode(self, cursor: str, scope: str) -> Position:
         """The position in ``cursor``, or 422 ``invalid_cursor``."""
+        if len(cursor) > MAX_CURSOR_LENGTH or re.fullmatch(_CURSOR_PATTERN, cursor) is None:
+            raise InvalidInputError(INVALID_CURSOR)
         try:
             encoded, signature = cursor.split(".", 1)
             payload = _unb64(encoded)
@@ -164,30 +231,46 @@ class CursorCodec:
             raise InvalidInputError(INVALID_CURSOR)
         try:
             data = json.loads(payload)
-            if data["v"] != CURSOR_VERSION or not hmac.compare_digest(
-                str(data["s"]), self._scope_digest(scope)
+            if (
+                type(data["v"]) is not int
+                or data["v"] != CURSOR_VERSION
+                or not hmac.compare_digest(str(data["s"]), self._scope_digest(scope))
             ):
                 raise InvalidInputError(INVALID_CURSOR)
             tag, raw = data["k"]
             return Position(_UNTAG[tag](raw), UUID(data["i"]))
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError, ArithmeticError):
             # Signed by us, so this only happens after a format change.
             raise InvalidInputError(INVALID_CURSOR) from None
 
 
 @dataclass(frozen=True, slots=True)
 class Keyset:
-    """The ordering of one list: a NOT NULL sort column and the id that breaks ties."""
+    """The ordering of one list: a NOT NULL sort column and the id that breaks ties.
 
-    sort: ColumnElement[Any]
-    id: ColumnElement[Any]
+    Both must be table columns declared ``nullable=False``; a nullable sort
+    column would silently lose its NULL rows on the next page.
+    """
+
+    sort: Column[Any]
+    id: Column[Any]
     descending: bool = False
+
+    def __post_init__(self) -> None:
+        for column in (self.sort, self.id):
+            if not isinstance(column, Column) or column.nullable:
+                msg = f"keyset column {column} must be a NOT NULL table column"
+                raise TypeError(msg)
 
     def apply(self, statement: Select[Any], after: Position | None, limit: int) -> Select[Any]:
         """``statement`` ordered, started after ``after``, limited to ``limit + 1`` rows."""
         if after is not None:
             key = tuple_(self.sort, self.id)
-            mark = tuple_(after.sort_value, after.last_id)
+            # Bound with the columns' own types, so an enum compares as the enum.
+            mark = tuple_(
+                bindparam(None, after.sort_value, type_=self.sort.type),
+                bindparam(None, after.last_id, type_=self.id.type),
+            )
             statement = statement.where(key < mark if self.descending else key > mark)
         if self.descending:
             statement = statement.order_by(self.sort.desc(), self.id.desc())
