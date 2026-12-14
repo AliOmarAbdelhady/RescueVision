@@ -611,6 +611,14 @@ BEGIN
     RAISE EXCEPTION 'MIG-01: the member cannot read back its events with the actor set';
   END IF;
 
+  -- An audience of the wrong shape matches nobody, and never raises.
+  IF platform.can_receive_event('{"all": true}')
+     OR platform.can_receive_event(('[{"users": "' || u || '"}]')::jsonb)
+     OR platform.can_receive_event('[{"agency": "not-a-uuid"}]')
+     OR platform.can_receive_event(NULL) THEN
+    RAISE EXCEPTION 'MIG-01: a malformed audience matched a user';
+  END IF;
+
   -- MIG-01 denied: another incident; no user; direct writes; bad envelopes.
   BEGIN
     PERFORM platform.append_event(other_inc, 'mission.created', 1, aud, '{}', corr);
@@ -962,7 +970,7 @@ BEGIN
            WHERE p.pronamespace = 'platform'::regnamespace
              AND p.proname NOT IN ('append_event', 'append_event_worker', 'append_event_system',
                                    'is_valid_audience', 'can_receive_event',
-                                   'idempotency_actor_is_current') LOOP
+                                   'citizen_request_incident_from_location') LOOP
     FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
                              'rescuevision_readonly'] LOOP
       IF has_function_privilege(r, f, 'EXECUTE') <> (r = 'rescuevision_app' AND f = ANY (granted)) THEN
@@ -1222,6 +1230,10 @@ BEGIN
   UPDATE platform.user_security SET locked_until = NULL, failed_logins = 9,
          last_failed_at = now() - interval '2 hours' WHERE user_id = resp;
   PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  SELECT * INTO st FROM platform.login_state(resp);
+  IF st.failed_logins <> 0 THEN
+    RAISE EXCEPTION 'MIG-04: login_state still reports old failures: %', row_to_json(st);
+  END IF;
   SELECT * INTO st FROM platform.record_login_result(resp, false);
   IF st.failed_logins <> 1 OR st.locked_until IS NOT NULL THEN
     RAISE EXCEPTION 'MIG-04: an old failure still counted: %', row_to_json(st);
@@ -1361,7 +1373,7 @@ GRANT EXECUTE ON FUNCTION pg_temp.act_as(text, uuid) TO PUBLIC;
 DO $$
 DECLARE
   ag uuid; inc uuid; cmd uuid; resp uuid; m uuid; a uuid; c uuid; cit uuid; req uuid; r record;
-  bad text; ts timestamptz; f text; n bigint; sos uuid;
+  bad text; ts timestamptz; f text; n bigint; sos uuid; closed_inc uuid; cit2 uuid;
 BEGIN
   EXECUTE 'RESET ROLE';
   -- A concurrent index build that did not finish leaves an invalid index behind.
@@ -1562,6 +1574,36 @@ BEGIN
     AND payload ->> 'citizen_request_id' = req::text
     AND audience = '[{"permission": "case.verify"}]';
   IF n <> 1 THEN RAISE EXCEPTION 'MIG-01: a citizen request appended % events, expected 1', n; END IF;
+
+  -- OD-40: a citizen cannot choose the incident. A request naming a closed
+  -- incident is matched by location instead, and the closed incident gets no
+  -- event. A system insert into a closed incident keeps it but raises no event.
+  EXECUTE 'RESET ROLE';
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area, status,
+                         started_at, closed_at)
+  VALUES ('MIG16-CLOSED', 'MIG16 closed', 'FLOOD', 2, ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326)), 'CLOSED',
+          now() - interval '2 days', now() - interval '1 day') RETURNING id INTO closed_inc;
+  INSERT INTO citizens (phone) VALUES ('+20 100 000 7102') RETURNING id INTO cit2;
+  PERFORM set_config('app.user_id', '', true);
+  PERFORM set_config('app.citizen_id', cit2::text, true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_citizen';
+  INSERT INTO citizen_requests (citizen_id, incident_id, request_type, location)
+  VALUES (cit2, closed_inc, 'HAZARD', ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326));
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', '', true);
+  IF (SELECT incident_id FROM citizen_requests WHERE citizen_id = cit2) IS DISTINCT FROM inc THEN
+    RAISE EXCEPTION 'OD-40: the citizen chose the incident: %',
+      (SELECT incident_id FROM citizen_requests WHERE citizen_id = cit2);
+  END IF;
+  INSERT INTO citizen_requests (citizen_id, incident_id, request_type, location)
+  VALUES (cit2, closed_inc, 'HAZARD', ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326));
+  IF NOT EXISTS (SELECT 1 FROM citizen_requests WHERE incident_id = closed_inc) THEN
+    RAISE EXCEPTION 'OD-40: a system insert lost its incident';
+  END IF;
+  IF EXISTS (SELECT 1 FROM platform.incident_events WHERE incident_id = closed_inc) THEN
+    RAISE EXCEPTION 'MIG-01: a closed incident received a citizen request event';
+  END IF;
 
   RAISE NOTICE 'History and column checks passed: actor and note in history, decline reason (OD-34), MIG-16 constraints, citizen self-update guard (OD-38), no invalid index or constraint';
 END $$;

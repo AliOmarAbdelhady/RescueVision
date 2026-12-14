@@ -160,7 +160,9 @@ END $$;
 CREATE FUNCTION platform.login_state(p_user uuid)
 RETURNS TABLE (failed_logins bigint, locked_until timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = platform, public, pg_temp AS $$
-  SELECT coalesce(s.failed_logins, 0),
+  -- Failures older than an hour no longer count (record_login_result restarts
+  -- the count from them), so the progressive delay forgets them too.
+  SELECT CASE WHEN s.last_failed_at >= now() - interval '1 hour' THEN s.failed_logins ELSE 0 END,
          CASE WHEN s.locked_until > now() THEN s.locked_until END
   FROM (SELECT p_user AS user_id) AS k
   LEFT JOIN platform.user_security s ON s.user_id = k.user_id;
@@ -224,10 +226,11 @@ BEGIN
       AND coalesce(length(p_device_info) <= 200, true)) IS NOT TRUE THEN
     RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'create_session: invalid arguments';
   END IF;
+  -- Lock first: a suspension committing meanwhile is then seen by the check.
+  PERFORM platform.lock_user_sessions(p_user);
   IF NOT platform.is_active_user(p_user) THEN
     RAISE EXCEPTION USING ERRCODE = '28000', MESSAGE = 'create_session: the user is not active';
   END IF;
-  PERFORM platform.lock_user_sessions(p_user);
   IF (SELECT l.locked_until FROM platform.login_state(p_user) AS l) IS NOT NULL THEN
     RAISE EXCEPTION USING ERRCODE = '28000', MESSAGE = 'create_session: the account is locked';
   END IF;
@@ -254,6 +257,10 @@ END $$;
 -- The user behind a presented access token, or no row. A web session's idle
 -- window slides on every use (NFR-SC-04), so it is exactly 30 minutes after
 -- the last request; a mobile session records its last use at most once a minute.
+-- Like every session change it takes the user's lock before writing, so lock
+-- order is always user lock, then rows (no deadlock with a revocation). The
+-- API calls it in its own short transaction, before the request's unit of
+-- work, so the lock is held for milliseconds.
 CREATE FUNCTION platform.resolve_session(p_session uuid, p_access_hash text)
 RETURNS TABLE (user_id uuid, client_kind text, expires_at timestamptz)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = platform, public, pg_temp AS $$
@@ -267,6 +274,9 @@ BEGIN
     AND (us.client_kind = 'MOBILE' OR us.idle_expires_at > now());
   IF NOT FOUND OR NOT platform.is_active_user(s.user_id) THEN
     RETURN;
+  END IF;
+  IF s.client_kind = 'WEB' OR s.last_seen_at < now() - interval '1 minute' THEN
+    PERFORM platform.lock_user_sessions(s.user_id);
   END IF;
   IF s.client_kind = 'WEB' THEN
     UPDATE platform.staff_sessions AS us
@@ -337,12 +347,23 @@ BEGIN
                FROM platform.staff_sessions AS us WHERE us.id = v_id;
 END $$;
 
--- Sign-out: only the signed-in user may end one of their own sessions.
+-- Sign-out: only the signed-in user may end one of their own sessions. It
+-- ends the session's whole family, so signing a phone out during a refresh in
+-- flight also ends the session that refresh created.
 CREATE FUNCTION platform.revoke_session(p_session uuid) RETURNS boolean
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = platform, public, pg_temp AS $$
+DECLARE
+  v_user uuid := app.current_user_id();
+  v_family uuid;
 BEGIN
+  IF v_user IS NULL THEN
+    RETURN false;
+  END IF;
+  PERFORM platform.lock_user_sessions(v_user);
+  SELECT us.family_id INTO v_family FROM platform.staff_sessions AS us
+   WHERE us.id = p_session AND us.user_id = v_user;
   UPDATE platform.staff_sessions AS us SET revoked_at = now()
-   WHERE us.id = p_session AND us.user_id = app.current_user_id() AND us.revoked_at IS NULL;
+   WHERE us.family_id = v_family AND us.user_id = v_user AND us.revoked_at IS NULL;
   RETURN FOUND;
 END $$;
 
