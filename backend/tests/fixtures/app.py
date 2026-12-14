@@ -6,6 +6,7 @@ from collections.abc import Mapping
 
 from fastapi import FastAPI
 from pydantic import SecretStr
+from rescuevision_api.core.clock import Clock
 from rescuevision_api.core.health import Probe
 from rescuevision_api.core.settings import Settings
 from rescuevision_api.main import create_app
@@ -39,5 +40,10 @@ async def ok_probe() -> None:
     return None
 
 
-def build_app(settings: Settings, probes: Mapping[str, Probe] | None = None) -> FastAPI:
-    return create_app(settings, probes=probes)
+def build_app(
+    settings: Settings,
+    probes: Mapping[str, Probe] | None = None,
+    *,
+    clock: Clock | None = None,
+) -> FastAPI:
+    return create_app(settings, probes=probes, clock=clock)

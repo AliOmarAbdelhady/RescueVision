@@ -39,6 +39,19 @@ seeding. For an existing database, apply the migration instead of running
 `build.sh`. The citizen request migration blocks deletion of an original while
 any duplicate refers to it. Resolve the references before deleting the original.
 
+`--no-demo` still runs `tests/checks.sql`: every check that needs no demo rows
+runs (including the OD-08 security checks, which create their own data), and the
+checks that exercise the demo scenario stop with a notice. The full build runs all
+of them.
+
+## Test image for the backend
+
+`test-image/Dockerfile` is PostGIS 18 with pgRouting and pgvector installed at
+build time, so backend tests need no network once it is built. The backend test
+session builds it (Docker caches it), starts one container, builds the schema
+with `build.sh --no-demo` into a template database, and copies that template for
+each test (`backend/tests/fixtures/database.py`).
+
 ## Layout
 
 | Path | Contents |

@@ -25,6 +25,8 @@ dev = [
   "mypy>=1.19",
   "import-linter>=2.17",
   "boto3-stubs[s3]>=1.42",
+  "testcontainers>=4.13",
+  "types-docker>=7.2.0.20261204",
 ]
 
 [project.scripts]
