@@ -165,7 +165,7 @@ def test_dbmate_upgrades_from_every_earlier_release(
         code, output = _dbmate(postgres_container, database, "up", migrations=folder)
         assert code == 0, output
     code, output = _dbmate(postgres_container, database, "up")
-    assert code == 0, output
+    assert code == 0, f"exit {code}: {output!r}"
     assert _schema_dump(postgres_container, database) == built_schema
 
 
@@ -304,8 +304,19 @@ def test_builder_refuses_a_malformed_migration(
     assert message in output
 
 
+# A transaction:false migration holds exactly one statement (dbmate sends the
+# file as one query; see test_builder_fails_like_dbmate_on_two_statements...), so
+# three rules cannot apply to it: its lock and statement timeouts come from the
+# deploy's connection, and `IF NOT EXISTS` would silently keep an invalid index
+# left by an unfinished CREATE INDEX CONCURRENTLY (checks.sql fails on one instead).
+_SINGLE_STATEMENT_EXCLUSIONS = "require-lock-timeout,require-statement-timeout,prefer-robust-stmts"
+
+
 def _squawk(server: RunningServer, path: str, *, in_transaction: bool) -> tuple[int, str]:
-    flags = ["--assume-in-transaction"] if in_transaction else []
+    if in_transaction:
+        flags = ["--assume-in-transaction"]
+    else:
+        flags = ["--exclude", _SINGLE_STATEMENT_EXCLUSIONS]
     return server.try_run(["squawk", "--pg-version", "18", *flags, path])
 
 
@@ -322,6 +333,20 @@ def test_squawk_passes(postgres_container: RunningServer, path: Path) -> None:
         postgres_container, f"/database/migrations/{path.name}", in_transaction=in_transaction
     )
     assert code == 0, output
+
+
+def test_squawk_still_catches_a_blocking_index_without_a_transaction(
+    postgres_container: RunningServer,
+) -> None:
+    """The exclusions above leave the rule that matters: an index built without
+    CONCURRENTLY, which blocks writes, still fails."""
+    folder = _scratch("squawk_index")
+    postgres_container.put_files(
+        folder, {"blocking.sql": "CREATE INDEX zz_idx ON public.missions (created_by);\n"}
+    )
+    code, output = _squawk(postgres_container, f"{folder}/blocking.sql", in_transaction=False)
+    assert code != 0
+    assert "require-concurrent-index-creation" in output
 
 
 def test_squawk_catches_a_blocking_migration(postgres_container: RunningServer) -> None:
