@@ -1,0 +1,180 @@
+{
+  "catch_up": {
+    "$defs": {
+      "EventOut": {
+        "description": "The envelope of one event, as sent on the stream and in a catch-up.",
+        "properties": {
+          "correlation_id": {
+            "format": "uuid",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "id": {
+            "description": "The per-incident cursor, gap-free in commit order.",
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "title": "Id",
+            "type": "integer"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "title": "Payload",
+            "type": "object"
+          },
+          "schema_version": {
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "type": {
+            "pattern": "^[a-z][a-z_]{0,31}(\\.[a-z][a-z_]{0,31}){1,2}$",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "schema_version",
+          "incident_id",
+          "type",
+          "occurred_at",
+          "correlation_id",
+          "payload"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
+      "JsonValue": {}
+    },
+    "description": "Missed events after ``since``, filtered exactly like the stream.",
+    "properties": {
+      "events": {
+        "items": {
+          "$ref": "#/$defs/EventOut"
+        },
+        "title": "Events",
+        "type": "array"
+      },
+      "next_since": {
+        "description": "Send as ?since= next time; moves past filtered events.",
+        "maximum": 9223372036854775807,
+        "minimum": 0,
+        "title": "Next Since",
+        "type": "integer"
+      },
+      "resync_required": {
+        "description": "The cursor is older than the retained events: reload the incident, then continue from next_since.",
+        "title": "Resync Required",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "events",
+      "next_since",
+      "resync_required"
+    ],
+    "title": "CatchUpOut",
+    "type": "object"
+  },
+  "envelope": {
+    "$defs": {
+      "JsonValue": {}
+    },
+    "description": "The envelope of one event, as sent on the stream and in a catch-up.",
+    "properties": {
+      "correlation_id": {
+        "format": "uuid",
+        "title": "Correlation Id",
+        "type": "string"
+      },
+      "id": {
+        "description": "The per-incident cursor, gap-free in commit order.",
+        "maximum": 9223372036854775807,
+        "minimum": 1,
+        "title": "Id",
+        "type": "integer"
+      },
+      "incident_id": {
+        "format": "uuid",
+        "title": "Incident Id",
+        "type": "string"
+      },
+      "occurred_at": {
+        "format": "date-time",
+        "title": "Occurred At",
+        "type": "string"
+      },
+      "payload": {
+        "additionalProperties": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "title": "Payload",
+        "type": "object"
+      },
+      "schema_version": {
+        "maximum": 100,
+        "minimum": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "type": {
+        "pattern": "^[a-z][a-z_]{0,31}(\\.[a-z][a-z_]{0,31}){1,2}$",
+        "title": "Type",
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "schema_version",
+      "incident_id",
+      "type",
+      "occurred_at",
+      "correlation_id",
+      "payload"
+    ],
+    "title": "EventOut",
+    "type": "object"
+  },
+  "payloads": {},
+  "resync_required": {
+    "description": "The ``resync.required`` frame of a stream whose cursor is older than the\nretained events (or newer than the log). Reload the incident, then continue\nfrom ``next_since``; the frame's ``id`` is set to it. Never stored.",
+    "properties": {
+      "incident_id": {
+        "format": "uuid",
+        "title": "Incident Id",
+        "type": "string"
+      },
+      "next_since": {
+        "maximum": 9223372036854775807,
+        "minimum": 0,
+        "title": "Next Since",
+        "type": "integer"
+      },
+      "type": {
+        "const": "resync.required",
+        "default": "resync.required",
+        "title": "Type",
+        "type": "string"
+      }
+    },
+    "required": [
+      "incident_id",
+      "next_since"
+    ],
+    "title": "ResyncOut",
+    "type": "object"
+  }
+}
