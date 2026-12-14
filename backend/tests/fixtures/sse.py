@@ -5,7 +5,6 @@ parser that follows the WHATWG rules the browser uses."""
 from __future__ import annotations
 
 import asyncio
-import contextlib
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from urllib.parse import urlencode
@@ -83,28 +82,32 @@ class OpenStream:
         self, done: Callable[[Frame], bool], wait_s: float = FRAME_WAIT_S
     ) -> list[Frame]:
         seen: list[Frame] = []
-        while True:
-            frame = await self.next_frame(wait_s)
-            if frame is None:
-                msg = f"the stream ended before the expected frame; saw {seen}"
-                raise AssertionError(msg)
-            seen.append(frame)
-            if done(frame):
-                return seen
+        # Heartbeats must not extend the deadline indefinitely.
+        async with asyncio.timeout(wait_s):
+            while True:
+                frame = await self.next_frame(wait_s)
+                if frame is None:
+                    msg = f"the stream ended before the expected frame; saw {seen}"
+                    raise AssertionError(msg)
+                seen.append(frame)
+                if done(frame):
+                    return seen
 
     async def ends(self, wait_s: float = FRAME_WAIT_S) -> list[Frame]:
         """Every frame until the app ends the response."""
         seen: list[Frame] = []
-        while (frame := await self.next_frame(wait_s)) is not None:
-            seen.append(frame)
-        await asyncio.wait_for(self.task, wait_s)
-        return seen
+        # Heartbeats must not extend the deadline indefinitely.
+        async with asyncio.timeout(wait_s):
+            while (frame := await self.next_frame(wait_s)) is not None:
+                seen.append(frame)
+            await asyncio.wait_for(self.task, wait_s)
+            return seen
 
     async def disconnect(self) -> None:
         self._disconnect.set()
-        with contextlib.suppress(TimeoutError):
-            await asyncio.wait_for(asyncio.shield(self.task), FRAME_WAIT_S)
-        assert self.task.done(), "the app kept the stream after the client left"
+        done, _ = await asyncio.wait({self.task}, timeout=FRAME_WAIT_S)
+        assert done, "the app kept the stream after the client left"
+        await self.task
 
 
 Send = Callable[[Message], Awaitable[None]]

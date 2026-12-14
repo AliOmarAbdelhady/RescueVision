@@ -257,3 +257,26 @@ async def test_the_listener_wakes_streams_and_reconnects_after_a_loss(
         await listener.stop()
         assert connections[1].closed
         assert not listener.connected.is_set()
+
+
+async def test_connection_loss_wakes_streams_before_the_next_connection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    hub = EventHub()
+    connection = FakeConnection()
+    monkeypatch.setattr(hub_module, "FIRST_RETRY_S", 60.0)
+
+    async def connect() -> FakeConnection:
+        return connection
+
+    listener = EventListener(hub, connect)
+    with hub.subscribe(uuid4()) as wake:
+        listener.start()
+        try:
+            await asyncio.wait_for(listener.connected.wait(), 2)
+            wake.clear()
+            connection.lose()
+            await asyncio.wait_for(wake.wait(), 2)
+            assert not listener.connected.is_set()
+        finally:
+            await listener.stop()

@@ -26,6 +26,7 @@ from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from rescuevision_api.core.db import Engines, ping_all
 from rescuevision_api.core.uow import Database
+from rescuevision_api.events import repository as event_repository
 from rescuevision_api.events.hub import EventListener
 from rescuevision_api.events.schemas import EventPayload, NewEvent, ToAgency, ToEveryone
 from rescuevision_api.events.service import append
@@ -33,7 +34,7 @@ from rescuevision_api.events.stream import EVENTS_STATE_KEY, LiveServices
 from rescuevision_api.main import Replacements
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 from starlette.types import ASGIApp, Message
 
 from tests.fixtures.app import build_app, ok_probe
@@ -228,6 +229,42 @@ async def test_an_event_for_another_audience_never_arrives_but_the_cursor_passes
     assert (_ids(body), body["next_since"]) == ([], hidden)
 
 
+async def test_an_event_committed_between_the_head_and_the_page_comes_once_on_the_next_read(
+    live: Live, factory: Factory, owner: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The page stops at the head it read first: an event that commits in
+    # between belongs to the next read, or the cursor (the head) would make it
+    # arrive twice.
+    world = await _world(live, factory)
+    first = await _put(owner, world.incident, n=1)
+    real_head = event_repository.head
+    late: list[int] = []
+
+    async def head_then_commit(session: AsyncSession, incident_id: UUID) -> event_repository.Head:
+        found = await real_head(session, incident_id)
+        if not late:
+            late.append(await _put(owner, world.incident, n=2))
+        return found
+
+    monkeypatch.setattr(event_repository, "head", head_then_commit)
+    body = (await _catch_up(live, world, 0)).json()
+    assert (_ids(body), body["next_since"]) == ([first], first)
+    again = (await _catch_up(live, world, body["next_since"])).json()
+    assert (_ids(again), again["next_since"]) == (late, late[0])
+
+
+async def test_a_short_page_moves_the_cursor_past_hidden_events_after_its_last_one(
+    live: Live, factory: Factory, owner: AsyncEngine
+) -> None:
+    world = await _world(live, factory)
+    other = await factory.agency()
+    shown = await _put(owner, world.incident, n=1)
+    hidden = await _put(owner, world.incident, audience=[{"agency": str(other)}], n=2)
+    body = (await _catch_up(live, world, 0)).json()
+    assert _ids(body) == [shown]
+    assert body["next_since"] == hidden
+
+
 async def test_a_cursor_older_than_the_retained_events_asks_for_a_resync(
     live: Live, factory: Factory, owner: AsyncEngine
 ) -> None:
@@ -272,9 +309,10 @@ async def test_since_wins_over_accept_and_bad_requests_are_refused(
     as_json = await _catch_up(live, world, 0, headers=STREAM)
     assert as_json.status_code == 200
     assert as_json.headers["content-type"] == "application/json"
-    neither = await live.http.get(
-        world.path(), headers={**world.member.headers, "Accept": "application/json"}
-    )
+    async with asyncio.timeout(5):
+        neither = await live.http.get(
+            world.path(), headers={**world.member.headers, "Accept": "application/json"}
+        )
     assert (neither.status_code, neither.json()["code"]) == (406, "not_acceptable")
     both = await live.http.get(
         world.path(), params={"since": 0, "after": 0}, headers=world.member.headers
@@ -632,3 +670,36 @@ async def test_a_real_server_streams_unbuffered_and_frees_the_slot_on_hang_up(
     finally:
         server.should_exit = True
         await asyncio.wait_for(serving, 15)
+
+
+async def test_lifespan_closes_the_stream_hub(make_live: MakeLive) -> None:
+    async with make_live() as live:
+        hub = live.services.hub
+        assert not hub.closed
+    assert hub.closed
+
+
+async def test_a_notification_is_consumed_before_the_next_read(
+    make_live: MakeLive, factory: Factory, owner: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with make_live(sse_heartbeat_s=30.0) as live:
+        world = await _world(live, factory)
+        original = event_repository.head
+        reads = 0
+
+        async def counted(session: AsyncSession, incident_id: UUID) -> event_repository.Head:
+            nonlocal reads
+            reads += 1
+            return await original(session, incident_id)
+
+        monkeypatch.setattr(event_repository, "head", counted)
+        stream = await _open(live, world)
+        try:
+            await _eventually(lambda: reads >= 2)
+            await _put(owner, world.incident)
+            await stream.frames_until(lambda frame: frame.event == "test.ping")
+            before = reads
+            await asyncio.sleep(0.2)
+            assert reads == before
+        finally:
+            await stream.disconnect()
