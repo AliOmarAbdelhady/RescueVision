@@ -78,6 +78,8 @@ class World:
 class Call:
     path: str
     json: dict[str, object] | None = None
+    # The query string, kept out of ``path`` so the path check stays exact.
+    params: dict[str, str] | None = None
 
 
 Denial = Literal[
@@ -134,6 +136,13 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied=("wrong current password", "role or other columns"),
         call=lambda _w: Call("/api/v1/me", {"full_name": "Renamed User"}),
         ok_status=200,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/events"): RouteCases(
+        allowed=("a member of the incident", "a historical incident's reader", "platform admin"),
+        denied=("not a member, invited or withdrawn", "an audience the user is not in"),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/events", params={"since": "0"}),
+        ok_status=200,
+        incident_scoped=True,
     ),
 }
 
@@ -380,7 +389,9 @@ async def _run(
     call = cases.call(world)
     _check_call(operation, call, world)
     headers = await _headers_for(denial, cases, world, client, factory, owner)
-    return await client.request(operation[0], call.path, json=call.json, headers=headers)
+    return await client.request(
+        operation[0], call.path, json=call.json, params=call.params, headers=headers
+    )
 
 
 @pytest.mark.parametrize(("operation", "denial"), _cases())
