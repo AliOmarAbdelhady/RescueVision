@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+from datetime import timedelta
 from uuid import UUID
 
 import pytest
 from rescuevision_api.core.db import Engines
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
-from sqlalchemy.ext.asyncio import AsyncConnection
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from tests.fixtures.factories import Factory
 
@@ -235,17 +236,10 @@ async def _colleagues(factory: Factory) -> tuple[UUID, UUID]:
 
 
 async def test_a_session_resolved_during_a_suspension_is_refused(
-    engines: Engines, factory: Factory
+    engines: Engines, factory: Factory, owner: AsyncEngine
 ) -> None:
     user, admin = await _colleagues(factory)
-    async with engines.app.connect() as conn, conn.begin():
-        row = (
-            await conn.execute(
-                text("SELECT session_id FROM platform.create_session(:u, 'WEB', :a, NULL, NULL)"),
-                {"u": user, "a": _h("a-w")},
-            )
-        ).one()
-    web = UUID(str(row[0]))
+    web = await _web_session(engines, user)
 
     async with engines.app.connect() as suspending:
         await suspending.begin()
@@ -259,11 +253,67 @@ async def test_a_session_resolved_during_a_suspension_is_refused(
         await suspending.commit()
         assert await asyncio.wait_for(resolve, timeout=10) is False
 
-    async with engines.app.connect() as conn:
-        seen = await conn.scalar(
-            text("SELECT count(*) FROM platform.staff_sessions WHERE id = :s"), {"s": web}
+    await _assert_untouched_after_revocation(owner, web)
+
+
+async def _web_session(engines: Engines, user: UUID) -> UUID:
+    async with engines.app.connect() as conn, conn.begin():
+        row = (
+            await conn.execute(
+                text("SELECT session_id FROM platform.create_session(:u, 'WEB', :a, NULL, NULL)"),
+                {"u": user, "a": _h("a-w")},
+            )
+        ).one()
+    return UUID(str(row[0]))
+
+
+async def _assert_untouched_after_revocation(owner: AsyncEngine, session: UUID) -> None:
+    """The waiting request wrote nothing to the revoked row (read as the owner)."""
+    async with owner.connect() as conn:
+        row = (
+            await conn.execute(
+                text(
+                    "SELECT revoked_at, last_seen_at, idle_expires_at"
+                    " FROM platform.staff_sessions WHERE id = :s"
+                ),
+                {"s": session},
+            )
+        ).one()
+    revoked_at, last_seen_at, idle_expires_at = row
+    assert revoked_at is not None
+    assert last_seen_at <= revoked_at, "the revoked session was marked as used"
+    assert idle_expires_at <= revoked_at + timedelta(minutes=30), "the idle window slid"
+
+
+async def test_a_session_resolved_during_a_revocation_is_refused(
+    engines: Engines, factory: Factory, owner: AsyncEngine
+) -> None:
+    """Revocation alone, the user stays active: only the row re-check can refuse."""
+    user = await _user(factory)
+    web = await _web_session(engines, user)
+    async with owner.begin() as conn:
+        # Make the stored window visibly older, so a slide would be detected.
+        await conn.execute(
+            text(
+                "UPDATE platform.staff_sessions SET last_seen_at = now() - interval '10 minutes',"
+                " idle_expires_at = now() + interval '20 minutes' WHERE id = :s"
+            ),
+            {"s": web},
         )
-    assert seen == 0  # the staff API cannot see a revoked session at all
+
+    async with engines.app.connect() as revoking:
+        await revoking.begin()
+        await revoking.execute(text("SELECT app.set_session_user(:u)"), {"u": user})
+        await revoking.scalar(text("SELECT platform.revoke_user_sessions(:u)"), {"u": user})
+
+        resolve = asyncio.create_task(_resolves(engines, web, "w"))
+        await asyncio.sleep(0.5)
+        assert not resolve.done(), "the request did not wait for the revocation in flight"
+
+        await revoking.commit()
+        assert await asyncio.wait_for(resolve, timeout=10) is False
+
+    await _assert_untouched_after_revocation(owner, web)
 
 
 async def test_a_password_reset_during_a_suspension_changes_nothing(
