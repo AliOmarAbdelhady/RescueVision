@@ -535,6 +535,8 @@ async def test_changing_the_password_needs_the_current_one_and_ends_every_sessio
     )
     assert changed.status_code == 200
     assert changed.json()["signed_out"] is True
+    # A mobile client has no cookie to clear (N7).
+    assert "set-cookie" not in changed.headers
     assert (await db_client.get("/api/v1/me", headers=_bearer(token))).status_code == 401
     assert (await _login_mobile(db_client, password=NEW_PASSWORD)).status_code == 200
 
@@ -688,6 +690,10 @@ async def test_nobody_can_lock_an_invitation_before_it_is_accepted(
         ("/api/v1/auth/login", {"email": "a@b", "password": "x", "client_type": "MOBILE"}),
         ("/api/v1/auth/password-reset/request", {"email": "a\x00@example.test"}),
         ("/api/v1/auth/password-reset/request", {"email": "a@example."}),
+        # N2: non-ASCII addresses; PostgreSQL citext and Python disagree on their case.
+        ("/api/v1/auth/login", {"email": "adm\u0130n@example.test", "password": "x", "client_type": "MOBILE"}),
+        ("/api/v1/auth/login", {"email": "stra\u00dfe@example.test", "password": "x", "client_type": "MOBILE"}),
+        ("/api/v1/auth/password-reset/request", {"email": "user@b\u00fccher.test"}),
     ],
 )
 async def test_control_characters_and_bad_addresses_are_refused_with_422(
@@ -890,3 +896,79 @@ async def test_the_reset_answer_does_not_wait_for_the_e_mail(
     release.set()
     await jobs.wait()
     assert len(sent) == 1
+
+
+async def test_a_lockout_from_the_profile_ends_every_session_before_the_delay(
+    db_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine, sleeps: RecordingSleep
+) -> None:
+    # N3: a client that disconnects during the wait must not keep its session.
+    user = await _staff(factory)
+    token = (await _login_mobile(db_client)).json()["access_token"]
+    live_at_each_wait: list[int] = []
+
+    async def count_live_sessions() -> None:
+        async with owner.connect() as conn:
+            live = await conn.scalar(
+                text(
+                    "SELECT count(*) FROM platform.staff_sessions"
+                    " WHERE user_id = :u AND revoked_at IS NULL"
+                ),
+                {"u": user},
+            )
+        live_at_each_wait.append(int(live or 0))
+
+    sleeps.during = count_live_sessions
+    for _ in range(10):
+        await db_client.patch(
+            "/api/v1/me",
+            json={"current_password": "not the password at all", "new_password": NEW_PASSWORD},
+            headers=_bearer(token),
+        )
+    assert live_at_each_wait == [1] * 9 + [0]
+
+
+async def test_a_locked_account_cannot_test_a_password_from_the_profile(
+    db_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    # N6b: someone else locked the account from the sign-in form. The user's
+    # own session stays, one typo does not end it, and no password is tested.
+    user = await _staff(factory)
+    token = (await _login_mobile(db_client)).json()["access_token"]
+    for _ in range(10):
+        await _login_mobile(db_client, password="wrong password guess")
+    for password in ("a typo in the password", PASSWORD):
+        response = await db_client.patch(
+            "/api/v1/me",
+            json={"current_password": password, "new_password": NEW_PASSWORD},
+            headers=_bearer(token),
+        )
+        assert response.status_code == 403
+        assert response.json()["code"] == "account_locked"
+    assert (await db_client.get("/api/v1/me", headers=_bearer(token))).status_code == 200
+    async with owner.connect() as conn:
+        profile_failures = await conn.scalar(
+            text(
+                "SELECT count(*) FROM audit_log WHERE entity_table = 'security'"
+                " AND entity_id = :u AND after->>'reason' = 'wrong_current_password'"
+            ),
+            {"u": str(user)},
+        )
+    assert profile_failures == 0
+
+
+async def test_a_lockout_is_audited_once(
+    db_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    # N6a: failures after the lock do not write another LOCKED_OUT row.
+    user = await _staff(factory)
+    for _ in range(13):
+        await _login_mobile(db_client, password="wrong password guess")
+    async with owner.connect() as conn:
+        locked = await conn.scalar(
+            text(
+                "SELECT count(*) FROM audit_log WHERE entity_table = 'security'"
+                " AND entity_id = :u AND action = 'LOCKED_OUT'"
+            ),
+            {"u": str(user)},
+        )
+    assert locked == 1

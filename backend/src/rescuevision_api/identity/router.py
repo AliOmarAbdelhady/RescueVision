@@ -34,7 +34,12 @@ Services = Annotated[AuthServices, Depends(auth_services)]
 CurrentUser = Annotated[Principal, Depends(current_principal)]
 
 # A local part, then a domain of at least two dot-separated labels.
-EMAIL_PATTERN = r"^[^@\s]{1,64}@[^@\s.]{1,63}(?:\.[^@\s.]{1,63})+$"
+# ASCII only: Python's casefold() and PostgreSQL's citext lower() disagree on
+# some non-ASCII letters (Turkish dotted I and others), which would let one
+# account answer to several addresses with separate failure counters.
+EMAIL_PATTERN = (
+    r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+$"
+)
 Email = Annotated[str, Field(min_length=3, max_length=254, pattern=EMAIL_PATTERN)]
 Password = Annotated[str, Field(min_length=1, max_length=PASSWORD_MAX)]
 Token = Annotated[str, Field(min_length=1, max_length=MAX_TOKEN_LENGTH)]

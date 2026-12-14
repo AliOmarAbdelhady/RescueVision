@@ -37,6 +37,7 @@ ClientKind = Literal["WEB", "MOBILE"]
 FREE_FAILURES: Final = 3
 FIRST_DELAY_S: Final = 0.5
 MAX_DELAY_S: Final = 8.0
+_MAX_DOUBLINGS: Final = 16
 
 log = get_logger(__name__)
 
@@ -46,7 +47,9 @@ def failure_delay(failed_logins: int) -> float:
     three failures, then 0.5 s doubling up to 8 s."""
     if failed_logins <= FREE_FAILURES:
         return 0.0
-    return min(FIRST_DELAY_S * float(2 ** (failed_logins - FREE_FAILURES - 1)), MAX_DELAY_S)
+    # The exponent is capped, so any count, however large, gives MAX_DELAY_S.
+    doublings = min(failed_logins - FREE_FAILURES - 1, _MAX_DOUBLINGS)
+    return min(FIRST_DELAY_S * float(1 << doublings), MAX_DELAY_S)
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,19 +81,21 @@ async def _record_failure(
     services: AuthServices, login: repo.Login | None, detail: str | None = None
 ) -> bool:
     """Audit a failed password check and count it towards the lockout when the
-    account is active. Returns whether the account is now locked."""
+    account is active. Returns whether this failure locked the account (a lock
+    that was already in place is not counted again and not audited again)."""
     async with services.db.pre_identity() as session:
         if login is None:
             await repo.write_security_audit(session, "LOGIN_FAILED", None, detail)
             return False
-        locked = False
+        just_locked = False
         if login.status == "ACTIVE":
+            before = await repo.login_state(session, login.user_id)
             state = await repo.record_login_result(session, login.user_id, ok=False)
-            locked = state.locked_until is not None
+            just_locked = before.locked_until is None and state.locked_until is not None
         await repo.write_security_audit(session, "LOGIN_FAILED", login.user_id, detail)
-        if locked:
+        if just_locked:
             await repo.write_security_audit(session, "LOCKED_OUT", login.user_id, detail)
-    return locked
+    return just_locked
 
 
 async def _wait_after_failure(services: AuthServices, email: str) -> None:
@@ -311,6 +316,11 @@ async def _check_current_password(
 ) -> None:
     async with services.db.as_user(principal.user_id) as session:
         found = await repo.get_login(session, principal.email)
+        state = await repo.login_state(session, principal.user_id)
+    if state.locked_until is not None:
+        # While the account is locked nobody may test a password, from the
+        # sign-in form or from here; the session itself stays (07, lockout).
+        raise ForbiddenError("account_locked")
     ok, _ = await services.passwords.verify(
         current_password, found.password_hash if found is not None else None
     )
@@ -320,13 +330,16 @@ async def _check_current_password(
     # Someone holding the session is guessing the password: count it like a
     # failed sign-in, and a lockout ends every session.
     locked = await _record_failure(services, found, _detail(reason="wrong_current_password"))
-    await _wait_after_failure(services, principal.email)
     if locked:
+        # End every session before the delay: a client that disconnects during
+        # the wait must not keep a session that this failure ended.
         async with services.db.as_user(principal.user_id) as session:
             await repo.revoke_user_sessions(session, principal.user_id)
             await repo.write_security_audit(
                 session, "SESSIONS_REVOKED", principal.user_id, _detail(reason="locked_out")
             )
+    await _wait_after_failure(services, principal.email)
+    if locked:
         raise UnauthenticatedError("account_locked")
     raise ForbiddenError("current_password_wrong")
 
