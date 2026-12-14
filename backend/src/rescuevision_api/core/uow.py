@@ -9,15 +9,19 @@ exit and rolls back on any exception.
 The identity guard is the API side of OD-08: on the staff and citizen engines,
 a statement on a connection whose identity is not set is refused before it
 reaches the database, unless it is one of a short list of exact pre-identity
-calls (sign-in runs before anyone is known). The mark is removed on commit,
-on rollback and when the connection goes back to the pool, so it can never
-outlive its transaction.
+calls for that engine (sign-in runs before anyone is known). Once set, the
+identity cannot be switched and session settings cannot be changed, so nothing
+can outlive the transaction on a pooled connection. The mark is removed on
+commit, on rollback, when the connection goes back to the pool and when it is
+invalidated. Pre-identity calls must be written as ``text("SELECT * FROM
+schema.fn(:a, :b)")``: the guard recognises only that shape.
 """
 
 from __future__ import annotations
 
 import re
 import uuid
+import weakref
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -44,14 +48,12 @@ class Identity:
     subject: uuid.UUID
 
 
-# Calls allowed before an identity is set: the identity setters themselves and
-# the sign-in functions, which find the user. Each must be the whole statement
-# (one call whose arguments are only bind parameters), so a statement that
-# merely mentions one of these names is still refused.
-PRE_IDENTITY_FUNCTIONS: Final = frozenset(
+# Staff calls allowed before an identity is set: the sign-in functions, which
+# find the user. Each must be the whole statement (one call whose arguments are
+# only bind parameters), so a statement that merely mentions a name is refused.
+# The identity setters are not here: only ``Database._unit`` may call one, once.
+STAFF_PRE_IDENTITY_FUNCTIONS: Final = frozenset(
     {
-        "app.set_session_user",
-        "app.set_session_citizen",
         "app.get_login",
         "platform.login_state",
         "platform.record_login_result",
@@ -66,7 +68,15 @@ PRE_IDENTITY_FUNCTIONS: Final = frozenset(
         "platform.issue_action_token",
     }
 )
-_SETTERS: Final = frozenset({"app.set_session_user", "app.set_session_citizen"})
+# The citizen channel has no pre-identity calls until citizen sign-in (step 6.2).
+CITIZEN_PRE_IDENTITY_FUNCTIONS: Final[frozenset[str]] = frozenset()
+
+_SETTER_OF: Final[dict[Kind, str]] = {
+    "user": "app.set_session_user",
+    "citizen": "app.set_session_citizen",
+}
+# Set by ``Database._unit`` around its one setter call, then removed.
+SETTING_KEY: Final = "rv_setting_identity"
 # A bind parameter, bare or cast (``$1::uuid`` as the asyncpg dialect renders
 # it, or ``CAST($1 AS citext)`` as written in a query). Nothing else.
 _TYPE = r"[a-z_][a-z0-9_]*(?:\s+(?:with|without)\s+time\s+zone)?(?:\[\])?"
@@ -76,12 +86,29 @@ _CALL: Final = re.compile(
         (?P<name>[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*)
         \s*\(\s*(?:{_PARAM}(?:\s*,\s*{_PARAM})*)?\s*\)
         (?:\s+AS\s+[a-z_][a-z0-9_]*)?\s*\Z""",
-    re.IGNORECASE | re.VERBOSE,
+    re.IGNORECASE | re.VERBOSE | re.ASCII,
 )
 _SET_USER: Final = text("SELECT app.set_session_user(:subject)")
 _SET_CITIZEN: Final = text("SELECT app.set_session_citizen(:subject)")
 # The readiness probe.
-_PROBE: Final = re.compile(r"\A\s*SELECT\s+1\s*\Z", re.IGNORECASE)
+_PROBE: Final = re.compile(r"\A\s*SELECT\s+1\s*\Z", re.IGNORECASE | re.ASCII)
+
+# Once the identity is set, nothing in the unit may change it or any other
+# session state: no identity setter or set_config under any spelling, no
+# statement that changes settings or transactions behind SQLAlchemy's back,
+# and no comments or Unicode-escaped identifiers that could hide either.
+# Savepoints (``begin_nested``) stay allowed.
+_HIDING: Final = re.compile(r"--|/\*|\bu&", re.IGNORECASE | re.ASCII)
+_SESSION_STATE: Final = re.compile(
+    # Reading app.user_id is harmless; only set_config or SET can write it.
+    r"set_session_user|set_session_citizen|set_config",
+    re.IGNORECASE | re.ASCII,
+)
+_SESSION_COMMAND: Final = re.compile(
+    r"""\A\s*(?:set|reset|prepare|execute|deallocate|discard|do|load|call|copy|listen|unlisten
+        |begin|start|commit|end|abort|rollback(?!\s+to\b))\b""",
+    re.IGNORECASE | re.VERBOSE | re.ASCII,
+)
 
 
 def _called_function(statement: str) -> str | None:
@@ -89,44 +116,76 @@ def _called_function(statement: str) -> str | None:
     return match.group("name").lower() if match else None
 
 
-def _guard(
-    conn: Connection,
-    _cursor: Any,
-    statement: str,
-    _parameters: Any,
-    _context: Any,
-    _executemany: bool,
-) -> None:
-    identity = conn.info.get(IDENTITY_KEY)
-    function = _called_function(statement)
-    if isinstance(identity, Identity):
-        # The identity is fixed for the whole transaction: it is never switched.
-        if function in _SETTERS:
-            msg = "the RLS identity is already set for this transaction"
-            raise IdentityNotSetError(msg)
-        return
-    if function in PRE_IDENTITY_FUNCTIONS or _PROBE.match(statement):
-        return
-    msg = "refusing a statement with no RLS identity set (OD-08)"
-    raise IdentityNotSetError(msg)
+def _changes_session_state(statement: str) -> bool:
+    unquoted = statement.replace('"', "")
+    return bool(
+        _HIDING.search(statement)
+        or _SESSION_STATE.search(unquoted)
+        or _SESSION_COMMAND.match(unquoted)
+    )
+
+
+def _make_guard(allowed: frozenset[str]) -> Any:
+    def _guard(
+        conn: Connection,
+        _cursor: Any,
+        statement: str,
+        _parameters: Any,
+        _context: Any,
+        executemany: bool,
+    ) -> None:
+        identity = conn.info.get(IDENTITY_KEY)
+        if isinstance(identity, Identity):
+            # The identity is fixed for the whole transaction: never switched.
+            if _changes_session_state(statement):
+                msg = "refusing a statement that could change the RLS identity or session state"
+                raise IdentityNotSetError(msg)
+            return
+        if not executemany and not _HIDING.search(statement):
+            function = _called_function(statement)
+            setting = conn.info.get(SETTING_KEY)
+            if setting is not None and function == _SETTER_OF.get(setting):
+                return
+            if function in allowed or _PROBE.match(statement):
+                return
+        msg = "refusing a statement with no RLS identity set (OD-08)"
+        raise IdentityNotSetError(msg)
+
+    return _guard
 
 
 def _forget_identity(conn: Connection, *_args: Any) -> None:
+    # An invalidated or closed connection has no info to clean, and touching it
+    # would raise over the real error (cancellation, a dropped connection);
+    # the pool's invalidate listener below clears the record instead.
+    if conn.invalidated or conn.closed:
+        return
     conn.info.pop(IDENTITY_KEY, None)
+    conn.info.pop(SETTING_KEY, None)
 
 
-def _forget_identity_on_checkin(_dbapi_connection: Any, record: Any) -> None:
+def _forget_identity_on_record(_dbapi_connection: Any, record: Any, *_args: Any) -> None:
     record.info.pop(IDENTITY_KEY, None)
+    record.info.pop(SETTING_KEY, None)
 
 
-def install_identity_guard(engine: AsyncEngine) -> None:
-    """Refuse statements without an identity on ``engine``; forget the identity
-    at the end of every transaction and on check-in."""
+_GUARDED: Final[weakref.WeakSet[Any]] = weakref.WeakSet()
+
+
+def install_identity_guard(engine: AsyncEngine, allowed: frozenset[str]) -> None:
+    """Refuse statements without an identity on ``engine`` (only ``allowed``
+    pre-identity calls pass); forget the identity at the end of every
+    transaction, on check-in and when a connection is invalidated. Installing
+    twice on one engine is a no-op."""
     sync = engine.sync_engine
-    event.listen(sync, "before_cursor_execute", _guard)
+    if sync in _GUARDED:
+        return
+    _GUARDED.add(sync)
+    event.listen(sync, "before_cursor_execute", _make_guard(allowed))
     event.listen(sync, "commit", _forget_identity)
     event.listen(sync, "rollback", _forget_identity)
-    event.listen(sync.pool, "checkin", _forget_identity_on_checkin)
+    for pool_event in ("checkin", "invalidate", "soft_invalidate"):
+        event.listen(sync.pool, pool_event, _forget_identity_on_record)
 
 
 class Database:
@@ -134,8 +193,8 @@ class Database:
 
     def __init__(self, engines: Engines) -> None:
         self.engines = engines
-        install_identity_guard(engines.app)
-        install_identity_guard(engines.citizen)
+        install_identity_guard(engines.app, STAFF_PRE_IDENTITY_FUNCTIONS)
+        install_identity_guard(engines.citizen, CITIZEN_PRE_IDENTITY_FUNCTIONS)
         self._staff = async_sessionmaker(engines.app, expire_on_commit=False, autoflush=False)
         self._citizen = async_sessionmaker(engines.citizen, expire_on_commit=False, autoflush=False)
         self._worker = async_sessionmaker(engines.worker, expire_on_commit=False, autoflush=False)
@@ -178,6 +237,11 @@ class Database:
             raise TypeError(msg)
         async with factory() as session, session.begin():
             conn = await session.connection()
-            await conn.execute(setter, {"subject": subject})
+            # Allow exactly this one setter call, then mark the identity.
+            conn.info[SETTING_KEY] = kind
+            try:
+                await conn.execute(setter, {"subject": subject})
+            finally:
+                conn.info.pop(SETTING_KEY, None)
             conn.info[IDENTITY_KEY] = Identity(kind, subject)
             yield session
