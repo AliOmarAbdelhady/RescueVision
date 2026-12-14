@@ -1969,3 +1969,63 @@ BEGIN
   IF NOT FOUND THEN RAISE EXCEPTION 'MIG-12: admin could not update'; END IF;
 END $$;
 ROLLBACK;
+
+-- MIG-06 / MIG-13. These are worker internals. Job payloads stay in public.
+BEGIN;
+DO $$
+DECLARE
+  agency uuid;
+  incident uuid;
+  original uuid;
+  retry uuid;
+  role_name text;
+BEGIN
+  FOREACH role_name IN ARRAY ARRAY['rescuevision_app','rescuevision_citizen','rescuevision_readonly'] LOOP
+    IF has_schema_privilege(role_name,'procrastinate','USAGE') THEN
+      RAISE EXCEPTION 'MIG-06: % has queue access', role_name;
+    END IF;
+  END LOOP;
+  IF NOT has_table_privilege('rescuevision_worker','procrastinate.procrastinate_jobs','INSERT') THEN
+    RAISE EXCEPTION 'MIG-06: worker cannot enqueue';
+  END IF;
+  INSERT INTO agencies(name,agency_type) VALUES ('Queue fixture','EMS') RETURNING id INTO agency;
+  INSERT INTO incidents(code,name,disaster_type,severity,lead_agency_id,area)
+    VALUES ('QUEUE-CHECK','Queue check','FLOOD',2,agency,
+      ST_Multi(ST_MakeEnvelope(31,30,31.01,30.01,4326))) RETURNING id INTO incident;
+  BEGIN
+    INSERT INTO processing_jobs(incident_id,job_type,status) VALUES (incident,'EMBED','FAILED');
+    RAISE EXCEPTION 'MIG-06: failed job without error';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'MIG-06: error required';
+  END;
+  INSERT INTO processing_jobs(incident_id,job_type,status,error_code)
+    VALUES (incident,'EMBED','FAILED','service_unavailable') RETURNING id INTO original;
+  INSERT INTO processing_jobs(incident_id,job_type,retried_from_job_id)
+    VALUES (incident,'EMBED',original) RETURNING id INTO retry;
+  IF (SELECT retried_from_job_id FROM processing_jobs WHERE id=retry) IS DISTINCT FROM original THEN
+    RAISE EXCEPTION 'MIG-06: missing retry link';
+  END IF;
+END $$;
+ROLLBACK;
+
+-- MIG-06. The sixth pending job is refused globally, not per visible incident.
+BEGIN;
+DO $$
+DECLARE
+  agency uuid;
+  incident uuid;
+BEGIN
+  INSERT INTO agencies(name,agency_type) VALUES ('Capacity fixture','EMS') RETURNING id INTO agency;
+  INSERT INTO incidents(code,name,disaster_type,severity,lead_agency_id,area)
+    VALUES ('CAPACITY-CHECK','Capacity check','FLOOD',2,agency,
+      ST_Multi(ST_MakeEnvelope(31,30,31.01,30.01,4326))) RETURNING id INTO incident;
+  INSERT INTO processing_jobs(incident_id,job_type)
+    SELECT incident,'EMBED' FROM generate_series(1,5-(SELECT count(*) FROM processing_jobs WHERE status='QUEUED'));
+  BEGIN
+    INSERT INTO processing_jobs(incident_id,job_type) VALUES (incident,'EMBED');
+    RAISE EXCEPTION 'MIG-06: a sixth heavy job was admitted';
+  EXCEPTION WHEN SQLSTATE 'RV503' THEN
+    RAISE NOTICE 'MIG-06: queue limit holds';
+  END;
+END $$;
+ROLLBACK;

@@ -204,3 +204,15 @@ existing installations. The reference seed calls it when available for new
 builds. Repeated calls leave existing layouts unchanged. The application role
 can read when signed in and needs `agency.manage` to write. The API only
 exposes the layout selected by the user's current role and agency type.
+
+### MIG-06 and MIG-13 implementation
+
+Migrations 20261214001000 through 20261214001012 install the job kinds,
+bounded payload and attempts, lease token, retry link, queue and actor indexes.
+The Procrastinate schema comes from version 3.12.0 with identity columns,
+length-checked text and bigint counters for the local SQL rules. Only the
+worker can use the schema. The queue capacity trigger has a fixed search
+path and runs as its owner to count queued work across incidents. It grants
+no direct EXECUTE permission. Review this new SECURITY DEFINER before merge.
+Revert the worker and producer images together and drain queued work before
+a forward migration retires any shared state. Keep failed jobs for audit.

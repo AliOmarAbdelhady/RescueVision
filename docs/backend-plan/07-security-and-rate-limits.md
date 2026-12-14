@@ -206,3 +206,16 @@ ID-14 uses the read bucket. A staff session selects its own role and agency
 type in one query. There is no caller-supplied role or agency parameter.
 A layout is presentation data. Even if a preset contains the audit widget,
 the audit API still requires its own permission.
+
+### Processing queue (4.1)
+
+The API role writes a processing job and JOB outbox entry in one transaction.
+A sixth queued job receives 503 with Retry-After. One worker runs the heavy
+queue with concurrency one. The relay takes at most 32 rows with SKIP LOCKED
+and defers each identifier on the connection that records its dispatch.
+The worker claims QUEUED work once. Heartbeats renew a 60-second lease every
+15 seconds. An expired token cannot publish a result, including after the
+next attempt starts. The default ceiling is three attempts. Explicit retries
+of failed work get a new identifier and retain the link to the failed row.
+The maintenance loop removes expired idempotency receipts in batches of 100.
+Further personal-data retention requires OD-35.
