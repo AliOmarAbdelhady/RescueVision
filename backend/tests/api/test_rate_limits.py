@@ -363,6 +363,18 @@ ROUTE_BUCKETS = {
     "GET /api/v1/vehicles": "read",
     "POST /api/v1/vehicles": "admin",
     "PATCH /api/v1/vehicles/{vehicle_id}": "admin",
+    "GET /api/v1/incidents": "read",
+    "POST /api/v1/incidents": "write",
+    "GET /api/v1/incidents/{incident_id}": "read",
+    "PATCH /api/v1/incidents/{incident_id}": "write",
+    "POST /api/v1/incidents/{incident_id}/status": "write",
+    "POST /api/v1/incidents/{incident_id}/agencies": "write",
+    "POST /api/v1/incidents/{incident_id}/invitations/respond": "write",
+    "POST /api/v1/incidents/{incident_id}/agencies/{agency_id}/withdraw": "write",
+    "GET /api/v1/incidents/{incident_id}/zones": "read",
+    "POST /api/v1/incidents/{incident_id}/zones": "write",
+    "PATCH /api/v1/incidents/{incident_id}/zones/{zone_id}": "write",
+    "DELETE /api/v1/incidents/{incident_id}/zones/{zone_id}": "write",
     "GET /api/v1/admin/audit-log": "admin",
 }
 

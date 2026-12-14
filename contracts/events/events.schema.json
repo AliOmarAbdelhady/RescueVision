@@ -148,7 +148,89 @@
     "title": "EventOut",
     "type": "object"
   },
-  "payloads": {},
+  "payloads": {
+    "incident.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "CONTAINED",
+              "CLOSED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "IncidentUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "incident.updated"
+    },
+    "participation.changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "agency_id": {
+            "format": "uuid",
+            "title": "Agency Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INVITED",
+              "WITHDRAWN"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agency_id",
+          "status"
+        ],
+        "title": "ParticipationChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "participation.changed"
+    },
+    "zone.changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "zone_id": {
+            "format": "uuid",
+            "title": "Zone Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_id",
+          "action"
+        ],
+        "title": "ZoneChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "zone.changed"
+    }
+  },
   "resync_required": {
     "description": "The ``resync.required`` frame of a stream whose cursor is older than the\nretained events (or newer than the log). Reload the incident, then continue\nfrom ``next_since``; the frame's ``id`` is set to it. Never stored.",
     "properties": {

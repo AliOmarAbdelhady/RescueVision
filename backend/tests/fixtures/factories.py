@@ -123,6 +123,13 @@ class Factory:
                 },
             )
 
+    async def zone(self, incident: UUID) -> UUID:
+        return await self._scalar(
+            "INSERT INTO zones(incident_id,name,zone_type,geom) VALUES "
+            "(:id,'Sector','SECTOR',ST_SetSRID(ST_Point(31.235,30.045),4326)) RETURNING id",
+            {"id": incident},
+        )
+
     async def vehicle(self, *, agency_id: UUID) -> UUID:
         return await self._scalar(
             "INSERT INTO vehicles (agency_id, call_sign, vehicle_type) "
