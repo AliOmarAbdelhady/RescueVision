@@ -522,3 +522,23 @@ async def list_audit(
         )
         for row in rows
     ]
+
+
+async def current_preset(session: AsyncSession) -> dict[str, Any] | None:
+    """Resolve the role and agency in the same statement as the layout."""
+    row = (
+        (
+            await session.execute(
+                text("""
+        SELECT p.version, p.layout
+        FROM users u LEFT JOIN agencies a ON a.id=u.agency_id
+        JOIN platform.view_presets p ON p.role_code=u.role_code
+          AND p.agency_type IS NOT DISTINCT FROM a.agency_type
+        WHERE u.id=app.current_user_id()
+    """)
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return dict(row) if row is not None else None

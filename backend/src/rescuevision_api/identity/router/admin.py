@@ -381,3 +381,38 @@ async def list_audit_log(
         items=[AuditEntryOut.model_validate(entry) for entry in page.items],
         next_cursor=page.next_cursor,
     )
+
+
+class Widget(BaseModel):
+    key: Literal[
+        "agencies",
+        "teams",
+        "my_missions",
+        "assessments",
+        "dispatch",
+        "audit_log",
+        "users",
+        "incident_map",
+    ]
+    row: Annotated[int, Field(ge=1, le=24)]
+    column: Annotated[int, Field(ge=1, le=12)]
+
+
+class Layout(BaseModel):
+    accent: Literal["platform", "government", "police", "ems", "fire"]
+    widgets: Annotated[list[Widget], Field(min_length=1, max_length=24)]
+    layers: Annotated[
+        list[Literal["cases", "routes", "hazards", "roads", "zones", "damage"]],
+        Field(max_length=24),
+    ]
+    filters: dict[str, str]
+
+
+class Preset(BaseModel):
+    version: Annotated[int, Field(ge=1)]
+    layout: Layout
+
+
+@router.get("/view-presets/current", dependencies=limited("read"))
+async def current_preset(principal: CurrentUser, services: Services) -> Preset:
+    return Preset.model_validate(await service.current_preset(services, principal))
