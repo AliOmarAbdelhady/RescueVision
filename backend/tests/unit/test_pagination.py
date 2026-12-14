@@ -161,6 +161,18 @@ def test_the_complete_valid_payload_is_accepted() -> None:
         {"k": ["n", "NaN"]},
         {"k": ["n", "not a number"]},  # decimal.InvalidOperation, once a 500
         {"i": "not-a-uuid"},
+        # O10 (retest): wrong JSON types are refused, never converted.
+        {"i": 1},
+        {"i": None},
+        {"k": ["i", True]},
+        {"k": ["s", None]},
+        {"k": ["i", 1]},
+        {"k": ["i", "1", "extra"]},
+        {"k": ["i"]},
+        {"k": "i1"},
+        {"k": {"i": "1"}},
+        {"s": None},
+        {"s": 1},
     ],
 )
 def test_a_signed_cursor_with_a_wrong_field_is_refused(changes: dict[str, object]) -> None:
@@ -299,3 +311,19 @@ def test_a_page_has_a_cursor_only_when_more_rows_exist() -> None:
     )
     assert empty.items == []
     assert empty.next_cursor is None
+
+
+def test_a_signed_payload_that_is_not_an_object_is_refused() -> None:
+    codec = CursorCodec(KEY)
+    for payload in (b"[1, 2]", b'"text"', b"1", b"null"):
+        with pytest.raises(InvalidInputError):
+            codec.decode(_signed(codec, payload), "op")
+
+
+def test_the_decoder_refuses_an_oversized_cursor_even_when_signed() -> None:
+    # The length cap is the decoder's own, not only the query model's.
+    codec = CursorCodec(KEY)
+    cursor = _signed(codec, _payload(codec, k=["s", "x" * 1700]))
+    assert len(cursor) > MAX_CURSOR_LENGTH
+    with pytest.raises(InvalidInputError):
+        codec.decode(cursor, "op")

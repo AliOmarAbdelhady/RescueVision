@@ -171,6 +171,7 @@ def _finite_number[N: (float, Decimal)](kind: Callable[[str], N]) -> Callable[[s
     return parse
 
 
+_TAGGED_PAIR: Final = 2
 _UNTAG: Final[Mapping[str, Callable[[str], SortValue]]] = {
     "t": _aware,
     "d": date.fromisoformat,
@@ -231,10 +232,18 @@ class CursorCodec:
             raise InvalidInputError(INVALID_CURSOR)
         try:
             data = json.loads(payload)
+            # Exact shapes before any conversion: a string id and a pair of
+            # strings, never a number or null quietly turned into text.
             if (
-                type(data["v"]) is not int
+                type(data) is not dict
+                or type(data["v"]) is not int
                 or data["v"] != CURSOR_VERSION
-                or not hmac.compare_digest(str(data["s"]), self._scope_digest(scope))
+                or type(data["s"]) is not str
+                or not hmac.compare_digest(data["s"], self._scope_digest(scope))
+                or type(data["i"]) is not str
+                or type(data["k"]) is not list
+                or len(data["k"]) != _TAGGED_PAIR
+                or not all(type(part) is str for part in data["k"])
             ):
                 raise InvalidInputError(INVALID_CURSOR)
             tag, raw = data["k"]

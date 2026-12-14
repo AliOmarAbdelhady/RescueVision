@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from rescuevision_api.core.background import BackgroundRunner
 from rescuevision_api.core.clock import FixedClock
 from rescuevision_api.core.db import Engines, create_engines, ping_all
+from rescuevision_api.core.errors import UNCATALOGUED_PROBLEM
 from rescuevision_api.core.logging import configure_logging
 from rescuevision_api.core.settings import Settings
 from rescuevision_api.main import Replacements
@@ -47,6 +48,9 @@ def log_stream() -> Iterator[io.StringIO]:
     configure_logging("DEBUG", stream=stream)
     yield stream
     configure_logging("INFO", stream=io.StringIO())
+    # A problem code or status missing from the catalogue fails the test that
+    # sent it (core/errors.py logs it at the response boundary).
+    assert UNCATALOGUED_PROBLEM not in stream.getvalue(), stream.getvalue()
 
 
 @pytest.fixture

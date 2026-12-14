@@ -6,14 +6,20 @@ characters have no place in names, e-mails, tokens or passwords. The 422 names
 the field and never echoes the value (X2).
 
 The text types (``Name``, ``ShortText``, ``LongText``) also check themselves,
-wherever they are used (a body, a query or a path): the text is normalised to
-NFC, must show at least one visible character, and may not hold characters
-that hide or disguise text in a bilingual console: Unicode line and paragraph
-separators, bidirectional embeddings, overrides and isolates (U+202A-U+202E,
-U+2066-U+2069), invisible fillers (zero-width space, word joiner, BOM, soft
-hyphen, Hangul fillers, Braille blank), or long runs of combining marks. The
-marks Arabic needs (right-to-left and left-to-right marks, zero-width joiner
-and non-joiner, up to four combining marks on a letter) are allowed.
+wherever they are used (a body, a query or a path). In this order: the raw
+value may not hold characters that hide or disguise text in a bilingual
+console (checked before trimming, so a leading one is refused rather than
+silently removed); then it is trimmed and normalised to NFC; then the
+normalised text must fit the type's length (NFC can make a string longer, so
+the raw value only has a generous cap) and show at least one visible
+character. Disguising characters are every format character (Unicode category
+Cf: bidirectional embeddings, overrides and isolates, zero-width space, word
+joiner, BOM, soft hyphen, invisible operators, tag characters, ...) except the
+marks Arabic needs (right-to-left, left-to-right and Arabic letter marks,
+zero-width joiner and non-joiner); line and paragraph separators; and
+invisible fillers (combining grapheme joiner, Hangul fillers, Braille blank,
+Khmer inherent vowels). At most four combining marks (Mn, Mc or Me) may follow
+one another.
 
 Every field an endpoint accepts uses one of the bounded types below (or its
 own ``Field`` bounds): text has a maximum length, numbers are finite and
@@ -44,17 +50,24 @@ CONTROL_CHARACTERS: Final = re.compile(r"[\x00-\x1f\x7f-\x9f]")
 # Line breaks and tabs are fine in long free text (descriptions, notes); a
 # carriage return is accepted only as part of CRLF, which becomes LF.
 CONTROL_CHARACTERS_EXCEPT_LINES: Final = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
-_DISGUISING: Final = (
+# Invisible characters that are not format characters (Cf).
+_INVISIBLE: Final = (
     "\u2028\u2029"  # line and paragraph separators
-    "\u202a-\u202e\u2066-\u2069"  # bidirectional embeddings, overrides, isolates
-    "\u200b\u2060\ufeff\u00ad\u180e"  # zero-width space, word joiner, BOM, soft hyphen, MVS
+    "\u034f"  # combining grapheme joiner
     "\u115f\u1160\u3164\uffa0\u2800"  # Hangul fillers, Braille blank
+    "\u17b4\u17b5"  # Khmer inherent vowels
 )
-_REFUSED_IN_TEXT: Final = re.compile(f"[\\x00-\\x1f\\x7f-\\x9f{_DISGUISING}]")
-_REFUSED_IN_LONG_TEXT: Final = re.compile(f"[\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f{_DISGUISING}]")
+_REFUSED_IN_TEXT: Final = re.compile(f"[\\x00-\\x1f\\x7f-\\x9f{_INVISIBLE}]")
+_REFUSED_IN_LONG_TEXT: Final = re.compile(f"[\\x00-\\x08\\x0b-\\x1f\\x7f-\\x9f{_INVISIBLE}]")
+# The format characters bilingual text needs: zero-width non-joiner and joiner,
+# left-to-right and right-to-left marks, Arabic letter mark.
+ALLOWED_FORMAT: Final = frozenset("\u200c\u200d\u200e\u200f\u061c")
 MAX_COMBINING_RUN: Final = 4
-_COMBINING: Final = frozenset({"Mn", "Me"})
-_NOT_VISIBLE: Final = frozenset({"Mn", "Me", "Cf", "Zs", "Zl", "Zp", "Cc"})
+_COMBINING: Final = frozenset({"Mn", "Mc", "Me"})
+_NOT_VISIBLE: Final = frozenset({"Mn", "Mc", "Me", "Cf", "Zs", "Zl", "Zp", "Cc"})
+# Normalising to NFC can lengthen text (up to three times); the raw value is
+# capped at this multiple of the type's length before any work is done on it.
+RAW_LENGTH_FACTOR: Final = 4
 MAX_BBOX_AREA_KM2: Final = 25.0
 # Each side at most this long, so a box cannot be a thin sliver round the globe.
 MAX_BBOX_SIDE_KM: Final = 25.0
@@ -113,13 +126,17 @@ class StrictInput(BaseModel):
         return _plain(value)
 
 
-def _clean(value: str, *, multiline: bool) -> str:
-    text = unicodedata.normalize("NFC", value)
-    if multiline:
-        text = text.replace("\r\n", "\n")
+def _clean(value: str, *, multiline: bool, max_length: int) -> str:
+    text = value.replace("\r\n", "\n") if multiline else value
     refused = _REFUSED_IN_LONG_TEXT if multiline else _REFUSED_IN_TEXT
-    if refused.search(text) is not None:
+    if refused.search(text) is not None or any(
+        unicodedata.category(char) == "Cf" and char not in ALLOWED_FORMAT for char in text
+    ):
         msg = "the text holds a control, invisible or direction-changing character"
+        raise ValueError(msg)
+    text = unicodedata.normalize("NFC", text.strip())
+    if len(text) > max_length:
+        msg = f"the text is longer than {max_length} characters"
         raise ValueError(msg)
     run = 0
     for char in text:
@@ -133,30 +150,37 @@ def _clean(value: str, *, multiline: bool) -> str:
     return text
 
 
-def _single_line(value: str) -> str:
-    return _clean(value, multiline=False)
+def _single_line(max_length: int) -> AfterValidator:
+    return AfterValidator(lambda value: _clean(value, multiline=False, max_length=max_length))
 
 
-def _multiline(value: str) -> MultilineText:
+def _multiline(max_length: int) -> AfterValidator:
     # Tags the value so the model-wide check allows its line breaks and tabs.
-    return MultilineText(_clean(value, multiline=True))
+    return AfterValidator(
+        lambda value: MultilineText(_clean(value, multiline=True, max_length=max_length))
+    )
 
 
-# Bounded text. Leading and trailing spaces are removed; empty or invisible text is refused.
+NAME_LENGTH: Final = 120
+SHORT_TEXT_LENGTH: Final = 200
+LONG_TEXT_LENGTH: Final = 4000
+
+# Bounded text, in characters after normalisation. Leading and trailing spaces
+# are removed; empty or invisible text is refused.
 Name = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=120),
-    AfterValidator(_single_line),
+    StringConstraints(min_length=1, max_length=NAME_LENGTH * RAW_LENGTH_FACTOR),
+    _single_line(NAME_LENGTH),
 ]
 ShortText = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
-    AfterValidator(_single_line),
+    StringConstraints(min_length=1, max_length=SHORT_TEXT_LENGTH * RAW_LENGTH_FACTOR),
+    _single_line(SHORT_TEXT_LENGTH),
 ]
 LongText = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
-    AfterValidator(_multiline),
+    StringConstraints(min_length=1, max_length=LONG_TEXT_LENGTH * RAW_LENGTH_FACTOR),
+    _multiline(LONG_TEXT_LENGTH),
 ]
 Code = Annotated[
     str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
