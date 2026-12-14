@@ -77,12 +77,31 @@ and `backend/tests/db/test_migrations.py`):
   PostgreSQL wraps a query with several statements in a transaction. Its timeouts
   come from the connection (`options` in `DATABASE_URL`).
 - No psql backslash commands (dbmate sends plain SQL).
-- Squawk passes (`squawk --pg-version 18 --assume-in-transaction`). Migrations
+- Squawk passes (`squawk --pg-version 18 --assume-in-transaction`; for a
+  single-statement `transaction:false` file, without the three rules it cannot
+  meet: the timeouts and `IF NOT EXISTS`). Migrations
   up to `20261130000000`, written before the gate, are not linted again.
+- A new `CHECK` or foreign key on an existing table is added `NOT VALID` and
+  validated by the next migration; an index on an existing table is built
+  `CONCURRENTLY` in its own file. `checks.sql` fails on an invalid index or a
+  constraint left `NOT VALID`.
 - New tables for the backend's machinery go in schema `platform` (only the app,
   worker and citizen roles may use it; the read-only role may not). Since
   `20261214000100`, a function the owner creates is executable by nobody until
   its migration grants it to a named role.
+
+## Platform schema
+
+Tables the backend adds for its own machinery (migrations since `20261214000100`).
+No application role writes them except as listed; the read-only role sees none.
+
+| Table | Written by | Read by |
+|---|---|---|
+| `incident_event_counters`, `incident_events` | `platform.append_event()` (API, the signed-in user) and `append_event_worker()` (worker) | API for incidents its user may see; worker |
+| `outbox` | API inserts fresh rows | worker (claims, dispatches, deletes) |
+| `idempotency_keys` | API (own keys) and citizen channel (own keys) | the same; worker deletes expired keys |
+| `staff_sessions` | sign-in functions only | API: the user's own sessions, never a token hash |
+| `user_security`, `user_action_tokens` | sign-in functions only | nobody |
 
 ## Test image for the backend
 

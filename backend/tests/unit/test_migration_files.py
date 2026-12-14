@@ -73,7 +73,7 @@ def test_sets_lock_and_statement_timeouts(path: Path) -> None:
     """A migration never waits forever on a lock held by the live system (D1)."""
     up = _up_section(path)
     for name in ("lock_timeout", "statement_timeout"):
-        assert re.search(rf"(?m)^SET LOCAL {name} = '\d+m?s';", up), f"{path.name}: {name}"
+        assert re.search(rf"(?m)^SET LOCAL {name} = '\d+(ms|s|min)';", up), f"{path.name}: {name}"
 
 
 def test_a_migration_without_a_transaction_holds_one_statement() -> None:

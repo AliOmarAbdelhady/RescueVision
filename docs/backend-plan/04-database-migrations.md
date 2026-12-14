@@ -9,6 +9,7 @@ The schema files `database/schema/00-15` are the frozen baseline. Everything bel
 - **Seeds run after migrations.** A migration that adds a constraint must not depend on seed data, and a seed that would break a new constraint is fixed in the same PR (MIG-10).
 - **`transaction:false`.** A migration whose header says `-- migrate:up transaction:false` (needed for `CREATE INDEX CONCURRENTLY`) runs without a transaction. dbmate sends the file as one query, which PostgreSQL wraps in an implicit transaction when it holds several statements, so such a file holds exactly one statement and takes its timeouts from the connection. Since step 1.3, `build.sh` applies migrations through `database/tools/apply_migrations.sh`, which behaves the same way and records each in `dbmate.schema_migrations`.
 - **A down block is required.** dbmate refuses a file without `-- migrate:down`; ours holds only a forward-only comment.
+- **Constraints on existing tables** are added `NOT VALID` in one migration and validated in the next (two transactions, so the scan never holds the stronger lock); indexes on existing tables are built `CONCURRENTLY` in their own `transaction:false` file. `checks.sql` fails if any index is invalid or any constraint is left `NOT VALID`.
 - **New functions are not executable by default.** Migration `20261214000100` (step 1.3) revokes the default `EXECUTE` to `PUBLIC` for functions the owner creates, so each migration grants its functions to named roles.
 - **`CREATE OR REPLACE FUNCTION` resets attributes.** It resets `SECURITY DEFINER` and `SET search_path` to whatever the new statement says (omitted means `INVOKER` and no search path); existing grants are kept. Every replaced function restates its attributes in full, and a check in `checks.sql` asserts each function's `prosecdef`, `proconfig` and grants after the migration.
 
@@ -55,6 +56,7 @@ Grants for `platform`: `rescuevision_app` and `rescuevision_worker` get only wha
 | MIG-18 | Utility feed operators and replay guard | 5.3 |
 
 ### MIG-01 Event log and per-incident cursor
+Built in step 1.4 (`20261214000200`). As planned, with these details: the audience is checked by `platform.is_valid_audience()` (PL/pgSQL, so a value of the wrong shape is refused rather than raising; a SQL version let `[{"all": false}]` through because of a `NULL`); the API appends through `platform.append_event()` (actor = the signed-in user), the worker through `platform.append_event_worker()` (no actor), and both call the private `platform.append_event_system()`; payloads are at most 16 KiB.
 - `platform.incident_event_counters (incident_id uuid PK -> incidents, last_seq bigint NOT NULL DEFAULT 0, min_retained_seq bigint NOT NULL DEFAULT 0)`. `min_retained_seq` moves forward when the retention task deletes old events, so a client whose cursor is older gets `resync.required` ([05](05-events-and-live-updates.md#retention-and-resync)).
 - `platform.incident_events (incident_id, seq bigint, type text, schema_version smallint, occurred_at timestamptz, correlation_id uuid, actor_id uuid NULL, audience jsonb, payload jsonb, expires_at timestamptz NULL, PRIMARY KEY (incident_id, seq))`. `audience` says who may receive the event ([05](05-events-and-live-updates.md#audience)).
 - `platform.append_event(p_incident uuid, p_type text, p_schema_version smallint, p_audience jsonb, p_payload jsonb, p_correlation uuid, p_expires_at timestamptz) RETURNS bigint`, `SECURITY DEFINER SET search_path = platform, public, pg_temp`. It checks the incident is in `app.visible_incident_ids()` for the current user (or the caller is the worker role), takes the next cursor with `INSERT ... ON CONFLICT (incident_id) DO UPDATE SET last_seq = last_seq + 1 RETURNING last_seq`, and inserts the event with `actor_id = app.current_user_id()`. The counter row stays locked until commit, so cursors are gap-free **in commit order**; services call it as the last statement before commit to keep the lock short. No application role inserts into the tables directly.
@@ -63,26 +65,25 @@ Grants for `platform`: `rescuevision_app` and `rescuevision_worker` get only wha
 - **Checks:** two concurrent transactions get consecutive cursors in commit order; a rolled-back transaction leaves no gap; app role cannot insert, update or delete an event directly; `append_event` for an incident the user cannot see fails; a citizen request insert appends one event; `prosecdef` and `search_path` are set.
 
 ### MIG-02 Outbox
+Built in step 1.4 (`20261214000300`): the API may only insert fresh rows and never read them back.
 - `platform.outbox (id uuid PK, kind text CHECK IN ('JOB','PUSH','SMS','EMAIL'), payload jsonb, created_at, available_at, dispatched_at, attempts int, last_error text)`, partial index on undispatched rows.
 - Written by the API in the business transaction; read and updated by the worker only. Payloads hold IDs, never personal data, codes or secrets.
 - **Checks:** app can insert but not read; worker can claim with `FOR UPDATE SKIP LOCKED`.
 
 ### MIG-03 Idempotency keys
+Built in step 1.4 (`20261214000300`); the worker sees and deletes only expired keys.
 - `platform.idempotency_keys (id, actor_kind text CHECK IN ('USER','CITIZEN'), actor_id uuid, operation text, key text CHECK (length(key) BETWEEN 1 AND 128), request_hash bytea, status text CHECK IN ('IN_PROGRESS','COMPLETED'), response_status smallint, response_body jsonb, created_at, expires_at, UNIQUE (actor_kind, actor_id, operation, key))`, index on `expires_at`.
 - RLS: a user sees and writes only rows with their own `actor_id`; a citizen likewise through `app.current_citizen_id()`; the worker deletes expired rows.
 - **Checks:** another user's key is invisible; duplicate insert conflicts on the unique key.
 
 ### MIG-04 Staff sign-in security
-- Columns on `user_sessions`: `client_kind` (`WEB` or `MOBILE`), `access_token_hash text UNIQUE`, `access_expires_at`, `idle_expires_at`, `family_id`, `replaced_by`, `last_seen_at`; `ALTER COLUMN refresh_token_hash DROP NOT NULL` (web sessions have no refresh token) with `CHECK (client_kind = 'WEB' OR refresh_token_hash IS NOT NULL)`. All token hashes are lowercase hex `text` of a peppered SHA-256 of a 256-bit random token, matching the existing `refresh_token_hash text` column (`02_identity_access.sql:66`), so no column changes type.
-- `platform.user_security (user_id PK -> users, failed_logins int, locked_until timestamptz, mfa_secret_enc bytea, mfa_enabled_at, mfa_last_step bigint, recovery_code_hashes bytea[])`, readable only through functions.
-- `platform.user_action_tokens (id, user_id, purpose CHECK IN ('INVITE','PASSWORD_RESET','MFA_CHALLENGE'), token_hash text, expires_at, consumed_at)`.
-- `SECURITY DEFINER` functions, each with `SET search_path`, granted to `rescuevision_app` only:
-  - Sign-in reads the hash through the existing `app.get_login(p_email)` (`15_security.sql:140-144`), already limited to `rescuevision_app` (`15_security.sql:264`); `platform.login_state(p_user uuid)` returns the lock state; `platform.record_login_result(p_user uuid, p_ok boolean)` updates the counters and lock.
-  - `platform.create_session(...)`, `platform.rotate_session(p_family uuid, p_old_refresh_hash text, ...)` (reuse of an old refresh token revokes the whole family), `platform.revoke_session(p_session uuid)`, `platform.revoke_user_sessions(p_user uuid)` (checks the caller is the user, their agency admin, or the platform admin).
-  - `platform.resolve_session(p_hash text)` returns the user and expiry for a valid, unrevoked session of an active user, and for web sessions moves `idle_expires_at` forward by 30 minutes (NFR-SC-04), writing at most once a minute.
-  - `platform.accept_invitation(p_token_hash text, p_password_hash text)`, `platform.reset_password(p_token_hash text, p_password_hash text)` (revokes all sessions), `platform.consume_action_token(...)`.
-  - `platform.write_security_audit(p_action text, p_user uuid, p_detail jsonb)` for sign-in, lockout, reset and MFA events, which happen before an identity is set.
-- **Checks:** app role cannot read `password_hash`, token hashes or MFA secrets directly; an expired, revoked or idle session resolves to nothing; a suspended user's session resolves to nothing; resolving slides the idle window.
+Built in step 1.4 (`20261214000400`).
+- `platform.staff_sessions` (both kinds): `client_kind` (`WEB` or `MOBILE`), `family_id`, `access_token_hash`, `refresh_token_hash` (mobile only, unique), `access_expires_at`, `idle_expires_at` (web only), `expires_at`, `last_seen_at`, `revoked_at`, `replaced_by`. Web: 12 hours absolute, 30-minute idle window that slides on use. Mobile: 15-minute access token, 24-hour refresh window that slides with each rotation, and a family never older than 7 days. Token hashes are lowercase hex of a peppered SHA-256 of a 256-bit random secret; tokens are `<id>.<secret>`.
+  - **Why a new table** rather than columns on `public.user_sessions` (the plan's first idea): a web session has no refresh token, but `user_sessions.refresh_token_hash` is `NOT NULL`, and relaxing that on a live table is what Squawk refuses (`ban-drop-not-null`); new constraints and indexes on an existing table would also need the `NOT VALID` and `CONCURRENTLY` steps. `public.user_sessions` stays unused; dropping it is a later contract migration that changes the 56-table count (owner).
+- `platform.user_security (user_id PK -> users, failed_logins, last_failed_at, locked_until, mfa_secret_enc, mfa_enabled_at, mfa_last_step, recovery_code_hashes)` and `platform.user_action_tokens (id, user_id, purpose IN ('INVITE','PASSWORD_RESET','MFA_CHALLENGE'), token_hash, created_by, expires_at, consumed_at)`: no grants, functions only.
+- `SECURITY DEFINER` functions with `SET search_path = platform, public, pg_temp`, granted to `rescuevision_app` only: `write_security_audit(action, user, detail)` (fixed list of actions), `login_state(user)`, `record_login_result(user, ok)` (10 failures lock 15 minutes), `create_session(user, kind, access_hash, refresh_hash, device)` (refuses inactive or locked users), `resolve_session(session, access_hash)` (slides the web idle window, writes at most once a minute), `rotate_session(session, refresh_hash, new_access_hash, new_refresh_hash)` (reuse of a rotated token revokes the family and is audited), `revoke_session(session)` (own only), `revoke_user_sessions(user)` (the user, their agency admin, or the platform admin), `issue_action_token(user, purpose, hash)` (invitations only by someone who manages the user), `accept_invitation(token, hash, argon2id_hash)`, `reset_password(token, hash, argon2id_hash)` (revokes every session, clears the lockout). Sign-in still reads the hash through the existing `app.get_login(email)`.
+- Every authorization test in these functions is written `(...) IS NOT TRUE` rather than `NOT (...)`, because with no active caller the comparisons are `NULL` and `NOT NULL` is not "refused" (a check caught this).
+- **Checks:** the API cannot read a token hash or touch the three tables; lockout after 10 failures and recovery; a web session one second before and after its idle limit; sliding never passes the absolute expiry; rotation and reuse; sign-out of another user's session refused; revocation per caller; invitation once only and only by a manager; reset ends sessions; audit rows; other roles cannot call any function.
 
 ### MIG-05 Citizen sign-in
 - `platform.citizen_otp_challenges (id, phone, code_hmac bytea, attempts smallint, max_attempts smallint DEFAULT 5, expires_at, consumed_at, created_at, requester_ip inet)`.
@@ -140,17 +141,19 @@ Index the actor columns used in joins or filters: `processing_jobs(requested_by)
 - The read policy extension on `media_files` is the owner's part (OD-12).
 
 ### MIG-15 History triggers record actor and note
+Built in step 1.4 (`20261214000500`); the note is read through `platform.change_note()` (trimmed, at most 2,000 characters).
 `log_mission_status()` and `log_case_changes()` currently write history rows without the person who acted (FR-AC-09, FR-PT-10). Replace them (restating their attributes) to record `app.current_user_id()` as the actor, and a note read from a transaction-local setting `app.change_note` that the service sets with `set_config(..., true)` before the update.
 - **Checks:** a mission status change and a case change each produce a history row with the actor and note; a change with no identity (worker) records a null actor and the job ID.
 
 ### MIG-16 Missing columns
+Built in step 1.4 (`20261214000500` adds the columns and their constraints `NOT VALID`, `20261214000501` validates them, `20261214000502` builds the `citizens.blocked_by` index concurrently). Existing answered assignments get `responded_at = assigned_at`. The same migration adds the citizen self-update guard (OD-38).
 Columns the screens and use cases need that the schema lacks:
-- `mission_assignments.responded_at timestamptz`, `mission_assignments.response_note text` (UC-11 decline reason; guarded by OD-34).
+- `mission_assignments.responded_at timestamptz`, `mission_assignments.response_note text` (UC-11 decline reason; guarded by OD-34). The trigger `b_stamp_response` sets `responded_at` on the server whenever the answer changes and clears it when the answer goes back to `PENDING`; a time sent by the caller is ignored.
 - `sos_alerts.location_error_m numeric(7,2) CHECK (>= 0)`, `sos_alerts.resolution_note text` (same name and type as the cases tables, `08_persons_cases.sql:39,73`).
 - `hazards.location_error_m numeric(7,2) CHECK (>= 0)`.
 - `citizen_requests.rejection_reason text` with `CHECK (status <> 'REJECTED' OR rejection_reason IS NOT NULL)` (`duplicate_of_id` already exists, `05_citizens_media.sql:37`).
 - `citizens.blocked_reason text`, `citizens.blocked_at timestamptz`, `citizens.blocked_by uuid -> users`, with `CHECK (is_blocked = (blocked_at IS NOT NULL))`.
-- **Owner part (OD-34):** recreate `a_guard_columns` on `mission_assignments` as `app.restrict_update('mission.assign', 'response', 'responded_at', 'response_note')`, otherwise the existing guard refuses the new columns.
+- **Owner part (OD-34):** recreate `a_guard_columns` on `mission_assignments` as `app.restrict_update('mission.assign', 'response', 'response_note')`, otherwise the existing guard refuses the reason. `responded_at` is left out on purpose: the server dates the answer, so an assignee who sends a time is refused.
 - **Checks:** each constraint, both ways.
 
 ### MIG-17 Image exclusion and per-session checksum (with OD-25, OD-29)
