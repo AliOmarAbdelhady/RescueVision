@@ -150,6 +150,16 @@ As built (step 2.4):
 
 Retryable commands (SOS, field reports, case and mission updates, uploads, citizen requests, and anything the phone queues offline) take an `Idempotency-Key` header of 1 to 128 characters. The key is stored in `platform.idempotency_keys` bound to the actor, the operation and the SHA-256 of the canonical parsed body, inside the same transaction as the effect. Full rules and tests: roadmap step 2.5; table: MIG-03.
 
+As built (step 2.5, `core/idempotency.py`). A retryable route takes `key: Annotated[str, Depends(idempotency_key)]` (missing: 422 `idempotency_key_required`; not 1 to 128 printable ASCII characters: 422 `idempotency_key_invalid`) and its service wraps the effect in its own unit of work:
+
+```python
+async with services.db.as_user(principal.user_id) as session:
+    answer = await run_once(session, claim("case.update", key, path={"case_id": case_id}, body=body), effect)
+return answer.response()   # same status and body; a replay adds Idempotent-Replayed: true
+```
+
+`claim` hashes the operation's path parameters and the parsed body (so spacing and key order do not matter). `run_once` takes a transaction-level advisory lock on (actor, operation, key) without waiting, so a duplicate of a request that is still running gets 409 `idempotency_request_in_progress` with `Retry-After: 1` at once and holds no connection; then it inserts the key, or finds the committed one and replays its answer (409 `idempotency_key_reused` if the path or body differ). The effect's answer is written to the row in the same transaction, so an error rolls back the key with the effect and the retry runs again. The actor is the unit's RLS identity (a unit without one is refused), and the table's policies bind each key to that actor. Answers over 64 KiB are a programming error (500, nothing stored). Retention deletes keys after 7 days (step 10.4).
+
 ## Configuration and secrets
 
 `pydantic-settings` reads environment variables and mounted secret files (SOPS + age in deployment, DEC-17). Required secrets: database DSNs per role, session token pepper, cursor signing key, one-time-code pepper, S3 keys, push and SMS credentials (or "fake" in development). The app refuses to start if any is missing or still a placeholder (X4). Feature flags (for example similar-incident search) have a default, an owner and an expiry (X7).
