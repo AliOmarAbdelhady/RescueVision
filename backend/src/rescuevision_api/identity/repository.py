@@ -92,6 +92,13 @@ class LoginState:
 
 
 @dataclass(frozen=True, slots=True)
+class LoginResult:
+    failed_logins: int
+    locked_until: datetime | None
+    just_locked: bool  # this result set the lock (decided under the user lock)
+
+
+@dataclass(frozen=True, slots=True)
 class NewSession:
     session_id: UUID
     access_expires_at: datetime
@@ -123,14 +130,14 @@ async def login_state(session: AsyncSession, user_id: UUID) -> LoginState:
     return LoginState(int(row.failed_logins), row.locked_until)
 
 
-async def record_login_result(session: AsyncSession, user_id: UUID, *, ok: bool) -> LoginState:
+async def record_login_result(session: AsyncSession, user_id: UUID, *, ok: bool) -> LoginResult:
     try:
         row = (await session.execute(_RECORD, {"user_id": user_id, "ok": ok})).one()
     except DBAPIError as err:
         if _refused(err):
             raise SignInRefusedError from err
         raise
-    return LoginState(int(row.failed_logins), row.locked_until)
+    return LoginResult(int(row.failed_logins), row.locked_until, bool(row.just_locked))
 
 
 async def create_session(session: AsyncSession, request: SessionRequest) -> NewSession:

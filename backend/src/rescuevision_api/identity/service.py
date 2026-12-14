@@ -89,9 +89,8 @@ async def _record_failure(
             return False
         just_locked = False
         if login.status == "ACTIVE":
-            before = await repo.login_state(session, login.user_id)
-            state = await repo.record_login_result(session, login.user_id, ok=False)
-            just_locked = before.locked_until is None and state.locked_until is not None
+            result = await repo.record_login_result(session, login.user_id, ok=False)
+            just_locked = result.just_locked
         await repo.write_security_audit(session, "LOGIN_FAILED", login.user_id, detail)
         if just_locked:
             await repo.write_security_audit(session, "LOCKED_OUT", login.user_id, detail)
