@@ -1,0 +1,130 @@
+"""Typed settings. The app refuses to start when a secret is missing or a placeholder (X4).
+
+Values come from environment variables prefixed ``RV_`` or from files in the
+secrets directory, which is how SOPS-decrypted secrets are mounted in deployment
+(DEC-17). A secret file is named like its environment variable, in any case:
+``/run/secrets/rv_session_token_pepper`` sets ``session_token_pepper``. The
+directory is looked up when settings are loaded, not at import.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Annotated, Literal
+
+from pydantic import AfterValidator, Field, SecretStr, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
+
+SECRETS_DIR = Path("/run/secrets")
+MIN_KEY_LENGTH = 32
+
+_PLACEHOLDER = re.compile(
+    r"^$|^<.*>$|^\.\.\.$|change[-_ ]?me|placeholder|^x+$|^secret$|^password$|^example|^todo\b",
+    re.IGNORECASE,
+)
+
+
+class SettingsError(RuntimeError):
+    """Configuration is missing or unsafe. Names the settings, never their values."""
+
+
+def _is_placeholder(text: str) -> bool:
+    return bool(_PLACEHOLDER.search(text.strip()))
+
+
+def _not_placeholder(value: SecretStr) -> SecretStr:
+    if _is_placeholder(value.get_secret_value()):
+        msg = "is empty or still a placeholder"
+        raise ValueError(msg)
+    return value
+
+
+def _strong_key(value: SecretStr) -> SecretStr:
+    _not_placeholder(value)
+    if len(value.get_secret_value()) < MIN_KEY_LENGTH:
+        msg = f"must be at least {MIN_KEY_LENGTH} characters"
+        raise ValueError(msg)
+    return value
+
+
+def _postgres_dsn(value: SecretStr) -> SecretStr:
+    _not_placeholder(value)
+    msg = "must be a postgresql+asyncpg:// URL with a host, a database and a real password"
+    try:
+        url = make_url(value.get_secret_value())
+        port_ok = url.port is None or 0 < url.port < 65536  # parsing the port may raise
+    except (ArgumentError, ValueError) as err:
+        raise ValueError(msg) from err
+    if (
+        url.drivername != "postgresql+asyncpg"
+        or not url.host
+        or not url.username
+        or not url.database
+        or not url.password
+        or _is_placeholder(str(url.password))
+        or not port_ok
+    ):
+        raise ValueError(msg)
+    return value
+
+
+Secret = Annotated[SecretStr, AfterValidator(_not_placeholder)]
+Key = Annotated[SecretStr, AfterValidator(_strong_key)]
+Dsn = Annotated[SecretStr, AfterValidator(_postgres_dsn)]
+
+
+class Settings(BaseSettings):
+    """Every setting the API needs. Secrets have no default, so a missing one stops startup."""
+
+    model_config = SettingsConfigDict(
+        env_prefix="RV_",
+        extra="forbid",
+        frozen=True,
+        hide_input_in_errors=True,
+    )
+
+    environment: Literal["development", "test", "production"] = "production"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+    # Inside the container this is 0.0.0.0, set by the Compose file; Caddy is the only client.
+    bind_host: str = Field(default="127.0.0.1", pattern=r"^[0-9a-fA-F.:]+$|^localhost$")
+    bind_port: int = Field(default=8000, ge=1, le=65535)
+
+    # One login per database role (B8); none of them owns tables or bypasses RLS.
+    database_url_app: Dsn
+    database_url_citizen: Dsn
+    database_url_worker: Dsn
+
+    session_token_pepper: Key
+    cursor_signing_key: Key
+    otp_pepper: Key
+
+    s3_endpoint_url: str = Field(pattern=r"^https?://[^\s]+$")
+    s3_region: str = Field(default="us-east-1", min_length=1, max_length=64)
+    s3_bucket: str = Field(pattern=r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")
+    s3_access_key_id: Secret
+    s3_secret_access_key: Secret
+
+    readiness_timeout_s: float = Field(default=2.0, gt=0, le=10)
+    max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=16_777_216)
+
+
+def load_settings(secrets_dir: Path | None = None) -> Settings:
+    """Load and validate settings, or raise ``SettingsError`` naming what is wrong.
+
+    ``secrets_dir`` defaults to ``/run/secrets`` when that directory exists.
+    """
+    if secrets_dir is not None and not secrets_dir.is_dir():
+        msg = f"refusing to start: secrets directory {secrets_dir} does not exist"
+        raise SettingsError(msg)
+    directory = secrets_dir or (SECRETS_DIR if SECRETS_DIR.is_dir() else None)
+    try:
+        return Settings(_secrets_dir=directory)
+    except ValidationError as err:
+        problems = ", ".join(
+            f"RV_{'.'.join(str(p) for p in e['loc']).upper()} {e['msg']}" for e in err.errors()
+        )
+        msg = f"refusing to start: {problems}"
+        raise SettingsError(msg) from err
