@@ -93,21 +93,35 @@ _SET_CITIZEN: Final = text("SELECT app.set_session_citizen(:subject)")
 # The readiness probe.
 _PROBE: Final = re.compile(r"\A\s*SELECT\s+1\s*\Z", re.IGNORECASE | re.ASCII)
 
-# Once the identity is set, nothing in the unit may change it or any other
-# session state: no identity setter or set_config under any spelling, no
-# statement that changes settings or transactions behind SQLAlchemy's back,
-# and no comments or Unicode-escaped identifiers that could hide either.
-# Savepoints (``begin_nested``) stay allowed.
-_HIDING: Final = re.compile(r"--|/\*|\bu&", re.IGNORECASE | re.ASCII)
-_SESSION_STATE: Final = re.compile(
-    # Reading app.user_id is harmless; only set_config or SET can write it.
-    r"set_session_user|set_session_citizen|set_config",
+# Once the identity is set, a unit runs data statements only, and none that can
+# change the identity or other session state behind SQLAlchemy's back:
+#
+# - it must start with a data keyword (or a savepoint command, for
+#   ``begin_nested``), so DDL, cursors, GRANT, SET, PREPARE, DO, COPY,
+#   transaction control and every other command are refused as a class;
+# - it may not call a function that writes settings, runs SQL from a string
+#   (the XML query helpers), or takes a lock that outlives the transaction;
+# - it may not create a temporary table with ``SELECT ... INTO``;
+# - it may not contain comments or Unicode-escaped names that could hide any
+#   of these.
+#
+# This is a guard against mistakes in our own SQL (every value is a bound
+# parameter, so a request cannot write SQL); RLS stays the database wall.
+_HIDING: Final = re.compile(r"""--|/\*|\bu&["']""", re.IGNORECASE | re.ASCII)
+_DATA_STATEMENT: Final = re.compile(
+    r"\A[\s(]*(?:select|insert|update|delete|with|values|show|savepoint|release|rollback\s+to)\b",
     re.IGNORECASE | re.ASCII,
 )
-_SESSION_COMMAND: Final = re.compile(
-    r"""\A\s*(?:set|reset|prepare|execute|deallocate|discard|do|load|call|copy|listen|unlisten
-        |begin|start|commit|end|abort|rollback(?!\s+to\b))\b""",
+_SESSION_STATE: Final = re.compile(
+    # Reading app.user_id is harmless; only these can write it or outlive the unit.
+    r"""\b(?:set_session_user|set_session_citizen|set_config
+        |query_to_xml\w*|cursor_to_xml\w*
+        |pg_advisory_lock\w*|pg_try_advisory_lock\w*|pg_advisory_unlock\w*
+        |lo_\w+|dblink\w*)\b""",
     re.IGNORECASE | re.VERBOSE | re.ASCII,
+)
+_NEW_TABLE: Final = re.compile(
+    r"\binto\s+(?:temp|temporary|unlogged|table)\b", re.IGNORECASE | re.ASCII
 )
 
 
@@ -117,11 +131,14 @@ def _called_function(statement: str) -> str | None:
 
 
 def _changes_session_state(statement: str) -> bool:
+    # A double quote cannot split a name in PostgreSQL, so dropping quotes
+    # lets ``"app"."set_session_user"`` match like the bare spelling.
     unquoted = statement.replace('"', "")
     return bool(
         _HIDING.search(statement)
+        or not _DATA_STATEMENT.match(unquoted)
         or _SESSION_STATE.search(unquoted)
-        or _SESSION_COMMAND.match(unquoted)
+        or _NEW_TABLE.search(unquoted)
     )
 
 
@@ -242,6 +259,9 @@ class Database:
             try:
                 await conn.execute(setter, {"subject": subject})
             finally:
-                conn.info.pop(SETTING_KEY, None)
+                # As in ``_forget_identity``: an invalidated connection must not
+                # be touched, or its error would hide the real one.
+                if not conn.invalidated and not conn.closed:
+                    conn.info.pop(SETTING_KEY, None)
             conn.info[IDENTITY_KEY] = Identity(kind, subject)
             yield session
