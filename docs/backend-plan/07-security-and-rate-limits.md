@@ -78,6 +78,8 @@ Starting budgets (measure on the real server before trusting them, as the area d
 | Bucket | Key | Limit | Notes |
 |---|---|---|---|
 | `auth_login` | IP; e-mail | 10 per minute per IP; lockout per account | durable |
+| `auth_token` | IP | 10 per minute per IP, shared by `/auth/invitations/accept` and `/auth/password-reset/confirm` | each runs Argon2 before the token is checked, so bogus tokens must not buy free hashes |
+| `reset_request` | IP; e-mail | 5 per hour per IP; 1 e-mail per address per 2 minutes, counted the same way whether or not the account exists | stops mail bombing and the drop-oldest saturation of the job runner; delivery moves to the outbox in step 4.2 |
 | `otp_send` | phone; IP | 3 per 15 min per phone; 10 per hour per IP | durable; stops SMS pumping |
 | `otp_verify` | challenge | 5 attempts | durable |
 | `read` | account | 300 per minute | lists and map layers |
