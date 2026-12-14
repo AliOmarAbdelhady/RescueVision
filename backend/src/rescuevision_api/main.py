@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import AsyncIterator, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Mapping
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from functools import partial
 
 import uvicorn
@@ -20,6 +20,8 @@ from rescuevision_api.core.settings import Settings, SettingsError, load_setting
 from rescuevision_api.core.storage import create_s3_client, ping_bucket
 
 API_PREFIX = "/api/v1"
+API_TITLE = "RescueVision API"
+API_VERSION = "0.1.0"
 
 log = get_logger(__name__)
 
@@ -59,10 +61,24 @@ def create_app(
             s3.close()
             log.info("shutdown")
 
-    production = settings.environment == "production"
+    app = build_routes(production=settings.environment == "production", lifespan=lifespan)
+    # Added last = runs first: the request context wraps everything, including 413s.
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
+    app.add_middleware(RequestContextMiddleware)
+    return app
+
+
+def build_routes(
+    *,
+    production: bool = False,
+    lifespan: Callable[[FastAPI], AbstractAsyncContextManager[None]] | None = None,
+) -> FastAPI:
+    """The app's metadata, error handlers and routes, without settings or
+    middleware. ``create_app`` and the OpenAPI export (rule C1) both start
+    here, so the committed contract is the served one."""
     app = FastAPI(
-        title="RescueVision API",
-        version="0.1.0",
+        title=API_TITLE,
+        version=API_VERSION,
         openapi_url=None if production else f"{API_PREFIX}/openapi.json",
         docs_url=None if production else f"{API_PREFIX}/docs",
         redoc_url=None,
@@ -70,9 +86,6 @@ def create_app(
         lifespan=lifespan,
     )
     install_error_handlers(app)
-    # Added last = runs first: the request context wraps everything, including 413s.
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
-    app.add_middleware(RequestContextMiddleware)
     app.include_router(health.router)
     return app
 

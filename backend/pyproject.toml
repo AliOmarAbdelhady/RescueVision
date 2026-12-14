@@ -32,6 +32,7 @@ dev = [
 
 [project.scripts]
 rescuevision-api = "rescuevision_api.main:run"
+rescuevision-openapi = "rescuevision_api.openapi:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]

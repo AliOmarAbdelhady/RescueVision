@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from testcontainers.core.config import testcontainers_config
 
-from tests.fixtures.database import PostgresServer, _point_ryuk_at_the_vm_socket
+from tests.fixtures.database import PostgresServer, point_ryuk_at_the_vm_socket
 
 
 @pytest.fixture
@@ -33,7 +33,7 @@ def test_ryuk_uses_the_vm_socket_only_for_a_forwarded_home_socket(
     detected: str, expected: str
 ) -> None:
     testcontainers_config.ryuk_docker_socket = detected
-    _point_ryuk_at_the_vm_socket()
+    point_ryuk_at_the_vm_socket()
     assert testcontainers_config.ryuk_docker_socket == expected
 
 
@@ -47,7 +47,7 @@ def test_an_explicit_socket_setting_is_left_alone(
     chosen = str(Path.home() / "custom/docker.sock")
     monkeypatch.setenv(variable, chosen)
     testcontainers_config.ryuk_docker_socket = chosen
-    _point_ryuk_at_the_vm_socket()
+    point_ryuk_at_the_vm_socket()
     assert testcontainers_config.ryuk_docker_socket == chosen
 
 
