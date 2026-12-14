@@ -164,3 +164,23 @@ class AssignmentResponded(EventPayload):
     mission_id: UUID
     assignment_id: UUID
     response: Literal["ACCEPTED", "DECLINED"]
+
+
+class PositionUpdated(EventPayload):
+    event_type: ClassVar[str] = "position.updated"
+    user_id: UUID
+
+
+class SosRaised(EventPayload):
+    event_type: ClassVar[str] = "sos.raised"
+    sos_id: UUID
+
+
+class SosAcknowledged(EventPayload):
+    event_type: ClassVar[str] = "sos.acknowledged"
+    sos_id: UUID
+
+
+class SosResolved(EventPayload):
+    event_type: ClassVar[str] = "sos.resolved"
+    sos_id: UUID
