@@ -27,6 +27,8 @@ from functools import partial
 from typing import Annotated, Literal
 from uuid import UUID
 
+import re
+
 import httpx
 import pytest
 from asgi_lifespan import LifespanManager
@@ -346,6 +348,25 @@ def _agency_for(role: RoleCode, world: World, agency: UUID | None = None) -> UUI
     return agency if agency is not None else world.home_agency
 
 
+class WrongRouteError(AssertionError):
+    """A case's request does not go to the route the case is filed under."""
+
+
+def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
+    """The request must hit exactly the operation's path template, with the
+    world's incident in ``{incident_id}``: otherwise a case could pass by
+    calling another (guarded) route (N1 of the retest)."""
+    pattern = re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>[^/]+)", re.escape(operation[1]))
+    match = re.fullmatch(pattern, call.path)
+    if match is None:
+        msg = f"{operation}: the case calls {call.path}"
+        raise WrongRouteError(msg)
+    incident = match.groupdict().get("incident_id")
+    if incident is not None and incident != str(world.incident):
+        msg = f"{operation}: the case calls incident {incident}, not the test's own"
+        raise WrongRouteError(msg)
+
+
 async def _run(
     operation: tuple[str, str],
     cases: RouteCases,
@@ -357,6 +378,7 @@ async def _run(
     home = await factory.agency()
     world = World(home_agency=home, incident=await factory.incident(lead_agency_id=home))
     call = cases.call(world)
+    _check_call(operation, call, world)
     headers = await _headers_for(denial, cases, world, client, factory, owner)
     return await client.request(operation[0], call.path, json=call.json, headers=headers)
 
@@ -472,12 +494,39 @@ async def matrix_client(
         yield http
 
 
+# Written out by hand, not derived from denials(), so that a change which drops
+# a denial from denials() fails here instead of silently testing less (N3).
+GUARDED_DENIALS: dict[tuple[str, str], tuple[Denial, ...]] = {
+    ("POST", "/api/v1/_matrix/incidents/{incident_id}/act"): (
+        "no session",
+        "forged token",
+        "expired session",
+        "suspended user",
+        "wrong role",
+        "other agency",
+    ),
+    ("POST", "/api/v1/_matrix/agencies"): (
+        "no session",
+        "forged token",
+        "expired session",
+        "suspended user",
+        "wrong role",
+    ),
+}
+
+
+def test_the_guarded_routes_get_exactly_the_denials_written_out() -> None:
+    assert GUARDED_DENIALS.keys() == GUARDED_MATRIX.keys()
+    for op, cases in GUARDED_MATRIX.items():
+        assert cases.denials() == GUARDED_DENIALS[op]
+
+
 def _self_test_cases() -> list[object]:
     params: list[object] = []
     for op, cases in GUARDED_MATRIX.items():
         params.append(pytest.param(op, cases, None, id=f"{op[1]} allowed"))
         params.extend(
-            pytest.param(op, cases, d, id=f"{op[1]} {d}") for d in cases.denials()
+            pytest.param(op, cases, d, id=f"{op[1]} {d}") for d in GUARDED_DENIALS[op]
         )
     params.append(pytest.param(next(iter(GUARDED_MATRIX)), ADMIN_ACTS, "wrong role", id="admin acts"))
     return params
@@ -497,31 +546,61 @@ async def test_the_runner_runs_every_denial_against_a_guarded_route(
     assert response.status_code == expected, response.text
 
 
-@pytest.mark.parametrize(
-    ("denial", "prefix"),
-    [("wrong role", "/api/v1/_matrix_unguarded"), ("other agency", "/api/v1/_matrix_unguarded")],
+UNGUARDED_TWINS: tuple[tuple[tuple[str, str], Denial], ...] = (
+    (("POST", "/api/v1/_matrix_unguarded/incidents/{incident_id}/act"), "wrong role"),
+    (("POST", "/api/v1/_matrix_unguarded/incidents/{incident_id}/act"), "other agency"),
+    (("POST", "/api/v1/_matrix_unguarded/agencies"), "wrong role"),
 )
+
+
+def _unguarded_cases(operation: tuple[str, str]) -> RouteCases:
+    """The guarded twin's cases, pointed at the same route without its guard."""
+    guarded = GUARDED_MATRIX[(operation[0], operation[1].replace("_matrix_unguarded", "_matrix"))]
+    path = operation[1]
+    return RouteCases(
+        allowed=guarded.allowed,
+        denied=guarded.denied,
+        call=lambda w: Call(path.replace("{incident_id}", str(w.incident))),
+        ok_status=204,
+        role=guarded.role,
+        permission=guarded.permission,
+        incident_scoped=guarded.incident_scoped,
+        denied_role=guarded.denied_role,
+    )
+
+
+@pytest.mark.parametrize(("operation", "denial"), UNGUARDED_TWINS)
 async def test_the_runner_fails_a_route_without_its_guard(
+    operation: tuple[str, str],
     denial: Denial,
-    prefix: str,
     matrix_client: httpx.AsyncClient,
     factory: Factory,
     owner: AsyncEngine,
 ) -> None:
-    guarded = GUARDED_MATRIX[("POST", "/api/v1/_matrix/incidents/{incident_id}/act")]
-    cases = RouteCases(
-        allowed=guarded.allowed,
-        denied=guarded.denied,
-        call=_act(prefix),
-        ok_status=204,
-        role=guarded.role,
-        permission=guarded.permission,
-        incident_scoped=True,
-        denied_role=guarded.denied_role,
-    )
-    response = await _run(
-        ("POST", f"{prefix}/incidents/{{incident_id}}/act"), cases, denial, matrix_client, factory, owner
-    )
-    # Without its guard the route lets the denied identity through: the
-    # matrix case would fail, which is what makes a missing guard visible.
-    assert response.status_code != EXPECTED[denial]
+    cases = _unguarded_cases(operation)
+    response = await _run(operation, cases, denial, matrix_client, factory, owner)
+    # Without its guard the route lets the denied identity through, so the
+    # matrix case (which expects EXPECTED[denial]) would fail: the missing
+    # guard is visible.
+    assert response.status_code == 204, response.text
+
+
+async def test_the_runner_refuses_a_case_that_calls_another_route(
+    matrix_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    # N1: the unguarded route filed with its guarded twin's call would
+    # otherwise pass every denial by testing the twin.
+    operation = ("POST", "/api/v1/_matrix_unguarded/incidents/{incident_id}/act")
+    swapped = GUARDED_MATRIX[("POST", "/api/v1/_matrix/incidents/{incident_id}/act")]
+    with pytest.raises(WrongRouteError, match="the case calls"):
+        await _run(operation, swapped, "other agency", matrix_client, factory, owner)
+
+
+def test_a_case_must_call_the_tests_own_incident() -> None:
+    world = World(home_agency=UUID(int=1), incident=UUID(int=2))
+    operation = ("POST", "/api/v1/_matrix/incidents/{incident_id}/act")
+    _check_call(operation, Call(f"/api/v1/_matrix/incidents/{world.incident}/act"), world)
+    with pytest.raises(WrongRouteError, match="not the test's own"):
+        _check_call(operation, Call(f"/api/v1/_matrix/incidents/{UUID(int=3)}/act"), world)
+    with pytest.raises(WrongRouteError, match="the case calls"):
+        _check_call(("GET", "/api/v1/me"), Call("/api/v1/me/extra"), world)
