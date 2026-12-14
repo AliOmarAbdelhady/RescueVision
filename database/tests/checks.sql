@@ -611,6 +611,18 @@ BEGIN
     RAISE EXCEPTION 'MIG-01: the member cannot read back its events with the actor set';
   END IF;
 
+  -- The audience helpers: the staff API only (its read policy calls them with
+  -- the reader's rights); the citizen trigger function: nobody.
+  FOREACH f IN ARRAY ARRAY['platform.can_receive_event(jsonb)', 'platform.is_valid_audience(jsonb)',
+                           'platform.citizen_request_incident_from_location()'] LOOP
+    FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
+                             'rescuevision_readonly'] LOOP
+      IF has_function_privilege(r, f, 'EXECUTE')
+         <> (r = 'rescuevision_app' AND f NOT LIKE '%incident_from_location%') THEN
+        RAISE EXCEPTION 'MIG-01: wrong EXECUTE privilege on % for %', f, r;
+      END IF;
+    END LOOP;
+  END LOOP;
   -- An audience of the wrong shape matches nobody, and never raises.
   IF platform.can_receive_event('{"all": true}')
      OR platform.can_receive_event(('[{"users": "' || u || '"}]')::jsonb)
@@ -884,6 +896,21 @@ BEGIN
   END IF;
   INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash, expires_at)
   VALUES ('CITIZEN', cit, 'request.submit', 'k-1', sha256('a'), now() + interval '7 days');
+  -- A citizen blocked while a request is in flight cannot complete its key.
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', '', true);
+  UPDATE citizens SET is_blocked = true, blocked_at = now(), blocked_reason = 'abuse' WHERE id = cit;
+  PERFORM set_config('app.citizen_id', cit::text, true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_citizen';
+  UPDATE platform.idempotency_keys SET status = 'COMPLETED', response_status = 201, response_body = '{}'
+  WHERE key = 'k-1';
+  IF FOUND THEN RAISE EXCEPTION 'MIG-03: a blocked citizen completed a key'; END IF;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', '', true);
+  IF (SELECT status FROM platform.idempotency_keys WHERE actor_kind = 'CITIZEN' AND key = 'k-1') <> 'IN_PROGRESS' THEN
+    RAISE EXCEPTION 'MIG-03: a blocked citizen''s key changed';
+  END IF;
+  UPDATE citizens SET is_blocked = false, blocked_at = NULL, blocked_reason = NULL WHERE id = cit;
   -- A blocked citizen neither stores nor reads keys.
   EXECUTE 'RESET ROLE';
   PERFORM set_config('app.citizen_id', blocked_cit::text, true);
@@ -1101,6 +1128,16 @@ BEGIN
   PERFORM pg_temp.act_as('rescuevision_app', NULL);
   IF EXISTS (SELECT 1 FROM platform.resolve_session(mob, pg_temp.h('a5'))) THEN
     RAISE EXCEPTION 'MIG-04: an expired access token resolved';
+  END IF;
+
+  -- Signing out with a rotated session ends its successor too (the family).
+  SELECT session_id INTO mob FROM platform.create_session(resp, 'MOBILE', pg_temp.h('f1'), pg_temp.h('g1'), 'phone');
+  SELECT session_id INTO mob2 FROM platform.rotate_session(mob, pg_temp.h('g1'), pg_temp.h('f2'), pg_temp.h('g2'));
+  PERFORM pg_temp.act_as('rescuevision_app', resp);
+  PERFORM platform.revoke_session(mob);
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM platform.resolve_session(mob2, pg_temp.h('f2'))) THEN
+    RAISE EXCEPTION 'MIG-04: signing out left the rotated session signed in';
   END IF;
 
   -- Sign-out: own session only.
@@ -1603,6 +1640,15 @@ BEGIN
   END IF;
   IF EXISTS (SELECT 1 FROM platform.incident_events WHERE incident_id = closed_inc) THEN
     RAISE EXCEPTION 'MIG-01: a closed incident received a citizen request event';
+  END IF;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area, is_historical)
+  VALUES ('MIG16-HIST', 'MIG16 historical', 'FLOOD', 2, ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326)), true) RETURNING id INTO closed_inc;
+  INSERT INTO citizen_requests (citizen_id, incident_id, request_type, location)
+  VALUES (cit2, closed_inc, 'HAZARD', ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326));
+  IF NOT EXISTS (SELECT 1 FROM citizen_requests WHERE incident_id = closed_inc)
+     OR EXISTS (SELECT 1 FROM platform.incident_events WHERE incident_id = closed_inc) THEN
+    RAISE EXCEPTION 'MIG-01: a historical incident received a citizen request event';
   END IF;
 
   RAISE NOTICE 'History and column checks passed: actor and note in history, decline reason (OD-34), MIG-16 constraints, citizen self-update guard (OD-38), no invalid index or constraint';
