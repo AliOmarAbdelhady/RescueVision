@@ -82,7 +82,7 @@
           "email": {
             "maxLength": 254,
             "minLength": 3,
-            "pattern": "^[^@\\s]{1,64}@[^@\\s]{1,189}$",
+            "pattern": "^[^@\\s]{1,64}@[^@\\s.]{1,63}(?:\\.[^@\\s.]{1,63})+$",
             "title": "Email",
             "type": "string"
           },
@@ -295,7 +295,7 @@
           "email": {
             "maxLength": 254,
             "minLength": 3,
-            "pattern": "^[^@\\s]{1,64}@[^@\\s]{1,189}$",
+            "pattern": "^[^@\\s]{1,64}@[^@\\s.]{1,63}(?:\\.[^@\\s.]{1,63})+$",
             "title": "Email",
             "type": "string"
           }
