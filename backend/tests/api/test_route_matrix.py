@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -89,6 +89,8 @@ class World:
     member: UUID
     guest: UUID
     zone: UUID
+    mission: UUID
+    assignment: UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -366,6 +368,127 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         role="COMMANDER",
         permission="mission.create",
         denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/missions"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/missions"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/me/missions"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call("/api/v1/me/missions"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="ANALYST",
+        incident_scoped=False,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/missions"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/missions",
+            {"title": "Survey", "mission_type": "DAMAGE_SURVEY"},
+        ),
+        ok_status=201,
+        role="COMMANDER",
+        permission="mission.create",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/missions/{mission_id}"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/missions/{w.mission}"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("PATCH", "/api/v1/incidents/{incident_id}/missions/{mission_id}"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/missions/{w.mission}", {"priority": 2}
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="mission.create",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/missions/{mission_id}/status"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/missions/{w.mission}/status", {"status": "CANCELLED"}
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="mission.update_status",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/missions/{mission_id}/history"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/missions/{w.mission}/history"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/missions/{mission_id}/assignments"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/missions/{w.mission}/assignments",
+            {"user_id": str(w.colleague)},
+        ),
+        ok_status=201,
+        role="COMMANDER",
+        permission="mission.assign",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/missions/{mission_id}/assignments/{assignment_id}/respond",
+    ): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/missions/{w.mission}/assignments/{w.assignment}/respond",
+            {"response": "ACCEPTED"},
+        ),
+        ok_status=200,
+        role="FIELD_RESPONDER",
+        permission="mission.update_status",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/missions/{mission_id}/assignments/{assignment_id}/release",
+    ): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/missions/{w.mission}/assignments/{w.assignment}/release"
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="mission.assign",
+        denied_role="ANALYST",
         incident_scoped=True,
     ),
     ("GET", "/api/v1/roles"): RouteCases(
@@ -729,6 +852,8 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "mission_id": {str(world.mission)},
+        "assignment_id": {str(world.assignment)},
         "zone_id": {str(world.zone)},
         "team_id": {str(world.team)},
         "vehicle_id": {str(world.vehicle)},
@@ -743,6 +868,20 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         if value not in own.get(name, {value}):
             msg = f"{operation}: the case calls {name} {value}, not the test's own"
             raise WrongRouteError(msg)
+
+
+async def _prepare_assignment(owner: AsyncEngine, world: World) -> None:
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("UPDATE missions SET status='ASSIGNED' WHERE id=:id"), {"id": world.mission}
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO mission_assignments(id,mission_id,user_id)"
+                " VALUES (:id,:mission,:actor)"
+            ),
+            {"id": world.assignment, "mission": world.mission, "actor": world.colleague},
+        )
 
 
 async def _run(
@@ -763,7 +902,14 @@ async def _run(
     if operation[1].endswith("/withdraw"):
         await factory.join(incident, guest)
     zone = await factory.zone(incident) if "{zone_id}" in operation[1] else uuid4()
+    mission = (
+        await factory.mission(incident_id=incident, agency_id=home)
+        if "{mission_id}" in operation[1]
+        else uuid4()
+    )
     world = World(
+        mission=mission,
+        assignment=uuid4(),
         guest=guest,
         zone=zone,
         member=member,
@@ -777,7 +923,16 @@ async def _run(
     )
     call = cases.call(world)
     _check_call(operation, call, world)
-    headers = await _headers_for(denial, cases, world, client, matrix_data)
+    if denial is None and operation[1].endswith("/assignments/{assignment_id}/respond"):
+        responder = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
+        headers = responder.headers
+        world = replace(world, colleague=responder.user_id)
+    else:
+        headers = await _headers_for(denial, cases, world, client, matrix_data)
+    if "{assignment_id}" in operation[1]:
+        await _prepare_assignment(matrix_data.owner, world)
+    if "{mission_id}" in operation[1] and operation[1].endswith(("/status", "/respond")):
+        headers["Idempotency-Key"] = str(uuid4())
     return await client.request(
         operation[0], call.path, json=call.json, params=call.params, headers=headers
     )
@@ -1000,6 +1155,8 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         member=UUID(int=9),
         guest=UUID(int=10),
         zone=UUID(int=11),
+        assignment=UUID(int=12),
+        mission=UUID(int=13),
         home_agency=UUID(int=1),
         incident=UUID(int=2),
         colleague=UUID(int=4),

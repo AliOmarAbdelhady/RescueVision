@@ -184,3 +184,14 @@ Columns the screens and use cases need that the schema lacks:
 
 - Monthly partitions for `responder_positions` and `audit_log` exist only to December 2027 (`11_field_reports_audit.sql:168-169`). A monthly maintenance task with the owner credential calls `create_monthly_partitions()` and revokes direct access to the new partitions, like `15_security.sql` does.
 - Retention (D6, NFR-PV-04): the schedule is OD-35. The worker's retention task calls owner-approved `SECURITY DEFINER` delete functions, moves `min_retained_seq`, and queues object keys in `platform.deleted_objects`. Tested with a clock-advance test (step 10.4).
+
+## MIG-21 — mission history notes
+
+`20261214000800_change_note.sql` gives the application role one narrowly scoped
+SECURITY DEFINER function, `platform.set_change_note(text)`. It checks the
+current caller, limits the note to 2,000 characters and sets only
+`app.change_note` for the current transaction. MIG-15 reads that value when
+recording the status change. The API limits a mission note to 500 characters.
+The unit of work continues to reject direct setting changes. The function
+grants no rights on mission rows. Roll back the caller first and retire the
+function through a forward migration after all callers have upgraded.

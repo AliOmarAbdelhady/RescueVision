@@ -87,6 +87,18 @@ _ENTRIES: dict[str, Problem] = {
     "support_not_participating": Problem((409,), "No open or active support participation exists."),
     "zone_outside_incident": Problem((422,), "The geometry must be valid and inside the incident."),
     "zone_not_found": Problem((404,), "No such zone in this incident."),
+    "mission_transition": Problem((409,), "This mission status change is not allowed."),
+    "assignment_unavailable": Problem((409,), "The assignment is unavailable or already exists."),
+    "assignment_not_pending": Problem(
+        (409,), "This assignment is no longer pending or is not yours."
+    ),
+    "cancellation_note_required": Problem(
+        (422,), "Cancelling an active mission requires a reason."
+    ),
+    "mission_target_invalid": Problem((422,), "The target must be inside this incident."),
+    "mission_cancel_forbidden": Problem(
+        (403,), "Only an owning commander may cancel this mission."
+    ),
     "incident_not_found": Problem((404,), "No such incident, or you do not take part in it."),
     "incident_read_only": Problem(
         (403,), "You can see this incident but not act in it (historical, or platform admin)."
