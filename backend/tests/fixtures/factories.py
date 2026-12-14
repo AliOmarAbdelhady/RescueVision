@@ -53,17 +53,20 @@ class Factory:
         agency_id: UUID | None,
         role: RoleCode = "FIELD_RESPONDER",
         status: UserStatus = "ACTIVE",
+        email: str | None = None,
+        password_hash: str | None = None,
     ) -> UUID:
         n = self._next()
         return await self._scalar(
             "INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status) "
-            "VALUES (:agency, :role, :name, :email, 'not-a-hash', CAST(:status AS user_status)) "
+            "VALUES (:agency, :role, :name, :email, :hash, CAST(:status AS user_status)) "
             "RETURNING id",
             {
                 "agency": agency_id,
                 "role": role,
                 "name": f"Test User {n}",
-                "email": f"user{n}@factory.test",
+                "email": email or f"user{n}@factory.test",
+                "hash": password_hash or "not-a-hash",
                 "status": status,
             },
         )

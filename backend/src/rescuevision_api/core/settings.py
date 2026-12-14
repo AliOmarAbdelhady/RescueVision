@@ -107,6 +107,14 @@ class Settings(BaseSettings):
     s3_access_key_id: Secret
     s3_secret_access_key: Secret
 
+    # The web console's origin (scheme, host and port, no path). Cookie writes
+    # must come from it (CSRF), and e-mailed links point to it.
+    console_origin: str = Field(
+        pattern=r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$|^http://localhost(:[0-9]{1,5})?$"
+    )
+    # Argon2id hashes running at once (19 MiB each); more wait their turn (B13).
+    password_hash_concurrency: int = Field(default=4, ge=1, le=32)
+
     readiness_timeout_s: float = Field(default=2.0, gt=0, le=10)
     # Server-side limits per connection: a runaway query or a transaction left
     # open cannot hold a pooled connection or its locks for long.

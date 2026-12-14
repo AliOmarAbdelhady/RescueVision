@@ -31,6 +31,7 @@ from tests.fixtures.database import (
     new_database_name,
     server_session,
 )
+from tests.fixtures.email import FakeEmailSender, RecordingSleep
 from tests.fixtures.factories import Factory
 
 # The fixed "now" for every test that takes the clock fixture (T3).
@@ -133,11 +134,26 @@ def factory(owner: AsyncEngine) -> Factory:
 
 
 @pytest.fixture
+def mailbox() -> FakeEmailSender:
+    return FakeEmailSender()
+
+
+@pytest.fixture
+def sleeps() -> RecordingSleep:
+    return RecordingSleep()
+
+
+@pytest.fixture
 async def db_client(
-    database: IsolatedDatabase, engines: Engines, clock: FixedClock
+    database: IsolatedDatabase,
+    engines: Engines,
+    clock: FixedClock,
+    mailbox: FakeEmailSender,
+    sleeps: RecordingSleep,
 ) -> AsyncIterator[httpx.AsyncClient]:
-    """The app against this test's database (real logins), with a fixed clock.
-    Object storage is not part of the harness, so its probe is a stub."""
+    """The app against this test's database (real logins), with a fixed clock,
+    a fake mailbox and a recorded sign-in delay. Object storage is not part of
+    the harness, so its probe is a stub."""
     settings = database.settings()
     app = build_app(
         settings,
@@ -146,6 +162,8 @@ async def db_client(
             "storage": ok_probe,
         },
         clock=clock,
+        email=mailbox,
+        sleep=sleeps,
     )
     async with (
         LifespanManager(app) as manager,

@@ -3,22 +3,28 @@
 from __future__ import annotations
 
 import sys
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from dataclasses import replace
 from functools import partial
 
 import uvicorn
 from fastapi import FastAPI
 
 from rescuevision_api.core import health
+from rescuevision_api.core.auth import AUTH_STATE_KEY, AuthServices
 from rescuevision_api.core.clock import Clock, SystemClock
 from rescuevision_api.core.db import create_engines, ping_all
+from rescuevision_api.core.email import EmailSender, LogOnlyEmailSender
 from rescuevision_api.core.errors import install_error_handlers
 from rescuevision_api.core.logging import configure_logging, get_logger
 from rescuevision_api.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
+from rescuevision_api.core.passwords import PasswordHasher
 from rescuevision_api.core.settings import Settings, SettingsError, load_settings
 from rescuevision_api.core.storage import create_s3_client, ping_bucket
+from rescuevision_api.core.tokens import TokenHasher
 from rescuevision_api.core.uow import Database
+from rescuevision_api.identity.router import router as identity_router
 
 API_PREFIX = "/api/v1"
 API_TITLE = "RescueVision API"
@@ -32,8 +38,11 @@ def create_app(
     *,
     probes: Mapping[str, health.Probe] | None = None,
     clock: Clock | None = None,
+    email: EmailSender | None = None,
+    sleep: Callable[[float], Awaitable[None]] | None = None,
 ) -> FastAPI:
-    """Build the app. ``probes`` and ``clock`` replace the real ones (tests only)."""
+    """Build the app. ``probes``, ``clock``, ``email`` and ``sleep`` replace
+    the real ones (tests only)."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -42,6 +51,16 @@ def create_app(
         timeout = settings.readiness_timeout_s
         app.state.engines = engines
         app.state.db = Database(engines)
+        services = AuthServices(
+            db=app.state.db,
+            tokens=TokenHasher(settings.session_token_pepper),
+            passwords=PasswordHasher(max_concurrent=settings.password_hash_concurrency),
+            email=email or LogOnlyEmailSender(),
+            console_origin=settings.console_origin,
+        )
+        if sleep is not None:
+            services = replace(services, sleep=sleep)
+        setattr(app.state, AUTH_STATE_KEY, services)
         app.state.clock = clock or SystemClock()
         setattr(
             app.state,
@@ -89,6 +108,7 @@ def build_routes(
     )
     install_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(identity_router, prefix=API_PREFIX)
     return app
 
 
