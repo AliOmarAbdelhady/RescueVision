@@ -36,6 +36,7 @@ from tests.fixtures.database import (
 )
 from tests.fixtures.email import FakeEmailSender, RecordingSleep
 from tests.fixtures.factories import Factory
+from tests.fixtures.limits import UnlimitedLimiter
 
 # The fixed "now" for every test that takes the clock fixture (T3).
 FIXED_NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
@@ -162,9 +163,12 @@ def jobs() -> BackgroundRunner:
 def fakes(
     clock: FixedClock, mailbox: FakeEmailSender, sleeps: RecordingSleep, jobs: BackgroundRunner
 ) -> Replacements:
-    """A fixed clock, a fake mailbox, a recorded sign-in delay and visible
-    after-response jobs, all reachable from the test through their fixtures."""
-    return Replacements(clock=clock, email=mailbox, sleep=sleeps, background=jobs)
+    """A fixed clock, a fake mailbox, a recorded sign-in delay, visible
+    after-response jobs and no rate limits (tests/api/test_rate_limits.py uses
+    the real limiter), all reachable from the test through their fixtures."""
+    return Replacements(
+        clock=clock, email=mailbox, sleep=sleeps, background=jobs, limiter=UnlimitedLimiter(clock)
+    )
 
 
 @pytest.fixture

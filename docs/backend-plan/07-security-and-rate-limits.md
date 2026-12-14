@@ -74,13 +74,25 @@ Power companies push asset power states (IR-SW-04) without a user session. Each 
 
 ## Rate limits
 
-One API process holds the counters in memory (OD-21); sign-in and one-time-code counters are durable in Postgres. Over the limit: 429 with `Retry-After`. Saturated (queue, streams, heavy jobs): 503 with `Retry-After`. Client IPs are taken from Caddy's header only when the connection comes from Caddy.
+One API process holds the counters in memory (OD-21); sign-in and one-time-code counters are durable in Postgres. Over the limit: 429 `rate_limited` with `Retry-After` (whole seconds, rounded up). Saturated (queue, streams, heavy jobs): 503 with `Retry-After`.
+
+How it is built (`core/ratelimit.py`, step 2.6; no extra library):
+
+- Each route names one bucket with `dependencies=limited("<bucket>")`. A test walks every `/api/` route and fails if one has no bucket.
+- Every request is first counted per client IP, before the session lookup and before any database work, against a shared floor of 600 per minute per IP and the bucket's own per-IP rate. A flood of forged tokens is refused there. Buckets with an account rate are then counted per signed-in user.
+- The counters are GCRA (one due time per key, in whole nanoseconds): a key may spend its whole count at once, then one every `period / count`. A refused request spends nothing, and a request that hits several rules is counted against all of them or none.
+- The store keeps at most 100,000 keys and forgets the least recently used one, so a flood of new addresses cannot exhaust memory.
+- The SOS bucket is reserved: it is not counted against the floor, so another bucket or a flood from the same address never blocks an SOS; it only has its own limit.
+- The client IP is the TCP peer. Only when the peer is in `RV_TRUSTED_PROXIES` (Caddy's address; at most 16 entries; networks wider than /8 for IPv4 or /32 for IPv6 are refused at start-up) is the right-most `X-Forwarded-For` hop that is not a trusted proxy used instead. A malformed hop falls back to the peer, and anyone else's `X-Forwarded-For` is ignored.
+- The counters live in one process: running more than one API worker process multiplies every limit, so production runs one (OD-21).
 
 Starting budgets (measure on the real server before trusting them, as the area docs say):
 
 | Bucket | Key | Limit | Notes |
 |---|---|---|---|
 | `auth_login` | IP; e-mail | 10 per minute per IP; lockout per account | durable |
+| floor | IP | 600 per minute per IP, shared by every route except SOS | stops one address flooding every bucket at once |
+| `auth_refresh` | IP | 60 per minute per IP | |
 | `auth_token` | IP | 10 per minute per IP, shared by `/auth/invitations/accept` and `/auth/password-reset/confirm` | each runs Argon2 before the token is checked, so bogus tokens must not buy free hashes |
 | `reset_request` | IP; e-mail | 5 per hour per IP; 1 e-mail per address per 2 minutes, counted the same way whether or not the account exists | stops mail bombing and the drop-oldest saturation of the job runner; delivery moves to the outbox in step 4.2 |
 | `otp_send` | phone; IP | 3 per 15 min per phone; 10 per hour per IP | durable; stops SMS pumping |
@@ -90,8 +102,8 @@ Starting budgets (measure on the real server before trusting them, as the area d
 | `position` | account | 30 batches per minute | phones send batches (M5) |
 | `sos` | account | 10 per minute, **reserved**: never blocked by other buckets, by load shedding or by the queue limit | durable acceptance under 1 s (B13) |
 | `upload` | account | 30 intents per minute; size and type limits per purpose | |
-| `heavy_job` | server | 1 running, queue depth 5 | 503 above the depth |
-| `sse` | account; server | 5 streams per user; 200 per server | 429 per user, 503 per server |
+| `heavy_job` | server | 1 running, queue depth 5 | 503 above the depth; built with the job queue in step 4.1 |
+| `sse` | account; server | 5 streams per user; 200 per server | 429 per user, 503 per server; built with the stream in step 2.7 |
 | `citizen_write` | citizen; IP | 5 requests per hour per citizen | |
 | `admin` | account | 30 per minute | |
 | `utility_feed` | operator key; IP | 60 per minute per operator | durable replay check (MIG-18) |

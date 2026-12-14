@@ -21,7 +21,7 @@ backend/
       pagination.py         keyset cursors, signed and opaque (B3)
       inputs.py             bounded base models and geometry types (B2)
       idempotency.py        Idempotency-Key handling (B5)
-      ratelimit.py          buckets with the `limits` library (async in-memory storage), keys, 429 and 503 (B6)
+      ratelimit.py          buckets, GCRA counters in memory, client IP behind Caddy, 429 (B6)
       storage.py            S3 clients for SeaweedFS, pre-signed URLs (B7)
       clock.py              injectable clock for tests
     identity/ incidents/ imagery/ citizens/ buildings/
