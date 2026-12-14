@@ -173,6 +173,16 @@ def test_the_complete_valid_payload_is_accepted() -> None:
         {"k": {"i": "1"}},
         {"s": None},
         {"s": 1},
+        # Integer row ids (the audit log): tagged, plain decimal digits only.
+        {"i": ["i", 1]},
+        {"i": ["u", "1"]},
+        {"i": ["i", "+1"]},
+        {"i": ["i", " 1"]},
+        {"i": ["i", "1_0"]},
+        {"i": ["i", "1" * 20]},
+        {"i": ["i", "1", "x"]},
+        {"i": ["i"]},
+        {"i": []},
     ],
 )
 def test_a_signed_cursor_with_a_wrong_field_is_refused(changes: dict[str, object]) -> None:
@@ -327,3 +337,25 @@ def test_the_decoder_refuses_an_oversized_cursor_even_when_signed() -> None:
     assert len(cursor) > MAX_CURSOR_LENGTH
     with pytest.raises(InvalidInputError):
         codec.decode(cursor, "op")
+
+
+@pytest.mark.parametrize("row_id", [0, 1, 9_223_372_036_854_775_807, -5])
+def test_an_integer_row_id_round_trips_and_stays_an_integer(row_id: int) -> None:
+    codec = CursorCodec(KEY)
+    decoded = codec.decode(codec.encode("op", Position(row_id, row_id)), "op")
+    assert decoded == Position(row_id, row_id)
+    assert type(decoded.last_id) is int
+
+
+def test_a_uuid_row_id_keeps_the_version_1_spelling() -> None:
+    codec = CursorCodec(KEY)
+    payload = json.loads(
+        base64.urlsafe_b64decode(codec.encode("op", Position(1, ID)).split(".")[0] + "==")
+    )
+    assert payload["i"] == str(ID)
+
+
+@pytest.mark.parametrize("row_id", [True, 1.0, "1"])
+def test_an_unsupported_row_id_cannot_be_encoded(row_id: object) -> None:
+    with pytest.raises(TypeError):
+        CursorCodec(KEY).encode("op", Position(1, cast("int", row_id)))

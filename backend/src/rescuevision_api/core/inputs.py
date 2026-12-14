@@ -30,10 +30,11 @@ Free text keeps its line breaks only where a type says so (``LongText``).
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import unicodedata
-from typing import Annotated, Any, Final, Self
+from typing import Annotated, Any, Final, Literal, Self
 
 from pydantic import (
     AfterValidator,
@@ -285,3 +286,67 @@ def _bbox_from_query(value: Any) -> Any:
 
 # A ``?bbox=minLon,minLat,maxLon,maxLat`` query parameter; malformed is a 422.
 BBoxParam = Annotated[BBox, BeforeValidator(_bbox_from_query)]
+
+
+# An area (an agency's jurisdiction): GeoJSON MultiPolygon in WGS 84. Bounded
+# so one area stays a small fraction of the request body limit; PostGIS then
+# checks that the rings do not cross themselves (geometry_is_valid).
+MAX_AREA_POLYGONS: Final = 100
+MAX_AREA_RINGS: Final = 50
+MAX_AREA_POSITIONS: Final = 10_000
+MIN_RING_POSITIONS: Final = 4
+LonLat = tuple[Longitude, Latitude]
+Ring = Annotated[list[LonLat], Field(min_length=MIN_RING_POSITIONS, max_length=MAX_AREA_POSITIONS)]
+PolygonRings = Annotated[list[Ring], Field(min_length=1, max_length=MAX_AREA_RINGS)]
+
+
+class MultiPolygonIn(StrictInput):
+    """``{"type": "MultiPolygon", "coordinates": [[[[lon, lat], ...]]]}``: every
+    ring closed (its last position repeats its first), at most
+    ``MAX_AREA_POSITIONS`` positions in all."""
+
+    type: Literal["MultiPolygon"]
+    coordinates: Annotated[list[PolygonRings], Field(min_length=1, max_length=MAX_AREA_POLYGONS)]
+
+    @model_validator(mode="after")
+    def _closed_and_bounded(self) -> Self:
+        total = 0
+        for polygon in self.coordinates:
+            for ring in polygon:
+                if ring[0] != ring[-1]:
+                    msg = "every ring must end where it starts"
+                    raise ValueError(msg)
+                total += len(ring)
+        if total > MAX_AREA_POSITIONS:
+            msg = f"the area has more than {MAX_AREA_POSITIONS} positions"
+            raise ValueError(msg)
+        return self
+
+    def geojson(self) -> str:
+        return json.dumps(
+            {"type": "MultiPolygon", "coordinates": self.coordinates}, separators=(",", ":")
+        )
+
+
+# A phone number as people write it: digits with + ( ) - and inner spaces, at
+# least one digit, at most 32 characters. Not trimmed: a space or control
+# character at either end is refused, never silently removed.
+PHONE_LENGTH: Final = 32
+
+
+def _has_digit(value: str) -> str:
+    if not any(c in "0123456789" for c in value):
+        msg = "a phone number needs digits"
+        raise ValueError(msg)
+    return value
+
+
+Phone = Annotated[
+    str,
+    StringConstraints(
+        min_length=1,
+        max_length=PHONE_LENGTH,
+        pattern=r"^[0-9+()](?:[0-9+()\- ]*[0-9+()])?$",
+    ),
+    AfterValidator(_has_digit),
+]

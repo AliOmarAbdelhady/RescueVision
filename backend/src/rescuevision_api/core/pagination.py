@@ -60,6 +60,7 @@ INVALID_CURSOR: Final = "invalid_cursor"
 CURSORS_STATE_KEY: Final = "cursors"
 
 SortValue = str | int | float | Decimal | datetime | date | UUID
+RowId = UUID | int
 
 
 class PageQuery(StrictInput):
@@ -102,7 +103,8 @@ class Position:
     """Where the previous page ended."""
 
     sort_value: SortValue
-    last_id: UUID
+    # A UUIDv7 for most tables; a bigint identity for the audit log.
+    last_id: RowId
 
 
 def _b64(data: bytes) -> str:
@@ -183,6 +185,39 @@ _UNTAG: Final[Mapping[str, Callable[[str], SortValue]]] = {
 }
 
 
+def _row_id_text(row_id: RowId) -> str | list[str]:
+    """A UUID as its text (the format since version 1); an integer id tagged,
+    so the two can never be read as each other."""
+    if isinstance(row_id, UUID):
+        return str(row_id)
+    if isinstance(row_id, bool) or not isinstance(row_id, int):
+        msg = f"unsupported keyset row id: {type(row_id).__name__}"
+        raise TypeError(msg)
+    return ["i", str(row_id)]
+
+
+def _is_row_id_text(value: object) -> bool:
+    if type(value) is str:
+        return True
+    return (
+        type(value) is list
+        and len(value) == _TAGGED_PAIR
+        and value[0] == "i"
+        and type(value[1]) is str
+    )
+
+
+def _row_id(value: str | list[str]) -> RowId:
+    if isinstance(value, str):
+        return UUID(value)
+    digits = value[1]
+    # Plain decimal digits only: int() would also take "+1", " 1" and "1_0".
+    if re.fullmatch(r"-?[0-9]{1,19}", digits) is None:
+        msg = "not an integer row id"
+        raise ValueError(msg)
+    return int(digits)
+
+
 class CursorCodec:
     def __init__(self, key: SecretStr) -> None:
         self._key = key.get_secret_value().encode()
@@ -206,7 +241,7 @@ class CursorCodec:
                 "v": CURSOR_VERSION,
                 "s": self._scope_digest(scope),
                 "k": _tagged(position.sort_value),
-                "i": str(position.last_id),
+                "i": _row_id_text(position.last_id),
             },
             separators=(",", ":"),
             ensure_ascii=False,
@@ -240,14 +275,14 @@ class CursorCodec:
                 or data["v"] != CURSOR_VERSION
                 or type(data["s"]) is not str
                 or not hmac.compare_digest(data["s"], self._scope_digest(scope))
-                or type(data["i"]) is not str
+                or not _is_row_id_text(data["i"])
                 or type(data["k"]) is not list
                 or len(data["k"]) != _TAGGED_PAIR
                 or not all(type(part) is str for part in data["k"])
             ):
                 raise InvalidInputError(INVALID_CURSOR)
             tag, raw = data["k"]
-            return Position(_UNTAG[tag](raw), UUID(data["i"]))
+            return Position(_UNTAG[tag](raw), _row_id(data["i"]))
         except (KeyError, TypeError, ValueError, ArithmeticError):
             # Signed by us, so this only happens after a format change.
             raise InvalidInputError(INVALID_CURSOR) from None

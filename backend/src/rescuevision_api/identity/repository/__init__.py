@@ -27,6 +27,7 @@ SecurityAction = Literal[
     "REFRESH_REUSED",
     "PASSWORD_RESET_REQUESTED",
     "PASSWORD_RESET",
+    "INVITATION_SENT",
     "INVITATION_ACCEPTED",
 ]
 # 28000: the database refused the sign-in (inactive user, locked account).
@@ -60,6 +61,11 @@ _NOT_ALLOWED = "42501"
 
 class SignInRefusedError(Exception):
     """The database refused to record a success or open a session."""
+
+
+class ActionTokenRefusedError(Exception):
+    """The database refused to issue the token: the user is in the wrong state,
+    or the caller may not invite them (SQLSTATE 42501)."""
 
 
 class UserGoneError(Exception):
@@ -192,11 +198,16 @@ async def revoke_user_sessions(session: AsyncSession, user_id: UUID) -> int:
 async def issue_action_token(
     session: AsyncSession, user_id: UUID, purpose: str, token_hash: str
 ) -> UUID:
-    row = (
-        await session.execute(
-            _ISSUE, {"user_id": user_id, "purpose": purpose, "token_hash": token_hash}
-        )
-    ).one()
+    try:
+        row = (
+            await session.execute(
+                _ISSUE, {"user_id": user_id, "purpose": purpose, "token_hash": token_hash}
+            )
+        ).one()
+    except DBAPIError as err:
+        if getattr(err.orig, "sqlstate", None) == _NOT_ALLOWED:
+            raise ActionTokenRefusedError from err
+        raise
     return cast("UUID", row.token_id)
 
 
