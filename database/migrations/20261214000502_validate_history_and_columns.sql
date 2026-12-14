@@ -1,5 +1,6 @@
 -- migrate:up
--- Validates the constraints 20261214000500 added NOT VALID. VALIDATE takes only a
+-- Validates the constraints 20261214000500 added NOT VALID, once 20261214000501
+-- has backfilled the existing rows. VALIDATE takes only a
 -- SHARE UPDATE EXCLUSIVE lock, so reads and writes continue while it scans (D1).
 SET LOCAL lock_timeout = '2s';
 SET LOCAL statement_timeout = '5min';

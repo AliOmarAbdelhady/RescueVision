@@ -26,6 +26,14 @@ PSQL=(psql -v ON_ERROR_STOP=1 -X -q -d "$DB_NAME")
   CREATE TABLE IF NOT EXISTS dbmate.schema_migrations (version varchar PRIMARY KEY);"
 
 shopt -s nullglob
+# dbmate refuses a folder where two files share a version, and so does this
+# builder: otherwise the second file would be skipped silently.
+duplicates="$(for f in "$DIR"/*.sql; do basename "$f" | cut -c1-14; done | sort | uniq -d)"
+if [[ -n "$duplicates" ]]; then
+  echo "✗ duplicate migration version(s): $(echo $duplicates)" >&2
+  exit 1
+fi
+
 for f in "$DIR"/*.sql; do
   name="$(basename "$f")"
   if [[ ! "$name" =~ ^([0-9]{14})_[a-z0-9_]+\.sql$ ]]; then

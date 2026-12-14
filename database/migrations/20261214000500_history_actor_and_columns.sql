@@ -1,7 +1,8 @@
 -- migrate:up
 -- MIG-15 and MIG-16 (roadmap step 1.4), with OD-34 and the citizen self-update
 -- guard (OD-38). New CHECK and FOREIGN KEY constraints on existing tables are
--- added NOT VALID here and validated by 20261214000501 in its own transaction.
+-- added NOT VALID here, existing rows are backfilled by 20261214000501, and
+-- 20261214000502 validates the constraints, each in its own transaction (D1).
 SET LOCAL lock_timeout = '2s';
 SET LOCAL statement_timeout = '30s';
 
@@ -60,9 +61,6 @@ ALTER TABLE public.mission_assignments
 ALTER TABLE public.mission_assignments
   ADD CONSTRAINT mission_assignments_response_note
     CHECK (response_note IS NULL OR length(response_note) <= 1000) NOT VALID;
--- Backfill: an answer given before this column existed is dated by its assignment.
-UPDATE public.mission_assignments SET responded_at = assigned_at
- WHERE response <> 'PENDING' AND responded_at IS NULL;
 ALTER TABLE public.mission_assignments
   ADD CONSTRAINT mission_assignments_responded
     CHECK ((response = 'PENDING') = (responded_at IS NULL)) NOT VALID;
@@ -78,7 +76,8 @@ BEGIN
   ELSIF TG_OP = 'INSERT' OR NEW.response IS DISTINCT FROM OLD.response THEN
     NEW.responded_at := now();
   ELSE
-    NEW.responded_at := OLD.responded_at;
+    -- An answer given before this column existed is dated by its assignment.
+    NEW.responded_at := coalesce(OLD.responded_at, OLD.assigned_at);
   END IF;
   RETURN NEW;
 END $$;
