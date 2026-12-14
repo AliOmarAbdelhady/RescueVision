@@ -451,6 +451,10 @@ async def test_the_app_wires_the_guarded_database(database: IsolatedDatabase) ->
 
 _LIVE_BYPASSES = [
     "SELECT query_to_xml(CAST(:q AS text), false, true, '')",
+    "SELECT * FROM ts_stat(CAST(:q AS text))",
+    "SELECT ts_rewrite('a'::tsquery, CAST(:q AS text))",
+    "SELECT * FROM pgr_dijkstra(CAST(:q AS text), 1, 2)",
+    "SELECT id INTO pg_temp.leaked FROM incidents",
     "ALTER ROLE CURRENT_USER SET statement_timeout = 0",
     "CREATE FUNCTION pg_temp.sw() RETURNS int LANGUAGE sql AS 'SELECT 1'",
     "CREATE TEMP TABLE leaked (secret text)",
@@ -526,6 +530,11 @@ async def test_the_setter_mark_lives_only_for_the_setter_call(
     async with engines.app.connect() as raw:
         assert SETTING_KEY not in raw.info
         assert IDENTITY_KEY not in raw.info
+        # Even a mark left behind is cleared when a transaction ends.
+        raw.info[SETTING_KEY] = "user"
+        await raw.begin()
+        await raw.commit()
+        assert SETTING_KEY not in raw.info
 
 
 async def test_installing_the_guard_twice_adds_no_second_listener(engines: Engines) -> None:
@@ -548,3 +557,16 @@ async def test_an_invalidated_connection_forgets_the_identity(
         fairy.invalidate(soft=soft)
         assert IDENTITY_KEY not in fairy.info
         assert SETTING_KEY not in fairy.info
+
+
+async def test_the_citizen_channel_cannot_keep_a_table_for_the_next_citizen(
+    db: Database, factory: Factory
+) -> None:
+    first, second = await factory.citizen(), await factory.citizen()
+    async with db.as_citizen(first) as session:
+        pid = await session.scalar(text("SELECT pg_backend_pid()"))
+        with pytest.raises(IdentityNotSetError):
+            await session.execute(text("SELECT id, phone INTO pg_temp.leaked FROM citizens"))
+    async with db.as_citizen(second) as session:
+        assert await session.scalar(text("SELECT pg_backend_pid()")) == pid
+        assert await session.scalar(text("SELECT to_regclass('pg_temp.leaked')")) is None

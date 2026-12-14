@@ -101,7 +101,7 @@ _PROBE: Final = re.compile(r"\A\s*SELECT\s+1\s*\Z", re.IGNORECASE | re.ASCII)
 #   transaction control and every other command are refused as a class;
 # - it may not call a function that writes settings, runs SQL from a string
 #   (the XML query helpers), or takes a lock that outlives the transaction;
-# - it may not create a temporary table with ``SELECT ... INTO``;
+# - it may not create a table with ``SELECT ... INTO``;
 # - it may not contain comments or Unicode-escaped names that could hide any
 #   of these.
 #
@@ -113,16 +113,20 @@ _DATA_STATEMENT: Final = re.compile(
     re.IGNORECASE | re.ASCII,
 )
 _SESSION_STATE: Final = re.compile(
-    # Reading app.user_id is harmless; only these can write it or outlive the unit.
+    # Calls (a name followed by "(") that write settings, run SQL handed to them
+    # as text (and so could call the setters themselves), or outlive the
+    # transaction. Routing calls pgRouting only inside a database function
+    # whose edge query is fixed (step 5.5), never with SQL text from here.
     r"""\b(?:set_session_user|set_session_citizen|set_config
-        |query_to_xml\w*|cursor_to_xml\w*
+        |query_to_xml\w*|cursor_to_xml\w*|ts_stat|ts_rewrite|_?pgr_\w+
         |pg_advisory_lock\w*|pg_try_advisory_lock\w*|pg_advisory_unlock\w*
-        |lo_\w+|dblink\w*)\b""",
+        |lo_\w+|loread|lowrite|dblink\w*)\s*\(""",
     re.IGNORECASE | re.VERBOSE | re.ASCII,
 )
-_NEW_TABLE: Final = re.compile(
-    r"\binto\s+(?:temp|temporary|unlogged|table)\b", re.IGNORECASE | re.ASCII
-)
+# ``SELECT ... INTO`` creates a table (``INTO pg_temp.x`` needs no TEMP
+# keyword), so the only INTO a unit may contain is INSERT INTO.
+_INSERT_INTO: Final = re.compile(r"\binsert\s+into\b", re.IGNORECASE | re.ASCII)
+_INTO: Final = re.compile(r"\binto\b", re.IGNORECASE | re.ASCII)
 
 
 def _called_function(statement: str) -> str | None:
@@ -138,7 +142,7 @@ def _changes_session_state(statement: str) -> bool:
         _HIDING.search(statement)
         or not _DATA_STATEMENT.match(unquoted)
         or _SESSION_STATE.search(unquoted)
-        or _NEW_TABLE.search(unquoted)
+        or _INTO.search(_INSERT_INTO.sub("", unquoted))
     )
 
 
