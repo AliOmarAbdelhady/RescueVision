@@ -348,7 +348,7 @@
   "notifications.invitation.title": "Incident invitation",
   "notifications.invitation.body": "Your agency was invited to support an incident.",
   "notifications.route_changed.title": "Route changed",
-  "notifications.route_changed.body": "A new route was saved for your mission.",
+  "notifications.route_changed.body": "Check the current route status before following it.",
   "allNotifications": "All notifications",
   "incidentMap": "Incident map",
   "assessments": "Damage assessments",
