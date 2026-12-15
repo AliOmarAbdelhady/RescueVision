@@ -242,3 +242,44 @@ test("a pending personal assignment on the next page remains actionable", async 
   expect(await view.findByText(t("acceptAssignment"))).toBeTruthy();
   expect(cursors).toEqual([null, "next.page"]);
 });
+
+async function teamView(leader: () => boolean) {
+  const members: URL[] = [];
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/me/missions")) return Promise.resolve(page());
+    if (url.pathname.endsWith("/members")) {
+      members.push(url);
+      const row = { id: assignmentId, user_id: me, team_id: incident, is_leader: leader(), joined_at: route.computed_at, left_at: null };
+      return Promise.resolve(Response.json(url.searchParams.has("cursor") ?
+        { items: [row], next_cursor: null } : { items: [], next_cursor: "next.page" }));
+    }
+    return Promise.resolve(Response.json({ ...detail, assignments: detail.assignments.map(row =>
+      ({ ...row, user_id: null, team_id: incident })) }));
+  } });
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  await fireEvent.press(await view.findByText("بحث"));
+  await waitFor(() => { expect(view.getAllByText(t("refresh"))).toHaveLength(2); });
+  expect(view.queryByText(t("acceptAssignment"))).toBeNull();
+  expect(members).toHaveLength(0);
+  return { members, view };
+}
+
+test("a team response is never offered before checking the selected roster", async () => {
+  await teamView(() => false);
+});
+
+test("only a current leader on a paginated roster can answer and losing leadership hides both actions", async () => {
+  let leader = true;
+  const { view, members } = await teamView(() => leader);
+  await fireEvent.press(view.getByText(t("checkTeamLeader").replace("{team}", incident)));
+  await fireEvent.press(await view.findByText(t("more")));
+  expect(await view.findByText(t("acceptAssignment"))).toBeTruthy();
+  expect(members.map(url => url.searchParams.get("cursor"))).toEqual([null, "next.page"]);
+  expect(members.every(url => url.pathname === "/api/v1/teams/" + incident + "/members")).toBe(true);
+  leader = false;
+  await act(async () => { await cache.invalidateQueries({ queryKey: ["teams"] }); });
+  expect(await view.findByText(t("onlyLeaderAnswers"))).toBeTruthy();
+  expect(view.queryByText(t("acceptAssignment"))).toBeNull();
+  expect(view.queryByText(t("declineAssignment"))).toBeNull();
+});

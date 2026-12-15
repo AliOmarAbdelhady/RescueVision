@@ -576,5 +576,7 @@
   "progressReview": "Check mission history before deciding whether to remove the saved update.",
   "progressRetry": "Retry the saved update",
   "progressLocked": "Progress changes are unavailable for this mission.",
-  "progressHold": "Mission status changed. Set the saved update aside for review."
+  "progressHold": "Mission status changed. Set the saved update aside for review.",
+  "checkTeamLeader": "Check my leadership for team {team}",
+  "onlyLeaderAnswers": "Only a current leader can respond for this team."
 }

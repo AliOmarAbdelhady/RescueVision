@@ -4,7 +4,7 @@ import { message, report, Status } from "../status";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { z } from "zod";
-import { intent, mine, missions, useScopeChanges, type Gateway, type Mine, type Profile, type Scope } from "@rescuevision/api";
+import { intent, mine, missions, teams, useScopeChanges, type Gateway, type Mine, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Action, Field } from "@rescuevision/ui/native";
 
@@ -47,8 +47,26 @@ function Answer({ api, scope, locale, mission, assignment }: { api: Mine; scope:
   </View>;
 }
 
+function TeamResponse({ client, user, locale, api, scope, mission, assignment, team }: Props & {
+  api: Mine; scope: Scope; mission: Mission; assignment: string; team: string;
+}) {
+  const { t } = locale;
+  const members = teams(client, user).useMembers(team);
+  const own = members.data?.pages.flatMap(page => page.items).find(row =>
+    row.team_id === team && row.user_id === user.id && row.left_at === null);
+  const fresh = members.isSuccess && members.isFetchedAfterMount && !members.isFetching;
+  return <View className="gap-2">
+    <Status locale={locale} query={members} />
+    {fresh && (own?.is_leader ? <Answer api={api} scope={scope} locale={locale} mission={mission} assignment={assignment} /> :
+      !own && members.hasNextPage ? <Action label={t("more")} onPress={() => { members.fetchNextPage().catch(report); }} /> :
+        <Text className="text-fg">{t("onlyLeaderAnswers")}</Text>)}
+  </View>;
+}
+
 function Assigned({ saving, client, user, locale, api, scope, mission, refreshing }: Props & { refreshing: boolean; api: Mine; scope: Scope; mission: Mission }) {
   const { t } = locale;
+  const [selectedTeam, selectTeam] = useState<string>();
+  const label = (team: string) => t("checkTeamLeader").replace("{team}", team);
   const [detail] = useState(() => missions(client, scope, mission.incident_id));
   const query = detail.useMission(mission.id);
   const found = query.isSuccess && query.data.incident_id === mission.incident_id ? query.data : undefined;
@@ -66,7 +84,14 @@ function Assigned({ saving, client, user, locale, api, scope, mission, refreshin
         status={found.status} refreshing={refreshing || query.isFetching} saving={saving} />}
     {found && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
-    {pending.map(row => <Answer key={row.id} api={api} scope={scope} locale={locale} mission={mission} assignment={row.id} />)}
+    {user.permissions.includes("mission.update_status") && pending.map(row => row.team_id ?
+      <View key={row.id} className="gap-2">
+        <Action variant="secondary" label={label(row.team_id)}
+          onPress={() => { selectTeam(selectedTeam === row.id ? undefined : row.id); }} />
+        {selectedTeam === row.id && !refreshing && !query.isFetching &&
+          <TeamResponse api={api} scope={scope} client={client} user={user} locale={locale} mission={mission}
+            assignment={row.id} team={row.team_id} />}
+      </View> : <Answer key={row.id} api={api} scope={scope} locale={locale} mission={mission} assignment={row.id} />)}
   </View>;
 }
 
