@@ -117,8 +117,11 @@ class Inventory:
         )
         async with self.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, incident)
-            await _building(session, incident, identifier)
-            rows = await repo.assessments(session, identifier, q, position(q, scope, self.codec))
+            rows = await repo.assessments(
+                session, incident, identifier, q, position(q, scope, self.codec)
+            )
+            if rows is None:
+                raise NotFoundError("building_missing")
         return page_of(
             rows,
             query=q,
@@ -181,8 +184,11 @@ class Inventory:
         )
         async with self.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, incident)
-            await _building(session, incident, identifier)
-            rows = await repo.costs(session, identifier, q, position(q, scope, self.codec))
+            rows = await repo.costs(
+                session, incident, identifier, q, position(q, scope, self.codec)
+            )
+            if rows is None:
+                raise NotFoundError("building_missing")
         return page_of(
             rows,
             query=q,

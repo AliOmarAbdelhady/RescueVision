@@ -2,6 +2,7 @@
 
 import asyncio
 import hashlib
+from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
@@ -96,6 +97,25 @@ async def _review(client: httpx.AsyncClient, root: str) -> None:
         assert verdict["assessment"]["review_status"] == body["decision"]
 
 
+async def _measure(client: httpx.AsyncClient, root: str, headers: dict[str, str]) -> None:
+    samples = []
+    for _ in range(20):
+        start = perf_counter()
+        result = await client.get(root + "/buildings")
+        samples.append(perf_counter() - start)
+        assert result.status_code == 200
+    assert sorted(samples)[18] < 0.5, samples
+    start = perf_counter()
+    alert = await client.post(
+        root + "/sos",
+        headers={**headers, "Idempotency-Key": str(uuid4())},
+        json={"location": {"lon": 31.235, "lat": 30.045}, "location_error_m": 4},
+    )
+    elapsed = perf_counter() - start
+    assert alert.status_code == 201, alert.text
+    assert elapsed < 1, elapsed
+
+
 async def test_flow_one(
     imagery_client: httpx.AsyncClient,
     database: IsolatedDatabase,
@@ -123,9 +143,17 @@ async def test_flow_one(
             client, root + "/buildings", {"footprint": _box(x, 30.0449, x + 0.0001, 30.0451)}, 201
         )
     fake = InferenceService()
+    responder = await signed_in(client, factory, agency_id=agency, role="FIELD_RESPONDER")
+
+    async def inference(request: httpx.Request) -> httpx.Response:
+        # Hold the model response while measuring the API with ANALYZE running.
+        if not fake.requests:
+            await _measure(client, root, responder.headers)
+        return fake(request)
+
     async with (
         worker.worker_pool(database.login_url("rv_worker")) as pool,
-        httpx.AsyncClient(transport=httpx.MockTransport(fake)) as http,
+        httpx.AsyncClient(transport=httpx.MockTransport(inference)) as http,
     ):
 
         async def register(job: worker.Job) -> None:

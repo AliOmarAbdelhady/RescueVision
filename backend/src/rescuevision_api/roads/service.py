@@ -80,11 +80,11 @@ class Roads:
         )
         async with self.ops.services.db.as_user(self.ops.actor.user_id) as session:
             await access.incident_member(session, self.ops.actor, self.incident)
-            if not await repo.detail(session, self.incident, segment):
-                raise NotFoundError("road_not_found")
             rows = await repo.history(
                 session, self.incident, segment, position(query, scope, self.ops.codec), query.limit
             )
+            if rows is None:
+                raise NotFoundError("road_not_found")
         return page_of(
             rows,
             query=query,

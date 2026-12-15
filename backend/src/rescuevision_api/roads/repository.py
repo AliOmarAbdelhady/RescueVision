@@ -79,14 +79,15 @@ async def detail(session: AsyncSession, incident: UUID, segment: int) -> m.Detai
 
 async def history(
     session: AsyncSession, incident: UUID, segment: int, after: Position | None, limit: int
-) -> list[m.Observation]:
+) -> list[m.Observation] | None:
     rows = await session.execute(
         text("""
         SELECT o.id,o.condition,o.water_depth_cm,o.observed_at,o.reported_by,
                o.inference_run_id,o.citizen_request_id
-        FROM road_condition_observations o JOIN road_segments s ON s.id=o.segment_id
-        WHERE s.incident_id=:incident AND o.segment_id=:segment
+        FROM road_segments s
+        LEFT JOIN road_condition_observations o ON s.id=o.segment_id
           AND (CAST(:after AS bigint) IS NULL OR (o.observed_at,o.id)<(:stamp,:after))
+        WHERE s.incident_id=:incident AND s.id=:segment
         ORDER BY o.observed_at DESC,o.id DESC LIMIT :size
     """),
         {
@@ -97,7 +98,11 @@ async def history(
             "size": limit + 1,
         },
     )
-    return [m.Observation.model_validate(row) for row in rows.mappings()]
+    # A visible segment with no remaining observations yields one null row.
+    visible = rows.mappings().all()
+    if not visible:
+        return None
+    return [m.Observation.model_validate(row) for row in visible if row["id"] is not None]
 
 
 async def lock(session: AsyncSession, incident: UUID, segment: int) -> str | None:

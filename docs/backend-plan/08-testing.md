@@ -107,3 +107,9 @@ Numbers are starting budgets. They are measured on the real server before they a
 | flows | the three flows and their failure variants | steps 5.7, 7.2, 8.8 |
 
 Each new gate is proved with a deliberately wrong change that makes it fail before it is trusted ([DEV_WORKFLOW.md](../DEV_WORKFLOW.md#ci)).
+
+### Local performance evidence
+
+Run `uv run pytest tests/api/test_list_costs.py` to compare one-row and 25-row responses for roads, hazard monitoring, imagery, reports, costs, cases and citizen intake. Each request includes authentication and has a budget of six SQL statements. The test counts statements only and retains no parameter values. The earlier domain suites cover administration, teams, incidents, missions, field positions, SOS and the inbox.
+
+Flow 1 holds the inference response while the claimed ANALYZE job is running. It measures 20 incident building reads through Caddy, checks the 19th sorted latency below 500 ms and times a responder SOS below one second. This measures concurrent service responsiveness during model I/O. It does not establish the production CPU budget. Flow 2 times the position stream and hazard notification. The routing benchmark checks a spatial EXPLAIN (ANALYZE, BUFFERS) on the 50,000-edge fixture. Repeat the suite on the deployment host after merge for OD-22.

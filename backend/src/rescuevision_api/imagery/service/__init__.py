@@ -189,9 +189,9 @@ class Inventory:
         )
         async with self.services.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, incident)
-            if not await repo.summary(session, incident, capture):
-                raise NotFoundError("capture_missing")
             rows = await repo.images(session, incident, capture, q, position(q, scope, self.codec))
+            if not rows and not await repo.summary(session, incident, capture):
+                raise NotFoundError("capture_missing")
         return page_of(
             rows,
             query=q,

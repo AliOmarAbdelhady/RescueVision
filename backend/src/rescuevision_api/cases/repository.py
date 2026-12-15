@@ -232,27 +232,33 @@ async def case(
 
 
 async def history(
-    session: AsyncSession, identifier: UUID, q: m.EventQuery, after: Position | None
-) -> list[m.Event]:
+    session: AsyncSession, incident: UUID, identifier: UUID, q: m.EventQuery, after: Position | None
+) -> list[m.Event] | None:
     rows = await session.execute(
         text("""
-        SELECT id,event_type,from_status,to_status,triage,note,media_id,actor_id,created_at,
-           CASE WHEN location IS NOT NULL THEN
-           jsonb_build_object('lon',ST_X(location),'lat',ST_Y(location)) END AS location
-        FROM case_events WHERE case_id=:id
-          AND (CAST(:kind AS case_event_type) IS NULL OR event_type=:kind)
-          AND (CAST(:after AS bigint) IS NULL OR (created_at,id)<(:stamp,:after))
-        ORDER BY created_at DESC,id DESC LIMIT :size
+        SELECT e.id,e.event_type,e.from_status,e.to_status,e.triage,e.note,e.media_id,
+               e.actor_id,e.created_at,
+               CASE WHEN e.location IS NOT NULL THEN
+               jsonb_build_object('lon',ST_X(e.location),'lat',ST_Y(e.location)) END AS location
+        FROM assistance_cases c LEFT JOIN case_events e ON e.case_id=c.id
+          AND (CAST(:kind AS case_event_type) IS NULL OR e.event_type=:kind)
+          AND (CAST(:after AS bigint) IS NULL OR (e.created_at,e.id)<(:stamp,:after))
+        WHERE c.id=:id AND c.incident_id=:incident
+        ORDER BY e.created_at DESC,e.id DESC LIMIT :size
     """),
         {
             "id": identifier,
+            "incident": incident,
             "kind": q.event_type,
             "after": after.last_id if after else None,
             "stamp": after.sort_value if after else None,
             "size": q.limit + 1,
         },
     )
-    return [m.Event.model_validate(row) for row in rows.mappings()]
+    visible = rows.mappings().all()
+    if not visible:
+        return None
+    return [m.Event.model_validate(row) for row in visible if row["id"] is not None]
 
 
 async def references(
