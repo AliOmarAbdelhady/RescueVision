@@ -8,18 +8,35 @@ from dataclasses import dataclass
 from typing import Protocol
 from uuid import UUID, uuid4
 
+from botocore.exceptions import BotoCoreError, ClientError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rescuevision_api.citizens import repository as repo
 from rescuevision_api.citizens import schemas as m
-from rescuevision_api.core import tokens
+from rescuevision_api.core import access, tokens
+from rescuevision_api.core import upload_models as uploads
+from rescuevision_api.core.auth import Principal
 from rescuevision_api.core.errors import (
+    ConflictError,
     ForbiddenError,
+    NotFoundError,
     RateLimitedError,
     UnauthenticatedError,
     UnavailableError,
 )
+from rescuevision_api.core.idempotency import Answer, claim, run_once
+from rescuevision_api.core.pagination import CursorCodec, Page, Position, page_of, position
+from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.core.uow import Database
+from rescuevision_api.events.schemas import (
+    CaseCreated,
+    CaseUpdated,
+    CitizenRequestUpdated,
+    NewEvent,
+    ToEveryone,
+    ToPermission,
+)
+from rescuevision_api.events.service import append
 
 
 class SmsSender(Protocol):
@@ -38,6 +55,7 @@ class Citizens:
     proofs: tokens.TokenHasher
     credentials: tokens.TokenHasher
     sms: SmsSender | None
+    storage: Quarantine
 
     def _proof(self, identifier: UUID, phone: str, code: str) -> bytes:
         return bytes.fromhex(self.proofs.hash(f"{identifier}.{phone}.{code}"))
@@ -107,3 +125,200 @@ class Citizens:
         async with self.unit(actor) as (session, _):
             await repo.logout(session, actor.session)
         return m.LoggedOut()
+
+    async def request_help(self, actor: Actor, body: m.Help, key: str) -> Answer:
+        request = claim("citizens.submit", key, body=body)
+        async with self.unit(actor) as (session, _):
+
+            async def effect() -> tuple[int, m.Receipt]:
+                identifier = await repo.submit(session, body)
+                if body.media_ids and not await repo.attach(session, identifier, body.media_ids):
+                    raise NotFoundError("upload_not_found")
+                return 201, m.Receipt(request_id=identifier)
+
+            return await run_once(session, request, effect)
+
+    async def requests(self, actor: Actor, query: m.Query, codec: CursorCodec) -> Page[m.Request]:
+        scope = query.scope("citizens.requests", actor=actor.citizen)
+        async with self.unit(actor) as (session, _):
+            rows = await repo.requests(session, query, position(query, scope, codec))
+        return page_of(
+            rows,
+            query=query,
+            scope=scope,
+            codec=codec,
+            position_of=lambda r: Position(r.created_at, r.id),
+        )
+
+    async def detail(self, actor: Actor, identifier: UUID) -> m.Request:
+        async with self.unit(actor) as (session, _):
+            row = await repo.detail(session, identifier)
+            if row is None:
+                raise NotFoundError("citizen_request_missing")
+            return row
+
+    async def _intent(self, session: AsyncSession, identifier: UUID) -> uploads.CitizenIntent:
+        row = await repo.intent(session, identifier)
+        if row is None:
+            raise NotFoundError("upload_not_found")
+        if row.status == "PENDING" and row.remaining < 1:
+            row.status = "EXPIRED"
+        return row
+
+    async def photo(self, actor: Actor, body: m.Photo, key: str) -> Answer:
+        request = claim("citizens.photo", key, body=body)
+        async with self.unit(actor) as (session, _):
+
+            async def effect() -> tuple[int, uploads.Receipt]:
+                return 201, uploads.Receipt(intent_id=await repo.photo(session, body))
+
+            answer = await run_once(session, request, effect)
+            row = await self._intent(session, UUID(answer.body["intent_id"]))
+            if row.status != "PENDING":
+                raise ConflictError("upload_closed")
+            try:
+                if body.multipart and not row.s3_upload_id:
+                    row.s3_upload_id = await self.storage.begin(
+                        row.quarantine_key, row.declared_mime
+                    )
+                    if not await repo.advance(session, row.intent_id, row.s3_upload_id):
+                        raise ConflictError("upload_closed")
+                result = self.storage.sign(row)
+            except (ClientError, BotoCoreError, OSError) as exc:
+                raise UnavailableError from exc
+            return Answer(201, result.model_dump(mode="json"), answer.replayed)
+
+    async def status(self, actor: Actor, identifier: UUID) -> uploads.Status:
+        async with self.unit(actor) as (session, _):
+            row = await self._intent(session, identifier)
+            return uploads.Status.model_validate(row.model_dump())
+
+    async def complete(
+        self, actor: Actor, identifier: UUID, body: uploads.Complete, key: str
+    ) -> uploads.Accepted:
+        request = claim("citizens.complete", key, path={"intent": identifier}, body=body)
+        async with self.unit(actor) as (session, _):
+            row = await self._intent(session, identifier)
+
+            async def effect() -> tuple[int, uploads.Receipt]:
+                if row.status != "PENDING":
+                    raise ConflictError("upload_closed")
+                try:
+                    await self.storage.complete(row, body)
+                except (ClientError, BotoCoreError, OSError) as exc:
+                    raise UnavailableError from exc
+                if not await repo.advance(session, identifier, None):
+                    raise ConflictError("upload_closed")
+                return 202, uploads.Receipt(intent_id=identifier)
+
+            await run_once(session, request, effect)
+            return uploads.Accepted(
+                intent_id=identifier,
+                status_url=f"/api/v1/citizen/media/upload-intents/{identifier}",
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class Intake:
+    db: Database
+    actor: Principal
+    correlation: UUID
+    codec: CursorCodec
+
+    storage: Quarantine
+
+    async def download(self, media: UUID) -> m.Download:
+        async with self.db.as_user(self.actor.user_id) as session:
+            key = await repo.media_key(session, media)
+            if key is None:
+                raise NotFoundError("media_missing")
+        lifetime = 60
+        try:
+            return m.Download(url=self.storage.download(key, lifetime), expires_in=lifetime)
+        except (ClientError, BotoCoreError, OSError) as exc:
+            raise UnavailableError from exc
+
+    def unmatched(self) -> None:
+        if self.actor.role_code != "PLATFORM_ADMIN":
+            raise ForbiddenError("permission_denied")
+        raise ForbiddenError("unmatched_owner_required")
+
+    async def requests(self, incident: UUID, query: m.StaffQuery) -> Page[m.Intake]:
+        scope = query.scope(
+            "citizens.intake", actor=self.actor.user_id, path={"incident": incident}
+        )
+        async with self.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, incident)
+            rows = await repo.intake(session, incident, query, position(query, scope, self.codec))
+        return page_of(
+            rows,
+            query=query,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda r: Position(r.created_at, r.id),
+        )
+
+    async def detail(self, incident: UUID, request: UUID) -> m.Detail:
+        async with self.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, incident)
+            row = await repo.inspect_request(session, incident, request)
+            if row is None:
+                raise NotFoundError("citizen_request_missing")
+            return row
+
+    async def decide(
+        self,
+        incident: UUID,
+        request: UUID,
+        body: m.Reject | m.Duplicate | m.NewCase | m.LinkCase | m.OtherTarget,
+    ) -> m.Decision:
+        async with self.db.as_user(self.actor.user_id) as session:
+            scope = await access.participating_agency(session, self.actor, incident)
+            if scope.status == "CLOSED":
+                raise ConflictError("incident_closed")
+            current = await repo.lock_request(session, incident, request)
+            if current is None:
+                raise NotFoundError("citizen_request_missing")
+            if current not in ("RECEIVED", "VERIFYING"):
+                raise ConflictError("citizen_request_decided")
+            if isinstance(body, m.OtherTarget):
+                raise ForbiddenError("citizen_conversion_owner_required")
+            if isinstance(body, m.Reject):
+                result = m.Decision(request_id=request, status="REJECTED")
+            elif isinstance(body, m.Duplicate):
+                result = m.Decision(request_id=request, status="DUPLICATE")
+            else:
+                case = await repo.convert(session, incident, request, body)
+                if not case:
+                    raise ConflictError("citizen_link_invalid")
+                result = m.Decision(
+                    request_id=request,
+                    status="CONVERTED" if isinstance(body, m.NewCase) else "VERIFIED",
+                    case_id=case,
+                )
+                event = (
+                    CaseCreated(case_id=case)
+                    if isinstance(body, m.NewCase)
+                    else CaseUpdated(case_id=case)
+                )
+                await append(
+                    session,
+                    NewEvent(
+                        incident_id=incident,
+                        payload=event,
+                        audience=(ToEveryone(),),
+                        correlation_id=self.correlation,
+                    ),
+                )
+            if not await repo.decide(session, result, body):
+                raise ConflictError("citizen_link_invalid")
+            await append(
+                session,
+                NewEvent(
+                    incident_id=incident,
+                    payload=CitizenRequestUpdated(citizen_request_id=request, status=result.status),
+                    audience=(ToPermission(permission="case.verify"),),
+                    correlation_id=self.correlation,
+                ),
+            )
+            return result

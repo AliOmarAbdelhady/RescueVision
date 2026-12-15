@@ -1097,6 +1097,45 @@
         "title": "Create",
         "type": "object"
       },
+      "Decision": {
+        "properties": {
+          "case_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RECEIVED",
+              "VERIFYING",
+              "VERIFIED",
+              "DUPLICATE",
+              "REJECTED",
+              "CONVERTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id",
+          "status"
+        ],
+        "title": "Decision",
+        "type": "object"
+      },
       "Detection": {
         "properties": {
           "confidence": {
@@ -1220,6 +1259,39 @@
           "device_id"
         ],
         "title": "DeviceReceipt",
+        "type": "object"
+      },
+      "Download": {
+        "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_in"
+        ],
+        "title": "Download",
+        "type": "object"
+      },
+      "Duplicate": {
+        "additionalProperties": false,
+        "properties": {
+          "duplicate_of_id": {
+            "format": "uuid",
+            "title": "Duplicate Of Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "duplicate_of_id"
+        ],
+        "title": "Duplicate",
         "type": "object"
       },
       "EditMember": {
@@ -1486,6 +1558,75 @@
         "title": "Hazard",
         "type": "object"
       },
+      "Help": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "location_accuracy_m": {
+            "maximum": 10000.0,
+            "minimum": 0.01,
+            "title": "Location Accuracy M",
+            "type": "number"
+          },
+          "media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Media Ids",
+            "type": "array"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "request_type": {
+            "enum": [
+              "TRAPPED",
+              "INJURED",
+              "MEDICAL",
+              "FIRE",
+              "HAZARD",
+              "MISSING_PERSON",
+              "OTHER"
+            ],
+            "title": "Request Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_type",
+          "location",
+          "location_accuracy_m"
+        ],
+        "title": "Help",
+        "type": "object"
+      },
       "History": {
         "properties": {
           "changed_at": {
@@ -1730,6 +1871,105 @@
           }
         },
         "title": "IncidentEdit",
+        "type": "object"
+      },
+      "Intake": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "location_accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Accuracy M"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "request_type": {
+            "enum": [
+              "TRAPPED",
+              "INJURED",
+              "MEDICAL",
+              "FIRE",
+              "HAZARD",
+              "MISSING_PERSON",
+              "OTHER"
+            ],
+            "title": "Request Type",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RECEIVED",
+              "VERIFYING",
+              "VERIFIED",
+              "DUPLICATE",
+              "REJECTED",
+              "CONVERTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "request_type",
+          "created_at",
+          "status",
+          "rejection_reason",
+          "location",
+          "location_accuracy_m",
+          "people_count",
+          "description"
+        ],
+        "title": "Intake",
         "type": "object"
       },
       "Invite": {
@@ -1996,6 +2236,27 @@
           "coordinates"
         ],
         "title": "Line",
+        "type": "object"
+      },
+      "LinkCase": {
+        "additionalProperties": false,
+        "properties": {
+          "existing_case_id": {
+            "format": "uuid",
+            "title": "Existing Case Id",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "LINK_CASE",
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "existing_case_id"
+        ],
+        "title": "LinkCase",
         "type": "object"
       },
       "LoggedOut": {
@@ -2486,6 +2747,46 @@
         "title": "MultiPolygonIn",
         "type": "object"
       },
+      "NewCase": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "const": "NEW_CASE",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "triage": {
+            "default": "UNTRIAGED",
+            "enum": [
+              "IMMEDIATE",
+              "DELAYED",
+              "MINOR",
+              "EXPECTANT",
+              "UNTRIAGED"
+            ],
+            "title": "Triage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "NewCase",
+        "type": "object"
+      },
       "Notification": {
         "properties": {
           "alert_id": {
@@ -2828,6 +3129,87 @@
         "title": "Option",
         "type": "object"
       },
+      "OtherTarget": {
+        "additionalProperties": false,
+        "properties": {
+          "hazard_type": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hazard Type"
+          },
+          "outcome": {
+            "enum": [
+              "HAZARD",
+              "ROAD_OBSERVATION"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          },
+          "road_condition": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Condition"
+          },
+          "segment_id": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 9.223372036854776e+18,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Segment Id"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "water_depth_cm": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Cm"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "title": "OtherTarget",
+        "type": "object"
+      },
       "Page_AgencySummaryOut_": {
         "properties": {
           "items": {
@@ -3002,6 +3384,35 @@
         "title": "Page[History]",
         "type": "object"
       },
+      "Page_Intake_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Intake"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Intake]",
+        "type": "object"
+      },
       "Page_Latest_": {
         "properties": {
           "items": {
@@ -3145,6 +3556,35 @@
           "next_cursor"
         ],
         "title": "Page[Observation]",
+        "type": "object"
+      },
+      "Page_Request_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Request-Output"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Request]",
         "type": "object"
       },
       "Page_Rule_": {
@@ -3500,59 +3940,6 @@
         "title": "PermissionOut",
         "type": "object"
       },
-      "Photo": {
-        "additionalProperties": false,
-        "properties": {
-          "client_sha256": {
-            "anyOf": [
-              {
-                "pattern": "^[a-f0-9]{64}$",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Sha256"
-          },
-          "declared_mime": {
-            "enum": [
-              "image/jpeg",
-              "image/png",
-              "image/webp"
-            ],
-            "title": "Declared Mime",
-            "type": "string"
-          },
-          "incident_id": {
-            "format": "uuid",
-            "title": "Incident Id",
-            "type": "string"
-          },
-          "multipart": {
-            "default": false,
-            "title": "Multipart",
-            "type": "boolean"
-          },
-          "purpose": {
-            "$ref": "#/components/schemas/PhotoPurpose"
-          },
-          "size_bytes": {
-            "maximum": 15728640.0,
-            "minimum": 1.0,
-            "title": "Size Bytes",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "size_bytes",
-          "purpose",
-          "incident_id",
-          "declared_mime"
-        ],
-        "title": "Photo",
-        "type": "object"
-      },
       "PhotoPurpose": {
         "enum": [
           "CASE_PHOTO",
@@ -3769,6 +4156,23 @@
         "title": "RefreshIn",
         "type": "object"
       },
+      "Reject": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "Reject",
+        "type": "object"
+      },
       "Report": {
         "additionalProperties": false,
         "properties": {
@@ -3847,7 +4251,7 @@
         "title": "Report",
         "type": "object"
       },
-      "Request": {
+      "Request-Input": {
         "additionalProperties": false,
         "properties": {
           "algorithm": {
@@ -3923,6 +4327,65 @@
         },
         "required": [
           "origin"
+        ],
+        "title": "Request",
+        "type": "object"
+      },
+      "Request-Output": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "request_type": {
+            "enum": [
+              "TRAPPED",
+              "INJURED",
+              "MEDICAL",
+              "FIRE",
+              "HAZARD",
+              "MISSING_PERSON",
+              "OTHER"
+            ],
+            "title": "Request Type",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RECEIVED",
+              "VERIFYING",
+              "VERIFIED",
+              "DUPLICATE",
+              "REJECTED",
+              "CONVERTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "request_type",
+          "created_at",
+          "status",
+          "rejection_reason"
         ],
         "title": "Request",
         "type": "object"
@@ -5382,6 +5845,49 @@
         "title": "Transition",
         "type": "object"
       },
+      "Triage": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "ASSIGN_INCIDENT",
+              "REJECT"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "Triage",
+        "type": "object"
+      },
       "Upload": {
         "properties": {
           "expires_at": {
@@ -6301,6 +6807,180 @@
         "title": "Detail",
         "type": "object"
       },
+      "rescuevision_api__citizens__schemas__Detail": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "location_accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Accuracy M"
+          },
+          "media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Media Ids",
+            "type": "array"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "request_type": {
+            "enum": [
+              "TRAPPED",
+              "INJURED",
+              "MEDICAL",
+              "FIRE",
+              "HAZARD",
+              "MISSING_PERSON",
+              "OTHER"
+            ],
+            "title": "Request Type",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RECEIVED",
+              "VERIFYING",
+              "VERIFIED",
+              "DUPLICATE",
+              "REJECTED",
+              "CONVERTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "request_type",
+          "created_at",
+          "status",
+          "rejection_reason",
+          "location",
+          "location_accuracy_m",
+          "people_count",
+          "description",
+          "media_ids",
+          "candidates"
+        ],
+        "title": "Detail",
+        "type": "object"
+      },
+      "rescuevision_api__citizens__schemas__Photo": {
+        "additionalProperties": false,
+        "properties": {
+          "client_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Sha256"
+          },
+          "declared_mime": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Declared Mime",
+            "type": "string"
+          },
+          "multipart": {
+            "default": false,
+            "title": "Multipart",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "maximum": 15728640.0,
+            "minimum": 1.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "declared_mime"
+        ],
+        "title": "Photo",
+        "type": "object"
+      },
+      "rescuevision_api__citizens__schemas__Receipt": {
+        "properties": {
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "request_id"
+        ],
+        "title": "Receipt",
+        "type": "object"
+      },
       "rescuevision_api__core__inputs__Point": {
         "additionalProperties": false,
         "properties": {
@@ -6457,6 +7137,59 @@
           "status_url"
         ],
         "title": "Accepted",
+        "type": "object"
+      },
+      "rescuevision_api__core__upload_models__Photo": {
+        "additionalProperties": false,
+        "properties": {
+          "client_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Sha256"
+          },
+          "declared_mime": {
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ],
+            "title": "Declared Mime",
+            "type": "string"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "multipart": {
+            "default": false,
+            "title": "Multipart",
+            "type": "boolean"
+          },
+          "purpose": {
+            "$ref": "#/components/schemas/PhotoPurpose"
+          },
+          "size_bytes": {
+            "maximum": 15728640.0,
+            "minimum": 1.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "size_bytes",
+          "purpose",
+          "incident_id",
+          "declared_mime"
+        ],
+        "title": "Photo",
         "type": "object"
       },
       "rescuevision_api__hazards__schemas__Alert": {
@@ -8187,6 +8920,76 @@
         ]
       }
     },
+    "/api/v1/admin/citizen-requests/unmatched": {
+      "get": {
+        "operationId": "unmatched_requests_api_v1_admin_citizen_requests_unmatched_get",
+        "responses": {
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Unmatched Requests",
+        "tags": [
+          "citizen intake"
+        ]
+      }
+    },
+    "/api/v1/admin/citizen-requests/{request_id}/triage": {
+      "post": {
+        "operationId": "triage_request_api_v1_admin_citizen_requests__request_id__triage_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Triage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Triage Request",
+        "tags": [
+          "citizen intake"
+        ]
+      }
+    },
     "/api/v1/admin/hazard-rules": {
       "post": {
         "operationId": "create_hazard_rule_api_v1_admin_hazard_rules_post",
@@ -8878,6 +9681,370 @@
           }
         },
         "summary": "Change Language",
+        "tags": [
+          "citizens"
+        ]
+      }
+    },
+    "/api/v1/citizen/media/upload-intents": {
+      "post": {
+        "operationId": "create_citizen_upload_api_v1_citizen_media_upload_intents_post",
+        "parameters": [
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/rescuevision_api__citizens__schemas__Photo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Upload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Citizen Upload",
+        "tags": [
+          "citizens"
+        ]
+      }
+    },
+    "/api/v1/citizen/media/upload-intents/{intent_id}": {
+      "get": {
+        "operationId": "citizen_upload_status_api_v1_citizen_media_upload_intents__intent_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "intent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Intent Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Citizen Upload Status",
+        "tags": [
+          "citizens"
+        ]
+      }
+    },
+    "/api/v1/citizen/media/upload-intents/{intent_id}/complete": {
+      "post": {
+        "operationId": "complete_citizen_upload_api_v1_citizen_media_upload_intents__intent_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "intent_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Intent Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Complete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__core__upload_models__Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Complete Citizen Upload",
+        "tags": [
+          "citizens"
+        ]
+      }
+    },
+    "/api/v1/citizen/requests": {
+      "get": {
+        "operationId": "list_requests_api_v1_citizen_requests_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "RECEIVED",
+                    "VERIFYING",
+                    "VERIFIED",
+                    "DUPLICATE",
+                    "REJECTED",
+                    "CONVERTED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Request_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Requests",
+        "tags": [
+          "citizens"
+        ]
+      },
+      "post": {
+        "operationId": "request_help_api_v1_citizen_requests_post",
+        "parameters": [
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Help"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__citizens__schemas__Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Help",
+        "tags": [
+          "citizens"
+        ]
+      }
+    },
+    "/api/v1/citizen/requests/{request_id}": {
+      "get": {
+        "operationId": "request_detail_api_v1_citizen_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Request-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Detail",
         "tags": [
           "citizens"
         ]
@@ -9929,6 +11096,397 @@
         "summary": "Complete Capture Upload",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/citizen-requests": {
+      "get": {
+        "operationId": "intake_requests_api_v1_incidents__incident_id__citizen_requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "RECEIVED",
+                    "VERIFYING",
+                    "VERIFIED",
+                    "DUPLICATE",
+                    "REJECTED",
+                    "CONVERTED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "request_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "TRAPPED",
+                    "INJURED",
+                    "MEDICAL",
+                    "FIRE",
+                    "HAZARD",
+                    "MISSING_PERSON",
+                    "OTHER"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Request Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Intake_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Intake Requests",
+        "tags": [
+          "citizen intake"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}": {
+      "get": {
+        "operationId": "inspect_request_api_v1_incidents__incident_id__citizen_requests__request_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__citizens__schemas__Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Request",
+        "tags": [
+          "citizen intake"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}/duplicate": {
+      "post": {
+        "operationId": "duplicate_request_api_v1_incidents__incident_id__citizen_requests__request_id__duplicate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Duplicate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Duplicate Request",
+        "tags": [
+          "citizen intake"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}/reject": {
+      "post": {
+        "operationId": "reject_request_api_v1_incidents__incident_id__citizen_requests__request_id__reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Request",
+        "tags": [
+          "citizen intake"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}/verify": {
+      "post": {
+        "operationId": "verify_request_api_v1_incidents__incident_id__citizen_requests__request_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Request Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/NewCase"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LinkCase"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OtherTarget"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Decision"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Request",
+        "tags": [
+          "citizen intake"
         ]
       }
     },
@@ -13009,7 +14567,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Request"
+                "$ref": "#/components/schemas/Request-Input"
               }
             }
           },
@@ -14414,7 +15972,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Photo"
+                "$ref": "#/components/schemas/rescuevision_api__core__upload_models__Photo"
               }
             }
           },
@@ -14559,6 +16117,49 @@
         "summary": "Complete Media Upload",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/v1/media/{media_id}/download-url": {
+      "get": {
+        "operationId": "download_media_api_v1_media__media_id__download_url_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "media_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Media Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Download"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Media",
+        "tags": [
+          "citizen intake"
         ]
       }
     },
