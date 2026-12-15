@@ -353,6 +353,16 @@ ROUTE_BUCKETS = {
     "POST /api/v1/users/{user_id}/suspend": "admin",
     "POST /api/v1/users/{user_id}/reactivate": "admin",
     "POST /api/v1/users/{user_id}/invitation": "admin",
+    "GET /api/v1/teams": "read",
+    "POST /api/v1/teams": "admin",
+    "PATCH /api/v1/teams/{team_id}": "admin",
+    "GET /api/v1/teams/{team_id}/members": "read",
+    "POST /api/v1/teams/{team_id}/members": "admin",
+    "PATCH /api/v1/teams/{team_id}/members/{user_id}": "admin",
+    "POST /api/v1/teams/{team_id}/members/{user_id}/remove": "admin",
+    "GET /api/v1/vehicles": "read",
+    "POST /api/v1/vehicles": "admin",
+    "PATCH /api/v1/vehicles/{vehicle_id}": "admin",
     "GET /api/v1/admin/audit-log": "admin",
 }
 

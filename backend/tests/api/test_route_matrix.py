@@ -83,6 +83,9 @@ class World:
     colleague: UUID
     suspended_colleague: UUID
     invited_colleague: UUID
+    team: UUID
+    vehicle: UUID
+    member: UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,6 +160,87 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     # Agencies, users, roles and the audit log (step 3.1). Route-specific denials
     # are proven by the tests of tests/api/test_admin.py they name.
+    ("GET", "/api/v1/teams"): RouteCases(
+        allowed=("staff in scope",),
+        denied=("unavailable without a session",),
+        call=lambda w: Call("/api/v1/teams"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/teams"): RouteCases(
+        allowed=("own agency administrator",),
+        denied=("platform admin pending OD-10",),
+        call=lambda w: Call("/api/v1/teams", {"name": "Unit A", "team_type": "POLICE_PATROL"}),
+        ok_status=201,
+        role="AGENCY_ADMIN",
+        permission="team.manage",
+        denied_role="COMMANDER",
+    ),
+    ("PATCH", "/api/v1/teams/{team_id}"): RouteCases(
+        allowed=("own agency administrator",),
+        denied=("platform admin pending OD-10",),
+        call=lambda w: Call(f"/api/v1/teams/{w.team}", {"status": "OFF_DUTY"}),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="team.manage",
+        denied_role="COMMANDER",
+    ),
+    ("GET", "/api/v1/teams/{team_id}/members"): RouteCases(
+        allowed=("staff in scope",),
+        denied=("unavailable without a session",),
+        call=lambda w: Call(f"/api/v1/teams/{w.team}/members"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/teams/{team_id}/members"): RouteCases(
+        allowed=("own agency administrator",),
+        denied=("platform admin pending OD-10",),
+        call=lambda w: Call(f"/api/v1/teams/{w.team}/members", {"user_id": str(w.colleague)}),
+        ok_status=201,
+        role="AGENCY_ADMIN",
+        permission="team.manage",
+        denied_role="COMMANDER",
+    ),
+    ("PATCH", "/api/v1/teams/{team_id}/members/{user_id}"): RouteCases(
+        allowed=("own agency administrator",),
+        denied=("platform admin pending OD-10",),
+        call=lambda w: Call(f"/api/v1/teams/{w.team}/members/{w.member}", {"is_leader": True}),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="team.manage",
+        denied_role="COMMANDER",
+    ),
+    ("POST", "/api/v1/teams/{team_id}/members/{user_id}/remove"): RouteCases(
+        allowed=("own agency administrator",),
+        denied=("platform admin pending OD-10",),
+        call=lambda w: Call(f"/api/v1/teams/{w.team}/members/{w.member}/remove"),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="team.manage",
+        denied_role="COMMANDER",
+    ),
+    ("GET", "/api/v1/vehicles"): RouteCases(
+        allowed=("staff in scope",),
+        denied=("unavailable without a session",),
+        call=lambda w: Call("/api/v1/vehicles"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/vehicles"): RouteCases(
+        allowed=("own agency administrator",),
+        denied=("platform admin pending OD-10",),
+        call=lambda w: Call("/api/v1/vehicles", {"call_sign": "Alpha", "vehicle_type": "BOAT"}),
+        ok_status=201,
+        role="AGENCY_ADMIN",
+        permission="team.manage",
+        denied_role="COMMANDER",
+    ),
+    ("PATCH", "/api/v1/vehicles/{vehicle_id}"): RouteCases(
+        allowed=("own agency administrator",),
+        denied=("platform admin pending OD-10",),
+        call=lambda w: Call(f"/api/v1/vehicles/{w.vehicle}", {"team_id": str(w.team)}),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="team.manage",
+        denied_role="COMMANDER",
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -506,7 +590,10 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
     own = {
         "incident_id": {str(world.incident)},
         "agency_id": {str(world.home_agency)},
+        "team_id": {str(world.team)},
+        "vehicle_id": {str(world.vehicle)},
         "user_id": {
+            str(world.member),
             str(world.colleague),
             str(world.suspended_colleague),
             str(world.invited_colleague),
@@ -527,7 +614,11 @@ async def _run(
 ) -> httpx.Response:
     factory = matrix_data.factory
     home = await factory.agency()
+    member = await factory.user(agency_id=home)
     world = World(
+        member=member,
+        team=await factory.team(agency_id=home, members=(member,)),
+        vehicle=await factory.vehicle(agency_id=home),
         home_agency=home,
         incident=await factory.incident(lead_agency_id=home),
         colleague=await factory.user(agency_id=home),
@@ -754,6 +845,9 @@ async def test_the_runner_refuses_a_case_that_calls_another_route(
 
 def test_a_case_must_call_the_tests_own_incident() -> None:
     world = World(
+        team=UUID(int=7),
+        vehicle=UUID(int=8),
+        member=UUID(int=9),
         home_agency=UUID(int=1),
         incident=UUID(int=2),
         colleague=UUID(int=4),

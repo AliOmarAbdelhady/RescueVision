@@ -93,6 +93,16 @@ _ENTRIES: dict[str, Problem] = {
     ),
     "streams_full": Problem((503,), "The server has no room for another live stream right now."),
     # Agencies and users (step 3.1).
+    "team_not_found": Problem((404,), "No visible team with this ID."),
+    "vehicle_not_found": Problem((404,), "No visible vehicle with this ID."),
+    "responder_not_found": Problem((404,), "No active responder in your agency with this ID."),
+    "agency_team_manager_required": Problem(
+        (403,), "Only managers of the owning agency can change teams or vehicles."
+    ),
+    "team_name_taken": Problem((409,), "This agency already has a team with this name."),
+    "call_sign_taken": Problem((409,), "This agency already has a vehicle with this call sign."),
+    "already_on_team": Problem((409,), "The responder already belongs to an active team."),
+    "membership_inactive": Problem((409,), "The responder has no active membership in this team."),
     "agency_not_found": Problem((404,), "No such agency."),
     "agency_not_managed": Problem((403,), "You may manage only your own agency and its users."),
     "agency_field_forbidden": Problem(

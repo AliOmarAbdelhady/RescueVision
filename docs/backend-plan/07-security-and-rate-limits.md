@@ -59,6 +59,10 @@ The command creates an invited platform admin or replaces a seeded placeholder. 
 
 Only the user, a manager in scope or a platform admin can see contact details and last sign-in. Agency administrators cannot change agency type or activation (OD-36). The owner still needs to decide whether deactivation should prevent staff sign-in.
 
+### Agency resources (step 3.2)
+
+The API enforces the existing OD-10 boundary. A user must have `team.manage` and an agency to make changes. Shared incident participation allows reads of partner resources. Managers cannot attach a partner team to a vehicle or add a partner responder to their team. A hidden resource yields 404. A visible team or vehicle owned by another agency yields 403 on writes. Lists use the read bucket and writes use the admin bucket.
+
 ## CSRF and browser rules
 
 Cookie-authenticated writes (POST, PATCH, DELETE) must carry an `Origin` that matches the configured console origin and a `Sec-Fetch-Site` of `same-origin`; otherwise 403. Bearer-token requests are not cookie-based and skip this check. CORS allows only the configured origins. Caddy sets HSTS, a strict CSP, `X-Content-Type-Options: nosniff`, a frame policy and `Cache-Control: no-store` on API responses (B14).
