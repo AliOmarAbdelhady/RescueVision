@@ -2,7 +2,7 @@ import { missions } from "./missions";
 import { useScopeChanges } from "./lifecycle";
 import { z } from "zod";
 import type { Gateway } from "./client";
-import { assistanceCase, caseAssign, caseEvent, caseReceipt, caseVerify } from "./generated/directory.gen";
+import { assistanceCase, caseAssign, caseEvent, casePatch, caseReceipt, caseVerify } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
 import type { Scope } from "./pages";
 import { viewport } from "./positions";
@@ -21,6 +21,14 @@ export function cases(client: Gateway, scope: Scope, incident: string) {
   return {
     useChanges: () => useScopeChanges(scope),
     useMissions: missions(client, scope, incident).useMissions,
+    async correct(id: string, input: components["schemas"]["Patch"], key: string) {
+      const body = checked(casePatch.and(z.object({ location: location.optional() }))
+        .refine(() => Object.values(input).some((field: unknown) => field !== null && field !== undefined)), input);
+      const { data } = await client.PATCH("/api/v1/incidents/{incident_id}/cases/{case_id}", {
+        params: { path: item(id), header: { "Idempotency-Key": uuid(key) } }, body,
+      });
+      return checked(receipt(id), data);
+    },
     async verify(id: string, note: string | null) {
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/cases/{case_id}/verify",
         { params: { path: item(id) }, body: checked(caseVerify, { note }) });
