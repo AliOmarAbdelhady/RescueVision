@@ -16,6 +16,7 @@ from rescuevision_api.core.auth import (
     require,
 )
 from rescuevision_api.core.errors import CORRELATION_STATE_KEY
+from rescuevision_api.core.features import VISION
 from rescuevision_api.core.idempotency import Answer, idempotency_key
 from rescuevision_api.core.pagination import (
     CursorCodec,
@@ -267,7 +268,12 @@ RUN = [*limited("write"), Depends(require("analysis.run"))]
 
 
 def _analysis(incident_id: UUID, request: Request, catalog: Catalog) -> Analysis:
-    return Analysis(catalog, incident_id, UUID(getattr(request.state, CORRELATION_STATE_KEY)))
+    return Analysis(
+        catalog,
+        incident_id,
+        UUID(getattr(request.state, CORRELATION_STATE_KEY)),
+        VISION.enabled(request.app.state.vision_enabled, request.app.state.clock.now().date()),
+    )
 
 
 AnalysisService = Annotated[Analysis, Depends(_analysis)]

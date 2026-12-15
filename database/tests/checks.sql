@@ -2354,6 +2354,36 @@ BEGIN
 END $$;
 ROLLBACK;
 
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM pg_constraint
+      WHERE conrelid='public.inference_runs'::regclass AND convalidated
+        AND conname IN ('inference_image_session_fk','inference_exact_source')) <> 2
+    OR NOT EXISTS (SELECT FROM pg_trigger
+      WHERE tgrelid='public.inference_runs'::regclass AND tgname='check_image_run'
+        AND tgenabled='O') THEN
+    RAISE EXCEPTION 'MIG-10: image runs require scoped provenance';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_constraint WHERE convalidated
+      AND conrelid='public.inference_runs'::regclass AND conname='inference_distinct_rasters') THEN
+    RAISE EXCEPTION 'MIG-10: raster inputs must remain distinct';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT FROM pg_attribute WHERE attrelid='public.inference_runs'::regclass
+      AND attname='post_raster_id' AND NOT attnotnull AND NOT attisdropped
+  ) THEN
+    RAISE EXCEPTION 'MIG-10: legacy raster requirement still blocks image sessions';
+  END IF;
+END $$;
+
 -- MIG-05. Check effective rights, including inherited grants. OID zero is PUBLIC.
 DO $$
 DECLARE

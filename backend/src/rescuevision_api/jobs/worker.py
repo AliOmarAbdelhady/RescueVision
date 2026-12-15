@@ -7,6 +7,7 @@ on the same psycopg connection. A new lease token fences off old attempts.
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -16,9 +17,10 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import make_url
 
+from rescuevision_api.core.features import VISION
 from rescuevision_api.core.settings import Settings, load_settings
 from rescuevision_api.core.storage import Quarantine, create_s3_client
-from rescuevision_api.jobs import ai, damage, delivery, roads, uploads
+from rescuevision_api.jobs import ai, damage, delivery, roads, uploads, vision
 
 type Connection = AsyncConnection[tuple[Any, ...]]
 type Pool = AsyncConnectionPool[Connection]
@@ -270,7 +272,12 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
         client = ai.Client(http)
 
         async def analyze(job: Job) -> None:
-            await damage.analyze(pool, storage, client, job)
+            if job.payload.get("tasks") == ["PERSON_DETECTION"]:
+                if not VISION.enabled(settings.vision_enabled, datetime.now(UTC).date()):
+                    raise damage.InvalidAnalysisError
+                await vision.detect(pool, client, job)
+            else:
+                await damage.analyze(pool, storage, client, job)
 
         async def import_roads(job: Job) -> None:
             async with pool.connection() as conn:

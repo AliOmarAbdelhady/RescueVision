@@ -426,3 +426,22 @@ async def damage_input(
         )
     ).one_or_none()
     return (row[0], row[1]) if row else None
+
+
+async def vision_input(
+    session: AsyncSession, incident: UUID, capture: UUID
+) -> tuple[UUID | None, int, int]:
+    row = (
+        await session.execute(
+            text("""
+        SELECT (SELECT id FROM ai_models WHERE task='PERSON_DETECTION' AND is_active),
+               count(*) FILTER(WHERE i.gsd_cm>0 AND i.gsd_cm<=5 AND i.footprint IS NOT NULL
+                                  AND i.captured_at IS NOT NULL),
+               count(*) FILTER(WHERE i.gsd_cm>5)
+        FROM images i JOIN capture_sessions s ON s.id=i.session_id
+        WHERE s.id=:capture AND s.incident_id=:incident AND NOT i.excluded
+    """),
+            {"capture": capture, "incident": incident},
+        )
+    ).one()
+    return row[0], row[1], row[2]

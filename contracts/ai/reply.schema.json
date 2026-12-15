@@ -129,9 +129,37 @@
           "title": "Confidence",
           "type": "number"
         },
+        "error_m": {
+          "exclusiveMinimum": 0,
+          "maximum": 10000,
+          "title": "Error M",
+          "type": "number"
+        },
         "kind": {
           "const": "person",
           "title": "Kind",
+          "type": "string"
+        },
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "lon": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        },
+        "posture": {
+          "enum": [
+            "STANDING",
+            "SITTING",
+            "LYING",
+            "UNKNOWN"
+          ],
+          "title": "Posture",
           "type": "string"
         },
         "track": {
@@ -147,10 +175,25 @@
           ],
           "default": null,
           "title": "Track"
+        },
+        "visibility": {
+          "enum": [
+            "FULL",
+            "PARTIAL",
+            "HEAD_ONLY",
+            "LIMBS_ONLY"
+          ],
+          "title": "Visibility",
+          "type": "string"
         }
       },
       "required": [
         "kind",
+        "visibility",
+        "posture",
+        "lon",
+        "lat",
+        "error_m",
         "confidence",
         "bbox"
       ],

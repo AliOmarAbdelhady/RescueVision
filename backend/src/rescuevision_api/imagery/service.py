@@ -279,6 +279,7 @@ class Analysis:
     inventory: Inventory
     incident: UUID
     correlation: UUID
+    vision: bool
 
     async def listing(self, q: c.JobQuery) -> Page[c.Job]:
         actor = self.inventory.actor
@@ -305,6 +306,32 @@ class Analysis:
             return row
 
     async def _submit(self, session: AsyncSession, body: c.Analyze) -> UUID:
+        if (
+            body.job_type == "ANALYZE"
+            and body.tasks == ["PERSON_DETECTION"]
+            and not body.pre_session_id
+        ):
+            if not self.vision:
+                raise ConflictError("task_disabled")
+            model, count, skipped = await repo.vision_input(session, self.incident, body.session_id)
+            if not model:
+                raise ConflictError("task_disabled")
+            if not 1 <= count <= 512:
+                raise ConflictError("vision_input_missing")
+            return await jobs.submit(
+                session,
+                jobs.Submission(
+                    self.incident,
+                    self.correlation,
+                    "ANALYZE",
+                    {
+                        "model_id": str(model),
+                        "tasks": ["PERSON_DETECTION"],
+                        "skipped_low_resolution": skipped,
+                    },
+                    body.session_id,
+                ),
+            )
         if body.job_type == "STITCH":
             raise ConflictError("job_type_disabled")
         if (
