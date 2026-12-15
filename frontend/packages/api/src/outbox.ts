@@ -1,0 +1,206 @@
+import { z } from "zod";
+import type { Gateway } from "./client";
+import { raiseAlert, sosReceipt } from "./generated/directory.gen";
+import type { components } from "./generated/openapi";
+import { ApiError } from "./problem";
+import { checked, uuid } from "./rows";
+
+// Saved field commands (M2–M5, B5). The store is any SQLite connection; the mobile
+// service adapts expo-sqlite and tests use node:sqlite, so the same SQL runs in both.
+export type Value = string | number | null;
+export interface Sql {
+  exec(source: string): Promise<void>;
+  run(source: string, params: readonly Value[]): Promise<number>;
+  all<T>(source: string, params: readonly Value[]): Promise<T[]>;
+}
+export interface Database extends Sql {
+  transaction(work: (sql: Sql) => Promise<void>): Promise<void>;
+}
+
+export type Lane = "sos" | "field";
+export type State = "queued" | "sending" | "unconfirmed" | "confirmed" | "review" | "expired";
+export interface Command {
+  id: string; actor: string; lane: Lane; incident: string; operation: string; version: number;
+  path: string; body: string; key: string; queued_at: number; expires_at: number;
+  attempts: number; lease_until: number | null; next_at: number; last_error: string | null;
+  state: State; receipt: string | null;
+}
+export type Drain = "idle" | "waiting" | "paused";
+
+const day = 86_400_000;
+export const limits = { field: 180, sos: 20, bytes: 16_384, attempts: 8, lease: 30_000, skew: 300_000 } as const;
+const schema = 1;
+const replayable = "('queued','unconfirmed')";
+const open = "('queued','sending','unconfirmed','review')";
+const retryable: readonly (string | null)[] = ["retry_limit", "clock_rollback"];
+
+// Bounds the generated schema cannot express (its Point uses ge and le).
+const point = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
+const sos = (body: unknown) => {
+  const value = raiseAlert.parse(body) as { location: unknown };
+  point.parse(value.location);
+  return value;
+};
+
+// Replay allowlist. Each operation keeps a reader for every payload version it ever saved.
+const operations = {
+  "sos.raise": {
+    lane: "sos", version: 1, readers: { 1: sos } as Record<number, (body: unknown) => unknown>,
+    path: (incident: string) => `/api/v1/incidents/${incident}/sos`,
+    async send(client: Gateway, command: Command) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/sos", {
+        params: { path: { incident_id: command.incident }, header: { "Idempotency-Key": command.key } },
+        body: JSON.parse(command.body) as components["schemas"]["RaiseAlert"], bodySerializer: () => command.body,
+      });
+      return checked(sosReceipt, data);
+    },
+  },
+} as const;
+export type Operation = keyof typeof operations;
+
+function readable(command: Command) {
+  const spec = (operations as Record<string, (typeof operations)[Operation] | undefined>)[command.operation];
+  const reader = spec?.readers[command.version];
+  if (!reader) return false;
+  try {
+    reader(JSON.parse(command.body));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export class OutboxError extends Error {
+  constructor(readonly code: "outbox_full" | "outbox_too_large" | "outbox_unknown_operation") {
+    super(code);
+  }
+}
+
+interface Clock { now?: () => number; random?: () => string }
+
+export function outbox(db: Database, { now = Date.now, random = () => crypto.randomUUID() }: Clock = {}) {
+  async function migrate() {
+    await db.exec(`CREATE TABLE IF NOT EXISTS outbox_schema (version INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS outbox (
+        id TEXT PRIMARY KEY, actor TEXT NOT NULL, lane TEXT NOT NULL, incident TEXT NOT NULL,
+        operation TEXT NOT NULL, version INTEGER NOT NULL, path TEXT NOT NULL, body TEXT NOT NULL,
+        key TEXT NOT NULL UNIQUE, queued_at INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0, lease_until INTEGER, next_at INTEGER NOT NULL,
+        last_error TEXT, state TEXT NOT NULL, receipt TEXT);
+      CREATE INDEX IF NOT EXISTS outbox_order ON outbox (actor, lane, queued_at);`);
+    const [row] = await db.all<{ version: number }>("SELECT version FROM outbox_schema", []);
+    if (!row) await db.run("INSERT INTO outbox_schema (version) VALUES (?)", [schema]);
+    else if (row.version > schema) throw new Error("outbox schema " + String(row.version) + " is newer than this app");
+    // A send interrupted by a crash or kill may have reached the server: replay it with its key.
+    await db.run("UPDATE outbox SET state = 'unconfirmed', lease_until = NULL WHERE state = 'sending'", []);
+  }
+
+  async function enqueue(actor: string, operation: Operation, incident: string, input: unknown) {
+    const spec = operations[operation];
+    const body = JSON.stringify(spec.readers[spec.version]?.(input));
+    if (new TextEncoder().encode(body).length > limits.bytes) throw new OutboxError("outbox_too_large");
+    const at = now();
+    const id = random();
+    const target = uuid(incident);
+    await db.transaction(async sql => {
+      const [count] = await sql.all<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM outbox WHERE actor = ? AND lane = ? AND state IN ${open}`, [actor, spec.lane]);
+      if ((count?.n ?? 0) >= limits[spec.lane]) throw new OutboxError("outbox_full");
+      await sql.run(`INSERT INTO outbox (id, actor, lane, incident, operation, version, path, body, key,
+        queued_at, expires_at, next_at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued')`,
+      [id, actor, spec.lane, target, operation, spec.version, spec.path(target), body, random(),
+        at, at + 7 * day, at]);
+    });
+    return id;
+  }
+
+  // Claim the oldest due command of one lane. A lane is FIFO: a later command never overtakes.
+  async function take(actor: string, lane: Lane) {
+    let claimed: Command | "waiting" | undefined;
+    await db.transaction(async sql => {
+      const at = now();
+      await sql.run(`UPDATE outbox SET state = 'expired', lease_until = NULL
+        WHERE actor = ? AND state IN ${replayable} AND expires_at <= ?`, [actor, at]);
+      await sql.run(`UPDATE outbox SET state = 'review', last_error = 'clock_rollback'
+        WHERE actor = ? AND state IN ${replayable} AND queued_at > ?`, [actor, at + limits.skew]);
+      for (;;) {
+        const [next] = await sql.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND lane = ?
+          AND state IN ${replayable} ORDER BY queued_at, id LIMIT 1`, [actor, lane]);
+        if (!next) return;
+        if (next.next_at > at) {
+          claimed = "waiting";
+          return;
+        }
+        if (readable(next)) {
+          await sql.run("UPDATE outbox SET state = 'sending', attempts = attempts + 1, lease_until = ? WHERE id = ?",
+            [at + limits.lease, next.id]);
+          claimed = { ...next, state: "sending", attempts: next.attempts + 1 };
+          return;
+        }
+        await sql.run("UPDATE outbox SET state = 'review', last_error = 'unsupported_version' WHERE id = ?", [next.id]);
+      }
+    });
+    return claimed;
+  }
+
+  async function settle(command: Command, result: { receipt: unknown } | { error: unknown }): Promise<Drain | undefined> {
+    const at = now();
+    if ("receipt" in result) {
+      // Confirmation and removal of the payload happen in one statement.
+      await db.run(`UPDATE outbox SET state = 'confirmed', receipt = ?, body = '', lease_until = NULL,
+        last_error = NULL WHERE id = ?`, [JSON.stringify(result.receipt), command.id]);
+      return;
+    }
+    const error = result.error instanceof ApiError ? result.error : new ApiError(0);
+    const later = (state: State, delay: number, code: string | null) => db.run(`UPDATE outbox
+      SET state = ?, next_at = ?, last_error = ?, lease_until = NULL WHERE id = ?`, [state, at + delay, code, command.id]);
+    if (error.status === 401) {
+      await later("queued", 0, "session_expired");
+      return "paused";
+    }
+    if (error.code === "idempotency_key_expired") {
+      await db.run("UPDATE outbox SET state = 'expired', last_error = ?, lease_until = NULL WHERE id = ?",
+        [error.code, command.id]);
+    } else if (error.code === "idempotency_request_in_progress" || error.status === 429) {
+      await later("queued", Math.max(error.retryAfterMs ?? 0, 1000), error.code ?? null);
+      return "waiting";
+    } else if (error.status === 0 || error.status >= 500) {
+      if (command.attempts >= limits.attempts) await later("review", 0, "retry_limit");
+      else await later("unconfirmed", Math.max(error.retryAfterMs ?? 0, Math.min(2 ** command.attempts * 1000, 300_000)), error.code ?? "network");
+      return "waiting";
+    } else {
+      await later("review", 0, error.code ?? "rejected_" + String(error.status));
+    }
+    return;
+  }
+
+  return {
+    migrate,
+    enqueue,
+    take,
+    settle,
+    list: (actor: string) => db.all<Command>("SELECT * FROM outbox WHERE actor = ? ORDER BY queued_at, id LIMIT 200", [actor]),
+    pending: async (actor: string) =>
+      (await db.all<{ n: number }>(`SELECT COUNT(*) AS n FROM outbox WHERE actor = ? AND state IN ${open}`, [actor]))[0]?.n ?? 0,
+    // A person retries a command held for review; its key, path and body never change.
+    retry: (actor: string, id: string) => db.run(`UPDATE outbox SET state = 'queued', attempts = 0, next_at = ?,
+      last_error = NULL WHERE actor = ? AND id = ? AND state = 'review' AND last_error IN ('${retryable.join("','")}')`,
+    [now(), actor, id]),
+    discard: (actor: string, id: string) => db.run(
+      "DELETE FROM outbox WHERE actor = ? AND id = ? AND state IN ('confirmed','review','expired')", [actor, id]),
+    purge: (actor: string) => db.run("DELETE FROM outbox WHERE actor = ?", [actor]),
+    // Send due commands of one lane in order. SOS has its own lane so nothing else delays it.
+    async drain(client: Gateway, actor: string, lane: Lane, budget = 10): Promise<Drain> {
+      for (let sent = 0; sent < budget; sent++) {
+        const command = await take(actor, lane);
+        if (command === undefined || command === "waiting") return command ?? "idle";
+        const spec = operations[command.operation as Operation];
+        const result = await spec.send(client, command).then(receipt => ({ receipt }), (error: unknown) => ({ error }));
+        const stop = await settle(command, result);
+        if (stop) return stop;
+      }
+      return "waiting";
+    },
+  };
+}
+export type Outbox = ReturnType<typeof outbox>;
