@@ -285,7 +285,15 @@ def _bbox_from_query(value: Any) -> Any:
 
 
 # A ``?bbox=minLon,minLat,maxLon,maxLat`` query parameter; malformed is a 422.
-BBoxParam = Annotated[BBox, BeforeValidator(_bbox_from_query)]
+_BBoxText = Annotated[
+    str,
+    Field(
+        max_length=100,
+        description="One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+        examples=["31.23,30.04,31.24,30.05"],
+    ),
+]
+BBoxParam = Annotated[BBox, BeforeValidator(_bbox_from_query, json_schema_input_type=_BBoxText)]
 
 
 # An area (an agency's jurisdiction): GeoJSON MultiPolygon in WGS 84. Bounded
