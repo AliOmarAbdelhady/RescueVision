@@ -33,7 +33,17 @@ class InferenceService:
             "bbox": [0.1, 0.2, 0.8, 0.9],
         }
         if request.url.host == "ai-vision":
-            row = {"kind": "person", "confidence": 0.7, "bbox": [0.1, 0.2, 0.3, 0.4], "track": 4}
+            row = {
+                "kind": "person",
+                "visibility": "PARTIAL",
+                "posture": "UNKNOWN",
+                "lat": 30.045,
+                "lon": 31.235,
+                "error_m": 5,
+                "confidence": 0.7,
+                "bbox": [0.1, 0.2, 0.3, 0.4],
+                "track": 4,
+            }
         elif request.url.host == "ai-embed":
             row = {"kind": "embedding", "confidence": 1, "vector": [0.01] * 768}
         return httpx.Response(

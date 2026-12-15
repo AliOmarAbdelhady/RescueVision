@@ -76,6 +76,11 @@ class Damage(StrictInput):
 
 class Detection(StrictInput):
     kind: Literal["person"]
+    visibility: Literal["FULL", "PARTIAL", "HEAD_ONLY", "LIMBS_ONLY"]
+    posture: Literal["STANDING", "SITTING", "LYING", "UNKNOWN"]
+    lon: Annotated[float, Field(ge=-180, le=180, allow_inf_nan=False)]
+    lat: Annotated[float, Field(ge=-90, le=90, allow_inf_nan=False)]
+    error_m: Annotated[float, Field(gt=0, le=10000, allow_inf_nan=False)]
     confidence: Unit
     bbox: tuple[Unit, Unit, Unit, Unit]
     track: Annotated[int, Field(ge=0, le=2147483647)] | None = None

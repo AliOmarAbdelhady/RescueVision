@@ -192,6 +192,9 @@ _ENTRIES: dict[str, Problem] = {
     "job_missing": Problem((404,), "The processing job was not found."),
     "job_type_disabled": Problem((409,), "This job type is unavailable."),
     "task_disabled": Problem((409,), "The requested model or task is unavailable."),
+    "vision_input_missing": Problem(
+        (409,), "Vision requires 1 to 512 located images at 5 cm per pixel or better."
+    ),
     "analysis_input_missing": Problem((409,), "A georeferenced post-event raster is required."),
     "job_not_failed": Problem((409,), "Only a failed job can be retried."),
     "streams_full": Problem((503,), "The server has no room for another live stream right now."),
