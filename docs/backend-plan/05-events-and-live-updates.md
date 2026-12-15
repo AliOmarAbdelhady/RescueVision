@@ -166,3 +166,6 @@ with the proxy limited to a quarter of one CPU. AI services are absent.
 The incident trigger publishes citizen_request.received for matched submissions only.
 Staff review appends citizen_request.updated for case.verify holders in the same transaction
 as any case.created or case.updated event. No citizen bearer session can join the staff stream.
+
+Case changes publish case.created, case.updated and case.closed with the case UUID.
+The timeline holds the actor and the underlying details. Clients refetch visible cases.

@@ -282,3 +282,10 @@ citizen login can call the three fixed-search-path functions. The challenge
 row serializes verification and enforces a five-minute expiry and five tries.
 A correct proof can create a session for an existing unblocked citizen.
 Registration is still unavailable under OD-09. No function inserts a citizen.
+
+### MIG-24 Case event points
+
+Add a nullable WGS84 point to case_events and a concurrent GiST index in a second
+migration. Existing events retain their notes. A LOCATION append now records its point
+without embedding coordinates in text. Roll back the application independently and
+retain both additive changes. The OD-33 composite building constraint remains an owner item.

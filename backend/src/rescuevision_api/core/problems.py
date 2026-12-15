@@ -131,6 +131,13 @@ _ENTRIES: dict[str, Problem] = {
     "hazard_rule_exists": Problem((409,), "This hazard rule code is in use."),
     "hazard_rule_missing": Problem((404,), "The hazard rule was not found."),
     "detection_not_found": Problem((404,), "The detection was not found."),
+    "case_missing": Problem((404,), "The assistance case was not found."),
+    "case_reference_missing": Problem((404,), "The linked record was not found in this scope."),
+    "case_track_conflict": Problem((409,), "Check track evidence and nearby or linked cases."),
+    "case_transition_invalid": Problem((409,), "The case cannot be changed in this state."),
+    "case_transport_invalid": Problem((422,), "Transport requires a receiving facility."),
+    "facility_missing": Problem((404,), "The facility was not found."),
+    "facility_capacity_invalid": Problem((422,), "Available capacity exceeds total capacity."),
     "track_not_found": Problem((404,), "The track was not found."),
     "detection_review_owner_required": Problem(
         (403,), "Detection review awaits owner approval under OD-07."
