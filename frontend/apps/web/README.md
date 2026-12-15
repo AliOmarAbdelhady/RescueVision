@@ -69,7 +69,7 @@ remain documented in the frontend gap list.
 ### Mission route inspection
 
 Open a mission to read its route history on demand. Each selected detail must
-match both mission and route. Show ordered, unverified segments only after
+match both mission and route, including the current mission active_route_id. Show ordered, unverified segments only after
 a fresh detail read for an active route in a live participating incident.
 Invalidation, supersession, loss of access or a stale connection suppresses
 the segment list. The incident stream refreshes the scoped route queries.

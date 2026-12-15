@@ -4,6 +4,7 @@ import { Action } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import type { Locale, Props } from "./manage";
 
+interface Authority { live: boolean; current: string | null }
 interface Panel { api: Routes; locale: Locale }
 interface Path { segment_ids: number[]; unverified: number[]; length_m: number; est_travel_s: number }
 
@@ -33,7 +34,7 @@ function Detail({ api, locale, id, active }: Panel & { id: string; active: boole
   </Results>;
 }
 
-function History({ api, locale, live }: Panel & { live: boolean }) {
+function History({ api, locale, live, current }: Panel & Authority) {
   const { t } = locale;
   const [selected, select] = useState<string>();
   const query = api.useRoutes();
@@ -46,17 +47,17 @@ function History({ api, locale, live }: Panel & { live: boolean }) {
       <Action variant="secondary" label={t("routeInspect")} disabled={!query.isSuccess || query.isFetching}
         onPress={() => { select(selected === row.id ? undefined : row.id); }} />
       {query.isSuccess && !query.isFetching && selected === row.id &&
-        <Detail api={api} id={row.id} locale={locale} active={live && row.status === "ACTIVE" && !row.invalidated_by_alert_id} />}
+        <Detail api={api} id={row.id} locale={locale} active={live && row.id === current && row.status === "ACTIVE" && !row.invalidated_by_alert_id} />}
     </article>)}
   </Results>;
 }
 
-export function MissionRoutes({ client, scope, locale, incident, mission, live }: Omit<Props, "user"> & { incident: string; mission: string; live: boolean }) {
+export function MissionRoutes({ client, scope, locale, incident, mission, live, current }: Omit<Props, "user"> & Authority & { incident: string; mission: string }) {
   const [api] = useState(() => routes(client, scope, incident, mission));
   const [shown, toggle] = useState(false);
   return <section className="grid gap-2" aria-label={locale.t("missionRoutes")}>
     <Action variant="secondary" label={locale.t(shown ? "hideRoutes" : "missionRoutes")} onPress={() => { toggle(!shown); }} />
     {shown && !live && <p role="status">{locale.t("routeUnavailable")}</p>}
-    {shown && <History live={live} api={api} locale={locale} />}
+    {shown && <History current={current} live={live} api={api} locale={locale} />}
   </section>;
 }
