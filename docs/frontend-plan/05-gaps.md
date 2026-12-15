@@ -31,7 +31,7 @@ The backend worker answered the screen and event questions in `msg_1241e089c7e2`
 
 | Screen need | Backend answer and frontend consequence |
 |---|---|
-| w0 / m0 second factor | Worker reported step 10.1 pending at S. Subsequently M added ID-02/10/11 and changed login. Block on merge and use the [challenge flow](03-client.md) (M identity/router/__init__.py:235–236,334–360) |
+| w0 / m0 second factor | Merged #90 added ID-02/10/11 and changed login. Implement the [challenge flow](03-client.md) (M identity/router/__init__.py:235–236,334–360) |
 | w1 overlapping incident | No join request. Use invitation and response only, INC-06/07 (S `incidents/router/__init__.py:66–71`, catalogue:529) |
 | w2 / m2 offline packs, tile streaming and shifts | No pack or shift API. IMG-10 signs packaged products including 3D. Restrict to bounded approved downloads and foreground location until shift authority exists (S `imagery/router/__init__.py:306–315`, catalogue:673) |
 | w2 / w7 hazard, asset and alert bounds | HZ-01/05/10 advertise an object for bbox on 0efe6ea. The backend parses a single comma-separated string (core/inputs.py lines 267–288). Use paginated lists only. Hold map filters until the schema correction after #105 and client regeneration. |
@@ -39,7 +39,7 @@ The backend worker answered the screen and event questions in `msg_1241e089c7e2`
 | w3 detection crops and stationary event | No crop delivery or stationary classification/event. Inspect authorized original and box, refetch on layer.available and focus (S catalogue:591–595, `jobs/vision.py:149–150`) |
 | w6 / w9 roster and m1 inbox | No dedicated change events. Refresh on focus, command or relevant mission invalidation. Production delivery unconfigured, so no guaranteed push (S `jobs/worker.py:364–369`) |
 | c0 / c2 verification and status | No production SMS adapter or citizen SSE. Production phone proof blocked. Refresh CIT-09/10 on foreground and explicit request. No promised rejection message (S `main.py:78,119`, `citizens/service.py:64–77`, catalogue:606–608) |
-| m4 / m5 media | Worker update msg_0355d5d1f596 supersedes S. M allows an already accepted SOS_PHOTO at creation only. No post-send attachment route. OD-12 still blocks hazard photos (M `incidents/field_models.py:78–83,98–100`, `incidents/repository/field.py:130–146`). Worker corrected initial renewal advice. Replay pending creation, GET status only (`imagery/service/__init__.py:94–119`) |
+| m4 / m5 media | Merged #91 allows an already accepted SOS_PHOTO at creation only. No post-send attachment route. OD-12 still blocks hazard photos (M `incidents/field_models.py:78–83,98–100`, `incidents/repository/field.py:130–146`). Worker corrected initial renewal advice. Replay pending creation, GET status only (`imagery/service/__init__.py:94–119`) |
 | w8 recipients and PDF | No global discovery for shared reports outside an incident. Open only a known authorized reference. No geographic PDF map rendering yet (S `reports/router.py:18–21,45–63`, `jobs/pdf.py:34–74`, catalogue:679–683) |
 | w2 similar results | RP-12 returns matches synchronously. Feature off by default, 409 `task_disabled`. EMBED uses regular jobs, scene vectors only. Keep building-crop search unavailable until supported (S `reports/router.py:114–116`, `reports/service.py:38–43`, catalogue:687) |
 
@@ -51,7 +51,7 @@ These are screen gaps against merged operations. None of them needs a backend ch
 
 | Slice | Gap | Next step |
 |---|---|---|
-| 10 | A team member row shows the responder's user ID, because `Member` carries no name. A per-row ID-20 lookup would be N+1 (B9). Adding a responder also takes a UUID. | Ask backend for a name on `Member`, or pick from a paginated responder list. |
+| 10 | A team member row shows the responder's user ID, although #100 now supplies a name. A per-row ID-20 lookup would be N+1 (B9). Adding a responder also takes a UUID. | Use the merged member name and a paginated responder picker. |
 | 14b | Explicit sign-out warns about pending work and purges the actor’s queue. The device outbox is still plain SQLite in the app sandbox. Cold start needs a successful profile and incident read before a new SOS can be queued. | Verify a native build and design a bounded offline incident cache with reauthorization. Encrypt with SQLCipher (`useSQLCipher` and a SecureStore key) once a device build can verify it. |
 | 16b | The web incident map has no basemap: zones are drawn on a token-coloured background (lead decision, no third-party tiles). The preset can switch between zones, roads and inspected active routes. | Self-hosted PMTiles basemap from SeaweedFS through Caddy as a deploy item; hazards, cases and SOS layers with their slices. |
 | 17 | ID-14 Layout.layers excludes positions and no position seed is planned (identity/router/admin.py lines 401–410). There is no shift authority. | Keep INC-23 user-initiated in the foreground. Use an incident panel for bounded INC-24 and INC-25 reads. Keep map positions and background tracking unavailable. |
