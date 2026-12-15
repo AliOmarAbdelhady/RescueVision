@@ -145,3 +145,8 @@ incident in five seconds. The event expires after 24 hours and contains only
 the responder identifier. Clients refresh the latest marker through INC-24.
 The SOS raiser, their current team leader and staff with `sos.respond` receive
 the SOS identifier. Messages, location and resolution notes stay out of events.
+
+Road observations publish road.condition_changed with the segment ID only
+when the current projection changes. A newly cut route emits route.invalidated
+to the mission agency or, for a personal route, the requester. The road import
+worker emits layer.available after installing the incident graph.

@@ -494,6 +494,34 @@
       404
     ]
   },
+  "road_effects_owner_required": {
+    "meaning": "Responder road changes await an owner decision under OD-30.",
+    "message_key": "errors.road_effects_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "road_hazard_closed": {
+    "meaning": "An active hazard controls this segment.",
+    "message_key": "errors.road_hazard_closed",
+    "statuses": [
+      409
+    ]
+  },
+  "road_import_missing": {
+    "meaning": "An accepted base map is required.",
+    "message_key": "errors.road_import_missing",
+    "statuses": [
+      409
+    ]
+  },
+  "road_not_found": {
+    "meaning": "The road segment was not found.",
+    "message_key": "errors.road_not_found",
+    "statuses": [
+      404
+    ]
+  },
   "role_not_assignable": {
     "meaning": "Only the platform admin gives the platform admin role.",
     "message_key": "errors.role_not_assignable",
