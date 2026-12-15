@@ -1,27 +1,48 @@
 import { useState } from "react";
 import { z } from "zod";
 import { directory, teams, type Gateway } from "@rescuevision/api";
-import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
+import { Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
 import { type AdminProps, Results, text, useCommand, value } from "../common";
 import { People } from "./people";
 import { TeamsPanel, VehiclesPanel } from "./resources";
 
 const types = ["GOVERNMENT", "EMS", "POLICE", "FIRE"] as const;
 
-function Agency(props: AdminProps & { id: string }) {
+const phone = z.union([z.literal(""), z.string().trim().min(1).max(32).regex(/^[0-9+()](?:[0-9+() -]*[0-9+()])?$/).regex(/[0-9]/)]);
+
+function Agency(props: AdminProps & { id: string; parents: { id: string; name: string }[]; loading: boolean }) {
   const { api, locale, user, id } = props;
   const { t } = locale;
   const query = api.useAgency(id);
-  const agency = query.data;
+  const agency = query.isSuccess ? query.data : undefined;
   const command = useCommand(props);
   const platform = user.permissions.includes("agency.manage");
   return <Results locale={locale} query={query}>
     {agency && <>
       <p>{t(agency.agency_type)} · {t(agency.is_active ? "ACTIVE" : "inactive")}</p>
       {agency.phone && <bdi>{agency.phone}</bdi>}
-      {(platform || user.agency?.id === id) && <Command {...command} label={t("editAgency")}
-        inputs={[text("name", t("name"), agency.name)]} run={async values => {
-          await api.update(id, { name: value(values, "name") });
+      {agency.parent_agency_id && <p>{t("parentAgency")} · <bdi className="wrap-anywhere">
+        {props.parents.find(row => row.id === agency.parent_agency_id)?.name ?? agency.parent_agency_id}</bdi></p>}
+      {!query.isFetching && (platform || user.agency?.id === id) && <Command {...command} label={t("editAgency")}
+        inputs={[text("name", t("name"), agency.name),
+          { key: "phone", label: t("phone"), initial: agency.phone ?? "", limit: 32, schema: phone },
+          { key: "parent_agency_id", label: t("parentAgency"), initial: "keep", limit: 36,
+            schema: z.union([z.literal("keep"), z.literal("clear"), z.uuid()]),
+            choices: [{ value: "keep", label: t("keepParent") },
+              ...(agency.parent_agency_id ? [{ value: "clear", label: t("clearParent") }] : []),
+              ...props.parents.map(row => ({ value: row.id, label: row.name }))] },
+        ]} run={async values => {
+          const name = value(values, "name");
+          const number = phone.parse(values.phone) || null;
+          const parent = values.parent_agency_id;
+          if (parent !== "keep" && parent !== "clear" && (props.loading || !props.parents.some(row => row.id === parent))) {
+            throw new Invalid({ parent_agency_id: t("invalidField") });
+          }
+          await api.update(id, {
+            ...(name !== agency.name && { name }),
+            ...(number !== agency.phone && { phone: number }),
+            ...(parent !== "keep" && { parent_agency_id: parent === "clear" ? null : z.uuid().parse(parent) }),
+          });
           return t("done");
         }} />}
       {platform && <Command {...command} label={t(agency.is_active ? "deactivateAgency" : "activateAgency")}
@@ -52,7 +73,8 @@ export function Agencies(props: AdminProps) {
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <div className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
         <Action variant="secondary" label={row.name} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-        {selected === row.id && <Agency {...props} id={row.id} />}
+        {selected === row.id && query.isSuccess && <Agency {...props} id={row.id} loading={query.isFetching}
+          parents={rows.filter(parent => parent.id !== row.id && parent.is_active)} />}
       </div>)}
     </Results>
   </>;

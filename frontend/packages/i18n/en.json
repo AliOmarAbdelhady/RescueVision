@@ -583,5 +583,9 @@
   "answerStorage": "Unable to read or save the assignment response.",
   "answerReview": "Check the assignment before removing the saved answer. Delivery may be unknown.",
   "answerRemove": "Remove reviewed answer",
-  "answerHold": "Set saved answer aside for review"
+  "answerHold": "Set saved answer aside for review",
+  "agencyChoice": "Agency",
+  "parentAgency": "Parent agency",
+  "clearParent": "Remove parent agency",
+  "keepParent": "Keep current parent"
 }
