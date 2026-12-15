@@ -200,3 +200,28 @@ class LayerAvailable(EventPayload):
     event_type: ClassVar[str] = "layer.available"
     job_id: UUID
     layer: Literal["roads"]
+
+
+class HazardReported(EventPayload):
+    event_type: ClassVar[str] = "hazard.reported"
+    hazard_id: UUID
+
+
+class HazardUpdated(EventPayload):
+    event_type: ClassVar[str] = "hazard.updated"
+    hazard_id: UUID
+
+
+class AssetUpdated(EventPayload):
+    event_type: ClassVar[str] = "asset.updated"
+    asset_id: UUID
+
+
+class AlertRaised(EventPayload):
+    event_type: ClassVar[str] = "alert.raised"
+    alert_id: UUID
+
+
+class RoadsClosed(EventPayload):
+    event_type: ClassVar[str] = "roads.closed"
+    alert_id: UUID

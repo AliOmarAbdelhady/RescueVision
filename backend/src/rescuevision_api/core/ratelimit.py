@@ -120,6 +120,7 @@ FLOOR: Final = Rate(600, MINUTE)
 BUCKETS: Final = {
     bucket.name: bucket
     for bucket in (
+        Bucket("utility_feed", per_ip=Rate(60, MINUTE)),
         Bucket("auth_login", per_ip=Rate(10, MINUTE)),
         Bucket("auth_refresh", per_ip=Rate(60, MINUTE)),
         Bucket("auth_token", per_ip=Rate(10, MINUTE)),

@@ -198,11 +198,14 @@ class RequirePermission:
     """The route dependency ``require`` returns; the route matrix reads ``permission``."""
 
     permission: Permission
+    alternate: Permission | None = None
 
     async def __call__(
         self, principal: Annotated[Principal, Depends(current_principal)]
     ) -> Principal:
-        if not principal.can(self.permission):
+        if not principal.can(self.permission) and not (
+            self.alternate and principal.can(self.alternate)
+        ):
             raise ForbiddenError("permission_denied")
         return principal
 
