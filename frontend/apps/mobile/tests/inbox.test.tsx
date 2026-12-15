@@ -90,3 +90,30 @@ test("foreground receipt and taps reload only the authenticated inbox and hide r
   await view.unmount();
   expect(mockStop).toHaveBeenCalledTimes(2);
 });
+
+test("mobile inbox trims pages and recovers an expired continuation from the first page", async () => {
+  const cursors: string[] = [];
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    const cursor = new URL(request.url).searchParams.get("cursor") ?? "0.page";
+    cursors.push(cursor);
+    const n = Number(cursor.split(".")[0]);
+    if (n === 3) return Promise.resolve(Response.json({
+      status: 422, code: "invalid_cursor", message_key: "errors.invalid_cursor",
+    }, { status: 422, headers: { "content-type": "application/problem+json" } }));
+    return Promise.resolve(Response.json({ items: [{ ...row, id: row.id.slice(0, -1) + String(n), body: "notice-" + String(n) }],
+      next_cursor: String(n + 1) + ".page" }));
+  } });
+  const view = await render(<QueryClientProvider client={cache}>
+    <MobileInbox locale={locale} user={user} client={client} />
+  </QueryClientProvider>);
+  for (let i = 0; i < 3; i++) {
+    await view.findByText("notice-" + String(i));
+    if (i === 2) {
+      expect(view.queryByText("notice-0")).toBeNull();
+      expect(view.getByText(t("firstPage"))).toBeTruthy();
+    }
+    await fireEvent.press(view.getByText(t("more")));
+  }
+  await view.findByText("notice-0");
+  expect(cursors).toEqual(["0.page", "1.page", "2.page", "3.page", "0.page"]);
+});

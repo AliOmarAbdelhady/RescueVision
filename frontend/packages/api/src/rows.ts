@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import { bounds, useCursorReset } from "./pages";
 import { ApiError } from "./problem";
@@ -26,18 +26,21 @@ export function uuid(value: string) {
 }
 
 // Paginated reads and single-row reads scoped under one cache key prefix (actor and agency).
-export function scoped(base: readonly unknown[], gcTime?: number) {
+export function scoped(base: readonly unknown[], gcTime?: number, mobile = false) {
   function useRows<T>(name: string, schema: z.ZodType, load: (query: Bounds, signal: AbortSignal) => Read<Page<T>>) {
     const queryKey = [...base, name];
+    const cache = useQueryClient();
     const rows = useInfiniteQuery({
+      maxPages: mobile ? 2 : undefined,
       queryKey, retry: false, gcTime,
       initialPageParam: undefined as string | undefined,
       queryFn: async ({ pageParam, signal }) =>
         page(schema, (await load(bounds.parse({ cursor: pageParam }), signal)).data, pageParam),
       getNextPageParam: last => last.next_cursor,
     });
-    useCursorReset(queryKey, rows.isFetchNextPageError, rows.error);
-    return rows;
+    const shifted = mobile && rows.data?.pageParams[0] !== undefined;
+    useCursorReset(queryKey, rows.isFetchNextPageError || shifted, rows.error);
+    return { ...rows, shifted, restart: () => cache.resetQueries({ queryKey, exact: true }) };
   }
   function useOne<T extends { id: string }>(name: string, id: string, schema: z.ZodType,
     load: (id: string, signal: AbortSignal) => Read<T>) {

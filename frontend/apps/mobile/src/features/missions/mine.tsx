@@ -68,7 +68,7 @@ function Assigned({ saving, client, user, locale, scope, mission, refreshing }: 
   </View>;
 }
 
-export function MyMissions(props: Props) {
+export function useMissionRows(props: Props) {
   const { client, user, locale } = props;
   const { t } = locale;
   const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
@@ -84,16 +84,22 @@ export function MyMissions(props: Props) {
     return () => { subscription.remove(); };
   }, [refetch]);
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
-  return <View className="gap-3">
+  return [<View key="mission-header" className="gap-3">
     <Text accessibilityRole="header" className="text-2xl text-fg">{t("myMissions")}</Text>
     <Status locale={locale} query={query} />
     {query.isSuccess && !rows?.length && <Text className="text-fg">{t("noRecords")}</Text>}
-    {rows?.map(row => <View key={row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
+    {query.shifted && <Action variant="secondary" label={t("firstPage")} disabled={query.isFetching}
+      onPress={() => { select(undefined); query.restart().catch(report); }} />}
+  </View>, ...(rows ?? []).map(row => <View key={"mission-" + row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
       <Action variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
       <Text className="text-fg-muted">{t(row.mission_type)} · {t(row.status)}</Text>
       {selected === row.id && <Assigned {...props} refreshing={query.isFetching} scope={scope} mission={row} />}
-    </View>)}
+    </View>), <View key="mission-footer">
     {query.hasNextPage && !query.error && <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
-  </View>;
+  </View>];
+}
+
+export function MyMissions(props: Props) {
+  return <View className="gap-3">{useMissionRows(props)}</View>;
 }

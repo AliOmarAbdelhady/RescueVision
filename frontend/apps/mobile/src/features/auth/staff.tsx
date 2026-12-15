@@ -1,6 +1,7 @@
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { AppState, Text, View } from "react-native";
+import type { ReactElement } from "react";
+import { AppState, FlatList, ScrollView, Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { Proof, Setup } from "./mfa";
@@ -9,9 +10,9 @@ import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
 import { useQueue } from "../sos/queue";
-import { MobileInbox } from "../inbox/list";
+import { useInboxRows } from "../inbox/list";
 import { Device } from "../inbox/device";
-import { MyMissions } from "../missions/mine";
+import { useMissionRows } from "../missions/mine";
 
 interface Props {
   session: StaffSession;
@@ -24,8 +25,26 @@ const validators = {
   password: z.string().min(1).max(128),
 };
 
+function FieldList({ session, locale, user, header, saving, footer, sos }: Props & {
+  header: ReactElement; footer: ReactElement; user: Profile; saving: (busy: boolean) => void; sos: boolean;
+}) {
+  const ref = useRef<FlatList<ReactElement>>(null);
+  const props = { client: session.client, locale, user };
+  const missions = useMissionRows({ ...props, saving });
+  const inbox = useInboxRows(props);
+  return <View className="flex-1">
+    {sos && <Action variant="secondary" label={locale.t("backToSos")}
+      onPress={() => { ref.current?.scrollToOffset({ offset: 0, animated: false }); }} />}
+    <FlatList ref={ref} keyboardShouldPersistTaps="handled" className="flex-1 px-6"
+      ListHeaderComponent={header} ListFooterComponent={footer}
+      data={[...missions, ...inbox]} keyExtractor={row => String(row.key)} windowSize={5} initialNumToRender={6}
+      renderItem={({ item }) => <View className="py-2"><RecoveryBoundary locale={locale}>{item}</RecoveryBoundary></View>} />
+  </View>;
+}
+
 // A fresh query cache per signed-in user: switching accounts never shows the previous user's data (M4).
-function Signed({ session, locale, actor, user, logout, busy, stopRestore }: Props & {
+function Signed({ session, locale, actor, user, logout, busy, stopRestore, account }: Props & {
+  account: ReactElement;
   actor: string; user?: Profile; logout: () => void; busy: boolean; stopRestore: () => void;
 }) {
   const [cache] = useState(() => new QueryClient());
@@ -39,7 +58,8 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore }: Pro
   const queue = useQueue(session.client, actor, enabled && !busy);
   const { t } = locale;
   const [failed, fail] = useState(false);
-  return <QueryClientProvider client={cache}>
+  const header = <View className="gap-4 py-6">
+    {account}
     {(failed || queue.error) && <Text accessibilityRole="alert" className="text-fg">{t(queue.error ?? "sosStorage")}</Text>}
     {queue.warning && <>
       <Text accessibilityRole="alert" className="text-fg">{t("sosPurgeWarning")}</Text>
@@ -50,15 +70,13 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore }: Pro
     {user && (enabled || positions) && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
       <SosPanel saving={save} client={session.client} user={user} locale={locale} queue={queue} />
     </RecoveryBoundary>}
-    {user && !busy && !leaving && !queue.warning && <RecoveryBoundary locale={locale}>
-      <MyMissions key={user.agency?.id} saving={active => { savingProgress(n => n + (active ? 1 : -1)); }} client={session.client} user={user} locale={locale} />
-    </RecoveryBoundary>}
-    {user && !busy && <RecoveryBoundary locale={locale}>
-      <MobileInbox key={user.agency?.id} client={session.client} user={user} locale={locale} />
-    </RecoveryBoundary>}
-    {user && !leaving && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
-      <Device session={session} locale={locale} actor={actor} lock={lock} />
-    </RecoveryBoundary>}
+  </View>;
+  return <QueryClientProvider client={cache}>
+    {user && !busy && !leaving && !queue.warning ?
+      <FieldList key={user.agency?.id} session={session} user={user} locale={locale} header={header} sos={enabled}
+        saving={active => { savingProgress(n => n + (active ? 1 : -1)); }}
+        footer={<RecoveryBoundary locale={locale}><Device session={session} locale={locale} actor={actor} lock={lock} /></RecoveryBoundary>} /> :
+      <ScrollView className="px-6" keyboardShouldPersistTaps="handled">{header}</ScrollView>}
   </QueryClientProvider>;
 }
 
@@ -147,7 +165,7 @@ export function Staff({ session, locale }: Props) {
     }).catch(() => { report(new ApiError(0)); });
   }
   if (user === undefined && !problem) return <Text className="text-fg">{t("loading")}</Text>;
-  return <View className="gap-4 py-6">
+  const account = <View className="gap-4 py-6">
     {problem && <Text accessibilityRole="alert" className="text-fg">{t(problem.key)}</Text>}
     {remoteFailure && <Text accessibilityRole="alert" className="text-fg">{t("staffLogoutFailed")}</Text>}
     {restart && <Text accessibilityRole="alert" className="text-fg">{t("mfaRestart")}</Text>}
@@ -185,8 +203,9 @@ export function Staff({ session, locale }: Props) {
       <Action variant="secondary" disabled={busy} label={t(problem ? "retry" : "refresh")}
         onPress={() => { reload(value => value + 1); }} />
       </>}
-      {owner && <Signed busy={busy} logout={logout} key={owner} actor={owner} stopRestore={() => { generation.current++; }}
-        session={session} locale={locale} user={restricted ? undefined : user} />}
     </>}
   </View>;
+  return owner ? <Signed account={account} busy={busy} logout={logout} key={owner} actor={owner}
+    stopRestore={() => { generation.current++; }} session={session} locale={locale} user={restricted ? undefined : user ?? undefined} /> :
+    <ScrollView className="px-6" keyboardShouldPersistTaps="handled">{account}</ScrollView>;
 }

@@ -90,3 +90,13 @@ The route and SOS consumers share it. The last consumer leaving or the app
 backgrounding aborts it. Reopening reconciles INC-27. Dispatch status comes
 from that read, independently of the saved outbox receipt. Lost connectivity
 shows stale. Denied scope hides the selected form and response.
+
+### Field list retention
+
+One FlatList owns the signed field screen. Mission and inbox rows use stable
+IDs. The header keeps SOS and pending work accessible from the return control.
+Missions, notifications, incident choices and SOS responses each keep two
+pages in the mobile cache. Older rows leave the window as more pages load.
+Return to the first page to revisit earlier results. An invalid continuation
+resets the affected list. Foreground and notification taps return a shifted
+inbox to the newest page. Signing out discards the actor's query cache.

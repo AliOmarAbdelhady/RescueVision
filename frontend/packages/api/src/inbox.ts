@@ -11,7 +11,7 @@ export type Notification = components["schemas"]["Notification"];
 const maxRead = 100;
 export function inbox(client: Gateway, scope: Scope) {
   const base = [scope, "inbox"] as const;
-  const { useRows } = scoped(base);
+  const { useRows } = scoped(base, undefined, scope.channel === "mobile");
   return {
     useNotifications: (unread: boolean) => useRows<Notification>(unread ? "unread" : "all", notification,
       (query, signal) => client.GET("/api/v1/me/notifications", { params: { query: { ...query, unread_only: unread } }, signal })),
