@@ -82,3 +82,11 @@ required. Switching to the authenticator hides the setup key, proof and
 recovery codes. Returning continues the same in-memory flow. Process restart
 restores only the session and rechecks the profile. After saving the codes,
 ID-08 must confirm the same actor and enabled MFA before field work resumes.
+
+### Live SOS response
+
+Selecting an incident starts the foreground stream without opening a route.
+The route and SOS consumers share it. The last consumer leaving or the app
+backgrounding aborts it. Reopening reconciles INC-27. Dispatch status comes
+from that read, independently of the saved outbox receipt. Lost connectivity
+shows stale. Denied scope hides the selected form and response.
