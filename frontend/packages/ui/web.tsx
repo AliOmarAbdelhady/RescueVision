@@ -35,3 +35,4 @@ export function RecoveryBoundary(props: BoundaryProps) {
     </section>
   )} />;
 }
+export { Command, type Input } from "./command";

@@ -6,7 +6,7 @@ import type { Gateway } from "./client";
 import type { paths } from "./generated/openapi";
 import { ApiError } from "./problem";
 
-const bounds = z.object({
+export const bounds = z.object({
   cursor: z.string().max(2048).regex(/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/).optional(),
   limit: z.number().int().min(1).max(100).default(25),
 });
@@ -51,7 +51,7 @@ export function useIncidents(client: Gateway, scope: Scope, filters: Filters) {
   return result;
 }
 
-function useCursorReset(queryKey: readonly unknown[], failed: boolean, error: unknown) {
+export function useCursorReset(queryKey: readonly unknown[], failed: boolean, error: unknown) {
   const cache = useQueryClient();
   useEffect(() => {
     if (failed && error instanceof ApiError && error.code === "invalid_cursor") {
