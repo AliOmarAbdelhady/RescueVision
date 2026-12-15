@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ApiError, useLiveIncident, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui";
+import { MapContent } from "../map/slot";
+import { ZoneMap } from "../map/incident-map";
+import { Action, RecoveryBoundary } from "@rescuevision/ui";
 import { Declare, Manage } from "./manage";
 import { MissionsPanel } from "./missions";
 import { SosPanel } from "./sos";
@@ -91,6 +93,11 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
         <p>{t(agency.participation)} · {t(agency.status)}</p>
       </li>)}</ul>
       <Manage client={client} scope={scope} user={user} locale={locale} item={item} agencies={agencies ?? []} />
+      <MapContent>
+        <RecoveryBoundary locale={locale}>
+          <ZoneMap client={client} user={user} locale={locale} incident={id} />
+        </RecoveryBoundary>
+      </MapContent>
       <Zones client={client} scope={scope} user={user} locale={locale} item={item} />
       <MissionsPanel client={client} scope={scope} user={user} locale={locale} item={item} />
       <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />

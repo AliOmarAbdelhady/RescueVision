@@ -1,0 +1,122 @@
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { useEffect, useRef, useState } from "react";
+import type { Map as Surface, GeoJSONSource } from "maplibre-gl";
+import type { language } from "@rescuevision/i18n";
+import { palette } from "./palette";
+import type { Collection } from "./features";
+
+type Locale = ReturnType<typeof language>;
+interface Props { data: Collection; selected?: string; select: (id: string) => void; locale: Locale; label: string }
+
+// Map style exception (FRONTEND.md): colours come from theme tokens at run time; the paint widths,
+// radii and opacity below are MapLibre style values, not interface sizes.
+// Stable layer IDs (W7): the map is created once and only its data and selection filter change.
+const source = "zones";
+const layers = ["zone-fill", "zone-line", "zone-point", "zone-selected-line", "zone-selected-point"] as const;
+
+export function webgl() {
+  try {
+    return document.createElement("canvas").getContext("webgl2") !== null;
+  } catch {
+    return false;
+  }
+}
+
+function bounds(data: Collection): [number, number, number, number] | undefined {
+  let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
+  for (const { geometry } of data.features) {
+    const rings = geometry.type === "Point" ? [[geometry.coordinates]] : geometry.coordinates;
+    for (const ring of rings) {
+      for (const [lon = NaN, lat = NaN] of ring) {
+        west = Math.min(west, lon);
+        east = Math.max(east, lon);
+        south = Math.min(south, lat);
+        north = Math.max(north, lat);
+      }
+    }
+  }
+  if (west <= east) return [west, south, east, north];
+}
+
+export default function Canvas({ data, selected, select, locale, label }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const map = useRef<Surface>(undefined);
+  const [theme, choose] = useState<string>();
+  const [failed, fail] = useState(false);
+  const latest = useRef({ data, selected, select });
+  useEffect(() => {
+    latest.current = { data, selected, select };
+  }, [data, selected, select]);
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    const update = () => { choose(element.closest<HTMLElement>("[data-theme]")?.dataset.theme); };
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["data-theme"] });
+    update();
+    return () => { observer.disconnect(); };
+  }, []);
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    let live = true;
+    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map, setWorkerUrl }]) => {
+      if (!live) return;
+      setWorkerUrl(new URL(workerUrl, document.baseURI).href);
+      const { surface, accent, ink } = palette(theme);
+      const instance = new Map({ container: element, locale: { "Map.Title": label }, attributionControl: false, style: { version: 8, sources: {},
+        layers: [{ id: "background", type: "background", paint: { "background-color": surface } }] } });
+      map.current = instance;
+      instance.on("error", () => { if (live) fail(true); });
+      instance.on("load", () => {
+        if (!live) return;
+        instance.addSource(source, { type: "geojson", data: latest.current.data });
+        const polygon = ["==", ["geometry-type"], "Polygon"] as ["==", ["geometry-type"], string];
+        const point = ["==", ["geometry-type"], "Point"] as ["==", ["geometry-type"], string];
+        instance.addLayer({ id: layers[0], type: "fill", source, filter: polygon, paint: { "fill-color": accent, "fill-opacity": 0.2 } });
+        instance.addLayer({ id: layers[1], type: "line", source, filter: polygon, paint: { "line-color": accent, "line-width": 2 } });
+        instance.addLayer({ id: layers[2], type: "circle", source, filter: point, paint: { "circle-color": accent, "circle-radius": 6 } });
+        const chosen = ["==", ["get", "id"], latest.current.selected ?? ""] as ["==", ["get", string], string];
+        instance.addLayer({ id: layers[3], type: "line", source, filter: ["all", polygon, chosen], paint: { "line-color": ink, "line-width": 4 } });
+        instance.addLayer({ id: layers[4], type: "circle", source, filter: ["all", point, chosen],
+          paint: { "circle-color": accent, "circle-radius": 9, "circle-stroke-color": ink, "circle-stroke-width": 3 } });
+        const box = bounds(latest.current.data);
+        if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+      });
+      instance.on("click", event => {
+        if (!instance.getLayer(layers[2])) return;
+        const [hit] = instance.queryRenderedFeatures(event.point, { layers: [layers[0], layers[2]] });
+        const id: unknown = hit?.properties.id;
+        if (typeof id === "string") latest.current.select(id);
+      });
+    }).catch(() => { if (live) fail(true); });
+    return () => {
+      live = false;
+      map.current?.remove();
+      map.current = undefined;
+    };
+  }, [label, theme]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance?.getLayer(layers[3])) return;
+    instance.getSource<GeoJSONSource>(source)?.setData(data).catch(() => { fail(true); });
+    const box = bounds(data);
+    if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+  }, [data]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance?.getLayer(layers[3])) return;
+    const chosen = ["==", ["get", "id"], selected ?? ""] as ["==", ["get", string], string];
+    instance.setFilter(layers[3], ["all", ["==", ["geometry-type"], "Polygon"], chosen]);
+    instance.setFilter(layers[4], ["all", ["==", ["geometry-type"], "Point"], chosen]);
+  }, [selected]);
+
+  return <>
+    {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}
+    <div ref={host} role="img" aria-label={label} className="block-96 min-inline-0 overflow-hidden rounded-lg bg-surface-raised" />
+  </>;
+}
