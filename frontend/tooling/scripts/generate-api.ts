@@ -36,6 +36,7 @@ async function generate() {
     caseReceipt: schemas.CaseReceipt,
     caseVerify: schemas.CaseVerify,
     caseAssign: schemas.CaseAssign,
+    casePatch: schemas.Patch,
     caseEvent: schemas.Event,
     citizenRequest: schemas.HelpRequest,
     citizenHelp: schemas.Help,
