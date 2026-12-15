@@ -1,0 +1,64 @@
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import openapiTS, { astToString } from "openapi-typescript";
+import openapi from "../../../contracts/openapi.json";
+import events from "../../../contracts/events/events.schema.json";
+import problems from "../../../contracts/problems.json";
+
+const check = process.argv.includes("--check");
+const target = check ? await mkdtemp(join(tmpdir(), "rv-client-")) : "packages";
+const spec = new URL("../../../contracts/openapi.json", import.meta.url);
+
+async function generate() {
+  const source = await readFile(spec, "utf8");
+  const hash = createHash("sha256").update(source).digest("hex");
+  const types = astToString(await openapiTS(source));
+  const catalogue = Object.fromEntries(Object.entries(problems).map(([code, entry]) =>
+    [code, { key: entry.message_key, statuses: entry.statuses }]));
+  const { payloads, ...frames } = events;
+  const validators = Object.entries(payloads).map(([key, payload]) =>
+    "  " + JSON.stringify(key) + ": z.fromJSONSchema(" + JSON.stringify(payload.schema) + "),");
+  const summaries = openapi.components.schemas.rescuevision_api__incidents__schemas__Summary;
+  return {
+    api: { "summary.gen.ts": 'import { z } from "zod";\nexport const summary = z.fromJSONSchema(' + JSON.stringify(summaries) + ");\n", "openapi.ts": "// Contract SHA256 " + hash + "\n" + types },
+    contracts: {
+      "problems.gen.ts": "export const problems = " + JSON.stringify(catalogue, null, 2)
+        + " as const;\nexport type ProblemCode = keyof typeof problems;\n",
+      "events.gen.ts": [
+        'import { z } from "zod";',
+        ...Object.entries(frames).map(([key, schema]) =>
+          "export const " + key + " = z.fromJSONSchema(" + JSON.stringify(schema) + ");"),
+        "export const payloadSchemas = {", ...validators, "} as const;", "",
+      ].join("\n"),
+    },
+  };
+}
+
+async function compare(dir: string, output: string) {
+  const files = (await readdir(output)).sort();
+  if (JSON.stringify(files) !== JSON.stringify((await readdir(dir)).sort())) {
+    throw new Error("Unexpected or missing generated files in " + dir);
+  }
+  for (const file of files) {
+    const expected = await readFile(join(output, file));
+    if (!expected.equals(await readFile(join(dir, file)))) {
+      throw new Error("Run pnpm generate:api to update " + join(dir, file));
+    }
+  }
+}
+
+try {
+  for (const [name, files] of Object.entries(await generate())) {
+    const dir = join(name, "src", "generated");
+    const output = join(target, dir);
+    await mkdir(output, { recursive: true });
+    for (const [file, content] of Object.entries(files)) {
+      await writeFile(join(output, file), content);
+    }
+    if (check) await compare(join("packages", dir), output);
+  }
+} finally {
+  if (check) await rm(target, { recursive: true, force: true });
+}
