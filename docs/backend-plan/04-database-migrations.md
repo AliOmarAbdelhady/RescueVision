@@ -303,3 +303,7 @@ while retaining these constraints, then register verified evidence before activa
 MIG-10 permits a session-backed inference run for person detection or image embeddings
 only. The session must match the job and incident. Every other run retains a post raster.
 The indexed foreign key and both source checks are validated before the final migration replaces the two legacy constraints in one locked transaction. The upgrade matches the original column and check expression, including installations with renamed constraints. Keep the vision and embedding flags disabled until all readers understand image inputs.
+
+MIG-09 adds notes and report commentary. The validation migration intentionally fails
+if existing corrected assessments lack a real review reason. Reconcile such records
+before validating. No reason is inferred. Application rollback retains the new fields.

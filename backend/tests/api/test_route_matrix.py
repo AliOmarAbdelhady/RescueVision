@@ -48,6 +48,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.routing import Mount, Route, WebSocketRoute
 
+from tests.fixtures import buildings
 from tests.fixtures.analysis import raster
 from tests.fixtures.app import build_app, make_settings, ok_probe
 from tests.fixtures.citizens import CITIZEN_MATRIX, CITIZEN_REQUEST_MATRIX
@@ -113,6 +114,9 @@ class World:
     image: UUID
     model: UUID
     job: UUID
+    building: UUID
+    assessment: UUID
+    profile: UUID
     rule: UUID
     route: UUID
     alert: UUID
@@ -1543,6 +1547,207 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/buildings"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/buildings"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/buildings"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/buildings",
+            {
+                "footprint": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [[31.233, 30.043], [31.2331, 30.043], [31.2331, 30.0431], [31.233, 30.043]]
+                    ],
+                }
+            },
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/buildings/import"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/buildings/import",
+            {"source": "OSM", "intent_id": str(w.intent)},
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/buildings/{building_id}"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/buildings/{w.building}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("PATCH", "/api/v1/incidents/{incident_id}/buildings/{building_id}"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/buildings/{w.building}", {"floors": 3}
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/buildings/{building_id}/imagery"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/buildings/{w.building}/imagery"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/buildings/{w.building}/assessments"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/{assessment_id}/review",
+    ): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/buildings/{w.building}/assessments/{w.assessment}/review",
+            {"decision": "CONFIRMED"},
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="assessment.review",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/propose",
+    ): RouteCases(
+        allowed=("responder reaches OD-26",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/buildings/{w.building}/assessments/propose",
+            {"damage_grade": "MINOR", "reason": "Field observation"},
+        ),
+        ok_status=403,
+        role="FIELD_RESPONDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/buildings/{building_id}/cost-estimates"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/buildings/{w.building}/cost-estimates"
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/buildings/{building_id}/cost-estimates"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/buildings/{w.building}/cost-estimates",
+            {"cost_profile_id": str(w.profile)},
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="assessment.review",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/damage-summary"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/damage-summary"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/cost-profiles"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call("/api/v1/cost-profiles"),
+        ok_status=200,
+        role="ANALYST",
+        permission=None,
+        denied_role=None,
+        incident_scoped=False,
+    ),
+    ("GET", "/api/v1/cost-profiles/{profile_id}"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/cost-profiles/{w.profile}"),
+        ok_status=200,
+        role="ANALYST",
+        permission=None,
+        denied_role=None,
+        incident_scoped=False,
+    ),
+    ("POST", "/api/v1/cost-profiles"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            "/api/v1/cost-profiles",
+            {
+                "name": "Example",
+                "region": "Cairo",
+                "currency": "EGP",
+                "source": "Test",
+                "valid_from": "2026-01-01",
+            },
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="cost.edit_profile",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=False,
+    ),
+    ("PATCH", "/api/v1/cost-profiles/{profile_id}"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/cost-profiles/{w.profile}", {"name": "Changed"}),
+        ok_status=200,
+        role="ANALYST",
+        permission="cost.edit_profile",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=False,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1927,6 +2132,9 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "image_id": {str(world.image)},
         "model_id": {str(world.model)},
         "job_id": {str(world.job)},
+        "building_id": {str(world.building)},
+        "assessment_id": {str(world.assessment)},
+        "profile_id": {str(world.profile)},
         "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
@@ -2165,7 +2373,7 @@ async def _credentials(
     factory = matrix_data.factory
     home = world.home_agency
     incident = world.incident
-    if operation[1].endswith("/roads/import") and denial is None:
+    if operation[1].endswith(("/roads/import", "/buildings/import")) and denial is None:
         participant = await signed_in(client, factory, agency_id=home, role=cases.role)
         headers = participant.headers
         async with matrix_data.owner.begin() as conn:
@@ -2211,6 +2419,16 @@ async def _credentials(
     else:
         headers = await _headers_for(denial, cases, world, client, matrix_data)
     return headers, world
+
+
+async def _buildings(owner: AsyncEngine, w: World, operation: tuple[str, str]) -> None:
+    path = operation[1]
+    if "{building_id}" in path:
+        await buildings.building(owner, w.incident, w.building, w.member)
+    if "{assessment_id}" in path:
+        await buildings.pending(owner, w.building, w.assessment, w.member)
+    if "{profile_id}" in path or path.endswith("/cost-estimates"):
+        await buildings.profile(owner, w.profile)
 
 
 async def _job_world(owner: AsyncEngine, world: World, operation: tuple[str, str]) -> None:
@@ -2340,6 +2558,9 @@ async def _run(
         image=uuid4(),
         model=uuid4(),
         job=uuid4(),
+        building=uuid4(),
+        assessment=uuid4(),
+        profile=uuid4(),
         rule=uuid4(),
         route=uuid4(),
         alert=uuid4(),
@@ -2361,6 +2582,7 @@ async def _run(
     call = cases.call(world)
     _check_call(operation, call, world)
     headers, world = await _credentials(Trial(operation, cases, denial), client, matrix_data, world)
+    await _buildings(matrix_data.owner, world, operation)
     await _job_world(matrix_data.owner, world, operation)
     await _model_world(matrix_data.owner, world, operation)
     await _images(matrix_data.owner, world, operation)
@@ -2369,7 +2591,8 @@ async def _run(
     await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
     if operation[0] in {"POST", "PATCH"} and (
-        "/jobs" in operation[1]
+        "/buildings/" in operation[1]
+        or "/jobs" in operation[1]
         or "/cases" in operation[1]
         or operation[1].endswith("/hazards")
         or "/roads/" in operation[1]
@@ -2626,6 +2849,9 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         image=UUID(int=31),
         model=UUID(int=32),
         job=UUID(int=33),
+        building=UUID(int=34),
+        assessment=UUID(int=35),
+        profile=UUID(int=36),
         rule=UUID(int=23),
         route=UUID(int=22),
         alert=UUID(int=21),

@@ -380,7 +380,7 @@ class Analysis:
                     row = await repo.job(session, self.incident, command)
                     if not row:
                         raise NotFoundError("job_missing")
-                    if row.job_type not in {"ANALYZE", "IMPORT_ROADS"}:
+                    if row.job_type not in {"ANALYZE", "IMPORT_ROADS", "IMPORT_BUILDINGS"}:
                         raise ConflictError("job_type_disabled")
                     identifier = await jobs.retry(session, self.incident, command, self.correlation)
                 else:
