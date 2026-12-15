@@ -972,7 +972,8 @@ DECLARE
     'platform.revoke_session(uuid)', 'platform.revoke_user_sessions(uuid)',
     'platform.issue_action_token(uuid,text,text)', 'platform.accept_invitation(uuid,text,text)',
     'platform.reset_password(uuid,text,text)', 'platform.session_is_live(uuid)',
-    'platform.suspend_user(uuid)', 'platform.reactivate_user(uuid)'];
+    'platform.suspend_user(uuid)', 'platform.reactivate_user(uuid)',
+    'platform.set_change_note(text)'];
 BEGIN
   EXECUTE 'RESET ROLE';
   INSERT INTO agencies (name, agency_type) VALUES ('MIG04 Agency', 'EMS') RETURNING id INTO ag;
@@ -1895,3 +1896,42 @@ BEGIN
 END $$;
 
 ROLLBACK;
+
+-- MIG-21: only a live caller can supply a note, and it ends at commit or rollback.
+BEGIN;
+DO $$
+DECLARE
+  actor uuid;
+  agency uuid;
+BEGIN
+  INSERT INTO agencies(name, agency_type) VALUES ('MIG21 agency', 'EMS') RETURNING id INTO agency;
+  INSERT INTO users(agency_id, role_code, full_name, email, password_hash, status)
+    VALUES (agency, 'COMMANDER', 'MIG21', 'commander@mig21.test', '!', 'ACTIVE') RETURNING id INTO actor;
+  PERFORM set_config('app.user_id', '', true);
+  SET LOCAL ROLE rescuevision_app;
+  BEGIN
+    PERFORM platform.set_change_note('no identity');
+    RAISE EXCEPTION 'MIG-21: accepted a note without an actor';
+  EXCEPTION WHEN insufficient_privilege THEN
+    RAISE NOTICE 'MIG-21: caller without identity refused';
+  END;
+  PERFORM app.set_session_user(actor);
+  PERFORM platform.set_change_note('Evacuation complete');
+  IF current_setting('app.change_note', true) IS DISTINCT FROM 'Evacuation complete'
+      OR app.current_user_id() IS DISTINCT FROM actor THEN
+    RAISE EXCEPTION 'MIG-21: wrong note or changed actor';
+  END IF;
+  BEGIN
+    PERFORM platform.set_change_note(repeat('n', 2001));
+    RAISE EXCEPTION 'MIG-21: accepted an overlong note';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    RAISE NOTICE 'MIG-21: overlong note refused';
+  END;
+END $$;
+ROLLBACK;
+DO $$
+BEGIN
+  IF nullif(current_setting('app.change_note', true), '') IS NOT NULL THEN
+    RAISE EXCEPTION 'MIG-21: note leaked to the next transaction';
+  END IF;
+END $$;

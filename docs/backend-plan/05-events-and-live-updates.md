@@ -128,3 +128,12 @@ Events are kept 30 days, position events 24 hours (OD-20), unless the owner sets
 - Through Caddy: events arrive unbuffered (roadmap 5.7 and 8.8 flow tests run through the proxy).
 - A short page advances past trailing hidden events. An event committed after the head was read appears exactly once on the next page.
 - Each notification is consumed before the next read. A lost connection wakes subscribers before reconnecting, and application shutdown closes the hub.
+
+### Missions and assignments (3.4)
+
+The owning agency receives `mission.created`, `mission.updated`,
+`assignment.created` and `assignment.responded`. Events carry identifiers and
+the relevant status or response. Readers fetch notes and targets through the
+authorized detail and history routes. Assignment creation and decline enqueue
+a PUSH outbox item for delivery in phase 4. A repeated idempotency key reuses
+the original response and emits no second event or outbox item.
