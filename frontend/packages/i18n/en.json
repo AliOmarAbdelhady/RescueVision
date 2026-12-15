@@ -263,5 +263,20 @@
   "editIncident": "Edit incident",
   "changeStatus": "Change status",
   "inviteAgency": "Invite agency",
-  "withdrawAgency": "Withdraw agency {agency}"
+  "withdrawAgency": "Withdraw agency {agency}",
+  "zones": "Zones",
+  "zoneType": "Zone type",
+  "addPointZone": "Add point zone",
+  "addAreaZone": "Add area zone",
+  "editZone": "Edit zone",
+  "deleteZone": "Delete zone",
+  "latitude": "Latitude",
+  "longitude": "Longitude",
+  "zoneArea": "Area",
+  "zonePoint": "Point at latitude {lat}, longitude {lon}",
+  "SECTOR": "Sector",
+  "STAGING_AREA": "Staging area",
+  "SAFE_ZONE": "Safe zone",
+  "EVACUATION_POINT": "Evacuation point",
+  "NO_ENTRY": "No entry"
 }

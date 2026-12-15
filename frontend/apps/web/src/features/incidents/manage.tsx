@@ -5,17 +5,17 @@ import type { language } from "@rescuevision/i18n";
 import { Command, Invalid, type Input } from "@rescuevision/ui";
 import { ascii, text, useCommand, value } from "../common";
 
-type Detail = Pick<components["schemas"]["rescuevision_api__incidents__schemas__Summary"],
+export type Detail = Pick<components["schemas"]["rescuevision_api__incidents__schemas__Summary"],
   "id" | "name" | "severity" | "status" | "lead_agency_id" | "is_historical" | "participation_status">;
 type Participant = components["schemas"]["Participant"];
-type Locale = ReturnType<typeof language>;
-interface Props { client: Gateway; scope: Scope; user: Profile; locale: Locale }
+export type Locale = ReturnType<typeof language>;
+export interface Props { client: Gateway; scope: Scope; user: Profile; locale: Locale }
 
 const disasters = ["EARTHQUAKE", "FLOOD", "FIRE", "STORM", "TSUNAMI", "LANDSLIDE", "EXPLOSION", "OTHER"] as const;
 const corners = ["west", "south", "east", "north"] as const;
-const degrees = z.preprocess(ascii, z.string().regex(/^-?\d{1,3}(\.\d{1,7})?$/));
+export const degrees = z.preprocess(ascii, z.string().regex(/^-?\d{1,3}(\.\d{1,7})?$/));
 
-function pick(t: Locale["t"], key: string, label: string, codes: readonly Parameters<Locale["t"]>[0][], initial = ""): Input {
+export function pick(t: Locale["t"], key: string, label: string, codes: readonly Parameters<Locale["t"]>[0][], initial = ""): Input {
   return { key, label, initial, limit: 16, schema: z.enum(codes as [string, ...string[]]),
     choices: codes.map(code => ({ value: code, label: t(code) })) };
 }
@@ -25,16 +25,16 @@ function severity(locale: Locale, initial = ""): Input {
 }
 
 // A rectangle typed as four edges: the list alternative to drawing on the map (W8).
-function area(t: Locale["t"], values: Record<string, string>) {
+export function ring(t: Locale["t"], values: Record<string, string>): [number, number][] {
   const edge = (key: typeof corners[number]) => Number(ascii(values[key]));
   const [west, south, east, north] = [edge("west"), edge("south"), edge("east"), edge("north")];
   const wrong: Record<string, string> = {};
   if (!(west >= -180 && east <= 180 && west < east)) wrong.east = t("errors.invalid_geometry");
   if (!(south >= -90 && north <= 90 && south < north)) wrong.north = t("errors.invalid_geometry");
   if (Object.keys(wrong).length) throw new Invalid(wrong);
-  const ring: [number, number][] = [[west, south], [east, south], [east, north], [west, north], [west, south]];
-  return { type: "MultiPolygon" as const, coordinates: [[ring]] };
+  return [[west, south], [east, south], [east, north], [west, north], [west, south]];
 }
+export const edges = (t: Locale["t"]): Input[] => corners.map(key => ({ key, label: t(key), limit: 12, schema: degrees }));
 
 export function Declare(props: Props) {
   const { client, scope, user, locale } = props;
@@ -44,12 +44,12 @@ export function Declare(props: Props) {
   if (!user.agency || !user.permissions.includes("incident.create")) return null;
   return <Command {...command} label={t("declareIncident")} inputs={[
     text("name", t("name"), "", 160), pick(t, "disaster_type", t("disasterType"), disasters), severity(locale),
-    ...corners.map(key => ({ key, label: t(key), limit: 12, schema: degrees })),
+    ...edges(t),
     pick(t, "confirm_overlap", t("confirmOverlap"), ["no", "yes"], "no"),
   ]} run={async values => {
     await api.declare({
       name: value(values, "name"), disaster_type: z.enum(disasters).parse(values.disaster_type),
-      severity: Number(values.severity), area: area(t, values), confirm_overlap: values.confirm_overlap === "yes",
+      severity: Number(values.severity), area: { type: "MultiPolygon", coordinates: [[ring(t, values)]] }, confirm_overlap: values.confirm_overlap === "yes",
     });
     return t("done");
   }} />;
