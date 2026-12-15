@@ -58,3 +58,10 @@ Open an incident only from a validated inbox row and fetch its current details
 before showing them. A denied refresh hides previously loaded results. Marking
 a notification read sends only its ID and has no effect on incident response.
 Authored hazard text is always literal. Only exact catalogue matches for both notification kind and field are translated.
+
+INC-18 saves one unresolved responder status command per actor and mission.
+Retry it explicitly after rechecking the mission. The original path, key and
+body survive restart. Progress and position requests cannot replay each other.
+Cancellation is outside this allowlist. Only a receipt matching both mission
+and requested status confirms the command. Review or expired rows require a
+person to reconcile them before submitting a new decision.
