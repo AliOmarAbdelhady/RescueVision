@@ -86,7 +86,18 @@ test("an expired position cannot be sent as a fresh measurement", async () => {
   mockFix.mockResolvedValue({ ...fix, timestamp: Date.now() - 301000 });
   const view = await setup();
   await fireEvent.press(view.getByText(t("positionMeasureNow")));
-  await fireEvent.press(await view.findByText(t("positionSend")));
+  expect(view.queryByText(t("positionSend"))).toBeNull();
   expect(await view.findByText(t("positionStale"))).toBeTruthy();
   expect(mockQueue.enqueue).not.toHaveBeenCalled();
+});
+
+test("an older review cannot hide a pending position or become its retry target", async () => {
+  mockQueue.list.mockResolvedValue([
+    { ...row, id: "old", state: "review", queued_at: 1000 },
+    { ...row, id: "pending", state: "unconfirmed", queued_at: 2000 },
+  ]);
+  const view = await setup();
+  expect(view.queryByText(t("positionMeasureNow"))).toBeNull();
+  await fireEvent.press(view.getByText(t("positionRetry")));
+  expect(mockQueue.sharePosition).toHaveBeenCalledWith(client, actor, incident, "pending", expect.any(AbortSignal));
 });

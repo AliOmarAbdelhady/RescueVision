@@ -139,7 +139,7 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
   }
 
   // Claim the oldest due command of one lane. A lane is FIFO: a later command never overtakes.
-  async function take(actor: string, lane: Lane, incident?: string) {
+  async function take(actor: string, lane: Lane, incident?: string, target?: string) {
     let claimed: Command | "waiting" | undefined;
     await db.transaction(async sql => {
       const at = now();
@@ -152,7 +152,7 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
           AND (? IS NULL OR incident = ?) AND state IN ${replayable} ORDER BY queued_at, id LIMIT 1`,
         [actor, lane, incident ?? null, incident ?? null]);
         if (!next) return;
-        if (next.next_at > at) {
+        if ((target !== undefined && next.id !== target) || next.next_at > at) {
           claimed = "waiting";
           return;
         }
@@ -230,11 +230,14 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
     [now(), actor, id]),
     discard: (actor: string, id: string) => db.run(
       "DELETE FROM outbox WHERE actor = ? AND id = ? AND state IN ('confirmed','review','expired')", [actor, id]),
+    removePosition: (actor: string, incident: string, id: string) => db.run(
+      `DELETE FROM outbox WHERE actor = ? AND incident = ? AND id = ? AND operation = 'positions.submit'
+        AND state IN ('review','expired')`, [actor, incident, id]),
     purge: (actor: string) => db.run("DELETE FROM outbox WHERE actor = ?", [actor]),
     // Only explicit foreground action may replay a saved position in this incident.
-    async sharePosition(client: Gateway, actor: string, incident: string, signal: AbortSignal): Promise<Drain> {
+    async sharePosition(client: Gateway, actor: string, incident: string, id: string, signal: AbortSignal): Promise<Drain> {
       if (signal.aborted) return "paused";
-      const command = await take(actor, "field", uuid(incident));
+      const command = await take(actor, "field", uuid(incident), id);
       if (!command || command === "waiting") return command ?? "idle";
       return await transmit(client, command, signal) ?? "idle";
     },

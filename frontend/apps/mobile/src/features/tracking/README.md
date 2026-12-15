@@ -13,3 +13,8 @@ an in-flight send. There is no background task or continuous watcher.
 
 The incident panel uses INC-24 and INC-25 separately. The published preset
 does not include a positions map layer.
+
+A pending row takes priority over review entries. The confirmed retry carries
+the displayed local command ID. It cannot substitute another command, even
+when the queue changes during confirmation. Deleting a reviewed item requires
+confirmation and checks the actor, incident, operation and terminal state.
