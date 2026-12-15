@@ -93,3 +93,31 @@ async def set_power(incident_id: UUID, asset_id: UUID, body: m.SetPower, ops: Op
 )
 async def utility_unavailable() -> None:
     raise ForbiddenError("utility_owner_required")
+
+
+ALERT = "/incidents/{incident_id}/alerts"
+RESOLVE = [*limited("write"), Depends(require("alert.resolve"))]
+
+
+@router.get(ALERT, dependencies=READ)
+async def list_alerts(
+    incident_id: UUID, query: Annotated[m.AlertQuery, Query()], ops: Ops
+) -> Page[m.Alert]:
+    return await ops.alerts(incident_id, query)
+
+
+@router.get(ALERT + "/{alert_id}", dependencies=READ)
+async def get_alert(incident_id: UUID, alert_id: UUID, ops: Ops) -> m.AlertDetail:
+    return await ops.alert(incident_id, alert_id)
+
+
+@router.post(ALERT + "/{alert_id}/acknowledge", dependencies=RESOLVE)
+async def acknowledge_alert(incident_id: UUID, alert_id: UUID, ops: Ops) -> m.Transition:
+    return await ops.transition(incident_id, alert_id, None)
+
+
+@router.post(ALERT + "/{alert_id}/resolve", dependencies=RESOLVE)
+async def resolve_alert(
+    incident_id: UUID, alert_id: UUID, body: m.Resolution, ops: Ops
+) -> m.Transition:
+    return await ops.transition(incident_id, alert_id, body)

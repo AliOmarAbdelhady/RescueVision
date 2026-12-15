@@ -150,3 +150,7 @@ Road observations publish road.condition_changed with the segment ID only
 when the current projection changes. A newly cut route emits route.invalidated
 to the mission agency or, for a personal route, the requester. The road import
 worker emits layer.available after installing the incident graph.
+
+Alert acknowledgment and resolution each publish one event. Resolution
+includes the false_alarm flag. A roads.reopened event carries the count only
+when the database actually restores at least one road.
