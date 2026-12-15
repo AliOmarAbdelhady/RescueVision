@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { jobs } from "@rescuevision/api";
+import { ImportJob } from "./import-job";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -73,4 +75,47 @@ test("without an HTTPS storage origin file selection is unavailable", () => {
   expect(view.getByText(t("uploadOrigin"))).toBeTruthy();
   expect(view.queryByLabelText(t("roadFile"))).toBeNull();
   expect(writes).toHaveLength(0);
+});
+
+const job = { incident_id: incident, id, status: "FAILED", progress_pct: 20, error_code: "invalid_geojson",
+  job_type: "IMPORT_ROADS", session_id: null, inference_run_ids: [], skipped_low_resolution: 0,
+  queued_at: "2026-12-15T09:00:00Z", started_at: null, finished_at: null, retried_from_job_id: null };
+
+function watch(reply: (request: Request) => Response) {
+  const requests: Request[] = [];
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    requests.push(request);
+    return Promise.resolve(reply(request));
+  } });
+  const api = jobs(client, { actor: id, channel: "web" }, incident);
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <ImportJob api={api} locale={locale} initial={id} lock={vi.fn()} />
+  </QueryClientProvider>);
+  return { requests, view };
+}
+
+test("only a confirmed retry of a failed road job can follow the linked replacement", async () => {
+  const actions = userEvent.setup();
+  const { requests, view } = watch(request => {
+    if (request.method === "POST") return Response.json({ job_id: incident, status_url: "/unused" }, { status: 202 });
+    return Response.json(request.url.endsWith(id) ? job : { ...job, id: incident, status: "SUCCEEDED", progress_pct: 100,
+      error_code: null, retried_from_job_id: id });
+  });
+  await view.findByText("invalid_geojson");
+  await actions.click(view.getByText(t("jobRetry")));
+  expect(requests).toHaveLength(1);
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("jobReplaces").replace("{id}", id));
+  expect(view.getByText(new RegExp(t("jobSucceeded")))).toBeTruthy();
+  expect(requests).toHaveLength(3);
+  expect(requests[1]?.headers.get("Idempotency-Key")).toBeTruthy();
+  expect(requests[1]?.url.endsWith("/jobs/" + id + "/retry")).toBe(true);
+  expect(view.queryByText(t("jobRetry"))).toBeNull();
+});
+
+test.each([403, 404, 200])("denied, missing and cross-incident jobs cannot enable retry (%s)", async status => {
+  const { view } = watch(() => Response.json({ ...job, incident_id: id }, { status }));
+  await view.findByRole("alert");
+  expect(view.queryByText(t("jobRetry"))).toBeNull();
+  expect(view.queryByText("invalid_geojson")).toBeNull();
 });

@@ -444,7 +444,7 @@
   "roadSource": "Road data source",
   "OSM": "OpenStreetMap",
   "OVERTURE": "Overture",
-  "roadQueued": "Import queued. Job ID {id}. Completion is unconfirmed.",
+  "roadQueued": "Road import job {id}",
   "uploadOrigin": "Storage is unavailable. Contact your administrator.",
   "uploadPending": "Waiting for upload completion",
   "uploadReceived": "Uploaded. Waiting for verification.",
@@ -669,5 +669,11 @@
   "sosPhotoRemove": "Remove photo",
   "sosPhotoIncluded": "Photo selected for the next SOS.",
   "sosPhotoHelp": "JPEG, PNG or WebP up to 15 MiB. Send now without a photo or include it after verification. You cannot add it later.",
-  "sosPhotoInvalid": "Choose a JPEG, PNG or WebP file up to 15 MiB."
+  "sosPhotoInvalid": "Choose a JPEG, PNG or WebP file up to 15 MiB.",
+  "jobQueued": "Waiting for a worker",
+  "jobRunning": "Processing",
+  "jobSucceeded": "Processing completed",
+  "jobFailed": "Processing failed",
+  "jobRetry": "Retry failed job",
+  "jobReplaces": "Retry of job {id}"
 }

@@ -27,3 +27,4 @@ export { enrollment, needsEnrollment, validProof, type Challenge, type SignIn } 
 export { onEnrollmentRequired } from "./client";
 export { useEnrollment } from "./use-enrollment";
 export { staffMedia, type StaffMedia, type PhotoDraft } from "./media";
+export { jobs, type Jobs } from "./jobs";

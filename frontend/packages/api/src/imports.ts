@@ -1,3 +1,4 @@
+import { jobs } from "./jobs";
 import { put, storageOrigin } from "./objects";
 export { storageOrigin } from "./objects";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +17,7 @@ export function imports(client: Gateway, scope: Scope, incident: string) {
   const path = { incident_id: uuid(incident) };
   const at = (id: string) => ({ ...path, intent_id: uuid(id) });
   return {
+    jobs: jobs(client, scope, incident),
     async transfer(origin: string, file: Blob, create: string, complete: string, signal: AbortSignal, issued: (id: string) => void, expected?: string) {
       if (!storageOrigin(origin)) throw new ApiError(0);
       const body = { purpose: "BASE_MAP_IMPORT", declared_mime: geo, size_bytes: size.parse(file.size), multipart: false } as const;
