@@ -19,3 +19,21 @@ when both are available. Choose an area in Road segments before drawing its
 loaded pages. Dashed lines match the server closed-only filter. Solid lines
 do not assert safe travel. The road list remains usable without WebGL or when
 geometry exceeds the map budget. Selection works from either representation.
+
+### Road network uploads
+
+Set VITE_STORAGE_ORIGIN at build time to the exact public HTTPS origin of
+the configured path-style S3 endpoint, without a trailing slash. Do not put
+credentials in this setting. Allow the console origin to PUT application/geo+json
+through the storage CORS policy and allow that origin in the console connect-src.
+With no configured origin the screen explains that uploads are unavailable.
+
+Use a GeoJSON FeatureCollection of 1–100000 pre-split LineStrings, each with
+2–4096 coordinate pairs and properties.speed_kmh from 1 to 160. The worker
+limits JSON to 32 MiB, below the multipart threshold. The browser sends one
+signed PUT, then completes and checks verification status with backoff.
+Pending uploads can replay creation with the original command key while the
+screen is open. Switching accounts or leaving the incident discards local
+file references and aborts active transfers. No signed URL is saved.
+After verification select the source and confirm import separately. The job
+receipt indicates queuing only. Check job progress once the route is published.
