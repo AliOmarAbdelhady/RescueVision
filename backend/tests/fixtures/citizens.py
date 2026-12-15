@@ -12,6 +12,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.fixtures.app import build_app, ok_probe
+from tests.fixtures.conformance import check_success
 from tests.fixtures.database import IsolatedDatabase
 
 PHONE = "+201000001123"
@@ -43,7 +44,9 @@ async def channel(
     async with (
         LifespanManager(app),
         httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="https://test"
+            event_hooks={"response": [check_success]},
+            transport=httpx.ASGITransport(app=app),
+            base_url="https://test",
         ) as client,
     ):
         yield client

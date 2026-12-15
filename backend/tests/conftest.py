@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from tests.fixtures.app import build_app, make_settings, ok_probe
+from tests.fixtures.conformance import check_success
 from tests.fixtures.contract_tools import ContractTools, tools_session
 from tests.fixtures.database import (
     TEMPLATE_DB,
@@ -197,7 +198,9 @@ async def db_client(
     async with (
         LifespanManager(app) as manager,
         httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=manager.app), base_url="https://test"
+            event_hooks={"response": [check_success]},
+            transport=httpx.ASGITransport(app=manager.app),
+            base_url="https://test",
         ) as http,
     ):
         yield http

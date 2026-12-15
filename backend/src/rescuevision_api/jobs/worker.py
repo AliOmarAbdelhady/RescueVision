@@ -253,16 +253,22 @@ def configure(pool: Pool, handlers: Mapping[str, Handler]) -> procrastinate.App:
     return app
 
 
+async def expire_receipts(conn: Connection) -> int:
+    async with conn.transaction():
+        result = await conn.execute("""
+            DELETE FROM platform.idempotency_keys WHERE id IN (
+              SELECT id FROM platform.idempotency_keys WHERE expires_at<now()
+              ORDER BY expires_at LIMIT 100)
+        """)
+        return result.rowcount
+
+
 async def maintain(app: procrastinate.App, pool: Pool, stop: asyncio.Event) -> None:
     while not stop.is_set():
         async with pool.connection() as conn:
             await relay(app, conn)
             await reclaim(app, conn)
-            await conn.execute("""
-                DELETE FROM platform.idempotency_keys WHERE id IN (
-                    SELECT id FROM platform.idempotency_keys WHERE expires_at<now()
-                    ORDER BY expires_at LIMIT 100)
-            """)
+            await expire_receipts(conn)
         try:
             await asyncio.wait_for(stop.wait(), 1)
         except TimeoutError:
