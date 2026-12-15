@@ -16,7 +16,7 @@ async function setup() {
     return Promise.resolve();
   });
   const session: StaffSession = {
-    login: jest.fn(), restore: jest.fn(), logout: jest.fn(), refreshProfile: jest.fn(), queueActor: jest.fn(),
+    begin: jest.fn(), login: jest.fn(), restore: jest.fn(), logout: jest.fn(), refreshProfile: jest.fn(), queueActor: jest.fn(),
     registered: () => saved, setDevice, client: gateway({ baseUrl: "https://api.example", send: jest.fn() }),
   };
   const view = await render(<Device session={session} actor="actor" locale={locale} lock={jest.fn()} />);

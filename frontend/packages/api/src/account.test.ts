@@ -1,3 +1,4 @@
+import { enrollment, needsEnrollment } from "./mfa";
 import { expect, test, vi } from "vitest";
 import { account, profile } from "./account";
 import { gateway } from "./client";
@@ -51,4 +52,61 @@ test("invitation, reset and password change await server outcomes", async () => 
   expect(await api.update({ current_password: "test", new_password: login.password })).toBeNull();
   expect(seen).toEqual(["/api/v1/auth/invitations/accept", "/api/v1/auth/password-reset/request",
     "/api/v1/auth/password-reset/confirm", "/api/v1/me"]);
+});
+
+test("web challenge is single-use and cannot open a profile before verification", async () => {
+  const send = vi.fn((request: Request) => Promise.resolve(request.url.endsWith("/login") ?
+    Response.json({ challenge_token: "W-test" }) : new Response(null, { status: 401 })));
+  const result = await account(gateway({ baseUrl, send })).begin(login);
+  if (result.kind !== "challenge") throw new Error("missing challenge");
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(result)).not.toContain("W-test");
+  await expect(result.verify("TOTP", "123456")).rejects.toMatchObject({ status: 401 });
+  await expect(result.verify("TOTP", "123456")).rejects.toThrow();
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+test("invalid and cancelled proofs never leave the client, a verified proof reads the profile", async () => {
+  const send = vi.fn((request: Request) => Promise.resolve(Response.json(request.url.endsWith("/login")
+    ? { challenge_token: "W-test" } : request.method === "GET" ? { ...me, mfa_enabled: true } : { client_type: "WEB" })));
+  const api = account(gateway({ baseUrl, send }));
+  const first = await api.begin(login);
+  if (first.kind !== "challenge") throw new Error("missing challenge");
+  await expect(first.verify("TOTP", "123")).rejects.toMatchObject({ status: 422 });
+  first.cancel();
+  await expect(first.verify("TOTP", "123456")).rejects.toThrow();
+  expect(send).toHaveBeenCalledTimes(1);
+  const next = await api.begin(login);
+  if (next.kind !== "challenge") throw new Error("missing challenge");
+  await expect(next.verify("TOTP", "123456")).resolves.toEqual({ ...me, mfa_enabled: true });
+  expect(send.mock.calls.map(([request]) => new URL(request.url).pathname)).toEqual([
+    "/api/v1/auth/login", "/api/v1/auth/login", "/api/v1/auth/mfa/verify", "/api/v1/me",
+  ]);
+});
+
+test.each([[403, "mfa_enrollment_required"], [422, "invalid_input"], [429, "rate_limited"]] as const)(
+  "setup surfaces the catalogued %s problem", async (status, code) => {
+    const client = gateway({ baseUrl, send: () => Promise.resolve(Response.json({
+      status, code, message_key: "errors." + code,
+    }, { status, headers: { "content-type": "application/problem+json" } })) });
+    await expect(enrollment(client).start()).rejects.toMatchObject({ status, code });
+  });
+
+test("enrollment validates the manual key and the one-time recovery set", async () => {
+  for (const role_code of ["COMMANDER", "AGENCY_ADMIN", "PLATFORM_ADMIN"]) {
+    expect(needsEnrollment({ ...me, role_code })).toBe(true);
+    expect(needsEnrollment({ ...me, role_code, mfa_enabled: true })).toBe(false);
+  }
+  expect(needsEnrollment(me)).toBe(false);
+  const secret = "A".repeat(32);
+  const codes = Array.from({ length: 10 }, (_, index) => String(index).padStart(16, "0"));
+  const send = vi.fn((request: Request) => Promise.resolve(Response.json(request.url.endsWith("/enroll")
+    ? { provisioning_uri: "otpauth://totp/test?secret=" + secret } : { recovery_codes: codes })));
+  const setup = enrollment(gateway({ baseUrl, send }));
+  await expect(setup.start()).resolves.toBe(secret);
+  await expect(setup.confirm("12")).rejects.toMatchObject({ status: 422 });
+  await expect(setup.confirm("123456")).resolves.toEqual(codes);
+  expect(send).toHaveBeenCalledTimes(2);
+  codes.fill("0".repeat(16));
+  await expect(setup.confirm("123456")).rejects.toThrow();
 });

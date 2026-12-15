@@ -23,3 +23,4 @@ export { imports, storageOrigin, type Imports } from "./imports";
 export { hazards, type Hazards } from "./hazards";
 export { alerts, type Alerts } from "./alerts";
 export { routes, type Routes } from "./routes";
+export { enrollment, needsEnrollment, validProof, type Challenge, type SignIn } from "./mfa";

@@ -1,3 +1,4 @@
+import { beginSignIn, sessionOnly } from "./mfa";
 import { useQuery } from "@tanstack/react-query";
 import { gateway, type Gateway } from "./client";
 import type { components } from "./generated/openapi";
@@ -14,7 +15,7 @@ export function browserGateway() {
 export async function profile(client: Gateway, signal?: AbortSignal) {
   try {
     const { data } = await client.GET("/api/v1/me", { signal });
-    if (!data?.id || !data.email || !Array.isArray(data.permissions)) throw new ApiError(0);
+    if (!data?.id || !data.email || typeof data.mfa_enabled !== "boolean" || !data.role_code || !Array.isArray(data.permissions)) throw new ApiError(0);
     return data;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
@@ -34,22 +35,28 @@ export function useProfile(client: Gateway, enabled = true) {
 }
 
 export function account(client: Gateway) {
-  return {
-    async login(body: Pick<Schemas["LoginIn"], "email" | "password">) {
-      const { data } = await client.POST("/api/v1/auth/login", { body: { ...body, client_type: "WEB" } });
-      if (!data || "challenge_token" in data || data.client_type !== "WEB" || data.access_token || data.refresh_token) {
-        throw new ApiError(0);
-      }
+  let generation = 0;
+  function begin(body: Pick<Schemas["LoginIn"], "email" | "password">) {
+    const version = ++generation;
+    const check = () => { if (version !== generation) throw new ApiError(401, "invalid_token"); };
+    return beginSignIn(client, body, "WEB", async data => {
+      if (data.client_type !== "WEB" || data.access_token || data.refresh_token) throw new ApiError(0);
       const user = await profile(client);
+      check();
       if (!user) throw new ApiError(401, "unauthenticated");
       return user;
-    },
+    }, check);
+  }
+  return {
+    begin,
+    login: (body: Pick<Schemas["LoginIn"], "email" | "password">) => sessionOnly(begin(body)),
     async update(body: Schemas["MeUpdateIn"]) {
       const { data } = await client.PATCH("/api/v1/me", { body });
       if (!data?.me.id || typeof data.signed_out !== "boolean") throw new ApiError(0);
       return data.signed_out ? null : data.me;
     },
     async logout() {
+      generation++;
       await client.POST("/api/v1/auth/logout", { body: { all_sessions: false } });
     },
     async accept(body: Schemas["AcceptInvitationIn"]) {

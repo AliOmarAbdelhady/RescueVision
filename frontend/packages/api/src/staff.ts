@@ -1,3 +1,4 @@
+import { beginSignIn, sessionOnly } from "./mfa";
 import { register, unregister, type Registration } from "./devices";
 import { z } from "zod";
 import { ApiError } from "./problem";
@@ -143,18 +144,19 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     return identify(version);
   }
 
-  async function login(body: Login) {
+  async function begin(body: Login) {
+    const version = generation + 1;
     await clear();
-    const version = generation;
-    const { data } = await anonymous.POST("/api/v1/auth/login", {
-      body: { ...body, client_type: "MOBILE" },
-    });
-    await install(data, version);
-    const user = await identify(version);
     check(version);
-    if (!user) throw new ApiError(401, "unauthenticated");
-    return user;
+    return beginSignIn(anonymous, body, "MOBILE", async data => {
+      await install(data, version);
+      const user = await identify(version);
+      check(version);
+      if (!user) throw new ApiError(401, "unauthenticated");
+      return user;
+    }, () => { check(version); });
   }
+  const login = (body: Login) => sessionOnly(begin(body));
 
   async function setDevice(owner: string, input?: Registration) {
     const version = generation;
@@ -181,6 +183,6 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     }
   }
 
-  return { login, logout, restore, setDevice, registered: () => Boolean(device), queueActor: () => actor, refreshProfile: () => profile(client), client };
+  return { begin, login, logout, restore, setDevice, registered: () => Boolean(device), queueActor: () => actor, refreshProfile: () => profile(client), client };
 }
 export type StaffSession = ReturnType<typeof staffSession>;

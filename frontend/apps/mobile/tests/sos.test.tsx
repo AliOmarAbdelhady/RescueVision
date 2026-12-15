@@ -39,7 +39,7 @@ async function setup(allowed = true) {
   const requests: string[] = [];
   const session: StaffSession = {
     registered: () => false, setDevice: jest.fn(), queueActor: () => undefined,
-    login: () => Promise.resolve(user), logout, restore: () => Promise.resolve(user), refreshProfile: () => Promise.resolve(user),
+    begin: jest.fn(), login: () => Promise.resolve(user), logout, restore: () => Promise.resolve(user), refreshProfile: () => Promise.resolve(user),
     client: gateway({ baseUrl: "https://api.example", send: request => {
       const path = new URL(request.url).pathname;
       requests.push(path);
@@ -137,7 +137,7 @@ test("offline restore warns before clearing the saved actor and a late restore c
   const logout = jest.fn(() => Promise.resolve());
   const restore = jest.fn<Promise<Profile>, []>().mockRejectedValueOnce(new Error("offline")).mockReturnValue(late.promise);
   const session = {
-    restore, logout, registered: () => false, setDevice: jest.fn(), queueActor: () => actor, login: () => Promise.resolve(profile), refreshProfile: () => Promise.resolve(null),
+    restore, logout, registered: () => false, setDevice: jest.fn(), queueActor: () => actor, begin: jest.fn(), login: () => Promise.resolve(profile), refreshProfile: () => Promise.resolve(null),
     client: gateway({ baseUrl: "https://api.example", send: () => Promise.reject(new Error("offline")) }),
   };
   const view = await render(<Staff session={session} locale={locale} />);
