@@ -128,3 +128,8 @@ On a participating live incident, a case verifier can manually verify a
 detected case. A verifier with mission assignment permission can assign a
 verified case to a nonterminal mission in the same incident. Both operations
 require confirmation. Check a fresh case detail after a failure before retrying.
+
+Case verifiers can correct counts, location and accuracy, building or
+destination on open cases. Enter changed fields only. A new location requires
+both coordinates and accuracy. Identical retries reuse the idempotency key.
+The server checks building and facility references.

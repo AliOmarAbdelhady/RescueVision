@@ -209,3 +209,36 @@ test("historical, closed and view-only cases offer no decisions and assignment n
     view.unmount();
   }
 });
+
+test("corrections reject incomplete coordinates and retry the exact changed fields with the same key", async () => {
+  const writes: Request[] = [];
+  const { view, actions } = setup((_, request) => {
+    if (request.method !== "PATCH") return Response.json(row);
+    writes.push(request);
+    return writes.length === 1 ? new Response(null, { status: 502 }) : Response.json({ case_id: id });
+  }, id, verifier);
+  await actions.click(await view.findByText(t("caseCorrect")));
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("caseUnchanged"));
+  await actions.type(view.getByLabelText(t("latitude")), "٣٠.١");
+  await actions.click(view.getByText(t("continueAction")));
+  expect(writes).toHaveLength(0);
+  await actions.type(view.getByLabelText(t("longitude")), "٣١");
+  await actions.type(view.getByLabelText(t("hazardAccuracy")), "٥");
+  await actions.type(view.getByLabelText(t("casePeople")), "٢");
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("errors.unknown"));
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("caseCorrect"));
+  expect(writes).toHaveLength(2);
+  const key = writes[0]?.headers.get("Idempotency-Key");
+  expect(key).toBeTruthy();
+  expect(writes[1]?.headers.get("Idempotency-Key")).toBe(key);
+  for (const request of writes) expect(await request.json()).toEqual({ location: { lat: 30.1, lon: 31 }, location_error_m: 5 });
+});
+
+test("a field permission alone cannot correct arbitrary cases in the console", async () => {
+  const { view } = setup(() => Response.json(row), id, { ...viewer, permissions: ["incident.view", "case.update"] });
+  await view.findByText(row.code);
+  expect(view.queryByText(t("caseCorrect"))).toBeNull();
+});

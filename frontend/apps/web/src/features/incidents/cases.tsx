@@ -1,6 +1,7 @@
+import { Correction } from "./case-correction";
 import { Decisions } from "./case-decisions";
 import { useState } from "react";
-import { cases, type AssistanceCase, type Cases } from "@rescuevision/api";
+import { cases, intent, type AssistanceCase, type Cases } from "@rescuevision/api";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import { Area } from "./area";
@@ -41,6 +42,7 @@ function Timeline({ api, id, locale }: Panel & { id: string }) {
 
 function Detail({ api, id, locale, writer }: Panel & { id: string; writer?: Props["user"] }) {
   const { t } = locale;
+  const [attempt] = useState(() => intent());
   const [history, toggle] = useState(false);
   const query = api.useCase(id);
   if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
@@ -58,7 +60,10 @@ function Detail({ api, id, locale, writer }: Panel & { id: string; writer?: Prop
         {row.building_id && <p>{t("caseBuilding")} <bdi>{row.building_id}</bdi></p>}
         {row.transported_to_facility_id && <p>{t("planFacility")} <bdi>{row.transported_to_facility_id}</bdi></p>}
         {writer && !query.isFetching && !row.closed_at && writer.permissions.includes("case.verify") &&
-          <Decisions key={query.dataUpdatedAt} api={api} locale={locale} row={row} assign={writer.permissions.includes("mission.assign")} />}
+          <>
+            <Decisions key={query.dataUpdatedAt} api={api} locale={locale} row={row} assign={writer.permissions.includes("mission.assign")} />
+            <Correction attempt={attempt} api={api} row={row} locale={locale} />
+          </>}
         {query.isSuccess && <>
           <Action variant="secondary" label={t(history ? "caseTimelineHide" : "caseTimeline")} onPress={() => { toggle(!history); }} />
           {history && <Timeline api={api} locale={locale} id={id} />}
