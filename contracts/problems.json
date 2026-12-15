@@ -809,6 +809,13 @@
       429
     ]
   },
+  "report_draft_owner_required": {
+    "meaning": "Draft changes for this role await owner decision OD-03.",
+    "message_key": "errors.report_draft_owner_required",
+    "statuses": [
+      403
+    ]
+  },
   "report_missing": {
     "meaning": "The report was not found.",
     "message_key": "errors.report_missing",
@@ -830,11 +837,25 @@
       403
     ]
   },
+  "report_recipient_missing": {
+    "meaning": "A receiving agency is missing or inactive.",
+    "message_key": "errors.report_recipient_missing",
+    "statuses": [
+      404
+    ]
+  },
   "report_scope_missing": {
     "meaning": "The zone or mission was not found.",
     "message_key": "errors.report_scope_missing",
     "statuses": [
       404
+    ]
+  },
+  "report_transition_invalid": {
+    "meaning": "The report is in the wrong state for this operation.",
+    "message_key": "errors.report_transition_invalid",
+    "statuses": [
+      409
     ]
   },
   "responder_not_found": {
