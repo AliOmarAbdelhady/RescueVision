@@ -43,3 +43,6 @@ lifecycle(client, scope) covers INC-02 and INC-04 to INC-08. A confirmed
 write invalidates every incident list and detail held for the same actor.
 Overlap is never confirmed automatically: the person must choose to
 resubmit with confirm_overlap.
+
+zones(client, scope, incident) covers INC-09 to INC-12. Its keys sit under
+the incident scope, so live events refresh zones and a lost scope drops them.

@@ -41,6 +41,7 @@ async function generate() {
     role: schemas.RoleOut,
     team: schemas.Team,
     vehicle: schemas.Vehicle,
+    zone: schemas.rescuevision_api__incidents__schemas__Zone,
   };
   const directory = ['import { z } from "zod";', ...Object.entries(models).map(([name, schema]) =>
     "export const " + name + " = z.fromJSONSchema(" + JSON.stringify(inline(schema, schemas)) + ");"), ""].join("\n");

@@ -263,5 +263,20 @@
   "editIncident": "تعديل الحادث",
   "changeStatus": "تغيير الحالة",
   "inviteAgency": "دعوة جهة",
-  "withdrawAgency": "سحب الجهة {agency}"
+  "withdrawAgency": "سحب الجهة {agency}",
+  "zones": "المناطق",
+  "zoneType": "نوع المنطقة",
+  "addPointZone": "إضافة منطقة نقطية",
+  "addAreaZone": "إضافة منطقة مساحية",
+  "editZone": "تعديل المنطقة",
+  "deleteZone": "حذف المنطقة",
+  "latitude": "خط العرض",
+  "longitude": "خط الطول",
+  "zoneArea": "مساحة",
+  "zonePoint": "نقطة عند خط العرض {lat} وخط الطول {lon}",
+  "SECTOR": "قطاع",
+  "STAGING_AREA": "منطقة تجميع",
+  "SAFE_ZONE": "منطقة آمنة",
+  "EVACUATION_POINT": "نقطة إخلاء",
+  "NO_ENTRY": "ممنوع الدخول"
 }
