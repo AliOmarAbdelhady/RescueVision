@@ -1,0 +1,114 @@
+"""Test data factories. They write through the owner connection (RLS does not apply to
+arranging data); the code under test always reads through the real roles.
+
+Values are deterministic: a per-database counter, never random text (T3).
+"""
+
+from __future__ import annotations
+
+import itertools
+from dataclasses import dataclass
+from typing import Literal
+from uuid import UUID
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+RoleCode = Literal["PLATFORM_ADMIN", "AGENCY_ADMIN", "COMMANDER", "ANALYST", "FIELD_RESPONDER"]
+AgencyType = Literal["GOVERNMENT", "POLICE", "EMS", "FIRE"]
+UserStatus = Literal["INVITED", "ACTIVE", "SUSPENDED"]
+Participation = Literal["INVITED", "ACTIVE", "WITHDRAWN"]
+
+
+@dataclass(frozen=True, slots=True)
+class Factory:
+    owner: AsyncEngine
+    _counter: itertools.count[int]
+
+    @classmethod
+    def for_engine(cls, owner: AsyncEngine) -> Factory:
+        return cls(owner=owner, _counter=itertools.count(1))
+
+    def _next(self) -> int:
+        return next(self._counter)
+
+    async def _scalar(self, sql: str, params: dict[str, object]) -> UUID:
+        async with self.owner.begin() as conn:
+            value = (await conn.execute(text(sql), params)).scalar_one()
+        if not isinstance(value, UUID):
+            msg = f"expected a UUID from the factory query, got {type(value).__name__}"
+            raise TypeError(msg)
+        return value
+
+    async def agency(self, *, agency_type: AgencyType = "EMS", name: str | None = None) -> UUID:
+        n = self._next()
+        return await self._scalar(
+            "INSERT INTO agencies (name, agency_type) VALUES (:name, :type) RETURNING id",
+            {"name": name or f"Test Agency {n}", "type": agency_type},
+        )
+
+    async def user(
+        self,
+        *,
+        agency_id: UUID | None,
+        role: RoleCode = "FIELD_RESPONDER",
+        status: UserStatus = "ACTIVE",
+    ) -> UUID:
+        n = self._next()
+        return await self._scalar(
+            "INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status) "
+            "VALUES (:agency, :role, :name, :email, 'not-a-hash', CAST(:status AS user_status)) "
+            "RETURNING id",
+            {
+                "agency": agency_id,
+                "role": role,
+                "name": f"Test User {n}",
+                "email": f"user{n}@factory.test",
+                "status": status,
+            },
+        )
+
+    async def incident(self, *, lead_agency_id: UUID, historical: bool = False) -> UUID:
+        """An incident led by ``lead_agency_id``, which also joins it as the ACTIVE lead."""
+        n = self._next()
+        incident_id = await self._scalar(
+            # A 1 km square in central Cairo.
+            "INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area,"
+            " is_historical) VALUES (:code, :name, 'FLOOD', 2, :lead,"
+            " ST_Multi(ST_MakeEnvelope(31.230, 30.040, 31.240, 30.050, 4326)), :historical)"
+            " RETURNING id",
+            {
+                "code": f"TEST-{n:04d}",
+                "name": f"Test incident {n}",
+                "lead": lead_agency_id,
+                "historical": historical,
+            },
+        )
+        await self.join(incident_id, lead_agency_id, status="ACTIVE", lead=True)
+        return incident_id
+
+    async def join(
+        self,
+        incident_id: UUID,
+        agency_id: UUID,
+        *,
+        status: Participation = "ACTIVE",
+        lead: bool = False,
+    ) -> None:
+        async with self.owner.begin() as conn:
+            await conn.execute(
+                text(
+                    "INSERT INTO incident_agencies (incident_id, agency_id, participation, status,"
+                    " joined_at) VALUES (:incident, :agency,"
+                    " CAST(:participation AS participation_role),"
+                    " CAST(:status AS participation_status),"
+                    " CASE WHEN :joined THEN now() END)"
+                ),
+                {
+                    "incident": incident_id,
+                    "agency": agency_id,
+                    "participation": "LEAD" if lead else "SUPPORT",
+                    "status": status,
+                    "joined": status == "ACTIVE",
+                },
+            )

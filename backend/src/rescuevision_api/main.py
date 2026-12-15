@@ -11,7 +11,8 @@ import uvicorn
 from fastapi import FastAPI
 
 from rescuevision_api.core import health
-from rescuevision_api.core.db import create_engines, ping
+from rescuevision_api.core.clock import Clock, SystemClock
+from rescuevision_api.core.db import create_engines, ping_all
 from rescuevision_api.core.errors import install_error_handlers
 from rescuevision_api.core.logging import configure_logging, get_logger
 from rescuevision_api.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
@@ -23,21 +24,30 @@ API_PREFIX = "/api/v1"
 log = get_logger(__name__)
 
 
-def create_app(settings: Settings, *, probes: Mapping[str, health.Probe] | None = None) -> FastAPI:
-    """Build the app. ``probes`` replaces the real readiness checks (tests only)."""
+def create_app(
+    settings: Settings,
+    *,
+    probes: Mapping[str, health.Probe] | None = None,
+    clock: Clock | None = None,
+) -> FastAPI:
+    """Build the app. ``probes`` and ``clock`` replace the real ones (tests only)."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engines = create_engines(settings)
         s3 = create_s3_client(settings)
         timeout = settings.readiness_timeout_s
+        app.state.engines = engines
+        app.state.clock = clock or SystemClock()
         setattr(
             app.state,
             health.PROBES_STATE_KEY,
             probes
             if probes is not None
             else {
-                "database": partial(ping, engines.app, timeout),
+                # The API uses the staff and the citizen login; the worker's
+                # login is checked by the worker process itself.
+                "database": partial(ping_all, (engines.app, engines.citizen), timeout),
                 "storage": partial(ping_bucket, s3, settings.s3_bucket, timeout),
             },
         )

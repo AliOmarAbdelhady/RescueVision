@@ -186,6 +186,29 @@ BEGIN
     RAISE EXCEPTION 'RLS: outsider sees % users, expected only themself', (SELECT count(*) FROM users);
   END IF;
 
+  -- Password hashes are not readable by the API role.
+  BEGIN
+    PERFORM password_hash FROM users LIMIT 1;
+    RAISE EXCEPTION 'Privileges: rescuevision_app can read password hashes';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  -- Partitions cannot be read directly (they would bypass the parent's RLS).
+  BEGIN
+    PERFORM 1 FROM responder_positions_default LIMIT 1;
+    RAISE EXCEPTION 'Privileges: rescuevision_app can read a partition directly';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  -- The rest of this block exercises the demo scenario; a reference-only build
+  -- (build.sh --no-demo) stops here, after the checks above that need no demo rows.
+  -- Look as the owner: under the outsider's role RLS would hide the demo incident.
+  EXECUTE 'RESET ROLE';
+  IF NOT EXISTS (SELECT 1 FROM incidents WHERE code = 'INC-2026-0001') THEN
+    RAISE NOTICE 'Security checks: demo-scenario part skipped (reference-only build)';
+    RETURN;
+  END IF;
+
   -- A joined agency sees the incident and its data.
   PERFORM pg_temp.act_as('rescuevision_app', 'para1@ems.demo');
   IF (SELECT count(*) FROM incidents) = 0 OR (SELECT count(*) FROM buildings) = 0
@@ -215,22 +238,9 @@ BEGIN
     RAISE EXCEPTION 'RLS: the authoring agency cannot read its draft report';
   END IF;
 
-  -- Password hashes are not readable by the API role.
-  BEGIN
-    PERFORM password_hash FROM users LIMIT 1;
-    RAISE EXCEPTION 'Privileges: rescuevision_app can read password hashes';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
   IF (SELECT count(*) FROM app.get_login('coordinator@gov.demo')) <> 1 THEN
     RAISE EXCEPTION 'app.get_login() does not find an active user';
   END IF;
-
-  -- Partitions cannot be read directly (they would bypass the parent's RLS).
-  BEGIN
-    PERFORM 1 FROM responder_positions_default LIMIT 1;
-    RAISE EXCEPTION 'Privileges: rescuevision_app can read a partition directly';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
-  END;
 
   -- Platform Admin sees every incident and the audit trail.
   PERFORM pg_temp.act_as('rescuevision_app', 'admin@rescuevision.local');
@@ -255,6 +265,7 @@ END $$;
 DO $$
 DECLARE m uuid;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM incidents WHERE code = 'INC-2026-0001') THEN RETURN; END IF;  -- reference-only build
   SELECT ma.mission_id INTO m FROM mission_assignments ma JOIN users u ON u.id = ma.user_id
   WHERE u.email = 'officer@police.demo' LIMIT 1;
   PERFORM pg_temp.act_as('rescuevision_app', 'officer@police.demo');
@@ -300,6 +311,7 @@ END $$;
 DO $$
 DECLARE a uuid; reopened int;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM incidents WHERE code = 'INC-2026-0001') THEN RETURN; END IF;  -- reference-only build
   SELECT id INTO a FROM compound_alerts WHERE title LIKE 'Electrified Water%' AND status <> 'RESOLVED' LIMIT 1;
   PERFORM pg_temp.act_as('rescuevision_app', 'chief@fire.demo');
   reopened := resolve_compound_alert(a, app.current_user_id(), 'RLS test');
