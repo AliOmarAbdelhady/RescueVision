@@ -1,0 +1,36 @@
+{
+	admin off
+	log default {
+		exclude http
+	}
+}
+
+{$RV_EDGE_ADDRESS} {
+	# The application logs route templates and timing. Raw request URLs,
+	# including coordinate filters and signed query parameters, stay private.
+	log {
+		output discard
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+		>Cache-Control no-store
+	}
+
+	@backend path /api/* /healthz /readyz
+	handle @backend {
+		request_body {
+			max_size 1048576
+		}
+		reverse_proxy {$RV_API_UPSTREAM:api:8000} {
+			header_up -Forwarded
+		}
+	}
+	handle {
+		respond 404
+	}
+}

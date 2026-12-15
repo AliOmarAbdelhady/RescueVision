@@ -38,6 +38,7 @@ dev = [
   "types-docker>=7.2.0.20261204",
   "asyncpg-stubs>=0.32.0",
   "types-rasterio>=1.5.2.20261204",
+  "schemathesis>=4,<5",
 ]
 
 [project.scripts]

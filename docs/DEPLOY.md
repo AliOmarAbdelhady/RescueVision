@@ -33,3 +33,9 @@ deploy/
 ## When the AI services are down
 
 The rest of RescueVision keeps working: reports, alerts, routing and SOS do not depend on AI. The UI shows "AI unavailable" on affected views; queued analysis resumes when the service returns (B10).
+
+## API edge
+
+`deploy/Caddyfile` is the API host configuration. Set RV_EDGE_ADDRESS to the deployment hostname for automatic HTTPS. RV_API_UPSTREAM defaults to api:8000. Bind only Caddy publicly. Configure RV_TRUSTED_PROXIES in the API for the proxy's private address and keep Uvicorn access logs off. The application handles explicit CORS origins. Raw HTTP access logs are discarded and HTTP runtime logs are excluded from the default sink because request URLs may include precise coordinates. Keep route-level counters and redacted application logs for operations.
+
+The edge regression runs the same file with loopback HTTP and a test-only upstream. Verify production DNS and certificate issuance separately. Static frontend hosting and the backup destination remain deployment work.

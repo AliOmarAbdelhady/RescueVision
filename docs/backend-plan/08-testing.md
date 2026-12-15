@@ -117,3 +117,9 @@ Flow 1 holds the inference response while the claimed ANALYZE job is running. It
 ### Recovery drills
 
 Run `uv run pytest tests/api/test_restarts.py tests/jobs/test_worker.py tests/db/test_restore_drill.py` from the backend. The API and worker drills terminate test-owned child processes. The API drills replay the original analysis submission, hazard report and SOS after process loss, and check that each resulted in one durable record. Database recovery starts a separate disposable PostGIS container, writes an SOS, dumps the source, restarts PostgreSQL and restores into a fresh namespace. It checks event replay, the original receipt and denial to unrelated staff. The snapshot only contains synthetic test data. This does not test production encrypted backups or SeaweedFS restoration.
+
+### API contract and log checks
+
+Run `uv run pytest tests/contract/test_conformance.py tests/unit/test_logging.py` for deterministic positive examples and log checks. Schemathesis generates requests for every method and path in the checked-in OpenAPI file. The test serializes them locally and checks route matching. The database and citizen HTTP fixtures separately validate successful API status codes and response bodies during the real API tests. The synthetic incomplete profile must fail schema validation. These checks do not exercise every input combination. The authorization matrices independently assert allowed and refused outcomes. The full coverage gate applies to the whole suite.
+
+The logging test enumerates the installed source packages and sends synthetic personal fields through each logger. Run `uv run pytest tests/api/test_edge_privacy.py` to check that the proxy and API omit query values on 200, 401 and 404 responses. Storage and notification adapters need equivalent verification in deployment.

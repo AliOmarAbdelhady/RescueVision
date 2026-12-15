@@ -280,3 +280,22 @@ ID-01 returns a session for unenrolled users. PLATFORM_ADMIN, AGENCY_ADMIN and C
 An enrolled account gets a five-minute challenge instead of a session. ID-02 uses the login IP budget, preserves the original client kind and enforces same-origin browser verification. One failed proof spends the challenge and counts against the durable login threshold. Recovery codes are account-bound HMAC digests. AES-GCM encrypts the authenticator seed with an account identifier as associated data. A version-specific HMAC label derives the encryption key from the session pepper. Rotating this secret requires re-encrypting seeds and replacing recovery digests first. No automatic factor reset is exposed.
 
 INC-26 accepts an optional media_id from the result_id of the sender's accepted SOS_PHOTO intent in the same incident. The insert checks both the intent owner and the file uploader. Missing or mismatched photos return 404 without creating an alert or a notification. Send an urgent SOS immediately without waiting for media. An alert replay must keep its original payload.
+
+### Privacy evidence
+
+The checked-in Caddy configuration disables raw HTTP access logging, excludes HTTP runtime loggers and sets no-store for API responses. tests/api/test_edge_privacy.py sends a query sentinel on success, refusal and missing-path responses through the real proxy. tests/unit/test_logging.py covers MFA proofs, object keys, query strings and presigned URL arrays.
+
+Receipt deletion is bounded to 100 expired rows per worker cycle. Pending multipart uploads expire after ten minutes. The cleanup queue aborts their storage upload and deletes the quarantine key. Data classes requiring a new schedule or privileged deletion function remain subject to OD-35. Do not treat the proposed schedule as a deployed retention policy.
+
+### Review evidence and limits
+
+Use the following evidence when reviewing ASVS 5 and API Top 10 controls. This is a local test inventory. Formal compliance, deployed infrastructure and external providers remain unverified.
+
+| Control area | Local evidence | Remaining environment or owner check |
+| --- | --- | --- |
+| Object and function access, property visibility | Route matrices, citizen token matrix, database row-policy checks and contact filtering in test_admin | Review privileged grants and OD-43 before widening access |
+| Authentication, sessions and recovery | Staff login, MFA, citizen challenge, expiry and session revocation suites | Configure secret rotation, real message delivery and OD-09 registration |
+| Resource use and sensitive workflows | Route buckets, bounded lists, reserved SOS capacity, idempotency and outbox checks | Repeat load measurements on the deployment host and confirm the single-process budget |
+| Input, file and external service boundaries | Typed inputs, upload quarantine tests and inference response contracts | Verify private storage, provider endpoints and network configuration |
+| API inventory and configuration | Generated contracts, per-operation examples, live response validation and proxy headers | Compare deployed routes and proxy configuration with the checked-in versions |
+| Data protection and logging | Package and proxy sentinels, expired receipt and abandoned upload cleanup | Approve OD-35 and verify backup encryption and deletion across storage replicas |

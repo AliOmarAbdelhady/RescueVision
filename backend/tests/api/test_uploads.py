@@ -1,5 +1,6 @@
 """Direct upload, completion, validation and deletion against Docker SeaweedFS."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from io import BytesIO
 from uuid import uuid4
@@ -124,3 +125,49 @@ async def test_upload_replay_owner_validation_and_promotion(
             )
             == 0
         )
+
+
+async def test_expiry_aborts_only_the_abandoned_multipart_upload(
+    upload_api: httpx.AsyncClient,
+    database: IsolatedDatabase,
+    store: Quarantine,
+    factory: Factory,
+    owner: AsyncEngine,
+) -> None:
+    agency = await factory.agency()
+    incident = await factory.incident(lead_agency_id=agency)
+    actor = await signed_in(upload_api, factory, agency_id=agency, role="ANALYST")
+    root = f"/api/v1/incidents/{incident}/import-upload-intents"
+    body = {
+        "purpose": "RASTER_PRODUCT",
+        "declared_mime": "image/tiff",
+        "size_bytes": 12 * 1024 * 1024,
+        "multipart": True,
+    }
+    headers = _headers(actor)
+    first = await upload_api.post(root, headers=headers, json=body)
+    assert first.status_code == 201, first.text
+    assert len(first.json()["put_urls"]) > 1
+    live = await upload_api.post(root, headers=_headers(actor), json=body)
+    assert live.status_code == 201, live.text
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+           UPDATE platform.upload_intents SET created_at=now()-interval '11 minutes',
+             expires_at=now()-interval '1 minute' WHERE id=:id
+        """),
+            {"id": first.json()["intent_id"]},
+        )
+    async with (
+        worker.worker_pool(database.login_url("rv_worker")) as pool,
+        pool.connection() as conn,
+    ):
+        assert await uploads.validate_one(conn, store)
+        assert not await uploads.validate_one(conn, store)
+        assert await uploads.delete_one(conn, store)
+        assert not await uploads.delete_one(conn, store)
+    remaining = await asyncio.to_thread(store.client.list_multipart_uploads, Bucket=store.bucket)
+    assert len(remaining.get("Uploads", [])) == 1
+    assert (await upload_api.post(root, headers=headers, json=body)).status_code == 409
+    status = await upload_api.get(root + "/" + live.json()["intent_id"], headers=actor.headers)
+    assert status.json()["status"] == "PENDING"

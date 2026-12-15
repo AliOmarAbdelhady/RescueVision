@@ -73,6 +73,16 @@ _SENSITIVE_KEYS = frozenset(
         "person_name",
         "display_name",
         "code_hash",
+        "recovery_codes",
+        "recovery_code",
+        "challenge_token",
+        "provisioning_uri",
+        "put_urls",
+        "storage_key",
+        "quarantine_key",
+        "query_string",
+        "raw_query",
+        "bbox",
         "mobile",
         "mobile_number",
         "mobile_phone",
@@ -135,6 +145,8 @@ def _scrub(value: object) -> object:
 
 
 def _scrub_item(key: str, value: object) -> object:
+    if key.lower() == "code" and re.fullmatch(r"[0-9]{6}|[a-fA-F0-9]{16}", str(value)):
+        return REDACTED
     if _key_is_sensitive(key):
         return REDACTED
     return _scrub(value)
