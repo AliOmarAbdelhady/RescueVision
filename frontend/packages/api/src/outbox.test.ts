@@ -1,0 +1,149 @@
+import { rmSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { expect, test } from "vitest";
+import { gateway } from "./client";
+import { limits, outbox, OutboxError, type Database, type Sql, type Value } from "./outbox";
+
+// node:sqlite runs the same SQL the device runs through expo-sqlite.
+function sqlite(file = ":memory:") {
+  const raw = new DatabaseSync(file);
+  const sql: Sql = {
+    exec: source => {
+      raw.exec(source);
+      return Promise.resolve();
+    },
+    run: (source, params: readonly Value[]) => Promise.resolve(Number(raw.prepare(source).run(...params).changes)),
+    all: <T>(source: string, params: readonly Value[]) => Promise.resolve(raw.prepare(source).all(...params) as T[]),
+  };
+  const db: Database = {
+    ...sql,
+    async transaction(work) {
+      raw.exec("BEGIN IMMEDIATE");
+      try {
+        await work(sql);
+        raw.exec("COMMIT");
+      } catch (error) {
+        raw.exec("ROLLBACK");
+        throw error;
+      }
+    },
+  };
+  return { raw, db };
+}
+
+const actor = "01939a00-0000-7000-8000-000000000004";
+const incident = "01939a00-0000-7000-8000-0000000000f1";
+const sosId = "01939a00-0000-7000-8000-0000000000c1";
+// Payload saved by queue version 1. It must stay readable by every later app version.
+const savedV1 = { location: { lat: 30.0444, lon: 31.2357 }, location_error_m: 12.5, message: "محاصرون في الطابق الثاني" };
+
+function setup(answer: (request: Request, count: number) => Response | Promise<Response>) {
+  let clock = Date.parse("2026-12-15T09:00:00Z");
+  let n = 0;
+  const seen: Request[] = [];
+  const client = gateway({ baseUrl: "https://api.example", now: () => clock, send: request => {
+    seen.push(request);
+    return Promise.resolve(answer(request, seen.length));
+  } });
+  const { raw, db } = sqlite();
+  const box = outbox(db, { now: () => clock, random: () => "01939a00-0000-7000-8000-" + String(++n).padStart(12, "0") });
+  return { box, raw, db, client, seen, tick: (ms: number) => { clock += ms; } };
+}
+const receipt = () => Response.json({ sos_id: sosId, status: "TRIGGERED" }, { status: 201 });
+const problem = (code: string, status: number) => Response.json({ status, code, message_key: "errors." + code },
+  { status, headers: { "content-type": "application/problem+json" } });
+
+test("an SOS is saved before sending and replayed unchanged with its key until a receipt arrives", async () => {
+  const { box, client, seen, tick } = setup((_, count) => count === 1 ? new Response(null, { status: 502 }) : receipt());
+  await box.migrate();
+  const id = await box.enqueue(actor, "sos.raise", incident, savedV1);
+  expect((await box.list(actor))[0]?.state).toBe("queued");
+  expect(await box.drain(client, actor, "sos")).toBe("waiting");
+  expect((await box.list(actor))[0]).toMatchObject({ id, state: "unconfirmed", last_error: "network" });
+  tick(2000);
+  expect(await box.drain(client, actor, "sos")).toBe("idle");
+  const [first, second] = seen;
+  expect(new URL(second?.url ?? "").pathname).toBe(`/api/v1/incidents/${incident}/sos`);
+  expect(second?.headers.get("Idempotency-Key")).toBe(first?.headers.get("Idempotency-Key"));
+  expect(await second?.text()).toBe(JSON.stringify(savedV1));
+  const [done] = await box.list(actor);
+  expect(done).toMatchObject({ state: "confirmed", body: "" });
+  expect(JSON.parse(done?.receipt ?? "")).toEqual({ sos_id: sosId, status: "TRIGGERED" });
+  expect(await box.pending(actor)).toBe(0);
+});
+
+test("a send interrupted by a restart is replayed after the queue reopens", async () => {
+  const file = `/tmp/rv-outbox-${String(process.pid)}.db`;
+  rmSync(file, { force: true });
+  const first = sqlite(file);
+  const before = outbox(first.db, { now: () => 1_000 });
+  await before.migrate();
+  await before.enqueue(actor, "sos.raise", incident, savedV1);
+  expect(await before.take(actor, "sos")).toMatchObject({ state: "sending", attempts: 1 });
+  first.raw.close();
+  const second = sqlite(file);
+  const after = outbox(second.db, { now: () => 2_000 });
+  await after.migrate();
+  expect((await after.list(actor))[0]).toMatchObject({ state: "unconfirmed", lease_until: null });
+  expect(await after.take(actor, "sos")).toMatchObject({ attempts: 2 });
+  await after.purge(actor);
+  second.raw.close();
+  rmSync(file, { force: true });
+});
+
+test("commands expire seven days after they were first queued and are never replayed", async () => {
+  const { box, client, seen, tick } = setup(() => new Response(null, { status: 503 }));
+  await box.migrate();
+  await box.enqueue(actor, "sos.raise", incident, savedV1);
+  await box.drain(client, actor, "sos");
+  tick(7 * 86_400_000 - 1);
+  await box.drain(client, actor, "sos");
+  expect(seen).toHaveLength(2);
+  tick(1);
+  expect(await box.drain(client, actor, "sos")).toBe("idle");
+  expect(seen).toHaveLength(2);
+  expect((await box.list(actor))[0]?.state).toBe("expired");
+});
+
+test("rejections go to review, lost sign-in pauses, and in-progress waits for Retry-After", async () => {
+  const { box, client, tick } = setup((_, count) => [problem("permission_denied", 403), new Response(null, { status: 401 }),
+    problem("idempotency_request_in_progress", 409)][count - 1] ?? receipt());
+  await box.migrate();
+  const denied = await box.enqueue(actor, "sos.raise", incident, savedV1);
+  await box.drain(client, actor, "sos");
+  expect((await box.list(actor))[0]).toMatchObject({ id: denied, state: "review", last_error: "permission_denied" });
+  expect(await box.retry(actor, denied)).toBe(0);
+  await box.enqueue(actor, "sos.raise", incident, savedV1);
+  expect(await box.drain(client, actor, "sos")).toBe("paused");
+  expect((await box.list(actor))[1]).toMatchObject({ state: "queued", last_error: "session_expired" });
+  expect(await box.drain(client, actor, "sos")).toBe("waiting");
+  tick(500);
+  expect(await box.drain(client, actor, "sos")).toBe("waiting");
+});
+
+test("validation, size and capacity are checked before anything is saved", async () => {
+  const { box } = setup(receipt);
+  await box.migrate();
+  await expect(box.enqueue(actor, "sos.raise", incident, { ...savedV1, location: { lat: 91, lon: 0 } })).rejects.toThrow();
+  await expect(box.enqueue(actor, "sos.raise", incident, { ...savedV1, extra: true })).rejects.toThrow();
+  await expect(box.enqueue(actor, "sos.raise", "not-a-uuid", savedV1)).rejects.toThrow();
+  expect(await box.list(actor)).toHaveLength(0);
+  for (let i = 0; i < limits.sos; i++) await box.enqueue(actor, "sos.raise", incident, savedV1);
+  await expect(box.enqueue(actor, "sos.raise", incident, savedV1)).rejects.toEqual(new OutboxError("outbox_full"));
+  expect(await box.pending(actor)).toBe(limits.sos);
+});
+
+test("an unreadable saved version and a clock rollback are held for review", async () => {
+  const { box, raw, tick } = setup(receipt);
+  await box.migrate();
+  const old = await box.enqueue(actor, "sos.raise", incident, savedV1);
+  raw.prepare("UPDATE outbox SET version = 99 WHERE id = ?").run(old);
+  const later = await box.enqueue(actor, "sos.raise", incident, savedV1);
+  expect(await box.take(actor, "sos")).toMatchObject({ id: later });
+  expect((await box.list(actor))[0]).toMatchObject({ state: "review", last_error: "unsupported_version" });
+  tick(-(limits.skew + 1));
+  const ahead = await box.enqueue(actor, "sos.raise", incident, savedV1);
+  tick(-(limits.skew + 1));
+  expect(await box.take(actor, "sos")).toBeUndefined();
+  expect((await box.list(actor)).find(row => row.id === ahead)).toMatchObject({ state: "review", last_error: "clock_rollback" });
+});

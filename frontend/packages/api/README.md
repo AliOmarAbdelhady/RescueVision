@@ -64,3 +64,17 @@ mine(client, scope) lists the signed-in responder's missions (GET
 /api/v1/me/missions) and sends an accept or decline response for one
 assignment. useScopeChanges(scope) refreshes every cached read of that actor
 after a write.
+
+## Offline field commands
+
+outbox(db) is the saved command queue for field writes (M2–M5, B5). It runs
+on any SQLite connection behind the small Database interface: the Expo app
+adapts expo-sqlite in apps/mobile/src/services/outbox.ts, and the tests use
+node:sqlite, so the same SQL is tested. A command is validated against the
+generated contract schema, then saved with its own Idempotency-Key, exact
+path, exact body and payload version before it is sent. Lanes are FIFO, and
+SOS has its own lane. A replay always uses the original key and body. A
+command expires seven days after it was first queued and is never replayed
+after that. Rejections, an unreadable saved version and a clock rollback go
+to review, and a lost sign-in pauses the lane. Only sos.raise (INC-26) is on
+the replay allowlist so far.
