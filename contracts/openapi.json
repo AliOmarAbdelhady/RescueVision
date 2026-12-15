@@ -1293,6 +1293,61 @@
         "title": "Latest",
         "type": "object"
       },
+      "Layout": {
+        "properties": {
+          "accent": {
+            "enum": [
+              "platform",
+              "government",
+              "police",
+              "ems",
+              "fire"
+            ],
+            "title": "Accent",
+            "type": "string"
+          },
+          "filters": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Filters",
+            "type": "object"
+          },
+          "layers": {
+            "items": {
+              "enum": [
+                "cases",
+                "routes",
+                "hazards",
+                "roads",
+                "zones",
+                "damage"
+              ],
+              "type": "string"
+            },
+            "maxItems": 24,
+            "title": "Layers",
+            "type": "array"
+          },
+          "widgets": {
+            "items": {
+              "$ref": "#/components/schemas/Widget"
+            },
+            "maxItems": 24,
+            "minItems": 1,
+            "title": "Widgets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "accent",
+          "widgets",
+          "layers",
+          "filters"
+        ],
+        "title": "Layout",
+        "type": "object"
+      },
       "LoginIn": {
         "additionalProperties": false,
         "properties": {
@@ -2176,6 +2231,24 @@
           "lon"
         ],
         "title": "Point",
+        "type": "object"
+      },
+      "Preset": {
+        "properties": {
+          "layout": {
+            "$ref": "#/components/schemas/Layout"
+          },
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "layout"
+        ],
+        "title": "Preset",
         "type": "object"
       },
       "RaiseAlert": {
@@ -3370,6 +3443,43 @@
           }
         },
         "title": "VehicleEdit",
+        "type": "object"
+      },
+      "Widget": {
+        "properties": {
+          "column": {
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Column",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "agencies",
+              "teams",
+              "my_missions",
+              "assessments",
+              "dispatch",
+              "audit_log",
+              "users",
+              "incident_map"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "row": {
+            "maximum": 24.0,
+            "minimum": 1.0,
+            "title": "Row",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "row",
+          "column"
+        ],
+        "title": "Widget",
         "type": "object"
       },
       "Zone": {
@@ -8248,6 +8358,27 @@
         "summary": "Edit Vehicle",
         "tags": [
           "teams"
+        ]
+      }
+    },
+    "/api/v1/view-presets/current": {
+      "get": {
+        "operationId": "current_preset_api_v1_view_presets_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Current Preset",
+        "tags": [
+          "administration"
         ]
       }
     }

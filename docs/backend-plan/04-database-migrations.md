@@ -195,3 +195,12 @@ recording the status change. The API limits a mission note to 500 characters.
 The unit of work continues to reject direct setting changes. The function
 grants no rights on mission rows. Roll back the caller first and retire the
 function through a forward migration after all callers have upgraded.
+
+### MIG-12 implementation
+
+`20261214000900_view_presets.sql` adds 17 reference layouts. The owner-only
+invoker function `platform.seed_view_presets()` runs during migration for
+existing installations. The reference seed calls it when available for new
+builds. Repeated calls leave existing layouts unchanged. The application role
+can read when signed in and needs `agency.manage` to write. The API only
+exposes the layout selected by the user's current role and agency type.

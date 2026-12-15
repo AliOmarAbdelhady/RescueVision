@@ -445,6 +445,13 @@
       403
     ]
   },
+  "preset_not_found": {
+    "meaning": "No preset for this agency and role.",
+    "message_key": "errors.preset_not_found",
+    "statuses": [
+      404
+    ]
+  },
   "rate_limited": {
     "meaning": "Too many requests: wait for Retry-After.",
     "message_key": "errors.rate_limited",

@@ -1935,3 +1935,37 @@ BEGIN
     RAISE EXCEPTION 'MIG-21: note leaked to the next transaction';
   END IF;
 END $$;
+
+-- MIG-12. Four agency roles across four agency types and one platform preset.
+BEGIN;
+DO $$
+DECLARE
+  responder uuid;
+  admin_id uuid;
+BEGIN
+  WITH agency AS (INSERT INTO agencies(name,agency_type) VALUES ('Preset test','FIRE') RETURNING id)
+  INSERT INTO users(agency_id,role_code,full_name,email,password_hash,status)
+  SELECT id,'FIELD_RESPONDER','Preset member','member@preset.test','!','ACTIVE'
+  FROM agency RETURNING id INTO responder;
+  INSERT INTO users(role_code,full_name,email,password_hash,status)
+  VALUES ('PLATFORM_ADMIN','Preset admin','admin@preset.test','!','ACTIVE') RETURNING id INTO admin_id;
+  PERFORM platform.seed_view_presets();
+  IF (SELECT count(*) FROM platform.view_presets) <> 17 THEN
+    RAISE EXCEPTION 'MIG-12: incorrect preset coverage';
+  END IF;
+  PERFORM set_config('app.user_id','',true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_app';
+  IF EXISTS(SELECT 1 FROM platform.view_presets) THEN
+    RAISE EXCEPTION 'MIG-12: anonymous read';
+  END IF;
+  PERFORM set_config('app.user_id',responder::text,true);
+  IF (SELECT count(*) FROM platform.view_presets) <> 17 THEN
+    RAISE EXCEPTION 'MIG-12: signed-in read failed';
+  END IF;
+  UPDATE platform.view_presets SET version=version+1;
+  IF FOUND THEN RAISE EXCEPTION 'MIG-12: responder updated a preset'; END IF;
+  PERFORM set_config('app.user_id',admin_id::text,true);
+  UPDATE platform.view_presets SET version=version+1 WHERE agency_type IS NULL;
+  IF NOT FOUND THEN RAISE EXCEPTION 'MIG-12: admin could not update'; END IF;
+END $$;
+ROLLBACK;
