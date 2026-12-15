@@ -11,6 +11,7 @@ from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
 from pydantic import BaseModel
 from rescuevision_api import openapi
+from rescuevision_api.core.inputs import BBox
 from rescuevision_api.main import build_routes
 
 from tests.fixtures.app import build_app, make_settings, ok_probe
@@ -19,6 +20,24 @@ from tests.fixtures.contract_tools import CONTRACT, RELEASED_CONTRACT
 
 def test_the_committed_contract_matches_the_code(capsys: pytest.CaptureFixture[str]) -> None:
     assert openapi.main(["--check", str(CONTRACT)]) == 0, capsys.readouterr().err
+
+
+def test_viewports_use_one_bounded_query_string_and_keep_the_public_model() -> None:
+    doc = openapi.document()
+    assert doc["components"]["schemas"]["BBox"]["type"] == "object"
+    paths = set()
+    for path, item in doc["paths"].items():
+        for parameter in item.get("get", {}).get("parameters", []):
+            if parameter["in"] == "query" and parameter["name"] == "bbox":
+                paths.add(path)
+                choices = parameter["schema"]["anyOf"]
+                assert [option.get("type") for option in choices] == ["string", "null"], path
+                assert choices[0]["maxLength"] == 100, path
+                if path.endswith(("/hazards", "/alerts")):
+                    example = choices[0]["examples"][0]
+                    assert BBox.parse(example).min_lon == 31.23
+    root = "/api/v1/incidents/{incident_id}"
+    assert {f"{root}/hazards", f"{root}/alerts"} <= paths
 
 
 ENVIRONMENTS = ("development", "test", "production")
