@@ -134,3 +134,65 @@ async def shared(session: AsyncSession, incident: UUID) -> bool:
             {"incident": incident},
         )
     )
+
+
+async def locked(
+    session: AsyncSession, incident: UUID, identifier: UUID
+) -> tuple[m.Status, UUID | None]:
+    row = (
+        await session.execute(
+            text("""
+       SELECT r.status,u.agency_id FROM reports r LEFT JOIN users u ON u.id=r.generated_by
+       WHERE r.id=:id AND r.incident_id=:incident FOR UPDATE OF r
+    """),
+            {"id": identifier, "incident": incident},
+        )
+    ).one_or_none()
+    if row is None:
+        raise NotFoundError("report_missing")
+    return row.status, row.agency_id
+
+
+async def update(
+    session: AsyncSession, identifier: UUID, status: m.Status, body: m.Payload
+) -> None:
+    edit = body if isinstance(body, m.Edit) else None
+    await session.execute(
+        text("""
+      UPDATE reports SET status=:status,title=coalesce(:title,title),
+          commentary=CASE WHEN :edited THEN :commentary ELSE commentary END,
+          review_note=CASE WHEN :reviewed THEN :note ELSE review_note END,
+          approved_by=CASE WHEN :approved THEN app.current_user_id() ELSE approved_by END,
+          approved_at=CASE WHEN :approved THEN now() ELSE approved_at END,
+          job_id=NULL,pdf_storage_key=NULL,html_storage_key=NULL
+       WHERE id=:id
+    """),
+        {
+            "id": identifier,
+            "status": status,
+            "title": edit.title if edit else None,
+            "edited": edit is not None and "commentary" in edit.model_fields_set,
+            "commentary": edit.commentary if edit else None,
+            "reviewed": isinstance(body, (m.Approval, m.Return)),
+            "note": body.review_note if isinstance(body, (m.Approval, m.Return)) else None,
+            "approved": status == "APPROVED",
+        },
+    )
+
+
+async def share(session: AsyncSession, identifier: UUID, body: m.Share) -> None:
+    result = await session.scalar(
+        text("""
+      WITH targets AS (
+         SELECT id FROM agencies WHERE id=ANY(CAST(:ids AS uuid[])) AND is_active
+      ), added AS (
+         INSERT INTO report_shares(report_id,agency_id,shared_by)
+         SELECT :id,id,app.current_user_id() FROM targets
+         ON CONFLICT DO NOTHING RETURNING agency_id
+      )
+      SELECT count(*) FROM targets
+    """),
+        {"id": identifier, "ids": body.agency_ids},
+    )
+    if result != len(body.agency_ids):
+        raise NotFoundError("report_recipient_missing")
