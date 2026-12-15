@@ -1,4 +1,4 @@
-import { beginSignIn, sessionOnly } from "./mfa";
+import { beginSignIn, needsEnrollment, sessionOnly } from "./mfa";
 import { useQuery } from "@tanstack/react-query";
 import { gateway, type Gateway } from "./client";
 import type { components } from "./generated/openapi";
@@ -24,8 +24,8 @@ export async function profile(client: Gateway, signal?: AbortSignal) {
 }
 
 export function useProfile(client: Gateway, enabled = true) {
-  return useQuery({
-    enabled,
+  return useQuery<Profile | null>({
+    enabled: query => enabled && !(query.state.data && needsEnrollment(query.state.data)),
     queryKey: profileKey,
     queryFn: ({ signal }) => profile(client, signal),
     retry: false,

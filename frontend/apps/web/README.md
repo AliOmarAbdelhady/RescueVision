@@ -74,3 +74,14 @@ a fresh detail read for an active route in a live participating incident.
 Invalidation, supersession, loss of access or a stale connection suppresses
 the segment list. The incident stream refreshes the scoped route queries.
 A route estimate is descriptive and gives no guarantee of safe travel.
+
+## Staff second factor
+
+When prompted, enter the six-digit authenticator code or switch to a
+single-use recovery code. A rejected challenge requires a new sign-in.
+Administrators and commanders without MFA can only view their identity,
+enroll or sign out. A server enrollment requirement also closes the console.
+Use the displayed manual key locally within five minutes. Save the ten
+recovery codes before dismissing them. The console stays closed until a
+fresh profile confirms enrollment for the same account. No provisioning
+link, proof or recovery set is stored in the URL, browser storage or Query.

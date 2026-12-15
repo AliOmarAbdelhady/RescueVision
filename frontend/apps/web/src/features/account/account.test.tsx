@@ -12,7 +12,7 @@ afterEach(cleanup);
 function screen(send: (request: Request) => Promise<Response>) {
   const client = gateway({ baseUrl: "https://console.example", send });
   return render(<QueryClientProvider client={new QueryClient()}>
-    <Account client={client} locale={language("ar")} />
+    <Account client={client} locale={language("ar")}>{() => <span>protected</span>}</Account>
   </QueryClientProvider>);
 }
 
@@ -51,4 +51,78 @@ test("failed remote sign-out drops the local profile and warns the user", async 
   expect(await view.findByText(/تعذر إنهاء الجلسة/)).toBeTruthy();
   expect(view.queryByText("staff@example.org")).toBeNull();
   expect(view.getByLabelText("البريد الإلكتروني للعمل")).toBeTruthy();
+});
+
+const commander = { id: "01939a00-0000-7000-8000-000000000002", email: "staff@example.org",
+  full_name: "Test", phone: null, mfa_enabled: false, permissions: [], role_code: "COMMANDER", agency: null };
+
+test("a restricted profile cannot reach protected panels until setup, code dismissal and fresh profile", async () => {
+  const user = userEvent.setup();
+  const codes = Array.from({ length: 10 }, (_, n) => String(n).padStart(16, "0"));
+  let enabled = false;
+  const secret = "A".repeat(32);
+  const view = screen(request => Promise.resolve(Response.json(request.method === "GET"
+    ? { ...commander, mfa_enabled: enabled } : request.url.endsWith("/enroll")
+      ? { provisioning_uri: "otpauth://totp/test?secret=" + secret } : { recovery_codes: codes })));
+  await view.findByText(commander.email);
+  expect(view.queryByText("protected")).toBeNull();
+  await user.click(view.getByText("إعداد تطبيق المصادقة"));
+  await view.findByText(secret);
+  await user.type(view.getByLabelText(/رمز تطبيق المصادقة/), "١٢٣٤٥٦");
+  await user.click(view.getByText("تحقق من الرمز"));
+  await view.findByText("0000000000000000");
+  expect(view.queryByText(secret)).toBeNull();
+  expect(view.queryByText("protected")).toBeNull();
+  await user.click(view.getByText("حفظت الرموز"));
+  await view.findByText("تحقق من حالة إعداد المصادقة");
+  expect(view.queryByText("0000000000000000")).toBeNull();
+  expect(view.queryByText("protected")).toBeNull();
+  enabled = true;
+  await user.click(view.getByText("تحقق من حالة إعداد المصادقة"));
+  await view.findByText("protected");
+});
+
+test.each([true, false])("challenge requires proof, restart on failed verification, recovery %s", async recovery => {
+  const user = userEvent.setup();
+  let verified = false;
+  const send = vi.fn((request: Request) => {
+    if (request.url.endsWith("/login")) return Promise.resolve(Response.json({ challenge_token: "W-test" }));
+    if (request.url.endsWith("/verify") && recovery) {
+      verified = true;
+      return Promise.resolve(Response.json({ client_type: "WEB" }));
+    }
+    return Promise.resolve(verified ? Response.json({ ...commander, mfa_enabled: true }) : new Response(null, { status: 401 }));
+  });
+  const view = screen(send);
+  await user.type(await view.findByLabelText("البريد الإلكتروني للعمل"), commander.email);
+  await user.type(view.getByLabelText("كلمة المرور"), "example");
+  await user.click(view.getByText("تسجيل الدخول", { selector: "button" }));
+  await view.findByLabelText(/رمز تطبيق المصادقة/);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(view.queryByText("protected")).toBeNull();
+  if (recovery) await user.click(view.getByText("استخدم رمز استرداد"));
+  await user.type(view.getByLabelText(recovery ? "رمز الاسترداد" : /رمز تطبيق المصادقة/), recovery ? "0123456789abcdef" : "123456");
+  await user.keyboard("{Enter}");
+  if (recovery) await view.findByText("protected");
+  else {
+    await view.findByLabelText("كلمة المرور");
+    expect(view.queryByText("protected")).toBeNull();
+    expect(send).toHaveBeenCalledTimes(3);
+  }
+});
+
+test("a protected request reporting enrollment required closes a previously allowed profile", async () => {
+  const user = userEvent.setup();
+  const client = gateway({ baseUrl: "https://console.example", send: request => Promise.resolve(
+    request.url.endsWith("/me") ? Response.json({ ...commander, role_code: "ANALYST" }) :
+      Response.json({ code: "mfa_enrollment_required", message_key: "errors.mfa_enrollment_required", status: 403 },
+        { status: 403, headers: { "content-type": "application/problem+json" } })) });
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <Account client={client} locale={language("en")}>{() => <button onClick={() => {
+      client.GET("/api/v1/me/notifications", { params: { query: { unread_only: false } } }).catch((error: unknown) => { expect(error).toMatchObject({ status: 403 }); });
+    }}>protected</button>}</Account>
+  </QueryClientProvider>);
+  await user.click(await view.findByText("protected"));
+  expect(view.queryByText("protected")).toBeNull();
+  expect(view.getByText("Set up an authenticator")).toBeTruthy();
 });
