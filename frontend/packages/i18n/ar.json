@@ -686,5 +686,7 @@
   "alertAreaResults": "نتائج المنطقة (للقراءة فقط)",
   "alertAreaNote": "تشمل القوائم أعلاه الحادث بأكمله. استخدمها للرد.",
   "alertAreaActive": "نشطة في هذه المنطقة",
-  "alertAreaSeen": "تم الإقرار بها في هذه المنطقة"
+  "alertAreaSeen": "تم الإقرار بها في هذه المنطقة",
+  "availableResponders": "البحث عن مستجيبين بلا فريق",
+  "hideResponders": "إخفاء قائمة المستجيبين"
 }

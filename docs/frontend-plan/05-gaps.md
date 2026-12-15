@@ -51,7 +51,6 @@ These are screen gaps against merged operations. None of them needs a backend ch
 
 | Slice | Gap | Next step |
 |---|---|---|
-| 10 | A team member row shows the responder's user ID, although #100 now supplies a name. A per-row ID-20 lookup would be N+1 (B9). Adding a responder also takes a UUID. | Use the merged member name and a paginated responder picker. |
 | 14b | Explicit sign-out warns about pending work and purges the actor’s queue. The device outbox is still plain SQLite in the app sandbox. Cold start needs a successful profile and incident read before a new SOS can be queued. | Verify a native build and design a bounded offline incident cache with reauthorization. Encrypt with SQLCipher (`useSQLCipher` and a SecureStore key) once a device build can verify it. |
 | 16b | The web incident map has no basemap: zones are drawn on a token-coloured background (lead decision, no third-party tiles). The preset can switch between zones, roads, inspected active routes and hazards (including assets). | Self-hosted PMTiles basemap from SeaweedFS through Caddy as a deploy item; cases and SOS layers with their slices. |
 | 17 | ID-14 Layout.layers excludes positions and no position seed is planned (identity/router/admin.py lines 401–410). There is no shift authority. | Keep INC-23 user-initiated in the foreground. Use an incident panel for bounded INC-24 and INC-25 reads. Keep map positions and background tracking unavailable. |
