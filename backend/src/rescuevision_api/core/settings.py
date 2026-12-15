@@ -108,6 +108,11 @@ class Settings(BaseSettings):
     s3_secret_access_key: Secret
 
     readiness_timeout_s: float = Field(default=2.0, gt=0, le=10)
+    # Server-side limits per connection: a runaway query or a transaction left
+    # open cannot hold a pooled connection or its locks for long.
+    db_statement_timeout_ms: int = Field(default=15_000, ge=1_000, le=60_000)
+    db_worker_statement_timeout_ms: int = Field(default=300_000, ge=1_000, le=3_600_000)
+    db_idle_in_transaction_timeout_ms: int = Field(default=60_000, ge=1_000, le=600_000)
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=16_777_216)
 
 

@@ -18,6 +18,7 @@ from rescuevision_api.core.logging import configure_logging, get_logger
 from rescuevision_api.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from rescuevision_api.core.settings import Settings, SettingsError, load_settings
 from rescuevision_api.core.storage import create_s3_client, ping_bucket
+from rescuevision_api.core.uow import Database
 
 API_PREFIX = "/api/v1"
 API_TITLE = "RescueVision API"
@@ -40,6 +41,7 @@ def create_app(
         s3 = create_s3_client(settings)
         timeout = settings.readiness_timeout_s
         app.state.engines = engines
+        app.state.db = Database(engines)
         app.state.clock = clock or SystemClock()
         setattr(
             app.state,
