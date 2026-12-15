@@ -780,5 +780,7 @@
   "casePeople": "Number of people (1–500)",
   "caseBuildingId": "Building ID in this incident",
   "caseFacilityId": "Destination facility ID",
-  "caseUnchanged": "Enter a change before confirming."
+  "caseUnchanged": "Enter a change before confirming.",
+  "caseMapHint": "Open assistance cases to display loaded locations.",
+  "caseMapLayer": "Case locations"
 }

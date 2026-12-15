@@ -133,3 +133,8 @@ Case verifiers can correct counts, location and accuracy, building or
 destination on open cases. Enter changed fields only. A new location requires
 both coordinates and accuracy. Identical retries reuse the idempotency key.
 The server checks building and facility references.
+
+The cases preset layer draws loaded assistance locations only while the queue
+is open. Select a point to focus its matching list entry. The list retains
+coordinates and warnings without WebGL. Opening a case replaces the queue
+with freshly authorized details and removes the layer.
