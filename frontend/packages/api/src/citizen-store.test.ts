@@ -60,3 +60,28 @@ test("failed secure storage read cannot silently erase a pending namespace", asy
   await expect(local.remove()).rejects.toThrow();
   expect(await store.read()).toBe(session);
 });
+
+test("only a verified current proof can submit, recover or retry a request", async () => {
+  const { citizenSession } = await import("./citizen");
+  const { box, create } = await setup(session);
+  const local = create(first);
+  const seen: Request[] = [];
+  const api = citizenSession("https://api.example", local, request => {
+    if (request.url.endsWith("/me")) return Promise.resolve(Response.json({ preferred_language: "ar", phone_verified_at: null }));
+    seen.push(request);
+    return Promise.resolve(request.url.endsWith("/logout") ? Response.json({ revoked: true }) : new Response(null, { status: 502 }));
+  });
+  const signal = new AbortController().signal;
+  const body = { ...help, request_type: "FIRE" } as const;
+  await expect(api.requests().submit(box, body, signal)).rejects.toMatchObject({ status: 401 });
+  await api.restore();
+  const requests = api.requests();
+  await requests.submit(box, body, signal);
+  const pending = await requests.saved(box);
+  expect(pending?.state).toBe("unconfirmed");
+  expect(seen[0]?.headers.get("Authorization")).toBe("Bearer fixture");
+  await api.logout();
+  await expect(requests.saved(box)).rejects.toMatchObject({ status: 401 });
+  await expect(requests.resend(box, pending?.id ?? "", signal)).rejects.toMatchObject({ status: 401 });
+  expect(seen).toHaveLength(2);
+});

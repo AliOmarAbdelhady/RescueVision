@@ -16,7 +16,7 @@ const access = z.object({ access_token: z.string().min(1), expires_at: z.iso.dat
 const revoked = citizenLogout.and(z.object({ revoked: z.literal(true) }));
 
 // CIT-01–05. Keep this gateway and its store separate from staff credentials and queues.
-export function citizenSession(baseUrl: string, store: CredentialStore,
+export function citizenSession(baseUrl: string, store: CredentialStore & { proof?: () => string | undefined },
   send: (request: Request) => Promise<Response> = request => fetch(request)) {
   const anonymous = gateway({ baseUrl, send, bearer: () => undefined });
   let current: Model["Session"] | undefined;
@@ -67,18 +67,23 @@ export function citizenSession(baseUrl: string, store: CredentialStore,
     expiresAt: () => current?.expires_at,
     requests() {
       const version = generation;
-      const client = gateway({ baseUrl, bearer: () => {
+      const proof = store.proof?.();
+      function requireProof() {
         check(version);
-        if (!current || verified !== version || Date.parse(current.expires_at) <= Date.now()) {
+        if (store.proof?.() !== proof || !current || verified !== version || Date.parse(current.expires_at) <= Date.now()) {
           throw new ApiError(401, "unauthenticated");
         }
         return current.access_token;
-      }, send: async request => {
+      }
+      const client = gateway({ baseUrl, bearer: requireProof, send: async request => {
         const response = await send(request);
         check(version);
         return response;
       } });
-      return citizenRequests(client, version);
+      return citizenRequests(client, version, () => {
+        requireProof();
+        return z.uuid().parse(proof);
+      });
     },
     profile: () => read(),
     preference: (language: Language) => read(language),

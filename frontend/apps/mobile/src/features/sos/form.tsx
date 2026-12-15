@@ -1,3 +1,4 @@
+import { locationFields, Measure } from "../measure";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
@@ -6,17 +7,10 @@ import type { language } from "@rescuevision/i18n";
 import { Photo } from "./photo";
 import type { Gateway, Scope } from "@rescuevision/api";
 import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
-import { foregroundFix } from "../services";
 import type { Queue } from "./queue";
 
 type Locale = ReturnType<typeof language>;
-const decimal = z.string().trim().transform(value => value.replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632))
-  .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 1776)).replace("٫", "."))
-  .pipe(z.string().regex(/^-?\d+(?:\.\d+)?$/)).transform(Number);
-const payload = z.object({
-  latitude: decimal.pipe(z.number().min(-90).max(90)),
-  longitude: decimal.pipe(z.number().min(-180).max(180)),
-  sosAccuracy: decimal.pipe(z.number().min(0.01).max(10000)),
+const payload = locationFields.extend({
   sosMessage: z.string().trim().max(500),
 });
 const fields = ["latitude", "longitude", "sosAccuracy", "sosMessage"] as const;
@@ -31,8 +25,6 @@ export function SosForm({ client, scope, incident, queue, locale }: Props) {
     resetPhoto(n => n + 1);
   }
   const { t } = locale;
-  const [finding, wait] = useState(false);
-  const [failed, fail] = useState(false);
   const [stamp, record] = useState<number>();
   const [problem, report] = useState<"invalidField" | "sosStorage" | "sosSaved">();
   const form = useForm({
@@ -48,25 +40,13 @@ export function SosForm({ client, scope, incident, queue, locale }: Props) {
     },
   });
 
-  async function locate() {
-    wait(true);
-    fail(false);
-    try {
-      const fix = await foregroundFix();
-      if (typeof fix?.accuracy !== "number") { fail(true); return; }
+  return <View className="gap-2">
+    <Measure locale={locale} busy={queue.busy} stamp={stamp} apply={fix => {
       form.setFieldValue("latitude", String(fix.lat));
       form.setFieldValue("longitude", String(fix.lon));
       form.setFieldValue("sosAccuracy", String(fix.accuracy));
       record(fix.timestamp);
-    } finally { wait(false); }
-  }
-
-  const measured = stamp === undefined ? undefined : t("sosFix").replace("{time}", new Date(stamp).toLocaleString(locale.locale));
-  return <View className="gap-2">
-    <Action variant="secondary" label={t(finding ? "loading" : "sosLocate")} disabled={finding || queue.busy}
-      onPress={() => { locate().catch(() => { fail(true); }); }} />
-    {failed && <Text accessibilityRole="alert" className="text-fg">{t("sosManual")}</Text>}
-    {measured && <Text className="text-fg">{measured}</Text>}
+    }} />
     {fields.map(name => <form.Field name={name} key={name}>
       {field => <Field label={t(name)} value={field.state.value} maxLength={name === "sosMessage" ? 500 : 24}
         onChange={value => {
