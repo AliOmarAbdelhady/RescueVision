@@ -121,3 +121,30 @@ test("a different alert receipt never confirms acknowledgement", async () => {
   await view.findByText(t("errors.unknown"));
   expect(view.queryByText(t("alertAcknowledged"))).toBeNull();
 });
+
+test("area results preserve incident warnings and do not duplicate response commands", async () => {
+  const { view, actions, calls, writes, deny } = setup();
+  const active = within(view.getByRole("region", { name: t("alertActive") }));
+  await active.findByText(alert.title);
+  await actions.click(view.getByText(t("alertBounds")));
+  for (const [key, value] of [["west", "٣١"], ["south", "٣٠"], ["east", "٣١.٠١"], ["north", "٣٠.٠١"]] as const) {
+    await actions.type(view.getByLabelText(t(key)), value);
+  }
+  await actions.click(view.getByText(t("continueAction")));
+  const area = within(await view.findByRole("region", { name: t("alertAreaResults") }));
+  await area.findByText(t("noRecords"));
+  expect(calls.map(call => new URL(call.url).searchParams.getAll("bbox"))).toEqual([[], [], ["31,30,31.01,30.01"], ["31,30,31.01,30.01"]]);
+  await actions.click(await area.findByText(alert.title));
+  await area.findByText(t("powerUnknown"));
+  expect(area.queryByText(t("alertAcknowledge"))).toBeNull();
+  deny();
+  const refresh = within(area.getByRole("region", { name: t("alertAreaActive") })).getAllByText(t("refresh")).at(-1);
+  if (!refresh) throw new Error("Missing area refresh");
+  await actions.click(refresh);
+  await area.findByRole("alert");
+  expect(area.queryByText(alert.title)).toBeNull();
+  expect(active.getByText(alert.title)).toBeTruthy();
+  await actions.click(area.getByText(t("removeBounds")));
+  expect(view.queryByText(t("alertAreaResults"))).toBeNull();
+  expect(writes).toHaveLength(0);
+});
