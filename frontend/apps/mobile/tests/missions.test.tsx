@@ -1,8 +1,19 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { cleanup, fireEvent, render } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { language } from "@rescuevision/i18n";
 import { gateway, type Profile } from "@rescuevision/api";
 import { MyMissions } from "../src/features/missions/mine";
+
+let cache: QueryClient;
+beforeEach(() => { cache = new QueryClient(); });
+afterEach(async () => {
+  try {
+    await cleanup();
+  } finally {
+    cache.clear();
+  }
+  expect(cache.getQueryCache().getAll()).toHaveLength(0);
+});
 
 const me = "01939a00-0000-7000-8000-000000000004";
 const incident = "01939a00-0000-7000-8000-0000000000f1";
@@ -36,7 +47,7 @@ const page = () => Response.json({ items: [mission], next_cursor: null });
 
 test("a responder accepts a pending assignment after confirming", async () => {
   const { client, writes } = setup(page, () => Response.json({ mission_id: missionId, status: "ASSIGNED", assignment_id: assignmentId, response: "ACCEPTED" }));
-  const view = await render(<QueryClientProvider client={new QueryClient()}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
   await fireEvent.press(await view.findByRole("button", { name: "بحث" }));
   await fireEvent.press(await view.findByRole("button", { name: t("acceptAssignment") }));
   expect(writes).toHaveLength(0);
@@ -48,7 +59,7 @@ test("a responder accepts a pending assignment after confirming", async () => {
 
 test("a refused decline keeps the note and retries with the same key", async () => {
   const { client, writes } = setup(page, count => count === 1 ? new Response(null, { status: 502 }) : problem("assignment_not_pending", 409));
-  const view = await render(<QueryClientProvider client={new QueryClient()}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
   await fireEvent.press(await view.findByRole("button", { name: "بحث" }));
   await fireEvent.press(await view.findByRole("button", { name: t("declineAssignment") }));
   await fireEvent.changeText(view.getByLabelText(t("declineNote")), "الطريق مغلق");
@@ -63,7 +74,7 @@ test("a refused decline keeps the note and retries with the same key", async () 
 
 test("a denied list shows the refusal and no missions", async () => {
   const { client } = setup(() => problem("permission_denied", 403), () => Response.json({}));
-  const view = await render(<QueryClientProvider client={new QueryClient()}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
   expect(await view.findByText(t("errors.permission_denied"))).toBeTruthy();
   expect(view.queryByRole("button", { name: "بحث" })).toBeNull();
 });
