@@ -2,12 +2,42 @@ import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { ApiError, type Directory, type Profile } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui";
+import { Action, type Failure, type Input } from "@rescuevision/ui";
 
 export interface AdminProps {
   api: Directory;
   user: Profile;
   locale: ReturnType<typeof language>;
+}
+type Locale = AdminProps["locale"];
+
+const roleCodes = ["PLATFORM_ADMIN", "AGENCY_ADMIN", "COMMANDER", "ANALYST", "FIELD_RESPONDER"] as const;
+function known(code: string): code is typeof roleCodes[number] {
+  return (roleCodes as readonly string[]).includes(code);
+}
+export function roleLabel(t: Locale["t"], code: string, name = code) {
+  return known(code) ? t(code) : name;
+}
+
+// Mirrors the server's manages() for presentation only; the server still decides (W12).
+export function manages(user: Profile, person: { agency_id: string | null; role_code: string }) {
+  if (user.role_code === "PLATFORM_ADMIN") return true;
+  return user.permissions.includes("user.manage") && user.agency !== null &&
+    person.agency_id === user.agency.id && person.role_code !== "PLATFORM_ADMIN";
+}
+
+const denials: readonly number[] = [401, 403, 404];
+export function describe(locale: Locale, error: unknown, keys: string[] = []): Failure {
+  const { t } = locale;
+  if (!(error instanceof ApiError)) return { message: t("errors.unknown") };
+  const seconds = Math.ceil((error.retryAfterMs ?? 0) / 1000);
+  const wait = seconds > 0 ? " " + t("retryIn").replace("{seconds}", seconds.toLocaleString(locale.locale)) : "";
+  const fields = Object.fromEntries([...error.validationFor(keys).fields.keys()].map(key => [key, t("invalidField")]));
+  return { message: t(error.key) + wait, fields };
+}
+
+export function useCommand({ api, locale }: AdminProps) {
+  return { locale, after: api.useChanges(), describe: (error: unknown, keys: string[]) => describe(locale, error, keys) };
 }
 
 interface Query {
@@ -20,40 +50,36 @@ interface Query {
   fetchNextPage?: () => Promise<unknown>;
 }
 
-export function describe(locale: AdminProps["locale"], error: unknown) {
-  return locale.t(error instanceof ApiError ? error.key : "errors.unknown");
-}
-
-export function useCommand({ api, locale }: AdminProps) {
-  return { locale, after: api.useChanges(), describe: (error: unknown) => describe(locale, error) };
-}
-
 export function Results({ locale, query, empty, children }: {
-  locale: AdminProps["locale"]; query: Query; empty?: boolean; children: ReactNode;
+  locale: Locale; query: Query; empty?: boolean; children: ReactNode;
 }) {
   const { t } = locale;
   const [failure, fail] = useState(false);
-  if (query.isPending) return <p role="status">{t("loading")}</p>;
+  if (query.isPending && !query.error) return <p role="status">{t("loading")}</p>;
+  const { error } = query;
+  const denied = error instanceof ApiError && denials.includes(error.status);
+  const stale = Boolean(error) && !denied && query.dataUpdatedAt > 0;
   const stamp = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
   function run(action: () => Promise<unknown>) {
     fail(false);
     action().catch(() => { fail(true); });
   }
   return <div className="grid min-inline-0 gap-3">
-    {query.dataUpdatedAt > 0 && <p className="text-sm text-fg-muted">{stamp}</p>}
-    {failure || query.error ? <div role="alert">
-      {query.dataUpdatedAt > 0 && <p>{t("stale")}</p>}
-      {describe(locale, query.error)}
-    </div> : empty ? <p role="status">{t("noRecords")}</p> : children}
-    {query.hasNextPage && !query.error && query.fetchNextPage && <Action label={t("more")}
+    {query.dataUpdatedAt > 0 && !denied && <p className="text-sm text-fg-muted">{stamp}</p>}
+    {(error !== null || failure) && <div role="alert">
+      {stale && <p>{t("stale")}</p>}
+      {describe(locale, error).message}
+    </div>}
+    {!denied && (!error || stale) && (empty ? <p role="status">{t("noRecords")}</p> : children)}
+    {query.hasNextPage && !error && query.fetchNextPage && <Action label={t("more")}
       disabled={query.isFetching} onPress={() => { if (query.fetchNextPage) run(query.fetchNextPage); }} />}
-    <Action variant="secondary" label={t(query.error ? "retry" : "refresh")}
+    <Action variant="secondary" label={t(error ? "retry" : "refresh")}
       disabled={query.isFetching} onPress={() => { run(query.refetch); }} />
   </div>;
 }
 
-export function nameInput(label: string, initial?: string) {
-  return { key: "name", label, initial, limit: 120, schema: z.string().trim().min(1).max(120) };
+export function text(key: string, label: string, initial = "", limit = 120): Input {
+  return { key, label, initial, limit, schema: z.string().trim().min(1).max(limit) };
 }
 
 export function value(values: Record<string, string>, key: string) {

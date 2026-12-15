@@ -10,3 +10,13 @@ the document direction. Expo uses system RTL and text scaling. NativeWind
 compiles the merged Tailwind theme through Metro and PostCSS. Keep the root
 Lightning CSS pin until the native compiler can process the shared theme
 without a deserialization failure. Test a clean export when upgrading it.
+
+## Commands
+
+Command wraps one confirmed write in a TanStack Form with Zod-bounded inputs.
+A command without inputs still opens a confirmation step before it sends.
+Input stays in place after any failure. Throw Invalid from run() for a
+cross-field mismatch found locally: nothing is sent and the named fields are
+marked. describe() turns a server failure into a translated message plus
+field errors for the given input keys. A second submit while one is in flight
+is ignored. Lists refresh through after() only once the server confirms.
