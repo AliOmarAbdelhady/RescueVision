@@ -5,13 +5,29 @@ import io
 import httpx
 import pytest
 
+from tests.fixtures.factories import Factory
+from tests.fixtures.staff import signed_in
+
 
 @pytest.mark.parametrize("edge_client", [1_000_000_000], indirect=True)
 async def test_query_values_stay_out_of_proxy_and_api_logs(
-    edge_client: httpx.AsyncClient, log_stream: io.StringIO
+    edge_client: httpx.AsyncClient, log_stream: io.StringIO, factory: Factory
 ) -> None:
-    for target, expected in (("/healthz", 200), ("/api/v1/me", 401), ("/missing", 404)):
-        reply = await edge_client.get(target, params={"name": "private-edge-sentinel"})
+    admin = await signed_in(
+        edge_client, factory, agency_id=await factory.agency(), role="AGENCY_ADMIN"
+    )
+    unknown = {"name": "private-edge-sentinel"}
+    declared = {"role_code": "private-edge-sentinel"}
+    for target, params, headers, expected in (
+        ("/healthz", {}, {}, 200),
+        ("/api/v1/me", {}, {}, 401),
+        ("/healthz", unknown, {}, 422),
+        ("/api/v1/me", unknown, {}, 422),
+        ("/missing", unknown, {}, 404),
+        ("/api/v1/users", declared, {}, 401),
+        ("/api/v1/users", declared, admin.headers, 200),
+    ):
+        reply = await edge_client.get(target, params=params, headers=headers)
         assert reply.status_code == expected
         assert reply.headers["cache-control"] == "no-store"
         assert reply.headers["x-frame-options"] == "DENY"
