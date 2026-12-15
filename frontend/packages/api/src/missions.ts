@@ -1,5 +1,5 @@
 import type { Gateway } from "./client";
-import { history, mission, missionDetail, receipt } from "./generated/directory.gen";
+import { assignment, history, mission, missionDetail, receipt } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
 import type { Scope } from "./pages";
 import { checked, scoped, uuid } from "./rows";
@@ -26,6 +26,11 @@ export function missions(client: Gateway, scope: Scope, incident: string) {
     status: async (id: string, body: Model["StatusChange"], key: string) => checked(receipt, (await client.POST(
       "/api/v1/incidents/{incident_id}/missions/{mission_id}/status",
       { params: { ...at(id), header: { "Idempotency-Key": key } }, body })).data),
+    assign: async (id: string, body: Model["Assign"]) => checked(assignment, (await client.POST(
+      "/api/v1/incidents/{incident_id}/missions/{mission_id}/assignments", { params: at(id), body })).data),
+    release: async (id: string, assignment_id: string) => checked(receipt, (await client.POST(
+      "/api/v1/incidents/{incident_id}/missions/{mission_id}/assignments/{assignment_id}/release",
+      { params: { path: { ...at(id).path, assignment_id: uuid(assignment_id) } } })).data),
   };
 }
 export type Missions = ReturnType<typeof missions>;
