@@ -1,5 +1,10 @@
 # Testing
 
+On Apple Silicon, the Docker migration fixture runs the pinned amd64 dbmate
+with `GOMAXPROCS=1` after intermittent exit 139 during concurrent emulated
+runs. The setting applies to that command only. The suite still exercises
+every earlier release, compares schema dumps and checks each exit status.
+
 "Tested well, without problems" means each behaviour is proved at the lowest level that can prove it, the safety decisions are proved both ways, and the three flows are proved end to end, including when things fail. The rules are T1 to T6 in [DEV_WORKFLOW.md](../DEV_WORKFLOW.md#testing); this file says how the backend meets them.
 
 ## Test layers

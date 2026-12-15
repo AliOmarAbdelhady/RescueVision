@@ -9,6 +9,7 @@ gate existed.
 
 from __future__ import annotations
 
+import platform
 import re
 import uuid
 from collections.abc import Iterator
@@ -57,6 +58,10 @@ def _dbmate(
         "DBMATE_MIGRATIONS_TABLE": "dbmate.schema_migrations",
         "DBMATE_NO_DUMP_SCHEMA": "true",
     }
+    # The pinned amd64 dbmate runs under emulation on Apple Silicon. Keep
+    # its Go scheduler on one CPU. Every exit status still reaches the test.
+    if platform.system() == "Darwin" and platform.machine() == "arm64":
+        env["GOMAXPROCS"] = "1"
     return server.try_run(["dbmate", *args], env)
 
 

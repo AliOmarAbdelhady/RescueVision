@@ -169,3 +169,15 @@ as any case.created or case.updated event. No citizen bearer session can join th
 
 Case changes publish case.created, case.updated and case.closed with the case UUID.
 The timeline holds the actor and the underlying details. Clients refetch visible cases.
+
+### Offline replay contract (7.1)
+
+Keep one Idempotency-Key with each queued payload. Retry under the same account and
+incident after sign-in, keeping order and original field values. A retained expired key
+returns 409 idempotency_key_expired. Once its receipt is deleted the API cannot tell it
+from a new key. The mobile client must quarantine unsent items aged seven days or more
+and request a human review of current conditions. The server does not drop an SOS on a
+client-supplied time alone. For replay compatibility see tests/fixtures/offline/sos-v1.json.
+
+After replay, read events from the stored since position and advance only to next_since
+after applying the entire page. When resync_required is true, refresh the incident snapshot.
