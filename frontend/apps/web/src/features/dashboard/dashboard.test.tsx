@@ -13,7 +13,7 @@ const { t } = locale;
 const agency = "01939a00-0000-7000-8000-00000000000a";
 const commander: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Commander", phone: null,
-  role_code: "COMMANDER", agency: { id: agency, name: "Lead" }, permissions: ["incident.view", "mission.create"],
+  role_code: "COMMANDER", agency: { id: agency, name: "Lead" }, permissions: ["incident.view", "mission.create", "mission.update_status"],
 };
 const preset = (widgets: unknown[], filters: Record<string, string> = {}) =>
   ({ version: 3, layout: { accent: "police", layers: ["roads"], filters, widgets } });
@@ -34,10 +34,11 @@ function setup(answer: () => Response, user: Profile = commander) {
 afterEach(cleanup);
 
 test("widgets render in preset order with the agency accent, and unbuilt ones say so", async () => {
-  const { view } = setup(() => Response.json(preset([{ key: "incident_map", row: 1, column: 2 }, { key: "dispatch", row: 1, column: 1 }])));
+  const { view } = setup(() => Response.json(preset([{ key: "incident_map", row: 1, column: 2 }, { key: "dispatch", row: 1, column: 1 },
+    { key: "my_missions", row: 2, column: 1 }])));
   const headings = await view.findAllByRole("heading", { level: 2 });
-  expect(headings.map(heading => heading.textContent)).toEqual([t("incidents"), t("incidentMap")]);
-  expect(view.getByText(t("widgetLater"))).toBeTruthy();
+  expect(headings.map(heading => heading.textContent)).toEqual([t("incidents"), t("incidentMap"), t("myMissions")]);
+  expect(view.getByText(t("widgetMobile"))).toBeTruthy();
   expect(view.container.querySelector("[data-agency='police']")).not.toBeNull();
 });
 
