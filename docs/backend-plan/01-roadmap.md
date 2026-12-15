@@ -38,9 +38,11 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 
 ## Phase 0: owner prerequisites
 
-**0.1 Wire the backend gates (OD-14).** The owner changes the locked `Makefile` and `.github/workflows/ci.yml` so `make check-api` runs, from `backend/`: `uv sync --locked`, `uv run mypy --strict src tests`, `uv run lint-imports --config ../.importlinter`, `uv run pytest`; adds `make check-auth` (the route matrix, rule B4); and builds the test database image (below) in CI. Done when `make check-api` on an empty `backend/pyproject.toml` runs the tools instead of failing.
+**0.1 Wire the backend gates (OD-14).** The owner changes the locked `Makefile` and `.github/workflows/ci.yml` so `make check-api` runs, from `backend/`: `uv sync --locked`, `uv run mypy --strict src tests`, `uv run lint-imports ../.importlinter`, `uv run pytest`; adds `make check-auth` (the route matrix, rule B4); and builds the test database image (below) in CI. Done when `make check-api` on an empty `backend/pyproject.toml` runs the tools instead of failing.
 
 **0.2 Decide the items that block early steps:** OD-08, OD-13, OD-15, OD-21, OD-34. Record each answer in this folder or, for lasting decisions, in `DECISIONS.md` (owner).
+
+Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md#decided).
 
 **0.3 Schedule the rest.** Every other OD has a "Blocks" step. The owner answers it before that step starts, so no step stalls halfway.
 

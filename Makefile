@@ -7,7 +7,7 @@ SHELL := /bin/bash
 DB_PORT ?= 55432
 DB_CONTAINER ?= rescuevision-check-db
 
-.PHONY: help bootstrap check check-policy check-secrets check-static check-db check-api check-ui check-ml
+.PHONY: help bootstrap check check-policy check-secrets check-static check-db check-api check-auth check-ui check-ml
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-14s %s\n", $$1, $$2}'
@@ -15,7 +15,7 @@ help: ## List the commands
 bootstrap: ## Install the git hooks (needs uv)
 	uvx pre-commit install
 
-check: check-policy check-secrets check-static check-db check-api check-ui check-ml ## Run every gate
+check: check-policy check-secrets check-static check-db check-api check-auth check-ui check-ml ## Run every gate
 	@echo "make check: done (read any UNRUN lines above)"
 
 check-policy: ## Locked paths in the staged change (rule G2)
@@ -40,8 +40,14 @@ check-db: ## Build the schema in a throwaway PostGIS 18 and run checks.sql (rule
 
 check-api: ## Backend gates: mypy, import-linter, pytest (rules B1-B14)
 	@if [ -f backend/pyproject.toml ]; then \
-	  echo "check-api: backend exists but this gate is not built yet (docs/BACKEND.md)"; exit 1; \
+	  cd backend && uv sync --locked && uv run mypy --strict src tests \
+	  && uv run lint-imports ../.importlinter && uv run pytest; \
 	else echo "check-api: UNRUN (no backend yet)"; fi
+
+check-auth: ## Route authorization matrix: every operation has allowed and denied tests (rule B4)
+	@if [ -f backend/pyproject.toml ]; then \
+	  cd backend && uv sync --locked && uv run pytest -m authz --no-cov; \
+	else echo "check-auth: UNRUN (no backend yet)"; fi
 
 check-ui: ## Frontend gates: ESLint, types, tests (rules W1-W12, M1-M5)
 	@if [ -f frontend/pnpm-lock.yaml ]; then \

@@ -4,11 +4,24 @@ The reading of the report, the diagrams and the database found places where they
 
 Each item has a recommendation. "Blocks" names the [roadmap](01-roadmap.md) steps that cannot finish without it. The owner answers each item before its first blocked step starts.
 
+## Decided
+
+The owner accepted these recommendations on 2026-12-14 (roadmap steps 0.1 and 0.2). Every other item is still open until the step it blocks.
+
+| ID | Answer | Where it is done |
+|---|---|---|
+| OD-14 | Accepted. `check-api` runs `uv sync --locked`, `mypy --strict`, `lint-imports` and `pytest` from `backend/`; `make check-auth` runs the tests marked `authz` (without the coverage floor, which applies to the full run); CI's python job runs the same gates. The test database image joins CI with step 1.2. | `Makefile`, `.github/workflows/ci.yml` |
+| OD-08 | Accepted as recommended. | `15_security.sql`; `database/tests/checks.sql` proves each part both ways |
+| OD-13 | Accepted. Agents write the RLS policies and `SECURITY DEFINER` functions for new tables in the migration itself; the owner reviews each such PR before merging. | Each migration PR from step 1.4 |
+| OD-15 | Accepted as recommended (asyncpg for the API, psycopg 3 for the worker, relay in one transaction). | Steps 4.1 and 8.4 |
+| OD-21 | Accepted. One API process in the demo. | Step 2.6 and the Compose file |
+| OD-34 | Accepted. The widened guard ships in the same PR as MIG-16, because the trigger cannot name columns that do not exist yet. | Step 1.4 |
+
 ## A. Gates and tooling (needed first)
 
 | ID | Decision | Why | Recommendation | Blocks |
 |---|---|---|---|---|
-| OD-14 | Wire the backend gate into the locked `Makefile` and CI | `make check-api` and CI fail as soon as `backend/pyproject.toml` exists (`Makefile:41-44`, `.github/workflows/ci.yml:130-131`) | `check-api` runs, from `backend/`: `uv sync --locked`, `uv run mypy --strict src tests`, `uv run lint-imports --config ../.importlinter`, `uv run pytest`. A new `check-auth` target runs the route authorization matrix (B4). CI builds the PostGIS test image (step 1.2) and has Docker for testcontainers. Merged just before step 1.1. | 1.1 onwards |
+| OD-14 | Wire the backend gate into the locked `Makefile` and CI | `make check-api` and CI fail as soon as `backend/pyproject.toml` exists (`Makefile:41-44`, `.github/workflows/ci.yml:130-131`) | `check-api` runs, from `backend/`: `uv sync --locked`, `uv run mypy --strict src tests`, `uv run lint-imports ../.importlinter`, `uv run pytest`. A new `check-auth` target runs the route authorization matrix (B4). CI builds the PostGIS test image (step 1.2) and has Docker for testcontainers. Merged just before step 1.1. | 1.1 onwards |
 | OD-15 | Job queue integration | Procrastinate has no asyncpg connector, so it cannot add a job inside our SQLAlchemy asyncpg transaction (B11) | Keep asyncpg for the API. The API writes `processing_jobs` and an outbox row in the business transaction; a relay in the worker defers the Procrastinate job and sets `outbox.dispatched_at` in the same psycopg transaction (both live in the same database), so a crash cannot defer twice; `queueing_lock = job id` is only a guard while the job waits. Each task also starts with `UPDATE processing_jobs SET status = 'RUNNING' WHERE id = $1 AND status = 'QUEUED'`, so a duplicate that slips through does nothing. The worker uses Procrastinate's psycopg 3 connector. Procrastinate tables live in the schema `procrastinate`. No locked file changes. | 4.1, 8.4 |
 | OD-21 | One Uvicorn process for the API in the demo | In-memory rate limits and SSE fan-out are per process | Run one API process (async handles the single-user demo). Durable limits (sign-in, one-time codes) live in Postgres. Revisit only if load tests fail. | 2.6 |
 | OD-22 | 200 concurrent users (NFR-PF-06) versus the single-user demo (DEC-16) | The report target and the locked decision disagree | Follow DEC-16. Load-test 25 users and SSE streams as a budget, label NFR-PF-06 "proposed" in the report. | 10.2 |

@@ -345,4 +345,117 @@ BEGIN
   END IF;
 END $$;
 
+-- OD-08 hardening, with its own data (no demo rows needed): who may take on an
+-- identity, and a user who is not ACTIVE is nobody.
+DO $$
+DECLARE
+  ag uuid; live uuid; hist uuid; m uuid;
+  u_active uuid; u_suspended uuid; u_invited uuid; u_deleted uuid;
+  f text;
+BEGIN
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.user_id', '', true);
+
+  -- Privileges. Any role can call set_config() itself, so a helper a role may
+  -- execute is a helper it can point at any user.
+  -- Every app.* function, present and future: the citizen channel may execute only
+  -- its own two, analytics none.
+  FOR f IN SELECT p.oid::regprocedure::text FROM pg_proc p
+           WHERE p.pronamespace = 'app'::regnamespace LOOP
+    IF has_function_privilege('rescuevision_readonly', f, 'EXECUTE') THEN
+      RAISE EXCEPTION 'OD-08: rescuevision_readonly may execute %', f;
+    END IF;
+    IF f NOT IN ('app.set_session_citizen(uuid)', 'app.current_citizen_id()')
+       AND has_function_privilege('rescuevision_citizen', f, 'EXECUTE') THEN
+      RAISE EXCEPTION 'OD-08: rescuevision_citizen may execute %', f;
+    END IF;
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY['app.set_session_user(uuid)', 'app.set_session_citizen(uuid)',
+                           'app.respond_to_invitation(uuid, boolean)', 'app.get_login(citext)'] LOOP
+    IF has_function_privilege('rescuevision_worker', f, 'EXECUTE') THEN
+      RAISE EXCEPTION 'OD-08: the worker may execute %', f;
+    END IF;
+  END LOOP;
+  IF has_function_privilege('rescuevision_readonly', 'app.set_session_citizen(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'OD-08: analytics may act as a citizen';
+  END IF;
+  FOREACH f IN ARRAY ARRAY['app.set_session_user(uuid)', 'app.get_login(citext)',
+                           'app.respond_to_invitation(uuid, boolean)', 'app.has_permission(text)'] LOOP
+    IF NOT has_function_privilege('rescuevision_app', f, 'EXECUTE') THEN
+      RAISE EXCEPTION 'OD-08: the staff API lost %', f;
+    END IF;
+  END LOOP;
+  IF NOT has_function_privilege('rescuevision_citizen', 'app.set_session_citizen(uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('rescuevision_citizen', 'app.current_citizen_id()', 'EXECUTE')
+     OR NOT has_function_privilege('rescuevision_worker', 'app.has_permission(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'OD-08: the citizen channel or the worker lost a function it needs';
+  END IF;
+
+  -- Fixtures: one agency leading one live and one historical incident, four users.
+  INSERT INTO agencies (name, agency_type) VALUES ('OD-08 Test Agency', 'EMS') RETURNING id INTO ag;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area)
+  VALUES ('OD08-LIVE', 'OD-08 live', 'FLOOD', 2, ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326))) RETURNING id INTO live;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area, is_historical)
+  VALUES ('OD08-HIST', 'OD-08 historical', 'FLOOD', 2, ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326)), true) RETURNING id INTO hist;
+  INSERT INTO incident_agencies (incident_id, agency_id, participation, status, joined_at)
+  VALUES (live, ag, 'LEAD', 'ACTIVE', now())
+  ON CONFLICT (incident_id, agency_id) DO UPDATE SET status = 'ACTIVE';
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Active', 'active@od08.test', 'x', 'ACTIVE') RETURNING id INTO u_active;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Suspended', 'suspended@od08.test', 'x', 'SUSPENDED') RETURNING id INTO u_suspended;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Invited', 'invited@od08.test', 'x', 'INVITED') RETURNING id INTO u_invited;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status, deleted_at)
+  VALUES (ag, 'FIELD_RESPONDER', 'Deleted', 'deleted@od08.test', 'x', 'ACTIVE', now()) RETURNING id INTO u_deleted;
+  INSERT INTO missions (incident_id, agency_id, code, title, mission_type)
+  VALUES (live, ag, 'OD08-M1', 'OD-08 mission', 'DAMAGE_SURVEY') RETURNING id INTO m;
+
+  -- Allowed: an active user is themself and sees the live and the historical incident.
+  PERFORM pg_temp.act_as('rescuevision_app', 'active@od08.test');
+  IF app.current_user_id() IS DISTINCT FROM u_active
+     OR NOT EXISTS (SELECT 1 FROM incidents WHERE id = live)
+     OR NOT EXISTS (SELECT 1 FROM incidents WHERE id = hist) THEN
+    RAISE EXCEPTION 'OD-08: an active user lost access to their incidents';
+  END IF;
+
+  -- Denied: no user set sees no incident, not even a historical one.
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM incidents) THEN
+    RAISE EXCEPTION 'OD-08: incidents are readable with no user set';
+  END IF;
+
+  -- Denied: suspended, invited and deleted users are nobody, even with their id set.
+  FOREACH f IN ARRAY ARRAY['suspended@od08.test', 'invited@od08.test', 'deleted@od08.test'] LOOP
+    PERFORM pg_temp.act_as('rescuevision_app', f);
+    IF app.current_user_id() IS NOT NULL THEN
+      RAISE EXCEPTION 'OD-08: app.current_user_id() returns the % user', f;
+    END IF;
+    IF EXISTS (SELECT 1 FROM incidents) OR EXISTS (SELECT 1 FROM users)
+       OR EXISTS (SELECT 1 FROM missions) THEN
+      RAISE EXCEPTION 'OD-08: the % user can still read data', f;
+    END IF;
+  END LOOP;
+
+  -- The column guard still holds for a user who is set but not ACTIVE (tested as the
+  -- owner, so RLS does not hide the row and only the trigger decides).
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.user_id', u_suspended::text, true);
+  BEGIN
+    UPDATE missions SET title = 'renamed by a suspended user' WHERE id = m;
+    RAISE EXCEPTION 'OD-08: the column guard let a suspended user change a mission title';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  -- ...and the worker and migrations, with no user set, are not restricted by it.
+  PERFORM set_config('app.user_id', '', true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_worker';
+  UPDATE missions SET title = 'renamed by the worker' WHERE id = m;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OD-08: the worker cannot update a mission'; END IF;
+  EXECUTE 'RESET ROLE';
+
+  RAISE NOTICE 'OD-08 checks passed: least-privilege helpers; unset, suspended, invited and deleted users see nothing; column guard holds';
+END $$;
+
 ROLLBACK;

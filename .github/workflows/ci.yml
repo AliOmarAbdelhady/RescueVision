@@ -116,7 +116,7 @@ jobs:
           docker exec -e PGUSER=postgres -e PGPASSWORD=ci -e PGHOST=localhost db bash /repo/database/build.sh
 
   python:
-    name: python (ruff)
+    name: python (ruff, backend gates)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,9 +127,14 @@ jobs:
           if [ -z "$paths" ]; then echo "::notice::no application Python yet"; exit 0; fi
           uvx ruff@0.17.6 check $paths
           uvx ruff@0.17.6 format --check $paths
-          if [ -f backend/pyproject.toml ]; then
-            echo "::error::backend exists: add mypy --strict, lint-imports and pytest to this job (docs/BACKEND.md gates)"; exit 1
-          fi
+      - name: Backend gates (mypy --strict, lint-imports, pytest with the route matrix)
+        run: |
+          if [ ! -f backend/pyproject.toml ]; then echo "::notice::no backend yet"; exit 0; fi
+          cd backend
+          uv sync --locked
+          uv run mypy --strict src tests
+          uv run lint-imports ../.importlinter
+          uv run pytest
 
   frontend:
     name: frontend (lint, types, tests)
