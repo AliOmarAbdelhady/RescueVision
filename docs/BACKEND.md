@@ -1,6 +1,6 @@
 # Backend
 
-FastAPI, Python 3.12, SQLAlchemy 2 (async) with asyncpg, Pydantic v2. One package `backend/src/rescuevision_api`, run as `api` (HTTP) or `worker` (jobs). Read [ARCHITECTURE.md](ARCHITECTURE.md) first.
+FastAPI, Python 3.12, SQLAlchemy 2 (async) with asyncpg, Pydantic v2. One package `backend/src/rescuevision_api`, run as `rescuevision-api` (HTTP) or `rescuevision-worker` (jobs). Read [ARCHITECTURE.md](ARCHITECTURE.md) first.
 
 ## Layout
 
@@ -17,7 +17,7 @@ backend/src/rescuevision_api/
 backend/tests/     unit/, api/, db/ (real PostGIS), fixtures/
 ```
 
-Domains match `database/schema/02` to `11`. `.importlinter` enforces the layers (router → service → repository) and that domains use each other only through `service`.
+Larger domains use a package for each layer, preserving the same import boundary. Domains match `database/schema/02` to `11`. `.importlinter` enforces the layers (router → service → repository) and that domains use each other only through `service`.
 
 ## Rules
 
@@ -87,3 +87,35 @@ async def list_cases(incident_id: UUID, page: PageParams = Depends(),
 - New endpoint: allowed and denied tests (B4), unknown-field test (B2), query-count test if it lists (B9), status codes from the table (B13), and its OpenAPI change merged first (C1).
 - New job: lease, retry and restart tests (B11), deadline tests if it calls a service (B10).
 - No new `# noqa`, `type: ignore` or skipped test. If a rule seems wrong, say so in the PR; do not work around it.
+
+## Operator quick reference
+
+Run the [API and worker](../backend/README.md) as separate processes. Apply forward migrations before routing traffic. Keep the owner login outside the services. Use [the Caddy configuration](../deploy/Caddyfile) on the API hostname with a private upstream and a narrowly configured trusted proxy. Monitor readiness, queue age, stream lag and error counts. More than one API replica requires shared rate counters.
+
+### Identity and limits
+
+Use the owner command `uv run rescuevision-admin invite-platform-admin --email EMAIL --name NAME` from a private terminal with RV_ADMIN_DATABASE_URL, RV_SESSION_TOKEN_PEPPER and RV_CONSOLE_ORIGIN. It displays an invitation link once. Keep the link out of logs. Use password reset for an account with a usable password.
+
+Web writes require the configured origin and same-origin fetch metadata. Mobile sessions rotate on refresh. Admins and commanders must enroll an authenticator before operational use. A successful password check on an enrolled account returns a one-use challenge. The authenticated enrollment response and the ten recovery codes require secure handling. Preserve the session pepper across releases because existing encrypted authenticator seeds depend on it.
+
+The [rate table](../backend/src/rescuevision_api/core/ratelimit.py) defines the account and IP limits. The ordinary IP floor is 600 requests per minute. Staff reads permit 300 per minute and writes 60. SOS has reserved capacity with 10 per account and 120 per IP each minute. Respect Retry-After on 429. A full heavy queue responds 503. Citizen SMS limits also use durable counters. Production SMS, email and push providers still need integration. A queued notification does not prove delivery.
+
+### Recovering interrupted work
+
+Keep an Idempotency-Key and the exact request body together. Replay only operations declaring the header in [OpenAPI](../contracts/openapi.json), within seven days, under the same identity. A 409 on a changed or expired command requires reconciliation. SOS never needs a photo. If a photo is already accepted, pass its result_id as media_id. Pending upload URLs can be refreshed by replaying the original create request. Status GET returns the state only.
+
+Reconnect incident streams with Last-Event-ID. Update the saved cursor even across gaps for hidden events. Fetch the authoritative resource after a notification. Layer events announce availability, while human decisions remain separate from model proposals. Worker attempts are fenced by a lease and job ID. Restore database and object storage from the same backup set and check authorization, sample downloads and replay before resuming writes.
+
+### Scope of prototype evidence for Chapter 4
+
+The following tests use Docker PostgreSQL with PostGIS and real application roles. Model responses and external notification providers are simulated. These tests establish integration behavior only. They do not validate model accuracy, provider delivery, target-server performance or deployment recovery objectives.
+
+| Evidence | Reproduction from backend | Boundary |
+|---|---|---|
+| Imagery upload, review and model outage | `uv run pytest tests/api/test_flow_one.py` | Real Caddy and SeaweedFS, fake inference |
+| Hazard warning and rerouting | `uv run pytest tests/api/test_flow_two.py` | An analyst submits the report under current grants |
+| Offline field commands | `uv run pytest tests/api/test_flow_three.py` | Replayed twice through Caddy |
+| Lease and receipt recovery | `uv run pytest tests/jobs/test_worker.py tests/api/test_restarts.py` | Test-owned process termination |
+| Report workflow | `uv run pytest tests/api/test_reports.py tests/api/test_report_lifecycle.py` | Frozen totals, Arabic PDF, review and published sharing |
+
+Focused commands may fail the project-wide coverage threshold even when all selected assertions pass. Use `make check` from the repository root for full evidence. The [decision register](backend-plan/00-owner-decisions.md) remains active. New citizen registration is the highest priority. Current registration, agency, incident, hazard, report and media limitations are listed in [the API catalogue](backend-plan/03-api-catalogue.md). Vision and embedding jobs default off and require independent model approval.

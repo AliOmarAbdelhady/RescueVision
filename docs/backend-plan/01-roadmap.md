@@ -42,7 +42,7 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 
 **0.2 Decide the items that block early steps:** OD-08, OD-13, OD-15, OD-21, OD-34. Record each answer in this folder or, for lasting decisions, in `DECISIONS.md` (owner).
 
-Status: 0.1 and 0.2 are done. See [Decided](00-owner-decisions.md#decided). The stack covers the roadmap through 10.4. Support withdrawal is lead-only pending OD-11. Existing citizens can submit requests. Registration awaits OD-09. The SOS photo follow-up binds accepted uploads. Production hardware measurements remain pending.
+Status: 0.1 and 0.2 are done. See [Decided](00-owner-decisions.md#decided). The stack covers the roadmap through 10.5. Support withdrawal is lead-only pending OD-11. Existing citizens can submit requests. Registration awaits OD-09. The SOS photo follow-up binds accepted uploads. Production hardware measurements remain pending.
 
 **0.3 Schedule the rest.** Every other OD has a "Blocks" step. The owner answers it before that step starts, so no step stalls halfway.
 
