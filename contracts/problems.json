@@ -98,6 +98,13 @@
       409
     ]
   },
+  "asset_not_found": {
+    "meaning": "The asset was not found.",
+    "message_key": "errors.asset_not_found",
+    "statuses": [
+      404
+    ]
+  },
   "assignment_not_pending": {
     "meaning": "This assignment is no longer pending or is not yours.",
     "message_key": "errors.assignment_not_pending",
@@ -201,6 +208,34 @@
     "message_key": "errors.forbidden",
     "statuses": [
       403
+    ]
+  },
+  "hazard_engine_owner_required": {
+    "meaning": "Responder hazard evaluation awaits owner approval under OD-01.",
+    "message_key": "errors.hazard_engine_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "hazard_media_owner_required": {
+    "meaning": "Hazard photos await owner approval under OD-12.",
+    "message_key": "errors.hazard_media_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "hazard_not_found": {
+    "meaning": "The hazard was not found.",
+    "message_key": "errors.hazard_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "hazard_transition": {
+    "meaning": "The hazard cannot enter that state.",
+    "message_key": "errors.hazard_transition",
+    "statuses": [
+      409
     ]
   },
   "http_error": {
@@ -667,6 +702,13 @@
     "message_key": "errors.user_not_suspended",
     "statuses": [
       409
+    ]
+  },
+  "utility_owner_required": {
+    "meaning": "Utility updates await owner approval under OD-37.",
+    "message_key": "errors.utility_owner_required",
+    "statuses": [
+      403
     ]
   },
   "vehicle_not_found": {

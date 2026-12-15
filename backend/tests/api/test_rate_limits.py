@@ -419,11 +419,21 @@ ROUTE_BUCKETS = {
     "GET /api/v1/incidents/{incident_id}/roads/{segment_id}/observations": "read",
     "POST /api/v1/incidents/{incident_id}/roads/{segment_id}/observations": "write",
     "POST /api/v1/incidents/{incident_id}/roads/import": "write",
+    "POST /api/v1/integrations/utility/power-states": "utility_feed",
+    "GET /api/v1/incidents/{incident_id}/hazards": "read",
+    "POST /api/v1/incidents/{incident_id}/hazards": "write",
+    "GET /api/v1/incidents/{incident_id}/hazards/{hazard_id}": "read",
+    "POST /api/v1/incidents/{incident_id}/hazards/{hazard_id}/status": "write",
+    "GET /api/v1/incidents/{incident_id}/infrastructure-assets": "read",
+    "POST /api/v1/incidents/{incident_id}/infrastructure-assets": "write",
+    "PATCH /api/v1/incidents/{incident_id}/infrastructure-assets/{asset_id}": "write",
+    "POST /api/v1/incidents/{incident_id}/infrastructure-assets/{asset_id}/power-state": "write",
     "GET /api/v1/admin/audit-log": "admin",
 }
 
 # The rates of OD-21 as (per address, per account, reserved), written out by hand (P5).
 BUCKET_RATES: dict[str, tuple[Rate | None, Rate | None, bool]] = {
+    "utility_feed": (Rate(60, 60.0), None, False),
     "auth_login": (Rate(10, 60.0), None, False),
     "auth_refresh": (Rate(60, 60.0), None, False),
     "auth_token": (Rate(10, 60.0), None, False),

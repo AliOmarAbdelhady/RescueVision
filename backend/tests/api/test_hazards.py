@@ -1,0 +1,122 @@
+"""Real role checks, OD-01, OD-12, OD-37 and the hazard transaction."""
+
+from dataclasses import dataclass
+from time import monotonic
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from tests.fixtures.factories import Factory
+from tests.fixtures.staff import SignedIn, signed_in
+
+POINT = {"type": "Point", "coordinates": [31.235, 30.045]}
+REPORT = {"hazard_type": "FLOOD_WATER", "severity": 4, "location_error_m": 3, "geom": POINT}
+ASSET = {"asset_type": "POWER_LINE", "geom": POINT}
+
+
+@dataclass(frozen=True)
+class Incident:
+    id: UUID
+    analyst: SignedIn
+    responder: SignedIn
+    commander: SignedIn
+
+    @property
+    def root(self) -> str:
+        return f"/api/v1/incidents/{self.id}"
+
+
+@pytest.fixture
+async def scene(db_client: httpx.AsyncClient, factory: Factory) -> Incident:
+    agency = await factory.agency()
+    return Incident(
+        await factory.incident(lead_agency_id=agency),
+        await signed_in(db_client, factory, agency_id=agency, role="ANALYST"),
+        await signed_in(db_client, factory, agency_id=agency, role="FIELD_RESPONDER"),
+        await signed_in(db_client, factory, agency_id=agency, role="COMMANDER"),
+    )
+
+
+def _key(actor: SignedIn) -> dict[str, str]:
+    return {**actor.headers, "Idempotency-Key": str(uuid4())}
+
+
+async def test_od01_od12_and_od37_refuse_without_writing(
+    db_client: httpx.AsyncClient, scene: Incident, owner: AsyncEngine
+) -> None:
+    for actor, body, code in (
+        (scene.responder, REPORT, "hazard_engine_owner_required"),
+        (scene.analyst, {**REPORT, "media_id": str(uuid4())}, "hazard_media_owner_required"),
+    ):
+        response = await db_client.post(scene.root + "/hazards", json=body, headers=_key(actor))
+        assert response.status_code == 403, response.text
+        assert response.json()["code"] == code
+    for headers in ({}, {"RV-Signature": "bad"}, scene.analyst.headers):
+        utility = await db_client.post(
+            "/api/v1/integrations/utility/power-states", headers=headers, json={"updates": []}
+        )
+        assert utility.status_code == 403, utility.text
+        assert utility.json()["code"] == "utility_owner_required"
+    async with owner.connect() as conn:
+        assert (
+            await conn.scalar(
+                text("SELECT count(*) FROM hazards WHERE incident_id=:id"), {"id": scene.id}
+            )
+            == 0
+        )
+
+
+async def test_unknown_power_fires_once_with_the_report(
+    db_client: httpx.AsyncClient, scene: Incident, owner: AsyncEngine
+) -> None:
+    assets = scene.root + "/infrastructure-assets"
+    hazards = scene.root + "/hazards"
+    pole = await db_client.post(assets, json=ASSET, headers=scene.commander.headers)
+    assert pole.status_code == 201, pole.text
+    assert pole.json()["power_state"] == "UNKNOWN"
+    headers = _key(scene.analyst)
+    start = monotonic()
+    result = await db_client.post(hazards, json=REPORT, headers=headers)
+    assert result.status_code == 201, result.text
+    assert monotonic() - start < 60
+    replay = await db_client.post(hazards, json=REPORT, headers=headers)
+    assert replay.json() == result.json()
+    detail = await db_client.get(
+        hazards + "/" + result.json()["hazard_id"], headers=scene.responder.headers
+    )
+    assert detail.status_code == 200, detail.text
+    assert len(detail.json()["alert_ids"]) == 1
+    async with owner.connect() as conn:
+        events = await conn.scalars(
+            text("""
+            SELECT type FROM platform.incident_events WHERE incident_id=:id ORDER BY seq
+        """),
+            {"id": scene.id},
+        )
+        assert events.all() == ["asset.updated", "hazard.reported", "alert.raised"]
+    for path in (assets, hazards):
+        viewport = await db_client.get(
+            path + "?bbox=31.230,30.040,31.240,30.050", headers=scene.analyst.headers
+        )
+        assert viewport.status_code == 200, viewport.text
+        assert len(viewport.json()["items"]) == 1
+
+
+async def test_historical_and_outside_area_are_refused(
+    db_client: httpx.AsyncClient, scene: Incident, factory: Factory
+) -> None:
+    past = await factory.incident(lead_agency_id=await factory.agency(), historical=True)
+    for resource, body in (("hazards", REPORT), ("infrastructure-assets", ASSET)):
+        historical = await db_client.post(
+            f"/api/v1/incidents/{past}/{resource}", json=body, headers=_key(scene.analyst)
+        )
+        assert historical.status_code == 403, historical.text
+        outside = await db_client.post(
+            scene.root + "/" + resource,
+            json={**body, "geom": {"type": "Point", "coordinates": [0, 0]}},
+            headers=_key(scene.analyst),
+        )
+        assert outside.status_code == 422, outside.text
