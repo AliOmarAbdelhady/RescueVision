@@ -39,6 +39,8 @@ function Alerts({ client, scope, locale, incident }: Pick<Props, "client" | "loc
     {query.isSuccess && rows?.map(row => <Text key={row.id} className="text-fg">
       {new Date(row.triggered_at).toLocaleString(locale.locale)} · {locale.t(row.status)}
     </Text>)}
+    {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
+      onPress={() => { query.restart().catch(report); }} />}
     {!query.error && query.hasNextPage && <Action label={locale.t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
   </View>;
@@ -104,6 +106,8 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
     {query.isSuccess && !rows?.length && <Text className="text-fg">{t("noIncidents")}</Text>}
     {!denied && rows?.map(row => <Action key={row.id} label={row.name} variant={incident && incident.id === row.id ? "primary" : "secondary"}
       onPress={() => { select(row.id); }} />)}
+    {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
+      onPress={() => { query.restart().catch(report); }} />}
     {!query.error && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
     {incident && positions && query.isSuccess && <RecoveryBoundary locale={locale}>

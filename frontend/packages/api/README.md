@@ -151,3 +151,7 @@ Use `needsEnrollment` before mounting protected content. Handle ID-10 and
 ID-11 through `enrollment` in the same session within five minutes.
 Keep setup keys and recovery codes in transient view state only. Refresh
 ID-08 before opening protected content. Never log or cache proofs.
+
+Mobile mission, inbox, incident picker and SOS response reads retain at most
+two cursor pages. A shifted list exposes a restart operation that resets the
+exact query to its initial cursor. Web lists keep their existing behavior.

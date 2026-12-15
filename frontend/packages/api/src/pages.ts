@@ -40,15 +40,17 @@ export async function incidents(client: Gateway, filters: Filters, cursor?: stri
 
 export function useIncidents(client: Gateway, scope: Scope, filters: Filters) {
   const queryKey = incidentKey(scope, filters);
+  const cache = useQueryClient();
   const result = useInfiniteQuery({
-    queryKey,
+    queryKey, maxPages: scope.channel === "mobile" ? 2 : undefined,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => incidents(client, filters, pageParam, signal),
     getNextPageParam: page => page.next_cursor,
     retry: false,
   });
-  useCursorReset(queryKey, result.isFetchNextPageError, result.error);
-  return result;
+  const shifted = scope.channel === "mobile" && result.data?.pageParams[0] !== undefined;
+  useCursorReset(queryKey, result.isFetchNextPageError || shifted, result.error);
+  return { ...result, shifted, restart: () => cache.resetQueries({ queryKey, exact: true }) };
 }
 
 export function useCursorReset(queryKey: readonly unknown[], failed: boolean, error: unknown) {
