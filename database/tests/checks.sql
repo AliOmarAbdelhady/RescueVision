@@ -2060,3 +2060,121 @@ BEGIN
   END IF;
 END $$;
 ROLLBACK;
+
+-- MIG-11. Every opening and resolution order restores the pre-alert road state.
+BEGIN;
+DO $$
+DECLARE
+  agency uuid;
+  inc uuid;
+  responder uuid;
+  outside_user uuid;
+  stale uuid;
+  point geometry := ST_SetSRID(ST_MakePoint(31,30),4326);
+  segment bigint;
+  start_node bigint;
+  end_node bigint;
+  first_alert uuid;
+  second_alert uuid;
+  iteration integer;
+  capture uuid;
+  raster uuid;
+  job uuid;
+  inference uuid;
+  suspected uuid;
+  report uuid;
+BEGIN
+  IF EXISTS (SELECT FROM pg_proc WHERE oid IN ('evaluate_hazard_rules(uuid)'::regprocedure,
+       'resolve_compound_alert(uuid,uuid,text,boolean)'::regprocedure)
+       AND (prosecdef OR proconfig IS NOT NULL)) THEN
+    RAISE EXCEPTION 'MIG-11: function security attributes changed';
+  END IF;
+  INSERT INTO agencies(name,agency_type) VALUES ('Rule test','EMS') RETURNING id INTO agency;
+  INSERT INTO users(agency_id,role_code,full_name,email,password_hash,status)
+    VALUES (agency,'FIELD_RESPONDER','Near','near@rules.test','!','ACTIVE') RETURNING id INTO responder;
+  INSERT INTO users(agency_id,role_code,full_name,email,password_hash,status)
+    VALUES (agency,'FIELD_RESPONDER','Far','far@rules.test','!','ACTIVE') RETURNING id INTO outside_user;
+  INSERT INTO users(agency_id,role_code,full_name,email,password_hash,status)
+    VALUES (agency,'FIELD_RESPONDER','Stale','stale@rules.test','!','ACTIVE') RETURNING id INTO stale;
+  FOR iteration IN 0..3 LOOP
+    INSERT INTO incidents(code,name,disaster_type,severity,lead_agency_id,area)
+      VALUES ('RULE-CHECK-'||iteration,'Engine check','FLOOD',2,agency,
+        ST_Multi(ST_MakeEnvelope(30.9,29.9,31.1,30.1,4326))) RETURNING id INTO inc;
+    INSERT INTO incident_agencies(incident_id,agency_id,participation,status)
+      VALUES (inc,agency,'LEAD','ACTIVE');
+    INSERT INTO road_nodes(incident_id,geom) VALUES (inc,point) RETURNING id INTO start_node;
+    INSERT INTO road_nodes(incident_id,geom) VALUES (inc,ST_Translate(point,0.001,0))
+      RETURNING id INTO end_node;
+    INSERT INTO road_segments(incident_id,source,target,geom,length_m,base_travel_s,condition,cost,reverse_cost)
+      VALUES (inc,start_node,end_node,ST_MakeLine(point,ST_Translate(point,0.001,0)),96,11,'DAMAGED',21,32)
+      RETURNING id INTO segment;
+    INSERT INTO infrastructure_assets(incident_id,asset_type,geom,power_state)
+      VALUES (inc,'TRANSFORMER',point,'ENERGIZED');
+    INSERT INTO hazards(incident_id,hazard_type,geom,severity,origin,reported_by,expires_at)
+      VALUES (inc,'GAS_LEAK',point,4,'RESPONDER_REPORTED',responder,now()-interval '1 second'),
+             (inc,'FIRE',point,4,'RESPONDER_REPORTED',responder,NULL);
+    IF EXISTS(SELECT FROM evaluate_hazard_rules(inc)) THEN
+      RAISE EXCEPTION 'MIG-11: expired partner caused a closure';
+    END IF;
+    IF iteration=0 THEN
+      INSERT INTO capture_sessions(incident_id,source_type,phase) VALUES(inc,'DRONE','POST_EVENT')
+        RETURNING id INTO capture;
+      INSERT INTO raster_products(session_id,product_type,storage_key,resolution_m,bounds)
+        VALUES(capture,'ORTHOMOSAIC','fixture',1,ST_MakeEnvelope(30.9,29.9,31.1,30.1,4326))
+        RETURNING id INTO raster;
+      INSERT INTO processing_jobs(incident_id,job_type,status) VALUES(inc,'ANALYZE','SUCCEEDED')
+        RETURNING id INTO job;
+      INSERT INTO inference_runs(job_id,model_id,post_raster_id)
+        SELECT job,id,raster FROM ai_models LIMIT 1 RETURNING id INTO inference;
+      INSERT INTO hazards(incident_id,hazard_type,geom,severity,origin,inference_run_id)
+        VALUES(inc,'FLOOD_WATER',point,5,'AI_DETECTED',inference) RETURNING id INTO suspected;
+      IF EXISTS(SELECT FROM evaluate_hazard_rules(inc)) THEN
+        RAISE EXCEPTION 'MIG-11: unconfirmed AI hazard caused a closure';
+      END IF;
+      UPDATE hazards SET status='CONFIRMED' WHERE id=suspected;
+    ELSE
+      INSERT INTO hazards(incident_id,hazard_type,geom,severity,origin,reported_by)
+        VALUES(inc,CASE WHEN iteration<2 THEN 'FLOOD_WATER' ELSE 'COLLAPSE_RISK' END::hazard_type,
+          point,5,'RESPONDER_REPORTED',responder);
+    END IF;
+    INSERT INTO responder_positions(user_id,incident_id,recorded_at,geom,accuracy_m)
+      VALUES(responder,inc,now(),ST_Project(point::geography,49,0)::geometry,3),
+            (outside_user,inc,now(),ST_Project(point::geography,51,0)::geometry,3),
+            (stale,inc,now()-interval '6 minutes',point,3);
+    SELECT * INTO STRICT first_alert FROM evaluate_hazard_rules(inc);
+    IF iteration=0 AND (
+        NOT EXISTS(SELECT FROM notifications WHERE user_id=responder AND alert_id=first_alert
+                   AND next_delivery_at<=now())
+        OR EXISTS(SELECT FROM notifications WHERE user_id IN (outside_user,stale) AND alert_id=first_alert)
+    ) THEN RAISE EXCEPTION 'MIG-11: incident freshness or buffer mismatch'; END IF;
+    INSERT INTO hazards(incident_id,hazard_type,geom,severity,origin,reported_by)
+      VALUES(inc,CASE WHEN iteration<2 THEN 'COLLAPSE_RISK' ELSE 'FLOOD_WATER' END::hazard_type,
+        point,5,'RESPONDER_REPORTED',responder);
+    SELECT * INTO STRICT second_alert FROM evaluate_hazard_rules(inc);
+    INSERT INTO hazards(incident_id,hazard_type,geom,severity,origin,reported_by)
+      VALUES(inc,'FLOOD_WATER',ST_Translate(point,0.00001,0),5,'RESPONDER_REPORTED',responder)
+      RETURNING id INTO report;
+    IF EXISTS(SELECT FROM evaluate_hazard_rules(inc)) THEN
+      RAISE EXCEPTION 'MIG-11: duplicate report created another alert in order %',iteration;
+    END IF;
+    IF iteration=0 AND (SELECT count(*) FROM notifications
+                         WHERE user_id=responder AND alert_id=first_alert)<>1 THEN
+      RAISE EXCEPTION 'MIG-11: repeated report sent a second warning';
+    END IF;
+    IF NOT EXISTS(SELECT FROM compound_alert_sources WHERE hazard_id=report
+                  AND alert_id IN (first_alert,second_alert)) THEN
+      RAISE EXCEPTION 'MIG-11: duplicate report did not join the same alert';
+    END IF;
+    PERFORM resolve_compound_alert(CASE WHEN iteration%2=0 THEN first_alert ELSE second_alert END,responder);
+    IF NOT EXISTS (SELECT FROM road_segments WHERE id=segment AND condition='HAZARD_CLOSED'
+                   AND cost=-1 AND reverse_cost=-1) THEN
+      RAISE EXCEPTION 'MIG-11: reopened before final resolution';
+    END IF;
+    PERFORM resolve_compound_alert(CASE WHEN iteration%2=0 THEN second_alert ELSE first_alert END,responder);
+    IF NOT EXISTS (SELECT FROM road_segments WHERE id=segment AND condition='DAMAGED'
+                   AND cost=21 AND reverse_cost=32) THEN
+      RAISE EXCEPTION 'MIG-11: failed restoration in order %',iteration;
+    END IF;
+  END LOOP;
+END $$;
+ROLLBACK;
