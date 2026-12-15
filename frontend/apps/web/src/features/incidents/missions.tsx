@@ -44,7 +44,7 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail; connec
   const command = useCommand({ api: changes, locale });
   const [attempt] = useState(() => intent());
   const query = api.useMission(id);
-  const found = query.data;
+  const found = query.isSuccess ? query.data : undefined;
   const writable = !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE";
   const owner = writable && found !== undefined && user.agency?.id === found.agency_id && user.permissions.includes("mission.create");
   const next = found && [

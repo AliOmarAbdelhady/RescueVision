@@ -226,3 +226,19 @@ test("a closed incident keeps history without progress actions", async () => {
   expect(await view.findByText(t("progressLocked"))).toBeTruthy();
   expect(view.queryByText(t("missionFinish"))).toBeNull();
 });
+
+test("a pending personal assignment on the next page remains actionable", async () => {
+  const cursors: (string | null)[] = [];
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/me/missions")) return Promise.resolve(page());
+    const cursor = url.searchParams.get("cursor");
+    cursors.push(cursor);
+    return Promise.resolve(Response.json(cursor ? detail : { ...detail, next_cursor: "next.page", assignments: [] }));
+  } });
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  await fireEvent.press(await view.findByText("بحث"));
+  await fireEvent.press(await view.findByText(t("more")));
+  expect(await view.findByText(t("acceptAssignment"))).toBeTruthy();
+  expect(cursors).toEqual([null, "next.page"]);
+});
