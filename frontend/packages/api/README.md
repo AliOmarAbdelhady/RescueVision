@@ -178,3 +178,9 @@ the citizen bearer and expiry go to secure storage. Restore and verification
 both require a fresh profile before opening citizen screens. Logout clears
 local credentials even when remote revocation fails. A proof has no stable
 actor ID, so its cache and pending work must never cross into another proof.
+
+CIT-08 uses a dedicated SQLite lane with a random proof UUID, an empty
+incident column (the server matches incidents) and one unresolved submission
+at a time. A retry targets the selected command within that proof. Its body
+and idempotency key remain unchanged. Only a valid request ID confirms
+submission. Confirmation says nothing about verification or dispatch.
