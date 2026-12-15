@@ -11,3 +11,4 @@ export { lifecycle, type Lifecycle } from "./lifecycle";
 export { zones, type Zones } from "./zones";
 export { missions, type Missions } from "./missions";
 export { outbox, limits, OutboxError, type Outbox, type Command, type Database, type Sql, type Value, type Lane, type State, type Operation, type Drain } from "./outbox";
+export { sos, type Sos, type SosAlert, type SosReceipt } from "./sos";

@@ -312,5 +312,16 @@
   "releaseAssignment": "إنهاء هذا التكليف",
   "released": "أُنهي التكليف",
   "vehicle": "المركبة",
-  "teamOrResponder": "اختر فريقًا أو مستجيبًا، وليس كليهما."
+  "teamOrResponder": "اختر فريقًا أو مستجيبًا، وليس كليهما.",
+  "sosAlerts": "نداءات الاستغاثة",
+  "TRIGGERED": "مُرسَل، لم يستلمه مستجيب بعد",
+  "ACKNOWLEDGED": "استلمه مستجيب",
+  "RESOLVED": "تمت معالجته",
+  "sosPlace": "خط العرض {lat} وخط الطول {lon}، بدقة {error} م",
+  "sosRaisedAt": "أُرسل {time}",
+  "sosAcknowledgedAt": "استُلم {time}",
+  "sosResolvedAt": "عولج {time}",
+  "acknowledgeSos": "تأكيد استلام نداء الاستغاثة",
+  "resolveSos": "إنهاء نداء الاستغاثة",
+  "resolutionNote": "ملاحظة الإنهاء (اختيارية، حتى 500 حرف)"
 }
