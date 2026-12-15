@@ -1,41 +1,17 @@
-# packages/api — THE GATEWAY ★
+# Shared gateway
 
-The only code in the frontend that speaks HTTP or SSE (live events). Both apps (`web`,
-`mobile`) and any future client consume this package — never the network directly.
+Run `pnpm generate:api` from frontend after a merged contract update.
+The generator reads ../contracts offline. Commit generated files, then run
+`pnpm test` to regenerate in a temporary directory and compare every output.
 
-```
-src/
-  generated/            # openapi-typescript output — GENERATED, COMMITTED
-                        #   (regenerate with: pnpm generate:api)
-  client.ts             # openapi-fetch instance: baseURL, auth token injection,
-                        #   refresh-once-on-401, normalized error shape
-  endpoints/            # typed SDK per domain
-    predict.ts          #   run assessment (multipart, job-based)
-    cases.ts            #   list/detail/artifacts
-    reports.ts          #   view + download PDF
-    routing.ts          #   emergency route planning
-    tracking.ts         #   responder positions, SOS
-    auth.ts             #   login/refresh/me
-  realtime/             # SSE client: resumes with Last-Event-ID, typed event bus
-                        #   events: position · sos · job-progress · victim
-  query/                # TanStack Query hooks + query-key factories
-                        #   (useCase, useRunPrediction, useLivePositions...)
-  index.ts              # the ONLY public entry — keep the surface explicit
-```
+Create a gateway per principal and discard it on sign-out. Web supplies the
+console origin and the browser transport. Mobile supplies its authorized API
+origin, bearer reader and transport. Never put a token in a query key. Use
+the typed hooks in screens. Explicitly invalidate affected keys after a
+confirmed command. No operation is retried by the transport.
 
-## Rules
-
-- Types are **generated from FastAPI's `/openapi.json`**, never hand-written.
-- **No platform code here**: no `localStorage`, no `expo-*`. Apps inject
-  `{ baseUrl, eventsUrl }` at bootstrap.
-- React appears only in `query/` (hooks shared by both apps).
-- Realtime payloads are validated with zod schemas from `@rescuevision/contracts`
-  at the stream boundary. Commands (SOS, reports) are HTTP POSTs with an Idempotency-Key.
-
-## After any backend schema change
-
-```bash
-# FastAPI running locally
-pnpm generate:api        # snapshot spec → regenerate types
-pnpm typecheck           # compiler shows every break in BOTH apps
-```
+Use ApiError.key for bilingual messages and validationFor for form errors.
+Treat an unknown response as a failure. A duplicate in flight is rejected
+locally. An expired key needs human reconciliation. The throttle retains
+Retry-After plus jitter and keeps SOS separate. No client-side pause counts
+as a receipt.
