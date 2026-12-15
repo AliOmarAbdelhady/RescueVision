@@ -91,3 +91,12 @@ link, proof or recovery set is stored in the URL, browser storage or Query.
 Incident management, zones, missions and SOS each recover independently.
 Retry a failed panel in place. A pending SOS confirmation stays open when
 a neighboring panel retries. The same permission checks apply after retry.
+
+### Console links
+
+Incident links can carry a mission UUID, a positive safe segment ID and
+the closed-only filter. The console resolves detail in the current incident
+before offering actions. Switching incident clears its child selections.
+A new viewport or road filter clears the selected segment. Browser history
+restores these choices. Enter the viewport again after reload. Coordinates,
+form drafts and notes stay out of the link.
