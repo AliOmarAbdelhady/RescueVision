@@ -67,6 +67,41 @@
       409
     ]
   },
+  "idempotency_key_expired": {
+    "meaning": "This Idempotency-Key is older than 7 days: send the command with a new key.",
+    "message_key": "errors.idempotency_key_expired",
+    "statuses": [
+      409
+    ]
+  },
+  "idempotency_key_invalid": {
+    "meaning": "The Idempotency-Key must be 1 to 128 printable ASCII characters.",
+    "message_key": "errors.idempotency_key_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "idempotency_key_required": {
+    "meaning": "This command needs an Idempotency-Key header.",
+    "message_key": "errors.idempotency_key_required",
+    "statuses": [
+      422
+    ]
+  },
+  "idempotency_key_reused": {
+    "meaning": "This Idempotency-Key was already used for a different request.",
+    "message_key": "errors.idempotency_key_reused",
+    "statuses": [
+      409
+    ]
+  },
+  "idempotency_request_in_progress": {
+    "meaning": "The first request with this Idempotency-Key is still running: retry later.",
+    "message_key": "errors.idempotency_request_in_progress",
+    "statuses": [
+      409
+    ]
+  },
   "incident_not_found": {
     "meaning": "No such incident, or you do not take part in it.",
     "message_key": "errors.incident_not_found",
