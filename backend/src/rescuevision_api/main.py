@@ -1,0 +1,87 @@
+"""The API process: ``create_app(settings)`` and the ``rescuevision-api`` entry point. No logic."""
+
+from __future__ import annotations
+
+import sys
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
+from functools import partial
+
+import uvicorn
+from fastapi import FastAPI
+
+from rescuevision_api.core import health
+from rescuevision_api.core.db import create_engines, ping
+from rescuevision_api.core.errors import install_error_handlers
+from rescuevision_api.core.logging import configure_logging, get_logger
+from rescuevision_api.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
+from rescuevision_api.core.settings import Settings, SettingsError, load_settings
+from rescuevision_api.core.storage import create_s3_client, ping_bucket
+
+API_PREFIX = "/api/v1"
+
+log = get_logger(__name__)
+
+
+def create_app(settings: Settings, *, probes: Mapping[str, health.Probe] | None = None) -> FastAPI:
+    """Build the app. ``probes`` replaces the real readiness checks (tests only)."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engines = create_engines(settings)
+        s3 = create_s3_client(settings)
+        timeout = settings.readiness_timeout_s
+        setattr(
+            app.state,
+            health.PROBES_STATE_KEY,
+            probes
+            if probes is not None
+            else {
+                "database": partial(ping, engines.app, timeout),
+                "storage": partial(ping_bucket, s3, settings.s3_bucket, timeout),
+            },
+        )
+        log.info("startup", environment=settings.environment)
+        try:
+            yield
+        finally:
+            await engines.dispose()
+            s3.close()
+            log.info("shutdown")
+
+    production = settings.environment == "production"
+    app = FastAPI(
+        title="RescueVision API",
+        version="0.1.0",
+        openapi_url=None if production else f"{API_PREFIX}/openapi.json",
+        docs_url=None if production else f"{API_PREFIX}/docs",
+        redoc_url=None,
+        swagger_ui_oauth2_redirect_url=None,
+        lifespan=lifespan,
+    )
+    install_error_handlers(app)
+    # Added last = runs first: the request context wraps everything, including 413s.
+    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
+    app.add_middleware(RequestContextMiddleware)
+    app.include_router(health.router)
+    return app
+
+
+def run() -> None:
+    """Start one API process (OD-21). Refuses to start without valid settings (X4)."""
+    try:
+        settings = load_settings()
+    except SettingsError as err:
+        configure_logging()
+        log.critical("startup_refused", reason=str(err))
+        sys.exit(2)
+    configure_logging(settings.log_level)
+    uvicorn.run(
+        create_app(settings),
+        host=settings.bind_host,
+        port=settings.bind_port,
+        log_config=None,
+        access_log=False,
+        proxy_headers=False,
+        server_header=False,
+    )

@@ -122,7 +122,7 @@ Only pure ASGI middleware (a class with `async def __call__(scope, receive, send
 
 ## Errors
 
-One error type tree in `core/errors.py`: `NotFound`, `Forbidden`, `Conflict`, `InvalidInput`, `RateLimited`, `Unavailable`, each with a stable `code` (snake_case) and a message key the client translates. The single handler turns them into `application/problem+json` with `type`, `title`, `status`, `code`, `correlation_id` and, for 422, field errors. Known database errors are translated in the repository with `raise ... from err`: unique violation -> 409, check violation -> 422, RLS violation (`42501`) -> 404 or 403. Anything else is logged once with its stack and returned as a generic 500 without details (X1, X2).
+One error type tree in `core/errors.py` (built in step 1.1): `NotFoundError`, `ForbiddenError`, `ConflictError`, `InvalidInputError`, `UnauthenticatedError`, `PayloadTooLargeError`, `RateLimitedError`, `UnavailableError` (Ruff's N818 requires the `Error` suffix), each with a stable `code` (snake_case) and a message key the client translates. The single handler turns them into `application/problem+json` with `type`, `title`, `status`, `code`, `correlation_id` and, for 422, field errors. Known database errors are translated in the repository with `raise ... from err`: unique violation -> 409, check violation -> 422, RLS violation (`42501`) -> 404 or 403. Anything else is logged once with its stack and returned as a generic 500 without details (X1, X2).
 
 ## Pagination, filters and bounds
 
