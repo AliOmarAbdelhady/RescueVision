@@ -27,21 +27,27 @@ const problem = (code: string, status: number) => Response.json({ status, code, 
   { status, headers: { "content-type": "application/problem+json" } });
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
 
-function setup(user: Profile, write: (request: Request) => Response = () => problem("forbidden", 403)) {
+const candidate = { ...admin, id: "01939a00-0000-7000-8000-0000000000b7", agency_id: own, role_code: "FIELD_RESPONDER",
+  full_name: "سارة", job_title: null, badge_number: null, status: "ACTIVE", created_at: member.joined_at, contact_hidden: false,
+  last_login_at: null };
+
+function setup(user: Profile, write: (request: Request) => Response = () => problem("forbidden", 403), agency = own) {
   const seen: Request[] = [];
   const send = (request: Request) => {
     seen.push(request);
     const path = new URL(request.url).pathname.replace("/api/v1", "");
     if (request.method !== "GET") return Promise.resolve(write(request));
+    if (path === "/users") return Promise.resolve(new URL(request.url).searchParams.has("cursor")
+      ? page([{ ...candidate, agency_id: agency }]) : Response.json({ items: [], next_cursor: "next.page" }));
     if (path === "/teams") return Promise.resolve(page([team]));
-    if (path === "/teams/" + teamId + "/members") return Promise.resolve(page([member]));
+    if (path === "/teams/" + teamId + "/members") return Promise.resolve(page([user.agency ? { ...member, full_name: "ليلى", role_code: "FIELD_RESPONDER" } : member]));
     if (path === "/vehicles") return Promise.resolve(page([vehicle]));
     return Promise.resolve(problem("not_found", 404));
   };
   const view = render(<QueryClientProvider client={new QueryClient()}>
     <Administration client={gateway({ baseUrl: "https://console.example", send })} user={user} locale={locale} />
   </QueryClientProvider>);
-  return { view, writes: () => seen.filter(request => request.method !== "GET") };
+  return { view, seen, writes: () => seen.filter(request => request.method !== "GET") };
 }
 async function confirm(user: ReturnType<typeof userEvent.setup>, view: ReturnType<typeof render>) {
   await user.click(view.getByRole("button", { name: t("continueAction") }));
@@ -117,4 +123,31 @@ test("a vehicle accepts Arabic digits, bounds the depth and sends blanks as null
   expect(await writes()[0]?.json()).toEqual({
     call_sign: "B-2", vehicle_type: "BOAT", plate_number: null, max_water_depth_cm: 120, team_id: teamId,
   });
+});
+
+test.each([own, me])("roster names require no detail lookups and the picker checks agency %s", async agency => {
+  const user = userEvent.setup();
+  const { view, seen, writes } = setup(admin, () => problem("already_on_team", 409), agency);
+  await user.click(view.getByText(t("teams")));
+  await user.click(await view.findByText(team.name));
+  await view.findByText("ليلى");
+  expect(view.getByText(t("FIELD_RESPONDER"))).toBeTruthy();
+  expect(seen.some(request => request.url.includes("/users"))).toBe(false);
+  await user.click(view.getByText(t("availableResponders")));
+  await user.click(await view.findByText(t("more")));
+  const reads = seen.filter(request => request.url.includes("/users"));
+  expect(reads).toHaveLength(2);
+  for (const request of reads) expect(Object.fromEntries(new URL(request.url).searchParams)).toMatchObject({
+    agency_id: own, status: "ACTIVE", role_code: "FIELD_RESPONDER", on_team: "false", limit: "25",
+  });
+  if (agency !== own) {
+    await view.findByRole("alert");
+    expect(view.queryByText(/سارة/)).toBeNull();
+    expect(writes()).toHaveLength(0);
+    return;
+  }
+  await user.click(await view.findByText(/سارة/));
+  await confirm(user, view);
+  await view.findByText(t("errors.already_on_team"));
+  expect(await writes()[0]?.json()).toEqual({ user_id: candidate.id, is_leader: false });
 });

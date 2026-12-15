@@ -686,5 +686,7 @@
   "alertAreaResults": "Area results (read only)",
   "alertAreaNote": "The lists above cover the whole incident. Use them to respond.",
   "alertAreaActive": "Active in this area",
-  "alertAreaSeen": "Acknowledged in this area"
+  "alertAreaSeen": "Acknowledged in this area",
+  "availableResponders": "Find responders without a team",
+  "hideResponders": "Hide responder list"
 }

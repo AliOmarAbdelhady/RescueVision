@@ -1,7 +1,8 @@
+import { z } from "zod";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Profile } from "./account";
 import type { Gateway } from "./client";
-import { member, team, vehicle } from "./generated/directory.gen";
+import { member, person, team, vehicle } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
 import { checked, scoped, uuid } from "./rows";
 
@@ -20,6 +21,13 @@ export function teams(client: Gateway, user: Profile) {
     useTeams: () => useRows("teams", team, (query, signal) => client.GET("/api/v1/teams", { params: { query }, signal })),
     useVehicles: () => useRows("vehicles", vehicle,
       (query, signal) => client.GET("/api/v1/vehicles", { params: { query }, signal })),
+    useResponders: (agency: string) => {
+      const agency_id = uuid(agency);
+      const filters = { agency_id, role_code: "FIELD_RESPONDER", status: "ACTIVE", on_team: false } as const;
+      return useRows("available/" + agency_id, person.and(z.object({
+        agency_id: z.literal(agency_id), role_code: z.literal(filters.role_code), status: z.literal(filters.status),
+      })), (query, signal) => client.GET("/api/v1/users", { params: { query: { ...query, ...filters } }, signal }));
+    },
     useMembers: (team_id: string) => useRows("members/" + team_id, member, (query, signal) =>
       client.GET("/api/v1/teams/{team_id}/members", { params: { path: { team_id: uuid(team_id) }, query }, signal })),
     createTeam: async (body: Model["TeamCreate"]) => checked(team, (await client.POST("/api/v1/teams", { body })).data),
