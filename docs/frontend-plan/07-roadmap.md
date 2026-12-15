@@ -2,6 +2,10 @@
 
 One numbered item per PR into dev. Split a row by platform or drawer if needed. Read [01](01-operations.md) for exact methods and [02](02-screens.md) for screen-level dependencies. Each step requires the listed operations **in merged dev**, including their matching event versions and actual authorization. Re-run contract generation before starting. A published stack PR is review evidence only. An unavailable dependency blocks its slice. Never build against a guessed schema or make an unfinished screen appear live.
 
+## Reading partial deliveries
+
+Use [09](09-fix-roadmap.md) for corrections to shipped slices. Keep the current assignment until the lead reschedules it. Track each platform and acceptance test separately. A merged substep proves only its stated scope. For example, #66 delivered persistence before #67 delivered dispatch actions. #107 added the field form later. Verify receipt through resolution together before closing 14–15. Route display #123 preceded progress and answer recovery #125–130. Verify those together before closing m2.
+
 ## Foundation and published stack
 
 | PR | Slice | Start after | Acceptance evidence |
@@ -9,9 +13,9 @@ One numbered item per PR into dev. Split a row by platform or drawer if needed. 
 | 01 | Workspace, lockfile, web and Expo development build entrypoints | dev | Both build, check-ui actually discovers packages |
 | 02 | Shared fields, actions, error boundaries, i18n and accessibility | 01 and owner tokens | RTL, dark, large text and reduced transparency |
 | 03 | Generated client, problem mapping, pagination and drift check | 01, backend #26, #28–32 contracts | Reproducible generation, typed reads, 429 and duplicate tests |
-| 04 | w0 account, login, invitation and reset | 02–03, ID-01,04–09 | Cookie and origin tests. If M merged, include 06 before enabling entry |
+| 04 | w0 account, login, invitation and reset | 02–03, ID-01,04–09 | Cookie and origin tests. Require 06 before enabling entry |
 | 05 | m0 staff credentials | 03, ID-01,03–04,08 | Rotation race, revoked session, user switch |
-| 06 | MFA setup and verification on both | 04–05, M ID-01,02,08,10–11 | No protected navigation during challenge, spent code test |
+| 06 | MFA setup and verification on both | 04–05, ID-01,02,08,10–11 | No protected navigation during challenge, spent code test |
 | 07 | Incident list and detail without dashboard | 04, INC-01,03 | Filter reset and hidden incident |
 | 08 | EV-01 stream and JSON catch-up | 03,07, #33 | Resume, filtered gaps, resync, scope loss |
 | 09 | Agency and user admin | 04, #34 ID-15–24,35,A,B | Invitation, suspension and denied actor |
@@ -27,11 +31,12 @@ Require prior foundation steps and each listed family. Integrate each extra pane
 | PR | Slice | Additional dependencies | Acceptance evidence |
 |---|---|---|---|
 | 14 | Versioned SQLite queue and m5 | 05,08, INC-26–27 | Restart after commit, seven-day boundary, SOS priority |
-| 15 | w6 SOS acknowledgement and resolution | 14, INC-28–29 | Distinguish receipt and response |
+| 15 | w6 SOS acknowledgement and resolution | 08, 14 persistence, INC-27–29 | Close with 14 field form after live receipt and response tests |
 | 16 | Preset registry, w2 map and list | 08,11, ID-14 | Invalid layout and bounded zones |
 | 17 | Foreground fixes and position layer | 13,16, INC-23–25 | Stop on revoke, batch and frame budgets |
 | 18 | Device registration, notifications and deep links | 05, ID-12–13, INC-30–31 | Unregister, stale link, foreground refresh |
-| 19 | Staff media intents and optional preaccepted SOS photo | 14, CIT-11–13,25 and M INC-26 | Expiry and cross-owner rejection |
+| 19a | Staff media intents and authorized retrieval | 14, CIT-11–13,25 | Expiry and cross-owner rejection |
+| 19b | Optional preaccepted SOS photo | 19a and merged INC-26 accepting media_id | Reject foreign media and preserve replay body |
 | 20 | Roads, imports and observations | 16, IMG-21–23, RD-01–05 | Blocked observation, no false change |
 | 21 | Hazard and asset layers, manual power state | 16, HZ-01–08 | OD-01/12 and permitted analyst |
 | 22 | Alert banner and response | 20–21, HZ-10–13 | Acknowledge, overlap and reopen |
@@ -40,9 +45,9 @@ Require prior foundation steps and each listed family. Integrate each extra pane
 | 25 | c1 photo and help submission, c2 status | 14,24, CIT-06–10,24 | Duplicate submission and unmatched status |
 | 26 | w4 case queue, manual verification and assignment | 13, CS-07,10–13,16 | Role and stale transition |
 | 27 | w4 intake comparison | 25–26, CIT-13–18 | Duplicate, link, reject and OD-31 |
-| 28 | m3 triage and m4 field case | 14,19,26, CS-08–11,14–18 | Ordered replay, declined assignment and facility |
+| 28 | m3 triage and m4 field case | 14,19a,26, CS-08–11,14–18 | Ordered replay, declined assignment and facility |
 | 29 | Facility and rule admin in separate PRs | 10, CS-18–20 or HZ-14–16 respectively | Denied agency and invalid operand |
-| 30 | Capture inventory and uploads | 19, IMG-01–07,20 | Interrupted multipart, duplicates and missing GPS |
+| 30 | Capture inventory and uploads | 19a, IMG-01–07,20 | Interrupted multipart, duplicates and missing GPS |
 | 31 | Models and explicit activation | 09, IMG-16–19 | Digest and metrics confirmation |
 | 32 | Precomputed rasters, layers and export | 16,20,30, IMG-10–11,24, RP-13 | Bounds and expired download |
 | 33 | Job submission and progress | 31–32, IMG-12–15 | Failure and retry without automatic review |
