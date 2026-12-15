@@ -15,7 +15,7 @@ from rescuevision_api.core import health
 from rescuevision_api.core.auth import AUTH_STATE_KEY, AuthServices
 from rescuevision_api.core.background import BackgroundRunner
 from rescuevision_api.core.clock import Clock, SystemClock
-from rescuevision_api.core.db import create_engines, ping_all
+from rescuevision_api.core.db import create_engines, open_listener, ping_all
 from rescuevision_api.core.email import EmailSender, LogOnlyEmailSender
 from rescuevision_api.core.errors import install_error_handlers
 from rescuevision_api.core.logging import configure_logging, get_logger
@@ -32,6 +32,14 @@ from rescuevision_api.core.settings import Settings, SettingsError, load_setting
 from rescuevision_api.core.storage import create_s3_client, ping_bucket
 from rescuevision_api.core.tokens import TokenHasher
 from rescuevision_api.core.uow import Database
+from rescuevision_api.events.hub import EventHub, EventListener
+from rescuevision_api.events.router import router as events_router
+from rescuevision_api.events.stream import (
+    EVENTS_STATE_KEY,
+    LiveServices,
+    StreamConfig,
+    StreamSlots,
+)
 from rescuevision_api.identity.router import router as identity_router
 
 API_PREFIX = "/api/v1"
@@ -104,10 +112,36 @@ def create_app(
                 "storage": partial(ping_bucket, s3, settings.s3_bucket, timeout),
             },
         )
+        hub = EventHub()
+        setattr(
+            app.state,
+            EVENTS_STATE_KEY,
+            LiveServices(
+                db=app.state.db,
+                hub=hub,
+                slots=StreamSlots(
+                    per_user=settings.sse_max_streams_per_user, total=settings.sse_max_streams
+                ),
+                config=StreamConfig(
+                    heartbeat_s=settings.sse_heartbeat_s,
+                    send_timeout_s=settings.sse_send_timeout_s,
+                    min_read_interval_s=settings.sse_min_read_interval_s,
+                ),
+            ),
+        )
+        listener = EventListener(
+            hub,
+            partial(open_listener, settings.database_url_app.get_secret_value(), timeout),
+        )
+        app.state.event_listener = listener
+        listener.start()
         log.info("startup", environment=settings.environment)
         try:
             yield
         finally:
+            # Open streams end at once; clients resume with Last-Event-ID.
+            hub.close()
+            await listener.stop()
             await services.background.close()
             await engines.dispose()
             s3.close()
@@ -140,6 +174,7 @@ def build_routes(
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(identity_router, prefix=API_PREFIX)
+    app.include_router(events_router, prefix=API_PREFIX)
     return app
 
 
@@ -160,4 +195,6 @@ def run() -> None:
         access_log=False,
         proxy_headers=False,
         server_header=False,
+        # Open streams would otherwise hold a stop forever (step 2.7).
+        timeout_graceful_shutdown=int(settings.shutdown_grace_s),
     )

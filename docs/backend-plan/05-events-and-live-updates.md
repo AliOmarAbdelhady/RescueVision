@@ -81,21 +81,31 @@ Because one function cannot be both a JSON coroutine and an async generator, the
 
 ## SSE stream (B12)
 
-Uses FastAPI's built-in SSE response.
+Built in `events/stream.py` on Starlette's `StreamingResponse` (FastAPI's `EventSourceResponse` only applies to generator routes); frames are written with `fastapi.sse.format_sse_event`.
 
-1. **Open:** check the session and incident membership (404 if not a member); count the stream against the per-user and global limits (B6); read `Last-Event-ID` (header) or `?after=`.
-2. **Replay:** read events after the cursor in pages of 100, filtered by audience. If the cursor is lower than the incident's `min_retained_seq` (MIG-01), send `resync.required` and close.
-3. **Live:** one dedicated asyncpg connection per API process runs `LISTEN incident_events`. `append_event` calls `pg_notify('incident_events', incident_id)` (only the ID, never data). On a wake-up, each open stream of that incident reads new rows from its cursor. The notification is only a hint: rows are always read from the table, so nothing is lost if a notification is missed.
-4. **Heartbeat** every 15 seconds: a comment line plus an `id:` field set to the last scanned cursor (`: heartbeat` then `id: 1842`, then a blank line). Under the WHATWG rules the `id:` field sets the last event ID even when no event is dispatched (no `data`), so a browser that received nothing (all filtered) still resumes from the right place. Some non-browser SSE parsers only record `id` on dispatched events, so the mobile app and the tests use a parser checked against this; if one fails, the heartbeat becomes `event: heartbeat` with `data: {}`, which clients ignore.
-5. **Re-check** membership and session every 30 seconds and on every wake-up; close the stream when either is gone.
-6. **Bounded buffers:** each stream has a small queue; a slow client is closed and reconnects with `Last-Event-ID`.
-7. **Shutdown:** on container stop, close streams cleanly so clients reconnect to the new process.
+1. **Open:** the session is resolved (401), the user must be able to see the incident (404), and the stream takes a slot: at most 5 per user (429 `too_many_streams`) and 200 per process (503 `streams_full`), both with `Retry-After: 5`. The cursor is `Last-Event-ID` (digits only, else 422 `invalid_cursor`), else `?after=`, else the incident's head. The first frame is `: open` with `id:` and `retry: 3000`.
+2. **Rounds:** a stream holds no database connection while it waits or sends. Each round is one short unit of work as the user: `platform.session_is_live` (MIG-19: the same session, not revoked or expired, the user still active; it does not slide the web idle window, so an open console still times out), `incident_member`, then the next page of 100 events after the cursor, filtered by RLS and the audience exactly like the catch-up (`events.service.read_page`). A round runs on every wake-up (at most every 0.25 s) and at least once per heartbeat, so a withdrawal, a suspension or a revoked session ends the stream within one heartbeat (15 s).
+3. **Live:** one dedicated asyncpg connection per API process (the app login, refused like the pools if it could bypass RLS) runs `LISTEN incident_events`. `append_event` calls `pg_notify('incident_events', incident_id)` at commit (only the ID). A wake-up only makes the incident's streams read sooner: rows always come from the table, so a missed notification, or a listener that is down, delays an event by at most one heartbeat. The listener reconnects with back-off (1 s doubling to 30 s) and wakes every stream when it reconnects.
+4. **Heartbeat** every 15 seconds: `: heartbeat` then `id: <cursor>`. Under the WHATWG rules the `id:` field sets the last event ID even when no event is dispatched, so a browser that received only filtered-out events resumes after them, not before.
+5. **Resync:** a cursor older than the retained events (`after + 1 < min_retained_seq`) or newer than the head gets one `resync.required` frame, `{"type", "incident_id", "next_since"}`, whose `id:` is the head, and the stream ends. The client reloads the incident; the browser's automatic reconnection then continues from the head.
+6. **Bounded buffers:** every frame must be accepted within 10 seconds (the transport's buffer plus one frame); otherwise the stream ends and the client reconnects with `Last-Event-ID`. A client that hangs up frees its slot at once.
+7. **Shutdown:** the app's shutdown closes every stream. Uvicorn waits `RV_SHUTDOWN_GRACE_S` (10 s) for open requests and then cancels them; either way clients resume with `Last-Event-ID`, so nothing is lost.
+
+Settings: `RV_SSE_HEARTBEAT_S`, `RV_SSE_SEND_TIMEOUT_S`, `RV_SSE_MIN_READ_INTERVAL_S`, `RV_SSE_MAX_STREAMS_PER_USER`, `RV_SSE_MAX_STREAMS`, `RV_SHUTDOWN_GRACE_S`.
 
 Caddy for this route: `flush_interval -1`, no compression, no buffering; the response sets `Cache-Control: no-store` and `X-Accel-Buffering: no` (B14).
 
 ## Mobile catch-up (flow 3)
 
-`GET /api/v1/incidents/{incident_id}/events?since=<cursor>&limit=<1..100>` (default 25, maximum 100, rule B3) returns `{ "events": [...], "next_since": <cursor>, "resync_required": false }`, filtered exactly like the stream. The app calls it after reconnecting and after sending its offline queue, then clears "not sent" marks only for commands the server confirmed (M2).
+`GET /api/v1/incidents/{incident_id}/events?since=<cursor>&limit=<1..100>` (default 25, maximum 100, rule B3) returns `{ "events": [...], "next_since": <cursor>, "resync_required": false }`, filtered exactly like the stream. A full page's `next_since` is its last event; otherwise it is the head, so it moves past events this user does not receive. Events with an `expires_at` in the past (positions, OD-20) are not returned even before retention deletes them. On `"resync_required": true` the client reloads the incident and continues from `next_since` (the head). The app calls it after reconnecting and after sending its offline queue, then clears "not sent" marks only for commands the server confirmed (M2).
+
+## Appending
+
+A domain service calls `events.service.append(session, NewEvent(...))` in its own unit of work, as its last statement before commit (the counter row stays locked until then): the incident, the payload model, the audience entries (`ToEveryone`, `ToAgency`, `ToUsers`, `ToPermission`) and the request's correlation ID. The database refuses a user whose agency does not actively take part in a live incident, an invalid audience and a payload over 16 KiB.
+
+## Contract (C2)
+
+`uv run rescuevision-events ../contracts/events` writes `events.schema.json` (the envelope, the catch-up answer, the `resync.required` frame and every payload with its type and version) and `fixtures/` (a recorded stream and catch-up answers). A contract test fails when the committed files differ from the code, when a payload model is defined outside `events/schemas.py`, or when the generated TypeScript client does not type both answers of EV-01.
 
 ## Retention and resync
 
@@ -106,7 +116,7 @@ Events are kept 30 days, position events 24 hours (OD-20), unless the owner sets
 - Cursor allocation in commit order with two concurrent transactions (MIG-01 check plus an API-level test).
 - Replay from every cursor position: no loss, no duplicate.
 - Audience: one test per audience kind proving that a non-matching user never receives the event, through SSE and through `since`.
-- Withdrawal and suspension close the stream within one re-check interval (fake clock).
+- Withdrawal, suspension and a revoked session close the stream within one heartbeat.
 - A missed `NOTIFY` (simulated) still delivers on the next wake-up or heartbeat.
 - Heartbeat: a client that receives only filtered-out events resumes after them, not before (proves the heartbeat moves the cursor).
 - Resync: after the retention task runs (clock advanced), an old cursor gets `resync.required`; a cursor at `min_retained_seq` does not.
@@ -114,3 +124,5 @@ Events are kept 30 days, position events 24 hours (OD-20), unless the owner sets
 - A Caddy-level test proves the stream is not buffered or compressed (B14).
 - The same fixture stream replays identically on web and mobile (`contracts/events/`).
 - Through Caddy: events arrive unbuffered (roadmap 5.7 and 8.8 flow tests run through the proxy).
+- A short page advances past trailing hidden events. An event committed after the head was read appears exactly once on the next page.
+- Each notification is consumed before the next read. A lost connection wakes subscribers before reconnecting, and application shutdown closes the hub.

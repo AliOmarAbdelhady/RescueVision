@@ -14,7 +14,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import event, text
+import asyncpg
+from sqlalchemy import event, make_url, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
@@ -127,3 +128,23 @@ async def ping_all(engines: Sequence[AsyncEngine], timeout_s: float) -> None:
     for result in results:
         if isinstance(result, BaseException):
             raise result
+
+
+async def open_listener(url: str, timeout_s: float) -> asyncpg.Connection:
+    """A plain asyncpg connection for ``LISTEN`` only (step 2.7), outside the
+    pools and the identity guard. It runs nothing but the privileged-login check
+    and ``LISTEN``, and is refused like a pooled one if the login bypasses RLS."""
+    dsn = make_url(url).set(drivername="postgresql").render_as_string(hide_password=False)
+    conn = await asyncpg.connect(
+        dsn, timeout=timeout_s, server_settings={"application_name": "rescuevision-api-listen"}
+    )
+    try:
+        bypasses = await conn.fetchval(_BYPASSES_RLS)
+    except BaseException:
+        await conn.close()
+        raise
+    if bypasses is not False:
+        await conn.close()
+        msg = "refusing a database login that bypasses Row-Level Security"
+        raise PrivilegedLoginError(msg)
+    return conn

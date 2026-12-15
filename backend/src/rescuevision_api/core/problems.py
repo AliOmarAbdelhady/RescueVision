@@ -84,6 +84,14 @@ _ENTRIES: dict[str, Problem] = {
     "not_authoring_agency": Problem(
         (403,), "Only the agency that wrote this record may change it."
     ),
+    # Live updates (step 2.7).
+    "not_acceptable": Problem(
+        (406,), "Ask for text/event-stream, or send ?since= to catch up as JSON."
+    ),
+    "too_many_streams": Problem(
+        (429,), "You already have the most live streams allowed: close one first."
+    ),
+    "streams_full": Problem((503,), "The server has no room for another live stream right now."),
     # Lists (step 2.4).
     "invalid_cursor": Problem(
         (422,), "The page cursor was altered, or belongs to another list or filter."

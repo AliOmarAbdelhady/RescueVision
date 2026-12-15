@@ -971,7 +971,7 @@ DECLARE
     'platform.resolve_session(uuid,text)', 'platform.rotate_session(uuid,text,text,text)',
     'platform.revoke_session(uuid)', 'platform.revoke_user_sessions(uuid)',
     'platform.issue_action_token(uuid,text,text)', 'platform.accept_invitation(uuid,text,text)',
-    'platform.reset_password(uuid,text,text)'];
+    'platform.reset_password(uuid,text,text)', 'platform.session_is_live(uuid)'];
 BEGIN
   EXECUTE 'RESET ROLE';
   INSERT INTO agencies (name, agency_type) VALUES ('MIG04 Agency', 'EMS') RETURNING id INTO ag;
@@ -1661,4 +1661,63 @@ BEGIN
 
   RAISE NOTICE 'History and column checks passed: actor and note in history, decline reason (OD-34), MIG-16 constraints, citizen self-update guard (OD-38), no invalid index or constraint';
 END $$;
+-- MIG-19: the stream's session check reads only the caller's own session and
+-- never slides the web idle window.
+DO $$
+DECLARE
+  ag uuid; me uuid; other uuid; web uuid; mob uuid; theirs uuid; idle timestamptz;
+BEGIN
+  EXECUTE 'RESET ROLE';
+  INSERT INTO agencies (name, agency_type) VALUES ('MIG19 Agency', 'EMS') RETURNING id INTO ag;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'M', 'me@mig19.test', 'x', 'ACTIVE') RETURNING id INTO me;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'O', 'other@mig19.test', 'x', 'ACTIVE') RETURNING id INTO other;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  SELECT session_id INTO web FROM platform.create_session(me, 'WEB', encode(sha256('mig19w'::bytea), 'hex'), NULL, 'b');
+  SELECT session_id INTO mob
+  FROM platform.create_session(me, 'MOBILE', encode(sha256('mig19m'::bytea), 'hex'), encode(sha256('mig19r'::bytea), 'hex'), 'p');
+  SELECT session_id INTO theirs FROM platform.create_session(other, 'WEB', encode(sha256('mig19o'::bytea), 'hex'), NULL, 'b');
+  EXECUTE 'RESET ROLE';
+  SELECT idle_expires_at INTO idle FROM platform.staff_sessions WHERE id = web;
+
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF platform.session_is_live(web) THEN RAISE EXCEPTION 'MIG-19: live without an identity'; END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', me);
+  IF NOT platform.session_is_live(web) OR NOT platform.session_is_live(mob) THEN
+    RAISE EXCEPTION 'MIG-19: an own valid session is not live';
+  END IF;
+  IF platform.session_is_live(theirs) THEN RAISE EXCEPTION 'MIG-19: another user''s session is live'; END IF;
+  IF platform.session_is_live(uuidv7()) THEN RAISE EXCEPTION 'MIG-19: an unknown session is live'; END IF;
+  EXECUTE 'RESET ROLE';
+  IF (SELECT idle_expires_at FROM platform.staff_sessions WHERE id = web) IS DISTINCT FROM idle THEN
+    RAISE EXCEPTION 'MIG-19: the check slid the idle window';
+  END IF;
+
+  -- Idle and access expiry, revocation and suspension each end it (the absolute
+  -- expiry is never before the access expiry, by constraint).
+  UPDATE platform.staff_sessions SET idle_expires_at = now() - interval '1 second' WHERE id = web;
+  PERFORM pg_temp.act_as('rescuevision_app', me);
+  IF platform.session_is_live(web) THEN RAISE EXCEPTION 'MIG-19: an idle web session is live'; END IF;
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.staff_sessions SET access_expires_at = now() - interval '1 second' WHERE id = mob;
+  PERFORM pg_temp.act_as('rescuevision_app', me);
+  IF platform.session_is_live(mob) THEN RAISE EXCEPTION 'MIG-19: an expired access token is live'; END IF;
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.staff_sessions SET access_expires_at = now() + interval '5 minutes' WHERE id = mob;
+  UPDATE platform.staff_sessions SET idle_expires_at = now() + interval '10 minutes' WHERE id = web;
+  UPDATE platform.staff_sessions SET revoked_at = now() WHERE id = web;
+  PERFORM pg_temp.act_as('rescuevision_app', me);
+  IF platform.session_is_live(web) THEN RAISE EXCEPTION 'MIG-19: a revoked session is live'; END IF;
+  IF NOT platform.session_is_live(mob) THEN RAISE EXCEPTION 'MIG-19: the mobile session was lost'; END IF;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.user_id', '', true);
+  UPDATE users SET status = 'SUSPENDED' WHERE id = me;
+  PERFORM pg_temp.act_as('rescuevision_app', me);
+  IF platform.session_is_live(mob) THEN RAISE EXCEPTION 'MIG-19: a suspended user''s session is live'; END IF;
+  EXECUTE 'RESET ROLE';
+
+  RAISE NOTICE 'Stream session check passed (MIG-19)';
+END $$;
+
 ROLLBACK;

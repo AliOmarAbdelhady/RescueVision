@@ -1,0 +1,11 @@
+: open
+id: 1840
+retry: 3000
+
+: heartbeat
+id: 1841
+
+event: resync.required
+data: {"type":"resync.required","incident_id":"01939a00-0000-7000-8000-000000000001","next_since":1842}
+id: 1842
+
