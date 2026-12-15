@@ -1,0 +1,173 @@
+"""Opt-in person detection on geolocated images, with no automatic case creation."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+from rescuevision_api.jobs import ai
+from rescuevision_api.jobs.damage import InvalidAnalysisError
+
+if TYPE_CHECKING:
+    from rescuevision_api.jobs.worker import Connection, Job, Pool
+
+MAX_IMAGES = 512
+MAX_DETECTIONS = 10000
+
+
+@dataclass(frozen=True, slots=True)
+class Frame:
+    id: UUID
+    key: str
+    sha: str
+    resolution: float
+    capture: UUID
+    model: UUID
+    name: str
+    version: str
+    digest: str
+    correlation: UUID
+
+    def request(self, job: Job) -> ai.Inference:
+        if self.key != f"incidents/{job.incident}/captures/{self.capture}/raw/{self.id}":
+            raise InvalidAnalysisError
+        return ai.Inference(
+            job_id=job.id,
+            tile_id=self.id,
+            input_key=self.key,
+            input_sha256=self.sha,
+            crs="EPSG:4326",
+            units="m",
+            gsd_m=self.resolution,
+            model=self.name,
+            model_version=self.version,
+            model_digest=self.digest,
+            deadline=datetime.now(UTC) + timedelta(seconds=45),
+        )
+
+
+async def _frames(conn: Connection, job: Job) -> list[Frame]:
+    cursor = await conn.execute(
+        """
+       SELECT f.id,f.storage_key,f.sha256,f.gsd_cm::float8/100,s.id,m.id,m.name,m.version,
+              m.weights_sha256,j.correlation_id
+       FROM processing_jobs j JOIN capture_sessions s ON s.id=j.session_id
+       JOIN images f ON f.session_id=s.id JOIN incidents i ON i.id=s.incident_id
+       JOIN users u ON u.id=j.requested_by
+       JOIN incident_agencies a ON a.agency_id=u.agency_id AND a.incident_id=i.id
+       JOIN role_permissions p ON p.role_code=u.role_code AND p.permission_code='analysis.run'
+       JOIN ai_models m ON m.id::text=j.payload->>'model_id'
+       WHERE j.incident_id=%s AND i.id=j.incident_id AND j.id=%s AND j.lease_token=%s
+         AND j.job_type='ANALYZE' AND j.status='RUNNING' AND j.lease_expires_at>now()
+         AND i.status<>'CLOSED' AND NOT i.is_historical AND a.status='ACTIVE'
+         AND u.status='ACTIVE' AND m.task='PERSON_DETECTION' AND m.is_active
+         AND NOT f.excluded AND f.gsd_cm>0 AND f.gsd_cm<=5 AND f.footprint IS NOT NULL
+         AND f.captured_at IS NOT NULL AND j.correlation_id IS NOT NULL
+       ORDER BY f.captured_at,f.id LIMIT 513
+    """,
+        (job.incident, job.id, job.token),
+    )
+    rows = [Frame(*row) for row in await cursor.fetchall()]
+    if not 1 <= len(rows) <= MAX_IMAGES:
+        raise InvalidAnalysisError
+    return rows
+
+
+_INSERT = """
+ WITH samples AS MATERIALIZED (
+   SELECT d.*,i.captured_at,i.width_px,i.height_px,
+          ST_SetSRID(ST_Point(d.lon,d.lat),4326) AS geom
+   FROM jsonb_to_recordset(%s::jsonb) AS d(image uuid,track int,lon float8,lat float8,
+       error_m numeric,bbox float8[],confidence numeric,visibility text,posture text)
+   JOIN images i ON i.id=d.image AND i.session_id=%s
+   WHERE ST_Covers(i.footprint,ST_SetSRID(ST_Point(d.lon,d.lat),4326))
+ ), tracks AS (
+   INSERT INTO person_tracks(incident_id,inference_run_id,tracker_local_id,first_seen_at,
+           last_seen_at,last_position,last_position_error_m,max_confidence,detection_count)
+   SELECT %s,%s,track,min(captured_at),max(captured_at),
+          (array_agg(geom ORDER BY captured_at DESC,image DESC))[1],
+          (array_agg(error_m ORDER BY captured_at DESC,image DESC))[1],max(confidence),count(*)
+   FROM samples WHERE track IS NOT NULL GROUP BY track RETURNING id,tracker_local_id
+ )
+ INSERT INTO person_detections(incident_id,inference_run_id,image_id,track_id,
+        bbox_x,bbox_y,bbox_w,bbox_h,confidence,visibility,posture,location,location_error_m,
+        detected_at,review_status)
+ SELECT %s,%s,image,t.id,floor(width_px*bbox[1]),floor(height_px*bbox[2]),
+        ceil(width_px*bbox[3])-floor(width_px*bbox[1]),
+        ceil(height_px*bbox[4])-floor(height_px*bbox[2]),
+        confidence,visibility::visibility_level,posture::posture,geom,error_m,captured_at,'PENDING'
+ FROM samples s LEFT JOIN tracks t ON t.tracker_local_id=s.track
+"""
+
+
+async def _install(
+    conn: Connection, job: Job, frames: list[Frame], rows: list[dict[str, object]]
+) -> None:
+    source = frames[0]
+    async with conn.transaction():
+        await conn.execute("SELECT id FROM processing_jobs WHERE id=%s FOR UPDATE", (job.id,))
+        if await _frames(conn, job) != frames:
+            raise InvalidAnalysisError
+        run = await (
+            await conn.execute(
+                """
+           INSERT INTO inference_runs(job_id,model_id,image_session_id,model_digest,status,
+                                      started_at,finished_at)
+           SELECT id,%s,%s,%s,'SUCCEEDED',started_at,now() FROM processing_jobs WHERE id=%s
+           RETURNING id
+        """,
+                (source.model, source.capture, source.digest, job.id),
+            )
+        ).fetchone()
+        if not run:
+            raise InvalidAnalysisError
+        inserted = await conn.execute(
+            _INSERT,
+            (
+                json.dumps(rows, allow_nan=False),
+                source.capture,
+                job.incident,
+                run[0],
+                job.incident,
+                run[0],
+            ),
+        )
+        if inserted.rowcount != len(rows):
+            raise InvalidAnalysisError
+        await conn.execute(
+            """
+           SELECT platform.append_event_worker(%s,'layer.available',1,'[{"all":true}]',
+                   jsonb_build_object('job_id',%s::uuid,'layer','detections'),%s,NULL)
+        """,
+            (job.incident, job.id, source.correlation),
+        )
+
+
+async def detect(pool: Pool, client: ai.Client, job: Job) -> None:
+    async with pool.connection() as conn, conn.transaction():
+        frames = await _frames(conn, job)
+        if await (
+            await conn.execute(
+                "SELECT 1 FROM inference_runs WHERE job_id=%s AND status='SUCCEEDED'", (job.id,)
+            )
+        ).fetchone():
+            return
+    rows: list[dict[str, object]] = []
+    for frame in frames:
+        reply = await client.infer("ai-vision", frame.request(job))
+        if reply.failure in {"timeout", "overloaded"}:
+            raise ai.UnavailableError
+        if reply.failure:
+            raise InvalidAnalysisError
+        rows.extend(
+            {"image": str(frame.id), **item.model_dump(mode="json")}
+            for item in reply.results or []
+            if isinstance(item, ai.Detection)
+        )
+        if len(rows) > MAX_DETECTIONS:
+            raise InvalidAnalysisError
+    async with pool.connection() as conn:
+        await _install(conn, job, frames, rows)

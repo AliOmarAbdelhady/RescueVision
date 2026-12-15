@@ -171,3 +171,11 @@ pending proposal per matched building. A proposal never supersedes the human ver
 A returned box is not a segmentation mask. Mask products need a model that supplies
 pixel labels. Cost estimation follows human confirmation. Storage and AI unavailability
 defer the durable job by 30 seconds. Jobs with invalid provenance fail explicitly.
+
+RV_VISION_ENABLED defaults to false in both processes. The backend maintainers own this
+temporary flag through 2027-06-30. Enabling it requires A3 review. PERSON_DETECTION
+uses at most 512 images with known capture time, footprint and GSD at most 5 cm.
+The worker verifies each detection falls inside its image footprint, records visibility,
+posture and error radius, and groups matching tracker IDs within a run. Review remains
+PENDING. No detection creates a case. Stationary classification and crop products are
+unavailable until the service supplies motion and crop evidence.

@@ -299,3 +299,7 @@ MIG-10 adds evidence fields before deactivating prior registrations with no weig
 and validating active_model_has_evidence. The demo selects its versioned, inactive records
 for historical runs. No sample model becomes available for new jobs. Roll back the API
 while retaining these constraints, then register verified evidence before activation.
+
+MIG-10 permits a session-backed inference run for person detection or image embeddings
+only. The session must match the job and incident. Every other run retains a post raster.
+The indexed foreign key and both source checks are validated before the final migration replaces the two legacy constraints in one locked transaction. The upgrade matches the original column and check expression, including installations with renamed constraints. Keep the vision and embedding flags disabled until all readers understand image inputs.
