@@ -5,6 +5,7 @@ import type { language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui";
 import { Declare, Manage } from "./manage";
 import { MissionsPanel } from "./missions";
+import { SosPanel } from "./sos";
 import { Zones } from "./zones";
 import { incidentSearch, statuses, type Selection } from "./search";
 
@@ -92,6 +93,7 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       <Manage client={client} scope={scope} user={user} locale={locale} item={item} agencies={agencies ?? []} />
       <Zones client={client} scope={scope} user={user} locale={locale} item={item} />
       <MissionsPanel client={client} scope={scope} user={user} locale={locale} item={item} />
+      <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />
     </>}
     <Controls query={query} locale={locale} />
   </>;
