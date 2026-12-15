@@ -28,7 +28,11 @@
     "nativewind": "5.0.0-rc.2",
     "react-native-css": "4.0.0-rc.1",
     "react-native-reanimated": "4.7.1",
-    "react-native-worklets": "0.13.0"
+    "react-native-worklets": "0.13.0",
+    "@rescuevision/api": "workspace:*",
+    "@tanstack/react-form": "^1.28.0",
+    "expo-secure-store": "~58.0.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@react-native/jest-preset": "0.88.2",
