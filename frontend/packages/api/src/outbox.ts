@@ -1,7 +1,7 @@
 import { problems, type ProblemCode } from "@rescuevision/contracts";
 import { z } from "zod";
 import type { Gateway } from "./client";
-import { positionBatch, positionReceipt, raiseAlert, sosReceipt } from "./generated/directory.gen";
+import { positionBatch, positionReceipt, raiseAlert, receipt, sosReceipt } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
 import { ApiError } from "./problem";
 import { checked, uuid } from "./rows";
@@ -52,8 +52,30 @@ function positions(body: unknown) {
   return batch;
 }
 
+const progress = z.strictObject({ status: z.enum(["IN_PROGRESS", "COMPLETED"]), note: z.string().trim().min(3).max(500).nullable() });
+function statusPath(incident: string, mission?: string) {
+  return `/api/v1/incidents/${uuid(incident)}/missions/${z.uuid().parse(mission)}/status`;
+}
+
+function missionId(path: string) {
+  return z.uuid().parse(path.split("/").at(-2));
+}
+
 // Replay allowlist. Each operation keeps a reader for every payload version it ever saved.
 const operations = {
+  "mission.status": {
+    lane: "field", version: 1, readers: { 1: (body: unknown) => progress.parse(body) } as Record<number, (body: unknown) => unknown>,
+    path: statusPath,
+    async send(client: Gateway, command: Command, signal: AbortSignal) {
+      const mission_id = missionId(command.path);
+      const body = progress.parse(JSON.parse(command.body));
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/missions/{mission_id}/status", {
+        signal, params: { path: { incident_id: command.incident, mission_id }, header: { "Idempotency-Key": command.key } },
+        body, bodySerializer: () => command.body,
+      });
+      return checked(receipt.and(z.object({ mission_id: z.literal(mission_id), status: z.literal(body.status) })), data);
+    },
+  },
   "positions.submit": {
     lane: "field", version: 1, readers: { 1: positions } as Record<number, (body: unknown) => unknown>,
     path: (incident: string) => `/api/v1/incidents/${incident}/positions`,
@@ -85,8 +107,10 @@ export type Operation = keyof typeof operations;
 function readable(command: Command) {
   const spec = (operations as Record<string, (typeof operations)[Operation] | undefined>)[command.operation];
   const reader = spec?.readers[command.version];
-  if (!reader || spec.lane !== command.lane || spec.path(command.incident) !== command.path) return false;
+  if (!reader || spec.lane !== command.lane) return false;
   try {
+    const mission = command.operation === "mission.status" ? missionId(command.path) : undefined;
+    if (spec.path(command.incident, mission) !== command.path) return false;
     reader(JSON.parse(command.body));
     return true;
   } catch {
@@ -95,7 +119,7 @@ function readable(command: Command) {
 }
 
 export class OutboxError extends Error {
-  constructor(readonly code: "outbox_full" | "outbox_too_large" | "outbox_unknown_operation") {
+  constructor(readonly code: "outbox_full" | "outbox_too_large" | "outbox_unknown_operation" | "mission_pending") {
     super(code);
   }
 }
@@ -119,27 +143,32 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
     await db.run("UPDATE outbox SET state = 'unconfirmed', lease_until = NULL WHERE state = 'sending'", []);
   }
 
-  async function enqueue(actor: string, operation: Operation, incident: string, input: unknown) {
+  async function enqueue(actor: string, operation: Operation, incident: string, input: unknown, mission?: string) {
     const spec = operations[operation];
     const body = JSON.stringify(spec.readers[spec.version]?.(input));
     if (new TextEncoder().encode(body).length > limits.bytes) throw new OutboxError("outbox_too_large");
     const at = now();
     const id = random();
     const target = uuid(incident);
+    const path = spec.path(target, mission);
     await db.transaction(async sql => {
+      if (operation === "mission.status") {
+        const [pending] = await sql.all<Command>(`SELECT id FROM outbox WHERE actor = ? AND path = ? AND state != 'confirmed' LIMIT 1`, [actor, path]);
+        if (pending) throw new OutboxError("mission_pending");
+      }
       const [count] = await sql.all<{ n: number }>(
         `SELECT COUNT(*) AS n FROM outbox WHERE actor = ? AND lane = ? AND state IN ${open}`, [actor, spec.lane]);
       if ((count?.n ?? 0) >= limits[spec.lane]) throw new OutboxError("outbox_full");
       await sql.run(`INSERT INTO outbox (id, actor, lane, incident, operation, version, path, body, key,
         queued_at, expires_at, next_at, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued')`,
-      [id, actor, spec.lane, target, operation, spec.version, spec.path(target), body, random(),
+      [id, actor, spec.lane, target, operation, spec.version, path, body, random(),
         at, at + 7 * day, at]);
     });
     return id;
   }
 
   // Claim the oldest due command of one lane. A lane is FIFO: a later command never overtakes.
-  async function take(actor: string, lane: Lane, incident?: string, target?: string) {
+  async function take(actor: string, lane: Lane, incident?: string, target?: string, path?: string) {
     let claimed: Command | "waiting" | undefined;
     await db.transaction(async sql => {
       const at = now();
@@ -149,8 +178,8 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
         WHERE actor = ? AND state IN ${replayable} AND queued_at > ?`, [actor, at + limits.skew]);
       for (;;) {
         const [next] = await sql.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND lane = ?
-          AND (? IS NULL OR incident = ?) AND state IN ${replayable} ORDER BY queued_at, id LIMIT 1`,
-        [actor, lane, incident ?? null, incident ?? null]);
+          AND (? IS NULL OR incident = ?) AND (? IS NULL OR path = ?) AND state IN ${replayable} ORDER BY queued_at, id LIMIT 1`,
+        [actor, lane, incident ?? null, incident ?? null, path ?? null, path ?? null]);
         if (!next) return;
         if ((target !== undefined && next.id !== target) || next.next_at > at) {
           claimed = "waiting";
@@ -234,10 +263,24 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
       `DELETE FROM outbox WHERE actor = ? AND incident = ? AND id = ? AND operation = 'positions.submit'
         AND state IN ('review','expired')`, [actor, incident, id]),
     purge: (actor: string) => db.run("DELETE FROM outbox WHERE actor = ?", [actor]),
+    async progress(actor: string, incident: string, mission: string) {
+      const [row] = await db.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND incident = ? AND operation = 'mission.status'
+        AND path = ? AND state != 'confirmed' LIMIT 1`, [actor, incident, statusPath(incident, mission)]);
+      return row;
+    },
+    removeProgress: (actor: string, incident: string, mission: string, id: string) => db.run(
+      `DELETE FROM outbox WHERE actor = ? AND incident = ? AND id = ? AND operation = 'mission.status'
+        AND path = ? AND state IN ('review','expired')`, [actor, incident, id, statusPath(incident, mission)]),
+    async sendProgress(client: Gateway, actor: string, incident: string, mission: string, id: string, signal: AbortSignal): Promise<Drain> {
+      if (signal.aborted) return "paused";
+      const command = await take(actor, "field", incident, id, statusPath(incident, mission));
+      if (!command || command === "waiting") return command ?? "idle";
+      return await transmit(client, command, signal) ?? "idle";
+    },
     // Only explicit foreground action may replay a saved position in this incident.
     async sharePosition(client: Gateway, actor: string, incident: string, id: string, signal: AbortSignal): Promise<Drain> {
       if (signal.aborted) return "paused";
-      const command = await take(actor, "field", uuid(incident), id);
+      const command = await take(actor, "field", uuid(incident), id, operations["positions.submit"].path(incident));
       if (!command || command === "waiting") return command ?? "idle";
       return await transmit(client, command, signal) ?? "idle";
     },

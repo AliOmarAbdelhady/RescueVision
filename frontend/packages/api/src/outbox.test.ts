@@ -245,3 +245,63 @@ test("a position retry cannot substitute another ID, and review removal checks a
   expect(await box.removePosition(sosId, incident, id)).toBe(0);
   expect(await box.removePosition(actor, incident, id)).toBe(1);
 });
+
+const progress = { status: "IN_PROGRESS", note: "بدأ العمل" };
+test("mission progress retries the same path, key and bytes after restart and checks both receipt fields", async () => {
+  const { box, db, client, seen, tick } = setup((_request, n) => Response.json({
+    mission_id: n === 1 ? incident : sosId, status: n === 2 ? "COMPLETED" : "IN_PROGRESS",
+  }));
+  await box.migrate();
+  const id = await box.enqueue(actor, "mission.status", incident, progress, sosId);
+  await expect(box.enqueue(actor, "mission.status", incident, progress, sosId)).rejects.toThrow("mission_pending");
+  const signal = new AbortController().signal;
+  await box.sendProgress(client, actor, incident, sosId, id, signal);
+  expect(await box.progress(actor, incident, sosId)).toMatchObject({ state: "unconfirmed" });
+  tick(2000);
+  const restarted = outbox(db, { now: () => Date.parse("2026-12-15T09:00:02Z") });
+  await restarted.migrate();
+  await restarted.sendProgress(client, actor, incident, sosId, id, signal);
+  expect(await restarted.progress(actor, incident, sosId)).toMatchObject({ state: "unconfirmed" });
+  tick(4000);
+  await box.sendProgress(client, actor, incident, sosId, id, signal);
+  expect(await box.progress(actor, incident, sosId)).toBeUndefined();
+  expect(seen).toHaveLength(3);
+  for (const request of seen) {
+    expect(request.url).toBe("https://api.example/api/v1/incidents/" + incident + "/missions/" + sosId + "/status");
+    expect(request.headers.get("Idempotency-Key")).toBe(seen[0]?.headers.get("Idempotency-Key"));
+    expect(await request.text()).toBe(JSON.stringify(progress));
+  }
+});
+
+test("progress is isolated from positions, other assignments and other responders", async () => {
+  const { box, client, seen } = setup(() => problem("mission_transition", 409));
+  await box.migrate();
+  const position = await box.enqueue(actor, "positions.submit", incident, { positions: [fix] });
+  const id = await box.enqueue(actor, "mission.status", incident, progress, sosId);
+  const signal = new AbortController().signal;
+  await box.sendProgress(client, actor, incident, sosId, position, signal);
+  await box.sharePosition(client, actor, incident, id, signal);
+  await box.sendProgress(client, actor, sosId, incident, id, signal);
+  await box.sendProgress(client, incident, incident, sosId, id, signal);
+  await box.sendProgress(client, actor, incident, sosId, id, AbortSignal.abort());
+  expect(seen).toHaveLength(0);
+  await box.sendProgress(client, actor, incident, sosId, id, signal);
+  expect(seen).toHaveLength(1);
+  expect(await box.progress(actor, incident, sosId)).toMatchObject({ state: "review", last_error: "mission_transition" });
+  expect(await box.removeProgress(incident, incident, sosId, id)).toBe(0);
+  expect(await box.removeProgress(actor, incident, actor, id)).toBe(0);
+  expect(await box.removeProgress(actor, incident, sosId, id)).toBe(1);
+  expect(await box.pending(actor)).toBe(1);
+});
+
+test("progress excludes cancellation and refuses to rekey expired decisions", async () => {
+  const { box, client, seen, tick } = setup(receipt);
+  await box.migrate();
+  await expect(box.enqueue(actor, "mission.status", incident, { status: "CANCELLED", note: null }, sosId)).rejects.toThrow();
+  const id = await box.enqueue(actor, "mission.status", incident, progress, sosId);
+  tick(7 * 86400000);
+  await box.sendProgress(client, actor, incident, sosId, id, new AbortController().signal);
+  expect(await box.progress(actor, incident, sosId)).toMatchObject({ state: "expired" });
+  await expect(box.enqueue(actor, "mission.status", incident, progress, sosId)).rejects.toThrow("mission_pending");
+  expect(seen).toHaveLength(0);
+});
