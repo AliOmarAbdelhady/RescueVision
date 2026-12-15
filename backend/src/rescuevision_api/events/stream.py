@@ -1,4 +1,4 @@
-"""The live stream of one incident (B12, docs/backend-plan/05, "SSE stream").
+"""The live stream of one incident (B12, docs/BACKEND.md, "Events and live updates").
 
 A stream holds no database connection while it waits or sends. Each round
 opens a short unit of work as the user: it checks the session is still live

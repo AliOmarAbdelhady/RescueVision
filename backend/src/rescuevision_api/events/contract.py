@@ -4,7 +4,7 @@
 answer, the ``resync.required`` frame and every payload (each with its event
 type and schema version). ``fixtures/`` holds a recorded stream and catch-up
 answers built from the same models, which the web and mobile tests replay.
-Every payload model lives in ``events/schemas.py`` (docs/backend-plan/05); a
+Every payload model lives in ``events/schemas.py`` (docs/BACKEND.md, "Events and live updates"); a
 test fails if one is defined anywhere else.
 
     uv run rescuevision-events ../contracts/events           # write
