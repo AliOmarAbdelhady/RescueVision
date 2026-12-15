@@ -46,7 +46,7 @@ export function InboxPanel({ client, user, locale }: Props) {
   const command = { locale, after: api.useChanges(), describe: (error: unknown, fields: string[]) => describe(locale, error, fields) };
   const query = api.useNotifications(unread);
   const rows = query.data?.pages.flatMap(page => page.items);
-  const newest = rows?.[0]?.created_at;
+  const ids = rows?.filter(row => row.read_at === null).map(row => row.id) ?? [];
   function open(incident: string) {
     fail(false);
     navigate({ to: "/", search: { incident } }).catch(() => { fail(true); });
@@ -58,8 +58,8 @@ export function InboxPanel({ client, user, locale }: Props) {
       <Action label={t("allNotifications")} variant={unread ? "secondary" : "primary"} onPress={() => { setUnread(false); }} />
     </div>
     {failed && <p role="alert">{t("errors.unknown")}</p>}
-    {newest && rows.some(row => row.read_at === null) && <Command {...command} label={t("markAllRead")} run={async () => {
-      await api.readUpTo(newest);
+    {query.isSuccess && ids.length > 0 && ids.length <= api.maxRead && <Command key={ids.join(",")} {...command} label={t("markAllRead")} run={async () => {
+      await api.read(ids);
       return t("done");
     }} />}
     <Results locale={locale} query={query} empty={!rows?.length}>

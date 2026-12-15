@@ -8,6 +8,7 @@ import { checked, scoped, uuid } from "./rows";
 export type Notification = components["schemas"]["Notification"];
 
 // INC-30 and INC-31: the signed-in user's own inbox. Keys carry the actor, so an account switch never shows it.
+const maxRead = 100;
 export function inbox(client: Gateway, scope: Scope) {
   const base = [scope, "inbox"] as const;
   const { useRows } = scoped(base);
@@ -18,11 +19,12 @@ export function inbox(client: Gateway, scope: Scope) {
       const cache = useQueryClient();
       return () => cache.invalidateQueries({ queryKey: base });
     },
-    read: async (ids: readonly string[]) => checked(marked, (await client.POST("/api/v1/me/notifications/read",
-      { body: { notification_ids: ids.map(uuid) } })).data),
-    // Marks only what the person has seen: everything created up to the newest shown notification.
-    readUpTo: async (created_at: string) => checked(marked, (await client.POST("/api/v1/me/notifications/read",
-      { body: { all_before: new Date(Date.parse(created_at) + 1).toISOString() } })).data),
+    maxRead,
+    async read(ids: readonly string[]) {
+      if (!ids.length || ids.length > maxRead) throw new RangeError("notification_ids");
+      return checked(marked, (await client.POST("/api/v1/me/notifications/read",
+        { body: { notification_ids: ids.map(uuid) } })).data);
+    },
   };
 }
 export type Inbox = ReturnType<typeof inbox>;
