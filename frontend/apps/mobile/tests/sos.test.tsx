@@ -2,15 +2,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SosPanel } from "../src/features/sos/panel";
 import { AssignedRoute } from "../src/features/missions/route";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
-import { gateway, type Profile, type StaffSession } from "@rescuevision/api";
+import { gateway, staffMedia, type Profile, type StaffSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { Staff } from "../src/features/auth/staff";
 
+const mockPhotos = jest.fn<ReturnType<typeof import("../src/services/photos").photoService>, []>();
 const mockQueue = {
   list: jest.fn(), drain: jest.fn(), enqueue: jest.fn(), pending: jest.fn(), purge: jest.fn(),
 };
 const mockFix = jest.fn<ReturnType<typeof import("../src/services/location").foregroundFix>, []>();
 jest.mock("../src/features/services", () => ({
+  photoService: () => mockPhotos(),
   watchInbox: () => jest.fn(),
   deviceQueue: () => Promise.resolve(mockQueue),
   foregroundFix: () => mockFix(),
@@ -59,6 +61,7 @@ async function setup(allowed = true, respond?: (request: Request) => Response | 
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  mockPhotos.mockReset();
   mockQueue.list.mockResolvedValue([]);
   mockQueue.drain.mockResolvedValue("idle");
   mockQueue.enqueue.mockResolvedValue(incident);
@@ -262,4 +265,38 @@ test("the signed list bounds inbox rows while keeping the pending SOS and return
   expect(view.queryAllByText(/^dispatch-/)).toHaveLength(2);
   expect(view.getByText(t("backToSos"))).toBeTruthy();
   expect(view.getByText(new RegExp(t("sosUnconfirmed")))).toBeTruthy();
+});
+
+test.each(["ACCEPTED", "VERIFYING"])("optional photo %s never delays or silently changes SOS", async status => {
+  const media = "01939a00-0000-7000-8000-0000000000a1";
+  const origin = "https://storage.example";
+  const expires_at = "2099-01-01T00:00:00Z";
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    if (request.url.endsWith("/complete")) return Promise.resolve(Response.json({ intent_id: media, status_url: "/status" }));
+    if (request.method === "GET") return Promise.resolve(Response.json({
+      status, intent_id: media, result_id: status === "ACCEPTED" ? media : null, reject_code: null, expires_at,
+    }));
+    return Promise.resolve(Response.json({ intent_id: media, expires_at, part_size: null,
+      put_urls: [origin + "/bucket/quarantine/" + actor + "?X-Amz-Signature=test"] }));
+  } });
+  const api = staffMedia(client, { channel: "mobile", actor }, incident, origin, () => Promise.resolve(new Response(null)));
+  mockPhotos.mockReturnValue({ api, pick: () => Promise.resolve(api.draft("SOS_PHOTO",
+    { type: "image/jpeg", bytes: new ArrayBuffer(4) }, actor, incident)) });
+  const { view } = await setup();
+  await fireEvent.press(await view.findByText(active.name));
+  await fireEvent.press(view.getByText(t("sosPhotoPick")));
+  await view.findByText(t(status === "ACCEPTED" ? "uploadAccepted" : "uploadChecking"));
+  if (status === "ACCEPTED") {
+    await fireEvent.press(view.getByText(t("sosPhotoAttach")));
+    await view.findByText(t("sosPhotoIncluded"));
+  } else expect(view.queryByText(t("sosPhotoAttach"))).toBeNull();
+  await fireEvent.changeText(view.getByLabelText(t("latitude")), "30");
+  await fireEvent.changeText(view.getByLabelText(t("longitude")), "31");
+  await fireEvent.changeText(view.getByLabelText(t("sosAccuracy")), "12");
+  await fireEvent.press(view.getByText(t("sosSend")));
+  await view.findByText(t("sosSaved"));
+  expect(mockQueue.enqueue).toHaveBeenCalledWith(actor, "sos.raise", incident, {
+    location: { lat: 30, lon: 31 }, location_error_m: 12, message: null, ...(status === "ACCEPTED" ? { media_id: media } : {}),
+  });
+  expect(view.queryByText(t("sosPhotoIncluded"))).toBeNull();
 });

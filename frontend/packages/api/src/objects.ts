@@ -22,7 +22,7 @@ export function storageOrigin(value: unknown) {
 export type ObjectFetch = (url: URL, init: RequestInit) => Promise<Response>;
 
 // Signed object requests bypass the staff gateway. Never return a signed URL to the screen.
-export async function put(origin: string, address: string, file: Blob, signal: AbortSignal, mime: string, send: ObjectFetch = fetch) {
+export async function put(origin: string, address: string, file: Blob | ArrayBuffer, signal: AbortSignal, mime: string, send: ObjectFetch = fetch) {
   const url = destination(origin, address);
   const [, bucket, folder, id, ...rest] = url.pathname.split("/");
   if (!bucket || folder !== "quarantine" ||
