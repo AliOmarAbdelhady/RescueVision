@@ -11,6 +11,7 @@ from functools import partial
 import uvicorn
 from fastapi import FastAPI
 
+from rescuevision_api.cases.router import router as cases_router
 from rescuevision_api.core import health
 from rescuevision_api.core.auth import AUTH_STATE_KEY, AuthServices
 from rescuevision_api.core.background import BackgroundRunner
@@ -195,6 +196,7 @@ def build_routes(
     app.include_router(mission_router, prefix=API_PREFIX)
     app.include_router(hazard_router, prefix=API_PREFIX)
     app.include_router(routing_router, prefix=API_PREFIX)
+    app.include_router(cases_router, prefix=API_PREFIX)
     app.include_router(roads_router, prefix=API_PREFIX)
     app.include_router(field_router, prefix=API_PREFIX)
     app.include_router(events_router, prefix=API_PREFIX)

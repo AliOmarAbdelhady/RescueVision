@@ -50,6 +50,7 @@ from starlette.routing import Mount, Route, WebSocketRoute
 
 from tests.fixtures.app import build_app, make_settings, ok_probe
 from tests.fixtures.database import IsolatedDatabase
+from tests.fixtures.detections import sample
 from tests.fixtures.factories import Factory, RoleCode
 from tests.fixtures.incidents import CREATE, ZONE
 from tests.fixtures.rules import RULE
@@ -97,6 +98,8 @@ class World:
     sos: UUID
     device: UUID
     capture: UUID
+    track: UUID
+    detection: int
     rule: UUID
     route: UUID
     alert: UUID
@@ -1037,6 +1040,59 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         permission="rule.manage",
         denied_role="COMMANDER",
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/detections"): RouteCases(
+        allowed=("visible incident",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/detections"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/detections/{detection_id}"): RouteCases(
+        allowed=("visible incident",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/detections/{w.detection}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/detections/{detection_id}/review"): RouteCases(
+        allowed=("eligible verifier reaches OD-07",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/detections/{w.detection}/review",
+            {"decision": "CONFIRMED"},
+        ),
+        ok_status=403,
+        role="ANALYST",
+        permission="case.verify",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/tracks"): RouteCases(
+        allowed=("visible incident",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/tracks"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/tracks/{track_id}"): RouteCases(
+        allowed=("visible incident",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/tracks/{w.track}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1402,6 +1458,8 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "track_id": {str(world.track)},
+        "detection_id": {str(world.detection)},
         "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
@@ -1591,6 +1649,14 @@ async def _prepare_sos(operation: tuple[str, str], world: World, owner: AsyncEng
             )
 
 
+async def _sample(
+    owner: AsyncEngine, incident: UUID, operation: tuple[str, str]
+) -> tuple[UUID, int]:
+    if "{track_id}" in operation[1] or "{detection_id}" in operation[1]:
+        return await sample(owner, incident)
+    return uuid4(), 1
+
+
 async def _run(
     operation: tuple[str, str],
     cases: RouteCases,
@@ -1614,12 +1680,15 @@ async def _run(
         if "{mission_id}" in operation[1] or operation[1].endswith("/routes")
         else uuid4()
     )
+    track, detection = await _sample(matrix_data.owner, incident, operation)
     world = World(
         mission=mission,
         assignment=uuid4(),
         sos=uuid4(),
         device=uuid4(),
         capture=uuid4(),
+        track=track,
+        detection=detection,
         rule=uuid4(),
         route=uuid4(),
         alert=uuid4(),
@@ -1930,6 +1999,8 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         sos=UUID(int=14),
         device=UUID(int=15),
         capture=UUID(int=16),
+        track=UUID(int=24),
+        detection=25,
         rule=UUID(int=23),
         route=UUID(int=22),
         alert=UUID(int=21),

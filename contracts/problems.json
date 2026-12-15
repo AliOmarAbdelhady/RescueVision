@@ -196,6 +196,20 @@
       403
     ]
   },
+  "detection_not_found": {
+    "meaning": "The detection was not found.",
+    "message_key": "errors.detection_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "detection_review_owner_required": {
+    "meaning": "Detection review awaits owner approval under OD-07.",
+    "message_key": "errors.detection_review_owner_required",
+    "statuses": [
+      403
+    ]
+  },
   "device_not_found": {
     "meaning": "No registered device with this ID.",
     "message_key": "errors.device_not_found",
@@ -674,6 +688,13 @@
     "message_key": "errors.too_many_streams",
     "statuses": [
       429
+    ]
+  },
+  "track_not_found": {
+    "meaning": "The track was not found.",
+    "message_key": "errors.track_not_found",
+    "statuses": [
+      404
     ]
   },
   "unauthenticated": {
