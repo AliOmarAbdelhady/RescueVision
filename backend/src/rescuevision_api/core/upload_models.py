@@ -88,12 +88,15 @@ class Status(BaseModel):
     expires_at: datetime
 
 
-class Intent(Status):
+class CitizenIntent(Status):
     purpose: str
-    incident_id: UUID
-    session_id: UUID | None
     quarantine_key: str
     declared_mime: str
     declared_size: int
     s3_upload_id: str | None
     remaining: int
+
+
+class Intent(CitizenIntent):
+    incident_id: UUID
+    session_id: UUID | None

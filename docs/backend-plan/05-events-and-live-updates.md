@@ -162,3 +162,7 @@ with the database and a fake push provider. An analyst reports the flood under
 OD-01. The commander follows the SSE stream and dispatches the detour. The
 responder reads the invalidated route and its replacement. The test repeats
 with the proxy limited to a quarter of one CPU. AI services are absent.
+
+The incident trigger publishes citizen_request.received for matched submissions only.
+Staff review appends citizen_request.updated for case.verify holders in the same transaction
+as any case.created or case.updated event. No citizen bearer session can join the staff stream.
