@@ -9,12 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rescuevision_api.core import access
 from rescuevision_api.core.auth import Principal
-from rescuevision_api.core.errors import ForbiddenError, NotFoundError, UnavailableError
+from rescuevision_api.core.errors import (
+    ConflictError,
+    ForbiddenError,
+    NotFoundError,
+    UnavailableError,
+)
 from rescuevision_api.core.idempotency import claim, run_once
 from rescuevision_api.core.pagination import CursorCodec, Page, Position, page_of, position
 from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.core.uow import Database
-from rescuevision_api.events.schemas import NewEvent, ReportUpdated, ToAgency
+from rescuevision_api.events.schemas import NewEvent, ReportUpdated, ToAgency, ToEveryone
 from rescuevision_api.events.service import append
 from rescuevision_api.jobs import service as jobs
 from rescuevision_api.reports import repository as repo
@@ -63,7 +68,9 @@ class Reports:
             NewEvent(
                 incident_id=report.incident_id,
                 payload=ReportUpdated(report_id=report.id, status=report.status),
-                audience=(ToAgency(agency=agency),),
+                audience=(ToEveryone(),)
+                if report.status in ("APPROVED", "PUBLISHED")
+                else (ToAgency(agency=agency),),
                 correlation_id=self.correlation,
             ),
         )
@@ -119,3 +126,37 @@ class Reports:
             return m.Download(download_url=self.storage.download(key, 60))
         except (OSError, BotoCoreError, ClientError) as exc:
             raise UnavailableError from exc
+
+    async def change(
+        self, incident: UUID, identifier: UUID, action: m.Action, body: m.Payload = None
+    ) -> m.Report:
+        async with self.db.as_user(self.actor.user_id) as session:
+            await access.participating_agency(session, self.actor, incident)
+            if action in ("edit", "submit") and not self.actor.can("report.approve"):
+                raise ForbiddenError("report_draft_owner_required")
+            if self.actor.role_code != "COMMANDER":
+                raise ForbiddenError("not_authoring_agency")
+            current, agency = await repo.locked(session, incident, identifier)
+            if agency is None:
+                raise ForbiddenError("not_authoring_agency")
+            access.authoring_agency(self.actor, agency)
+            before, after = TRANSITIONS[action]
+            if current != before:
+                raise ConflictError("report_transition_invalid")
+            if isinstance(body, m.Share):
+                await repo.share(session, identifier, body)
+            else:
+                await repo.update(session, identifier, after, body)
+            report, _ = await repo.detail(session, incident, identifier)
+            await self._event(session, report)
+            return report
+
+
+TRANSITIONS: dict[m.Action, tuple[m.Status, m.Status]] = {
+    "edit": ("DRAFT", "DRAFT"),
+    "submit": ("DRAFT", "PENDING_APPROVAL"),
+    "return": ("PENDING_APPROVAL", "DRAFT"),
+    "approve": ("PENDING_APPROVAL", "APPROVED"),
+    "publish": ("APPROVED", "PUBLISHED"),
+    "share": ("PUBLISHED", "PUBLISHED"),
+}

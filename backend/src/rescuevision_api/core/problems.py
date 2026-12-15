@@ -204,6 +204,13 @@ _ENTRIES: dict[str, Problem] = {
         (409,), "Check the accepted file, digest, session and bounds."
     ),
     "export_too_large": Problem((413,), "Select a smaller area for export."),
+    "report_transition_invalid": Problem(
+        (409,), "The report is in the wrong state for this operation."
+    ),
+    "report_recipient_missing": Problem((404,), "A receiving agency is missing or inactive."),
+    "report_draft_owner_required": Problem(
+        (403,), "Draft changes for this role await owner decision OD-03."
+    ),
     "report_missing": Problem((404,), "The report was not found."),
     "report_pdf_missing": Problem((404,), "The report PDF is unavailable."),
     "report_scope_missing": Problem((404,), "The zone or mission was not found."),
