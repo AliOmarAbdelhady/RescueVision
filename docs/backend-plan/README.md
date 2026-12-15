@@ -25,7 +25,7 @@ Three clients (web console, Expo field app, citizen channel) call one FastAPI ap
 ## Facts the plan is built on
 
 - **Database: built and tested** (56 tables, RLS, hazard engine, self-checks). It still has 6 known defects, some weak RLS policies the backend would hit (OD-01 to OD-12, OD-30 to OD-37), and lacks the tables for the event log, outbox, idempotency keys, sign-in, citizen sign-in, uploads and job leases ([04](04-database-migrations.md), 18 migrations).
-- **Backend: not started.** `backend/` holds only `AGENTS.md`. The locked `.importlinter` already fixes the ten domain packages and the layers.
+- **Backend: step 1.1 built.** `backend/` has the scaffold: settings, logging, errors, pure ASGI middleware, `/healthz` and `/readyz`, and the ten domain packages with their layers for the locked `.importlinter`.
 - **Gates:** `make check-api` runs mypy, import-linter and pytest from `backend/`, and `make check-auth` runs the route matrix (OD-14, done). CI's python job runs the same gates.
 - **Library versions** in this plan were checked on 14 December 2026. Pin the exact versions in `uv.lock` when the step that needs them starts, and re-check that they are still current then.
 
