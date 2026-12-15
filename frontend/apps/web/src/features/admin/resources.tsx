@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import type { components, Profile, Teams } from "@rescuevision/api";
 import { Action, Command, type Input } from "@rescuevision/ui";
-import { type AdminProps, ascii, Results, text, useCommand, value } from "../common";
+import { type AdminProps, ascii, Results, roleLabel, text, useCommand, value } from "../common";
 
 type Team = components["schemas"]["Team"];
 interface Props { api: Teams; user: Profile; locale: AdminProps["locale"] }
@@ -26,7 +26,30 @@ function Writer({ user, locale, children }: Pick<Props, "user" | "locale"> & { c
   return <p className="text-sm text-fg-muted">{locale.t("errors.agency_team_manager_required")}</p>;
 }
 
-function Members(props: Props & { team: Team }) {
+type Roster = Props & { team: Team };
+
+function AddResponder(props: Roster & { person?: components["schemas"]["UserOut"] }) {
+  const { team, api, locale: { t }, person } = props;
+  const command = useCommand(props);
+  const id = { key: "user_id", label: t("responderId"), limit: 36, schema: z.uuid() };
+  return <Command {...command} label={person ? t("addMember") + " · " + person.full_name + " · " + person.id : t("addMember")}
+    inputs={[...(person ? [] : [id]), choice(t, "is_leader", t("leader"), ["no", "yes"], "no")]}
+    run={async values => {
+      await api.addMember(team.id, { user_id: person?.id ?? z.uuid().parse(values.user_id), is_leader: values.is_leader === "yes" });
+      return t("done");
+    }} />;
+}
+
+function Responders(props: Roster) {
+  const query = props.api.useResponders(props.team.agency_id);
+  const rows = query.data?.pages.flatMap(page => page.items);
+  return <Results locale={props.locale} query={query} empty={!rows?.length}>
+    {query.isSuccess && rows?.map(person => <AddResponder key={person.id} {...props} person={person} />)}
+  </Results>;
+}
+
+function Members(props: Roster) {
+  const [open, toggle] = useState(false);
   const { api, locale, team } = props;
   const { t } = locale;
   const command = useCommand(props);
@@ -35,16 +58,16 @@ function Members(props: Props & { team: Team }) {
   return <section className="grid gap-2" aria-label={t("members")}>
     <h3 className="font-semibold">{t("members")}</h3>
     <Writer {...props}>
-      <Command {...command} label={t("addMember")} inputs={[
-        { key: "user_id", label: t("responderId"), limit: 36, schema: z.uuid() },
-        choice(t, "is_leader", t("leader"), ["no", "yes"], "no"),
-      ]} run={async values => {
-        await api.addMember(team.id, { user_id: z.uuid().parse(values.user_id), is_leader: values.is_leader === "yes" });
-        return t("done");
-      }} />
+      <AddResponder {...props} />
+      {team.agency_id === props.user.agency?.id && <>
+        <Action variant="secondary" label={t(open ? "hideResponders" : "availableResponders")} onPress={() => { toggle(!open); }} />
+        {open && <Responders {...props} />}
+      </>}
     </Writer>
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <div key={row.id} className="grid gap-2 rounded-md border border-fg-muted p-2">
+        {row.full_name && <bdi className="wrap-anywhere">{row.full_name}</bdi>}
+        {row.role_code && <p>{roleLabel(t, row.role_code)}</p>}
         <bdi className="wrap-anywhere">{row.user_id}</bdi>
         {row.is_leader && <p>{t("leader")}</p>}
         <Writer {...props}>

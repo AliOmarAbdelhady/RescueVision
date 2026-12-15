@@ -111,3 +111,8 @@ and remains available without WebGL or when geometry exceeds the map budget.
 The alert banner always shows incident-wide active and acknowledged warnings.
 Area search adds two separately paginated read-only lists. Clear the bounds
 to close the search. Respond from the incident-wide detail after refreshing.
+
+Team rosters use the name and role on the membership when visible and keep
+the responder ID for disambiguation. Agency team managers can browse active
+field responders without a team in their agency, or enter a known ID. The
+server rechecks eligibility when the manager confirms the assignment.
