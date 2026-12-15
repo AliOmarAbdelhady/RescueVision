@@ -1,6 +1,8 @@
+import { AreaMap } from "../map/area-map";
+import { MapContent } from "../map/slot";
 import { Correction } from "./case-correction";
 import { Decisions } from "./case-decisions";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { cases, intent, type AssistanceCase, type Cases } from "@rescuevision/api";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results } from "../common";
@@ -73,6 +75,14 @@ function Detail({ api, id, locale, writer }: Panel & { id: string; writer?: Prop
   </section>;
 }
 
+function Locations({ rows, locale }: { rows: AssistanceCase[]; locale: Locale }) {
+  const [selected, select] = useState<string>();
+  const points = useMemo(() => rows.map(({ id, location }) => ({
+    id, geom: { type: "Point" as const, coordinates: [location.lon, location.lat] },
+  })), [rows]);
+  return <AreaMap locale={locale} rows={points} selected={selected} select={select} layer="cases" />;
+}
+
 function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
   select: (id: string) => void; open: boolean; filter: (value: boolean) => void;
   bbox?: string; apply: (value?: string) => void;
@@ -87,9 +97,13 @@ function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
     {bbox && <><bdi className="wrap-anywhere">{bbox}</bdi>
       <Action label={t("removeBounds")} variant="secondary" onPress={() => { apply(undefined); }} /></>}
     <Results query={query} locale={locale} empty={!rows?.length}>
-      {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
+      {rows && <MapContent layer="cases">
+        <RecoveryBoundary locale={locale}><Locations rows={rows} locale={locale} /></RecoveryBoundary>
+      </MapContent>}
+      {rows?.map(row => <article key={row.id} id={"cases-" + row.id} tabIndex={-1} className="grid gap-2 rounded-lg bg-surface-raised p-3">
         <Action label={row.code} variant="secondary" onPress={() => { select(row.id); }} />
         <Summary row={row} locale={locale} />
+        <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
       </article>)}
     </Results>
   </>;

@@ -3,9 +3,9 @@ import type { language } from "@rescuevision/i18n";
 import Canvas, { webgl } from "./canvas";
 import { areaFeatures, type AreaGeometry } from "./features";
 
-export function HazardMap({ locale, rows, selected, select, layer }: {
+export function AreaMap({ locale, rows, selected, select, layer }: {
   locale: ReturnType<typeof language>; rows: { id: string; geom: AreaGeometry }[];
-  selected?: string; select: (id: string) => void; layer: "hazards" | "assets";
+  selected?: string; select: (id: string) => void; layer: "hazards" | "assets" | "cases";
 }) {
   const [drawn] = useState(webgl);
   const data = useMemo(() => areaFeatures(rows), [rows]);

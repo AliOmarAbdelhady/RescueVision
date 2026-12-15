@@ -1,5 +1,5 @@
 import { Area } from "./area";
-import { HazardMap } from "../map/hazard-map";
+import { AreaMap } from "../map/area-map";
 import { MapContent } from "../map/slot";
 import type { AreaGeometry as Geometry } from "../map/features";
 import { AssetActions, AssetShape } from "./asset-actions";
@@ -49,7 +49,7 @@ function Reports({ api, locale, writer, mapped, bbox }: Layer) {
     <Results locale={locale} query={query} empty={!rows?.length}>
       {mapped && rows && query.isSuccess && <MapContent layer="hazards">
         <RecoveryBoundary locale={locale}>
-          <HazardMap layer="hazards" locale={locale} rows={rows} selected={selected} select={select} />
+          <AreaMap layer="hazards" locale={locale} rows={rows} selected={selected} select={select} />
         </RecoveryBoundary>
       </MapContent>}
       {rows?.map(row => <article tabIndex={-1} id={"hazards-" + row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
@@ -76,7 +76,7 @@ function Assets({ api, locale, writer, mapped, bbox }: Layer) {
     <Results locale={locale} query={query} empty={!rows?.length}>
       {mapped && rows && query.isSuccess && <MapContent layer="hazards">
         <RecoveryBoundary locale={locale}>
-          <HazardMap layer="assets" locale={locale} rows={rows} selected={selected} select={select} />
+          <AreaMap layer="assets" locale={locale} rows={rows} selected={selected} select={select} />
         </RecoveryBoundary>
       </MapContent>}
       {rows?.map(row => <article tabIndex={-1} id={"assets-" + row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
