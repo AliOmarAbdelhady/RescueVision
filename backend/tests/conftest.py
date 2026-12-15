@@ -213,4 +213,4 @@ async def engines(database: IsolatedDatabase) -> AsyncIterator[Engines]:
         await built.dispose()
 
 
-pytest_plugins = ("tests.fixtures.edge",)
+pytest_plugins = ("tests.fixtures.edge", "tests.fixtures.storage")

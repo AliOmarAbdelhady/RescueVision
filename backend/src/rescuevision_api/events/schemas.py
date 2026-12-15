@@ -199,7 +199,7 @@ class RouteInvalidated(EventPayload):
 class LayerAvailable(EventPayload):
     event_type: ClassVar[str] = "layer.available"
     job_id: UUID
-    layer: Literal["roads"]
+    layer: Literal["roads", "damage", "detections", "buildings", "rasters"]
 
 
 class HazardReported(EventPayload):
@@ -275,3 +275,15 @@ class CaseUpdated(EventPayload):
 class CaseClosed(EventPayload):
     event_type: ClassVar[str] = "case.closed"
     case_id: UUID
+
+
+class JobProgress(EventPayload):
+    event_type: ClassVar[str] = "job.progress"
+    job_id: UUID
+    progress_pct: int
+
+
+class JobFinished(EventPayload):
+    event_type: ClassVar[str] = "job.finished"
+    job_id: UUID
+    status: Literal["SUCCEEDED", "FAILED"]
