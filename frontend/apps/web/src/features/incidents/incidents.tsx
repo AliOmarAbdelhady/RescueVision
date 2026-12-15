@@ -122,7 +122,8 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
         <PositionPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
-        <CasePanel navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+        <CasePanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
+          navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         <HazardPanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
