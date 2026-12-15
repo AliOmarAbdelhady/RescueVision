@@ -768,5 +768,11 @@
   "TRIAGE": "Triage",
   "NOTE": "Note",
   "PHOTO": "Photo",
-  "LOCATION": "Location"
+  "LOCATION": "Location",
+  "caseVerify": "Verify this case",
+  "caseVerifyNote": "Verification note (optional, up to 500 characters)",
+  "caseAssign": "Assign to a mission",
+  "caseChooseMission": "Active mission",
+  "caseManual": "Confirm only after reviewing the evidence yourself.",
+  "caseRecheck": "Refresh the case and check its status before trying again."
 }

@@ -33,6 +33,9 @@ async function generate() {
   const summaries = schemas.rescuevision_api__incidents__schemas__Summary;
   const models = {
     assistanceCase: schemas.Case,
+    caseReceipt: schemas.CaseReceipt,
+    caseVerify: schemas.CaseVerify,
+    caseAssign: schemas.CaseAssign,
     caseEvent: schemas.Event,
     citizenRequest: schemas.HelpRequest,
     citizenHelp: schemas.Help,

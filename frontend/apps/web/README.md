@@ -123,3 +123,8 @@ authorized detail directly. Open the paginated timeline on demand. AI origin,
 human verification, danger and outdated sightings are independent fields.
 Reopening a queue, case or timeline waits for a successful read on that
 mount before displaying cached locations, case fields or notes.
+
+On a participating live incident, a case verifier can manually verify a
+detected case. A verifier with mission assignment permission can assign a
+verified case to a nonterminal mission in the same incident. Both operations
+require confirmation. Check a fresh case detail after a failure before retrying.
