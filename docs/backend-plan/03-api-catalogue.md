@@ -593,3 +593,10 @@ the image identifier and bounding box. A crop object is not available yet.
 Track detail returns the latest 200 non-rejected detections in time order
 and at most 10 nearby request IDs already visible under the caller's RLS.
 The provisional stale interval is five minutes.
+
+### CIT-01 through CIT-05
+
+The OTP exchange returns a bearer token and expiry for an existing unblocked
+account. After successful phone proof, a new number receives 403
+citizen_registration_owner_required pending OD-09. The citizen profile
+returns language and verification time only. It accepts only a language edit.

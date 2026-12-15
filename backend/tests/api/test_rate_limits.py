@@ -445,12 +445,21 @@ ROUTE_BUCKETS = {
     "POST /api/v1/incidents/{incident_id}/detections/{detection_id}/review": "write",
     "GET /api/v1/incidents/{incident_id}/tracks": "read",
     "GET /api/v1/incidents/{incident_id}/tracks/{track_id}": "read",
+    "POST /api/v1/citizen/auth/otp/request": "otp_send",
+    "POST /api/v1/citizen/auth/otp/verify": "otp_verify",
+    "POST /api/v1/citizen/auth/logout": "citizen_write",
+    "GET /api/v1/citizen/me": "citizen_read",
+    "PATCH /api/v1/citizen/me": "citizen_write",
     "GET /api/v1/admin/audit-log": "admin",
 }
 
 # The rates of OD-21 as (per address, per account, reserved), written out by hand (P5).
 BUCKET_RATES: dict[str, tuple[Rate | None, Rate | None, bool]] = {
     "utility_feed": (Rate(60, 60.0), None, False),
+    "otp_send": (Rate(10, 3600.0), None, False),
+    "otp_verify": (Rate(60, 60.0), None, False),
+    "citizen_read": (Rate(300, 60.0), None, False),
+    "citizen_write": (Rate(60, 60.0), None, False),
     "auth_login": (Rate(10, 60.0), None, False),
     "auth_refresh": (Rate(60, 60.0), None, False),
     "auth_token": (Rate(10, 60.0), None, False),
