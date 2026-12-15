@@ -2,7 +2,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { directory, type Gateway } from "@rescuevision/api";
 import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
-import { type AdminProps, nameInput, Results, useCommand, value } from "./shared";
+import { type AdminProps, Results, text, useCommand, value } from "./shared";
 import { People } from "./people";
 
 const types = ["GOVERNMENT", "EMS", "POLICE", "FIRE"] as const;
@@ -16,17 +16,16 @@ function Agency(props: AdminProps & { id: string }) {
   const platform = user.permissions.includes("agency.manage");
   return <Results locale={locale} query={query}>
     {agency && <>
-      <bdi className="wrap-anywhere">{agency.id}</bdi>
       <p>{t(agency.agency_type)} · {t(agency.is_active ? "ACTIVE" : "inactive")}</p>
-      <bdi>{agency.phone}</bdi>
+      {agency.phone && <bdi>{agency.phone}</bdi>}
       {(platform || user.agency?.id === id) && <Command {...command} label={t("editAgency")}
-        inputs={[nameInput(t("name"), agency.name)]} run={async values => {
-          await api.rename(id, { name: value(values, "name") });
+        inputs={[text("name", t("name"), agency.name)]} run={async values => {
+          await api.update(id, { name: value(values, "name") });
           return t("done");
         }} />}
       {platform && <Command {...command} label={t(agency.is_active ? "deactivateAgency" : "activateAgency")}
         run={async () => {
-          await api.rename(id, { is_active: !agency.is_active });
+          await api.update(id, { is_active: !agency.is_active });
           return t("done");
         }} />}
     </>}
@@ -42,11 +41,11 @@ function Agencies(props: AdminProps) {
   const command = useCommand(props);
   return <>
     {user.permissions.includes("agency.manage") && <Command {...command} label={t("addAgency")}
-      inputs={[nameInput(t("name")), {
-        key: "type", label: t("agencyType"), limit: 16, schema: z.enum(types),
+      inputs={[text("name", t("name")), {
+        key: "agency_type", label: t("agencyType"), limit: 16, schema: z.enum(types),
         choices: types.map(code => ({ value: code, label: t(code) })),
       }]} run={async values => {
-        await api.create({ name: value(values, "name"), agency_type: z.enum(types).parse(values.type) });
+        await api.create({ name: value(values, "name"), agency_type: z.enum(types).parse(values.agency_type) });
         return t("done");
       }} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
@@ -65,25 +64,27 @@ function Audit({ locale, api }: AdminProps) {
     {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
       <bdi>{row.action}</bdi>
       <bdi>{row.entity_table}</bdi>
-      <bdi className="wrap-anywhere">{row.entity_id}</bdi>
+      {row.entity_id && <bdi className="wrap-anywhere">{row.entity_id}</bdi>}
       <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
     </article>)}
   </Results>;
 }
 
+type Panel = "agencies" | "users" | "audit";
 export function Administration({ user, locale, client }: Omit<AdminProps, "api"> & { client: Gateway }) {
   const { t } = locale;
-  const [panel, select] = useState<"agencies" | "users" | "audit">();
+  const [panel, select] = useState<Panel>();
+  const [api] = useState(() => directory(client, user));
   if (!user.permissions.includes("user.manage")) return null;
-  const props = { user, locale, api: directory(client, user) };
+  const props = { user, locale, api };
   const platform = user.permissions.includes("agency.manage");
+  const panels: Panel[] = platform ? ["agencies", "users", "audit"] : ["agencies", "users"];
   return <RecoveryBoundary locale={locale}>
-    <section className="grid min-inline-0 gap-3">
+    <section className="grid min-inline-0 gap-3" aria-label={t("administration")}>
       <h2 className="text-2xl font-semibold">{t("administration")}</h2>
       <div className="flex flex-wrap gap-2">
-        <Action variant="secondary" label={t("agencies")} onPress={() => { select("agencies"); }} />
-        <Action variant="secondary" label={t("users")} onPress={() => { select("users"); }} />
-        {platform && <Action variant="secondary" label={t("audit")} onPress={() => { select("audit"); }} />}
+        {panels.map(name => <Action key={name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
+          onPress={() => { select(name); }} />)}
       </div>
       {panel === "agencies" && <Agencies {...props} />}
       {panel === "users" && <People {...props} />}

@@ -24,3 +24,13 @@ before advancing the decimal cursor. A stream interruption shows stale
 state. A 401, 403 or 404 stops reconnects and drops scoped snapshots.
 Unsupported payloads never become application data. A client with no
 streaming body falls back to bounded JSON reconciliation.
+
+## Agency and user administration
+
+directory(client, profile) reads agencies, people, roles and the audit log,
+and sends ID-17, ID-18 and ID-21 to ID-24 plus the invitation resend. Its
+cache keys carry the signed-in user and agency. Every success body is checked
+against the generated contract validators in generated/directory.gen.ts, so a
+malformed reply is an error, never data. Path IDs must be UUIDs before any
+request is sent. Showing or hiding a control is presentation only: the server
+decides who may manage whom.

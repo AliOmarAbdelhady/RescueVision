@@ -247,7 +247,7 @@ importers:
         specifier: workspace:*
         version: link:../i18n
       '@tanstack/react-form':
-        specifier: ^1.28.0
+        specifier: 1.33.6
         version: 1.33.6(@types/react@19.3.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react:
         specifier: 19.3.0
