@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ApiError, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
+import { ApiError, useLiveIncident, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui";
 import { incidentSearch, statuses, type Selection } from "./search";
@@ -63,13 +63,15 @@ export function IncidentList({ client, scope, locale, selection, select }: Props
 
 export function IncidentDetail({ client, scope, locale, selection, select, id }: Props & { id: string }) {
   const { t } = locale;
+  const live = useLiveIncident(client, scope, id);
   const query = useIncident(client, scope, id);
   const item = query.data?.pages[0];
   const agencies = query.data?.pages.flatMap(page => page.agencies);
   return <>
     <Action label={t("back")} variant="secondary" onPress={() => { select({ status: selection.status }); }} />
     <h2 className="text-2xl font-semibold">{t("incidentDetails")}</h2>
-    {query.isSuccess && item && <>
+    <p role="status">{t(live)}</p>
+    {live !== "denied" && query.isSuccess && item && <>
       <h3 className="wrap-anywhere text-xl"><bdi>{item.name}</bdi></h3>
       <bdi>{item.code}</bdi>
       <p>{t(item.disaster_type)} · {t(item.status)}</p>
@@ -99,6 +101,6 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
   const props = { client, locale, selection, scope, select };
   return <section className="grid min-inline-0 gap-4">
     {failed && <p role="alert">{locale.t("errors.unknown")}</p>}
-    {selection.incident ? <IncidentDetail {...props} id={selection.incident} /> : <IncidentList {...props} />}
+    {selection.incident ? <IncidentDetail key={selection.incident} {...props} id={selection.incident} /> : <IncidentList {...props} />}
   </section>;
 }

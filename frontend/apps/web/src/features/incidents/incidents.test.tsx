@@ -52,11 +52,12 @@ test("changing filters starts at page one and makes no per-row requests", async 
 
 test("a hidden incident replaces previously visible detail after refresh", async () => {
   const user = userEvent.setup();
-  const send = vi.fn().mockResolvedValueOnce(Response.json({ ...item, agencies: [], next_cursor: null }))
+  const send = vi.fn<(request: Request) => Promise<Response>>().mockResolvedValueOnce(Response.json({ ...item, agencies: [], next_cursor: null }))
     .mockResolvedValueOnce(Response.json({
       code: "incident_not_found", message_key: "errors.incident_not_found", status: 404,
     }, { status: 404, headers: { "content-type": "application/problem+json" } }));
-  const { cache, props } = setup(send);
+  const { cache, props } = setup((request: Request) => request.url.endsWith("/events")
+    ? Promise.resolve(new Response(null, { status: 503 })) : send(request));
   const view = render(<QueryClientProvider client={cache}><IncidentDetail {...props} id={id} /></QueryClientProvider>);
   expect(await view.findByText("Visible")).toBeTruthy();
   await user.click(view.getByRole("button", { name: "تحديث" }));
