@@ -65,6 +65,14 @@ mine(client, scope) lists the signed-in responder's missions (GET
 assignment. useScopeChanges(scope) refreshes every cached read of that actor
 after a write.
 
+## View presets
+
+usePreset(client, scope) reads the ID-14 layout for the user's agency type
+and role. Beyond the generated contract check, placed() refuses a layout
+whose widgets share a position or repeat, or whose filters have unsafe names
+or values (InvalidPreset). Widgets come back ordered by row, then column.
+A preset only arranges the screen: the server still authorizes every call.
+
 ## Offline field commands
 
 outbox(db) is the saved command queue for field writes (M2–M5, B5). It runs
@@ -92,3 +100,5 @@ confirmation is available for up to 100 unread rows. Larger selections keep
 individual actions. Keys carry the actor. Titles
 and bodies that are catalogue keys (notifications.<kind>.title and .body)
 are translated by the screen; hazard-rule text is shown as written.
+The inbox stays outside the preset. For readers with incident.view, a preset
+without dispatch keeps incident navigation available for inbox links and map selection.
