@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { gateway, type Profile, type StaffSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { Staff } from "../src/features/auth/staff";
@@ -37,6 +37,7 @@ async function setup(allowed = true) {
   const user = allowed ? profile : { ...profile, permissions: [] };
   const requests: string[] = [];
   const session: StaffSession = {
+    queueActor: () => undefined,
     login: () => Promise.resolve(user), logout, restore: () => Promise.resolve(user), refreshProfile: () => Promise.resolve(user),
     client: gateway({ baseUrl: "https://api.example", send: request => {
       const path = new URL(request.url).pathname;
@@ -127,4 +128,29 @@ test("a foreground fix is requested only on demand and supplies the measured acc
   await view.findByText(t("sosSaved"));
   expect(mockQueue.enqueue).toHaveBeenCalledWith(actor, "sos.raise", incident,
     { location: { lat: 30, lon: 31 }, location_error_m: 7, message: null });
+});
+
+test("offline restore warns before clearing the saved actor and a late restore cannot reopen the view", async () => {
+  mockQueue.pending.mockResolvedValue(1);
+  const late = Promise.withResolvers<Profile>();
+  const logout = jest.fn(() => Promise.resolve());
+  const restore = jest.fn<Promise<Profile>, []>().mockRejectedValueOnce(new Error("offline")).mockReturnValue(late.promise);
+  const session = {
+    restore, logout, queueActor: () => actor, login: () => Promise.resolve(profile), refreshProfile: () => Promise.resolve(null),
+    client: gateway({ baseUrl: "https://api.example", send: () => Promise.reject(new Error("offline")) }),
+  };
+  const view = await render(<Staff session={session} locale={locale} />);
+  await fireEvent.press(await view.findByText(t("retry")));
+  await waitFor(() => { expect(restore).toHaveBeenCalledTimes(2); });
+  await fireEvent.press(view.getByText(t("logout")));
+  expect(mockQueue.pending).toHaveBeenCalledWith(actor);
+  expect(mockQueue.drain).not.toHaveBeenCalled();
+  expect(logout).not.toHaveBeenCalled();
+  await fireEvent.press(await view.findByText(t("sosPurge")));
+  await view.findByLabelText(t("email"));
+  expect(mockQueue.purge).toHaveBeenCalledTimes(1);
+  expect(mockQueue.purge).toHaveBeenCalledWith(actor);
+  await act(async () => { late.resolve(profile); await late.promise; });
+  expect(view.queryByText(profile.full_name)).toBeNull();
+  expect(view.getByLabelText(t("email"))).toBeTruthy();
 });
