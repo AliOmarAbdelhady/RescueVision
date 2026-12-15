@@ -1,3 +1,8 @@
 {
-  "appName": "RescueVision"
+  "appName": "RescueVision",
+  "retry": "Try again",
+  "failure": "This section could not be displayed.",
+  "neverUpdated": "No update received",
+  "lastUpdated": "Last updated {time}",
+  "language": "العربية"
 }
