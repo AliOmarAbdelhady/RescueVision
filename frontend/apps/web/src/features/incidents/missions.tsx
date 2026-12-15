@@ -1,0 +1,121 @@
+import { useRef, useState } from "react";
+import { z } from "zod";
+import { ApiError, lifecycle, missions, zones, type Missions as Api } from "@rescuevision/api";
+import { Action, Command, Invalid, type Input } from "@rescuevision/ui";
+import { fill, Results, text, useCommand, value } from "../common";
+import { pick, type Detail, type Locale, type Props } from "./manage";
+
+type Mission = Awaited<ReturnType<Api["create"]>>;
+type State = Mission["status"];
+const types = ["SEARCH_RESCUE", "MEDICAL_EVACUATION", "FIRE_SUPPRESSION", "ROAD_SECURITY", "DAMAGE_SURVEY", "DRONE_SURVEY", "EVACUATION"] as const;
+const progress: Partial<Record<State, "IN_PROGRESS" | "COMPLETED">> = { ASSIGNED: "IN_PROGRESS", IN_PROGRESS: "COMPLETED" };
+const open: readonly State[] = ["PLANNED", "ASSIGNED", "IN_PROGRESS"];
+const fresh: readonly (string | undefined)[] = ["idempotency_key_reused", "idempotency_key_expired"];
+
+function priority(locale: Locale, initial = "3"): Input {
+  return { key: "priority", label: locale.t("priority"), initial, limit: 1, schema: z.enum(["1", "2", "3", "4"]),
+    choices: [1, 2, 3, 4].map(level => ({ value: String(level), label: level.toLocaleString(locale.locale) })) };
+}
+const note = (t: Locale["t"]): Input =>
+  ({ key: "note", label: t("note"), limit: 500, schema: z.union([z.literal(""), z.string().trim().min(3).max(500)]) });
+
+function History({ api, locale, id }: { api: Api; locale: Locale; id: string }) {
+  const { t } = locale;
+  const query = api.useHistory(id);
+  const rows = query.data?.pages.flatMap(page => page.items);
+  return <section className="grid gap-2" aria-label={t("history")}>
+    <h4 className="font-semibold">{t("history")}</h4>
+    <Results locale={locale} query={query} empty={!rows?.length}>
+      <ol className="grid gap-1">{rows?.map(row => <li key={row.id}>
+        {fill(t("historyEntry"), { from: row.from_status ? t(row.from_status) : t("unset"), to: t(row.to_status) })}
+        {" · "}<time dateTime={row.changed_at}>{new Date(row.changed_at).toLocaleString(locale.locale)}</time>
+        {row.note && <p><bdi>{row.note}</bdi></p>}
+      </li>)}</ol>
+    </Results>
+  </section>;
+}
+
+function MissionView(props: Props & { api: Api; id: string; item: Detail }) {
+  const { api, user, locale, id, item } = props;
+  const { t } = locale;
+  const [changes] = useState(() => lifecycle(props.client, props.scope));
+  const command = useCommand({ api: changes, locale });
+  const key = useRef<string>(undefined);
+  const query = api.useMission(id);
+  const found = query.data;
+  const writable = !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE";
+  const owner = writable && found !== undefined && user.agency?.id === found.agency_id && user.permissions.includes("mission.create");
+  const next = found && [
+    ...(writable && user.permissions.includes("mission.update_status") && progress[found.status] ? [progress[found.status]] : []),
+    ...(owner && open.includes(found.status) ? ["CANCELLED" as const] : []),
+  ].filter(state => state !== undefined);
+  const who = (value: string | null) => value ?? t("unset");
+  return <Results locale={locale} query={query}>
+    {found && <>
+      <p>{t("priority")} {found.priority.toLocaleString(locale.locale)}</p>
+      <h4 className="font-semibold">{t("assignments")}</h4>
+      <ul>{found.assignments.map(row => <li key={row.id}>
+        <bdi className="wrap-anywhere">{fill(t("assignee"), { user: who(row.user_id), team: who(row.team_id), vehicle: who(row.vehicle_id) })}</bdi>
+        {" · "}{t(row.response)}
+      </li>)}</ul>
+      {owner && open.includes(found.status) && <Command {...command} label={t("editMission")} inputs={[text("title", t("missionTitle"), found.title, 160), priority(locale, String(found.priority))]}
+          run={async values => {
+            await api.edit(id, { title: value(values, "title"), priority: Number(values.priority) });
+            return t("done");
+          }} />}
+      {next && next.length > 0 && <Command {...command} label={t("changeStatus")} inputs={[pick(t, "status", t("status"), next), note(t)]}
+        run={async values => {
+          const status = z.enum(["IN_PROGRESS", "COMPLETED", "CANCELLED"]).parse(values.status);
+          const reason = (values.note ?? "").trim();
+          if (status === "CANCELLED" && found.status === "IN_PROGRESS" && !reason) {
+            throw new Invalid({ note: t("errors.cancellation_note_required") });
+          }
+          key.current ??= crypto.randomUUID();
+          try {
+            await api.status(id, { status, note: reason || null }, key.current);
+          } catch (error) {
+            if (error instanceof ApiError && fresh.includes(error.code)) key.current = undefined;
+            throw error;
+          }
+          key.current = undefined;
+          return t("done");
+        }} />}
+      <History api={api} locale={locale} id={id} />
+    </>}
+  </Results>;
+}
+
+export function MissionsPanel(props: Props & { item: Detail }) {
+  const { client, scope, user, locale, item } = props;
+  const { t } = locale;
+  const [api] = useState(() => missions(client, scope, item.id));
+  const [places] = useState(() => zones(client, scope, item.id));
+  const [changes] = useState(() => lifecycle(client, scope));
+  const command = useCommand({ api: changes, locale });
+  const [selected, select] = useState<string>();
+  const query = api.useMissions();
+  const targets = places.useZones().data?.pages.flatMap(page => page.items) ?? [];
+  const rows = query.data?.pages.flatMap(page => page.items);
+  const writer = !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE" &&
+    user.permissions.includes("mission.create");
+  return <section className="grid gap-2" aria-label={t("missions")}>
+    <h3 className="text-xl">{t("missions")}</h3>
+    {writer && <Command {...command} label={t("addMission")} inputs={[
+      text("title", t("missionTitle"), "", 160), pick(t, "mission_type", t("missionType"), types), priority(locale),
+      { key: "target_zone_id", label: t("targetZone"), limit: 36, schema: z.union([z.literal(""), z.uuid()]),
+        choices: [{ value: "", label: t("noTarget") }, ...targets.map(zone => ({ value: zone.id, label: zone.name }))] },
+    ]} run={async values => {
+      await api.create({ title: value(values, "title"), mission_type: z.enum(types).parse(values.mission_type),
+        priority: Number(values.priority), target_zone_id: values.target_zone_id ? z.uuid().parse(values.target_zone_id) : null });
+      return t("done");
+    }} />}
+    <Results locale={locale} query={query} empty={!rows?.length}>
+      {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
+        <bdi className="font-mono">{row.code}</bdi>
+        <Action variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+        <p className="text-sm text-fg-muted">{t(row.mission_type)} · {t(row.status)}</p>
+        {selected === row.id && <MissionView {...props} api={api} id={row.id} />}
+      </article>)}
+    </Results>
+  </section>;
+}
