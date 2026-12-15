@@ -17,8 +17,16 @@ from rescuevision_api.core.errors import (
     UnavailableError,
 )
 from rescuevision_api.core.idempotency import Answer, claim, run_once
+from rescuevision_api.core.pagination import (
+    CursorCodec,
+    Page,
+    Position,
+    page_of,
+    position,
+)
 from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.imagery import repository as repo
+from rescuevision_api.imagery import schemas as c
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,3 +139,85 @@ class Uploads:
                 return 202, m.Receipt(intent_id=identifier)
 
             return await run_once(session, request, effect)
+
+
+@dataclass(frozen=True, slots=True)
+class Inventory:
+    services: AuthServices
+    actor: Principal
+    storage: Quarantine
+    codec: CursorCodec
+
+    async def captures(self, incident: UUID, q: c.CaptureQuery) -> Page[c.Capture]:
+        scope = q.scope("imagery.captures", actor=self.actor.user_id, path={"incident": incident})
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, incident)
+            rows = await repo.captures(session, incident, q, position(q, scope, self.codec))
+        return page_of(
+            rows,
+            query=q,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda row: Position(row.created_at, row.id),
+        )
+
+    async def create(self, incident: UUID, body: c.CaptureIn) -> c.Capture:
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            membership = await access.participating_agency(session, self.actor, incident)
+            if membership.status == "CLOSED":
+                raise ConflictError("incident_closed")
+            result = await repo.create_capture(session, incident, body)
+            if not result:
+                raise NotFoundError("mission_not_found")
+            return result
+
+    async def summary(self, incident: UUID, capture: UUID) -> c.Summary:
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, incident)
+            row = await repo.summary(session, incident, capture)
+            if not row:
+                raise NotFoundError("capture_missing")
+            return row
+
+    async def images(self, incident: UUID, capture: UUID, q: c.ImageQuery) -> Page[c.Image]:
+        scope = q.scope(
+            "imagery.images",
+            actor=self.actor.user_id,
+            path={"incident": incident, "capture": capture},
+        )
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, incident)
+            if not await repo.summary(session, incident, capture):
+                raise NotFoundError("capture_missing")
+            rows = await repo.images(session, incident, capture, q, position(q, scope, self.codec))
+        return page_of(
+            rows,
+            query=q,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda row: Position(row.id, row.id),
+        )
+
+    async def image(self, incident: UUID, identifier: UUID, *, download: bool) -> c.ImageDetail:
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, incident)
+            result = await repo.image(session, incident, identifier)
+            if not result:
+                raise NotFoundError("image_missing")
+        image, key = result
+        url = None
+        if download:
+            if key != f"incidents/{incident}/captures/{image.session_id}/raw/{image.id}":
+                raise NotFoundError("image_missing")
+            try:
+                url = self.storage.download(key, 60)
+            except (ClientError, BotoCoreError, OSError) as exc:
+                raise UnavailableError from exc
+        return c.ImageDetail(**image.model_dump(), download_url=url)
+
+    async def correction(self, incident: UUID, identifier: UUID) -> None:
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            await access.participating_agency(session, self.actor, incident)
+            if not await repo.image(session, incident, identifier):
+                raise NotFoundError("image_missing")
+            raise ForbiddenError("image_update_owner_required")

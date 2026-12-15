@@ -109,6 +109,7 @@ class World:
     citizen: UUID
     case: UUID
     facility: UUID
+    image: UUID
     rule: UUID
     route: UUID
     alert: UUID
@@ -1378,6 +1379,82 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=False,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/capture-sessions"): RouteCases(
+        allowed=("participating analyst",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/capture-sessions"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/capture-sessions"): RouteCases(
+        allowed=("participating analyst",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/capture-sessions",
+            {"source_type": "DRONE", "phase": "POST_EVENT"},
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}"): RouteCases(
+        allowed=("participating analyst",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/capture-sessions/{w.capture}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/images"): RouteCases(
+        allowed=("participating analyst",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/capture-sessions/{w.capture}/images"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/images/{image_id}"): RouteCases(
+        allowed=("participating analyst",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/images/{w.image}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("PATCH", "/api/v1/incidents/{incident_id}/images/{image_id}/location"): RouteCases(
+        allowed=("analyst reaches OD-25",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/images/{w.image}/location",
+            {"camera_position": {"lon": 31, "lat": 30, "altitude": 5}, "gps_accuracy_m": 2},
+        ),
+        ok_status=403,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("DELETE", "/api/v1/incidents/{incident_id}/images/{image_id}"): RouteCases(
+        allowed=("analyst reaches OD-25",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/images/{w.image}"),
+        ok_status=403,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1759,6 +1836,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "citizen_id": {str(world.citizen)},
         "case_id": {str(world.case)},
         "facility_id": {str(world.facility)},
+        "image_id": {str(world.image)},
         "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
@@ -2045,6 +2123,27 @@ async def _credentials(
     return headers, world
 
 
+async def _images(owner: AsyncEngine, world: World, operation: tuple[str, str]) -> None:
+    path = operation[1]
+    if "upload-intents" in path or ("{session_id}" not in path and "{image_id}" not in path):
+        return
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+           INSERT INTO capture_sessions(id,incident_id,source_type,phase)
+           VALUES (:id,:incident,'DRONE','POST_EVENT')
+        """),
+            {"id": world.capture, "incident": world.incident},
+        )
+        await conn.execute(
+            text("""
+           INSERT INTO images(id,session_id,storage_key,sha256,width_px,height_px)
+           VALUES (:id,:capture,'example',repeat('a',64),4,4)
+        """),
+            {"id": world.image, "capture": world.capture},
+        )
+
+
 async def _case_world(owner: AsyncEngine, world: World, operation: tuple[str, str]) -> None:
     path = operation[1]
     if "{case_id}" in path:
@@ -2119,6 +2218,7 @@ async def _run(
         citizen=uuid4(),
         case=uuid4(),
         facility=uuid4(),
+        image=uuid4(),
         rule=uuid4(),
         route=uuid4(),
         alert=uuid4(),
@@ -2140,6 +2240,7 @@ async def _run(
     call = cases.call(world)
     _check_call(operation, call, world)
     headers, world = await _credentials(Trial(operation, cases, denial), client, matrix_data, world)
+    await _images(matrix_data.owner, world, operation)
     await _case_world(matrix_data.owner, world, operation)
     await _prepare_route(operation, world, matrix_data.owner)
     await _prepare_hazards(operation, world, matrix_data.owner)
@@ -2398,6 +2499,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         citizen=UUID(int=28),
         case=UUID(int=29),
         facility=UUID(int=30),
+        image=UUID(int=31),
         rule=UUID(int=23),
         route=UUID(int=22),
         alert=UUID(int=21),

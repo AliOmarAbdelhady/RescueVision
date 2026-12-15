@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from rescuevision_api.core import upload_models as m
@@ -16,8 +16,14 @@ from rescuevision_api.core.auth import (
     require,
 )
 from rescuevision_api.core.idempotency import Answer, idempotency_key
+from rescuevision_api.core.pagination import (
+    CursorCodec,
+    Page,
+    cursor_codec,
+)
 from rescuevision_api.core.ratelimit import LimitedRoute, limited
-from rescuevision_api.imagery.service import Scope, Uploads
+from rescuevision_api.imagery import schemas as c
+from rescuevision_api.imagery.service import Inventory, Scope, Uploads
 
 router = APIRouter(tags=["uploads"], route_class=LimitedRoute)
 MEDIA = "/media/upload-intents"
@@ -166,3 +172,66 @@ async def complete_imports_upload(
     location: Location,
 ) -> JSONResponse:
     return _accepted(await service.complete(scope, location.identifier, body, key), location.path)
+
+
+SESSIONS = "/incidents/{incident_id}/capture-sessions"
+SESSION = SESSIONS + "/{session_id}"
+IMAGE = "/incidents/{incident_id}/images/{image_id}"
+VIEW = [*limited("read"), Depends(require("incident.view"))]
+UPLOAD = [*limited("write"), Depends(require("imagery.upload"))]
+
+
+def _inventory(uploads: Service, codec: Annotated[CursorCodec, Depends(cursor_codec)]) -> Inventory:
+    return Inventory(uploads.services, uploads.actor, uploads.storage, codec)
+
+
+Catalog = Annotated[Inventory, Depends(_inventory)]
+
+
+@router.get(SESSIONS, dependencies=VIEW)
+async def list_captures(
+    incident_id: UUID, query: Annotated[c.CaptureQuery, Query()], catalog: Catalog
+) -> Page[c.Capture]:
+    return await catalog.captures(incident_id, query)
+
+
+@router.post(SESSIONS, dependencies=UPLOAD, status_code=201)
+async def create_capture(incident_id: UUID, body: c.CaptureIn, catalog: Catalog) -> c.Capture:
+    return await catalog.create(incident_id, body)
+
+
+@router.get(SESSION, dependencies=VIEW)
+async def capture_detail(incident_id: UUID, session_id: UUID, catalog: Catalog) -> c.Summary:
+    return await catalog.summary(incident_id, session_id)
+
+
+@router.get(SESSION + "/images", dependencies=VIEW)
+async def list_images(
+    incident_id: UUID, session_id: UUID, query: Annotated[c.ImageQuery, Query()], catalog: Catalog
+) -> Page[c.Image]:
+    return await catalog.images(incident_id, session_id, query)
+
+
+@router.get(IMAGE, dependencies=VIEW)
+async def image_detail(
+    incident_id: UUID,
+    image_id: UUID,
+    catalog: Catalog,
+    response: Response,
+    *,
+    include_download_url: bool = False,
+) -> c.ImageDetail:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await catalog.image(incident_id, image_id, download=include_download_url)
+
+
+@router.patch(IMAGE + "/location", dependencies=UPLOAD, status_code=403)
+async def correct_location(
+    incident_id: UUID, image_id: UUID, body: c.Correction, catalog: Catalog
+) -> None:
+    await catalog.correction(incident_id, image_id)
+
+
+@router.delete(IMAGE, dependencies=UPLOAD, status_code=403)
+async def exclude_image(incident_id: UUID, image_id: UUID, catalog: Catalog) -> None:
+    await catalog.correction(incident_id, image_id)

@@ -146,3 +146,7 @@ object digest and current requester access. It rolls back the graph if any
 edge falls outside the incident, loops, has no travel time, or exceeds storage
 limits. It leaves an existing network intact. A successful import publishes
 one layer.available event naming the job and the roads layer.
+
+MIG-17 limits duplicate image checks to a single capture session. Media uploads use the
+uploader's own media for duplicate detection. Upload decisions cannot disclose that a
+different incident or citizen holds a copy.
