@@ -160,3 +160,21 @@ test("only incident streams use the streaming transport, including a renewed rea
   expect(data).toBeTruthy();
   expect(headers).toEqual(["Bearer first", "Bearer second"]);
 });
+
+test("mobile challenge writes no credentials before proof and cannot survive an account change", async () => {
+  const store = memory();
+  const send = vi.fn((request: Request) => Promise.resolve(request.url.endsWith("/login") ?
+    Response.json({ challenge_token: "M-test" }) : request.url.endsWith("/verify") ? Response.json(pair) : Response.json(user)));
+  const session = staffSession(base, store, send);
+  const login = { email: user.email, password: "example" };
+  const first = await session.begin(login);
+  expect(await store.read()).toBeNull();
+  expect(send).toHaveBeenCalledTimes(1);
+  const second = await session.begin(login);
+  if (first.kind !== "challenge" || second.kind !== "challenge") throw new Error("missing challenge");
+  await expect(first.verify("TOTP", "123456")).rejects.toThrow();
+  expect(send).toHaveBeenCalledTimes(2);
+  await expect(second.verify("RECOVERY", "0123456789abcdef")).resolves.toEqual(user);
+  expect(await store.read()).toBe(JSON.stringify({ ...pair, queue_actor: user.id }));
+  expect(await send.mock.calls[2]?.[0].json()).toEqual({ challenge_token: "M-test", code: "0123456789abcdef", kind: "RECOVERY" });
+});
