@@ -481,7 +481,7 @@
   "CONFIRMED": "Confirmed",
   "MITIGATED": "Mitigated",
   "EXPIRED": "Expired",
-  "AI_DETECTED": "Detected by AI",
+  "AI_DETECTED": "Proposed by AI",
   "RESPONDER_REPORTED": "Reported by a responder",
   "CITIZEN_REPORTED": "Reported by a citizen",
   "hideHazards": "Hide hazards and assets",

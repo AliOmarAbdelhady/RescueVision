@@ -149,3 +149,17 @@ test("historical incidents hide report controls even with the analyst role", asy
   await open();
   expect(view.queryByText(t("hazardPoint"))).toBeNull();
 });
+
+test.each([["en", "Proposed by AI"], ["ar", "مقترح من الذكاء الاصطناعي"]])("AI provenance stays a proposal in list and detail in %s", async (tag, proposal) => {
+  const lang = language(tag);
+  const { view, actions, open } = setup(url => {
+    if (url.pathname.endsWith("/" + actor)) return Response.json({ ...hazard, alert_ids: [incident] });
+    return page(url.pathname.endsWith("/hazards") ? [hazard] : []);
+  }, viewer, lang);
+  await open();
+  const label = lang.t("SUSPECTED") + " · " + proposal;
+  await view.findByText(label);
+  await actions.click(view.getByText(lang.t("FLOOD_WATER")));
+  await view.findByText(incident);
+  expect(view.getByText(label)).toBeTruthy();
+});

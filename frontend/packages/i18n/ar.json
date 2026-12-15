@@ -481,7 +481,7 @@
   "CONFIRMED": "مؤكد",
   "MITIGATED": "تم الحد من الخطر",
   "EXPIRED": "منتهي الصلاحية",
-  "AI_DETECTED": "رصد بالذكاء الاصطناعي",
+  "AI_DETECTED": "مقترح من الذكاء الاصطناعي",
   "RESPONDER_REPORTED": "بلاغ من مستجيب",
   "CITIZEN_REPORTED": "بلاغ من مواطن",
   "hideHazards": "إخفاء الأخطار والأصول",
