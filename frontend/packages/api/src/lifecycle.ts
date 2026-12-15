@@ -8,18 +8,20 @@ import { checked, uuid } from "./rows";
 
 type Model = components["schemas"];
 
+// Invalidate every query the actor holds under a scope-keyed prefix (incidents, zones, missions, mine).
+export function useScopeChanges(scope: Scope) {
+  const cache = useQueryClient();
+  return () => cache.invalidateQueries({ predicate: query => {
+    const head = query.queryKey[0];
+    return typeof head === "object" && head !== null && (head as Partial<Scope>).actor === scope.actor;
+  } });
+}
+
 // INC-02 and INC-04 to INC-08. The server checks lead agency, participation and history.
 export function lifecycle(client: Gateway, scope: Scope) {
   const at = (incident_id: string) => ({ params: { path: { incident_id: uuid(incident_id) } } });
   return {
-    // Incident lists and details are keyed by the scope object first (pages.ts).
-    useChanges() {
-      const cache = useQueryClient();
-      return () => cache.invalidateQueries({ predicate: query => {
-        const head = query.queryKey[0];
-        return typeof head === "object" && head !== null && (head as Partial<Scope>).actor === scope.actor;
-      } });
-    },
+    useChanges: () => useScopeChanges(scope),
     declare: async (body: Model["IncidentCreate"]) =>
       checked(summary, (await client.POST("/api/v1/incidents", { body })).data),
     edit: async (id: string, body: Model["IncidentEdit"]) =>
