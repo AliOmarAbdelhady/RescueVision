@@ -6,7 +6,7 @@ import type { Locale, Props } from "./manage";
 
 interface Authority { live: boolean; current: string | null }
 interface Panel { api: Routes; locale: Locale }
-interface Path { segment_ids: number[]; unverified: number[]; length_m: number; est_travel_s: number }
+interface Path { reversed_edges?: boolean[]; segment_ids: number[]; unverified: number[]; length_m: number; est_travel_s: number }
 
 export function RoutePath({ row, locale }: { row: Path; locale: Locale }) {
   const { t } = locale;
@@ -17,6 +17,7 @@ export function RoutePath({ row, locale }: { row: Path; locale: Locale }) {
     <h5>{t("routeSegments")}</h5>
     <ol className="grid gap-1">{row.segment_ids.map((id, index) => <li key={String(index) + "/" + String(id)}>
       {fill(t("roadId"), { id: String(id) })} {unknown.has(id) && <strong>{t("routeUnknown")}</strong>}
+      {row.reversed_edges?.[index] && <span>{t("planReverse")}</span>}
     </li>)}</ol>
   </>;
 }

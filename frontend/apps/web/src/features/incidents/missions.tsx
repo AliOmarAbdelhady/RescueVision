@@ -1,3 +1,4 @@
+import { Planner } from "./planner";
 import { MissionRoutes } from "./routes";
 import { useState } from "react";
 import { z } from "zod";
@@ -70,6 +71,9 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail; connec
           await attempt.send(body, key => api.status(id, body, key));
           return t("done");
         }} />}
+      {query.isSuccess && writable && props.connected && user.permissions.includes("route.plan") &&
+        user.agency?.id === found.agency_id && open.includes(found.status) &&
+        <Planner client={props.client} user={user} locale={locale} scope={props.scope} incident={item.id} mission={found.id} />}
       {query.isSuccess && user.permissions.includes("incident.view") && <MissionRoutes current={query.isFetching ? null : found.active_route_id} client={props.client} scope={props.scope}
         locale={locale} incident={item.id} mission={found.id} live={Boolean(props.connected && writable && open.includes(found.status))} />}
       <History api={api} locale={locale} id={id} />
