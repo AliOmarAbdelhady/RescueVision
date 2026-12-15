@@ -299,3 +299,9 @@ class CostEstimated(EventPayload):
     event_type: ClassVar[str] = "cost.estimated"
     building_id: UUID
     estimate_id: UUID
+
+
+class ReportUpdated(EventPayload):
+    event_type: ClassVar[str] = "report.updated"
+    report_id: UUID
+    status: Literal["DRAFT", "PENDING_APPROVAL", "APPROVED", "PUBLISHED"]

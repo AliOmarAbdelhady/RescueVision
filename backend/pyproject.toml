@@ -19,6 +19,8 @@ dependencies = [
   "psycopg[binary,pool]>=3.3.10",
   "pillow>=13.0.0",
   "rasterio>=1.5.2",
+  "fpdf2>=2.8.4",
+  "uharfbuzz>=0.50",
 ]
 
 [dependency-groups]

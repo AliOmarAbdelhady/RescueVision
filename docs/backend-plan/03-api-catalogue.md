@@ -673,3 +673,9 @@ refusal without creating a field proposal.
 ### Precomputed products and map exports
 
 IMG-11 queues a hash check against the requesting analyst's accepted upload. A GeoTIFF must match the supplied rectangular WGS84 extent. A 3D Tiles ZIP must contain a tileset and its self-contained GLB files, stored without compression. Mesh bounds are supplied by the producer. The worker publishes the layer only after registering the product. IMG-10 signs download links for 60 seconds for incident-scoped objects. RP-13 returns feature identifiers, geometries and categories only. Narrow the bounding box if a result exceeds 5,000 features, 100,000 points or 5 MiB.
+
+### Report generation and PDF availability
+
+RP-02 takes a single PostgreSQL snapshot. Its building inventory includes unclassified footprints and separates pending proposals from current human decisions. The period filters assessment and case creation times. Zone filters apply to buildings and cases. Mission reports add mission status to the incident totals. Costs use the latest estimate per current assessment, grouped by currency. Models are incident-wide within the period, limited to the first 100 distinct versions in name order.
+
+RP-10 uses the account write budget and the shared queue limit. Until OD-06 changes processing_jobs_request, only a participating report generator with analysis.run can enqueue. Other participating report generators receive 403 report_queue_owner_required. The worker requires DejaVu Sans on Linux. It renders summary bars, figures, model versions, commentary and the review disclaimer. Geographic map rendering remains outstanding. RP-11 signs only a key scoped to the incident and report for 60 seconds.

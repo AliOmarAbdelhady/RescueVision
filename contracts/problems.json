@@ -809,6 +809,34 @@
       429
     ]
   },
+  "report_missing": {
+    "meaning": "The report was not found.",
+    "message_key": "errors.report_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_pdf_missing": {
+    "meaning": "The report PDF is unavailable.",
+    "message_key": "errors.report_pdf_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_queue_owner_required": {
+    "meaning": "PDF queueing for this role awaits owner decision OD-06.",
+    "message_key": "errors.report_queue_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "report_scope_missing": {
+    "meaning": "The zone or mission was not found.",
+    "message_key": "errors.report_scope_missing",
+    "statuses": [
+      404
+    ]
+  },
   "responder_not_found": {
     "meaning": "No active responder in your agency with this ID.",
     "message_key": "errors.responder_not_found",

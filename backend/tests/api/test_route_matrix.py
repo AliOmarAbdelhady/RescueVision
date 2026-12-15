@@ -116,6 +116,7 @@ class World:
     job: UUID
     building: UUID
     assessment: UUID
+    report: UUID
     profile: UUID
     rule: UUID
     route: UUID
@@ -1813,6 +1814,59 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="AGENCY_ADMIN",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/reports"): RouteCases(
+        allowed=("reporting analyst",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/reports"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/reports"): RouteCases(
+        allowed=("reporting analyst",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/reports",
+            {"report_type": "FULL_INCIDENT", "title": "Situation"},
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="report.generate",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/reports/{report_id}"): RouteCases(
+        allowed=("reporting analyst",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/reports/{w.report}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/reports/{report_id}/pdf"): RouteCases(
+        allowed=("reporting analyst",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/reports/{w.report}/pdf"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/reports/{report_id}/export-pdf"): RouteCases(
+        allowed=("reporting analyst",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/reports/{w.report}/export-pdf", {}),
+        ok_status=202,
+        role="ANALYST",
+        permission="report.generate",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -2199,6 +2253,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "job_id": {str(world.job)},
         "building_id": {str(world.building)},
         "assessment_id": {str(world.assessment)},
+        "report_id": {str(world.report)},
         "profile_id": {str(world.profile)},
         "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
@@ -2506,6 +2561,24 @@ async def _credentials(
     return headers, world
 
 
+async def _report_world(owner: AsyncEngine, w: World, operation: tuple[str, str]) -> None:
+    if "{report_id}" not in operation[1]:
+        return
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+           INSERT INTO reports(id,incident_id,report_type,title,generated_by,pdf_storage_key)
+           VALUES (:id,:incident,'FULL_INCIDENT','Overview',:user,:key)
+        """),
+            {
+                "id": w.report,
+                "incident": w.incident,
+                "user": w.member,
+                "key": f"incidents/{w.incident}/reports/{w.report}/{w.intent}.pdf",
+            },
+        )
+
+
 async def _buildings(owner: AsyncEngine, w: World, operation: tuple[str, str]) -> None:
     path = operation[1]
     if "{building_id}" in path:
@@ -2645,6 +2718,7 @@ async def _run(
         job=uuid4(),
         building=uuid4(),
         assessment=uuid4(),
+        report=uuid4(),
         profile=uuid4(),
         rule=uuid4(),
         route=uuid4(),
@@ -2667,6 +2741,7 @@ async def _run(
     call = cases.call(world)
     _check_call(operation, call, world)
     headers, world = await _credentials(Trial(operation, cases, denial), client, matrix_data, world)
+    await _report_world(matrix_data.owner, world, operation)
     await _buildings(matrix_data.owner, world, operation)
     await _job_world(matrix_data.owner, world, operation)
     await _model_world(matrix_data.owner, world, operation)
@@ -2676,7 +2751,8 @@ async def _run(
     await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
     if operation[0] in {"POST", "PATCH"} and (
-        "/rasters/register" in operation[1]
+        "/export-pdf" in operation[1]
+        or "/rasters/register" in operation[1]
         or "/buildings/" in operation[1]
         or "/jobs" in operation[1]
         or "/cases" in operation[1]
@@ -2937,6 +3013,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         job=UUID(int=33),
         building=UUID(int=34),
         assessment=UUID(int=35),
+        report=UUID(int=37),
         profile=UUID(int=36),
         rule=UUID(int=23),
         route=UUID(int=22),
