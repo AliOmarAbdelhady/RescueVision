@@ -113,7 +113,7 @@ _CAPTURE = """
 
 async def captures(
     session: AsyncSession, incident: UUID, q: c.CaptureQuery, after: Position | None
-) -> list[c.Capture]:
+) -> list[c.CaptureSession]:
     rows = await session.execute(
         text(
             _CAPTURE
@@ -135,12 +135,12 @@ async def captures(
             "size": q.limit + 1,
         },
     )
-    return [c.Capture.model_validate(row) for row in rows.mappings()]
+    return [c.CaptureSession.model_validate(row) for row in rows.mappings()]
 
 
 async def create_capture(
     session: AsyncSession, incident: UUID, body: c.CaptureIn
-) -> c.Capture | None:
+) -> c.CaptureSession | None:
     row = (
         (
             await session.execute(
@@ -161,10 +161,10 @@ async def create_capture(
         .mappings()
         .one_or_none()
     )
-    return c.Capture.model_validate(row) if row else None
+    return c.CaptureSession.model_validate(row) if row else None
 
 
-async def summary(session: AsyncSession, incident: UUID, capture: UUID) -> c.Summary | None:
+async def summary(session: AsyncSession, incident: UUID, capture: UUID) -> c.CaptureSummary | None:
     row = (
         (
             await session.execute(
@@ -188,7 +188,7 @@ async def summary(session: AsyncSession, incident: UUID, capture: UUID) -> c.Sum
         .mappings()
         .one_or_none()
     )
-    return c.Summary.model_validate(row) if row else None
+    return c.CaptureSummary.model_validate(row) if row else None
 
 
 _IMAGE = """
@@ -205,7 +205,7 @@ _IMAGE = """
 
 async def images(
     session: AsyncSession, incident: UUID, capture: UUID, q: c.ImageQuery, after: Position | None
-) -> list[c.Image]:
+) -> list[c.CaptureImage]:
     rows = await session.execute(
         text(
             _IMAGE
@@ -229,12 +229,12 @@ async def images(
             "size": q.limit + 1,
         },
     )
-    return [c.Image.model_validate(row) for row in rows.mappings()]
+    return [c.CaptureImage.model_validate(row) for row in rows.mappings()]
 
 
 async def image(
     session: AsyncSession, incident: UUID, identifier: UUID
-) -> tuple[c.Image, str] | None:
+) -> tuple[c.CaptureImage, str] | None:
     row = (
         (
             await session.execute(
@@ -244,7 +244,7 @@ async def image(
         .mappings()
         .one_or_none()
     )
-    return (c.Image.model_validate(row), row["storage_key"]) if row else None
+    return (c.CaptureImage.model_validate(row), row["storage_key"]) if row else None
 
 
 _MODELS = """

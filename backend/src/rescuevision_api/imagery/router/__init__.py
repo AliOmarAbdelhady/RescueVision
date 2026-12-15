@@ -194,24 +194,26 @@ Catalog = Annotated[Inventory, Depends(_inventory)]
 @router.get(SESSIONS, dependencies=VIEW)
 async def list_captures(
     incident_id: UUID, query: Annotated[c.CaptureQuery, Query()], catalog: Catalog
-) -> Page[c.Capture]:
+) -> Page[c.CaptureSession]:
     return await catalog.captures(incident_id, query)
 
 
 @router.post(SESSIONS, dependencies=UPLOAD, status_code=201)
-async def create_capture(incident_id: UUID, body: c.CaptureIn, catalog: Catalog) -> c.Capture:
+async def create_capture(
+    incident_id: UUID, body: c.CaptureIn, catalog: Catalog
+) -> c.CaptureSession:
     return await catalog.create(incident_id, body)
 
 
 @router.get(SESSION, dependencies=VIEW)
-async def capture_detail(incident_id: UUID, session_id: UUID, catalog: Catalog) -> c.Summary:
+async def capture_detail(incident_id: UUID, session_id: UUID, catalog: Catalog) -> c.CaptureSummary:
     return await catalog.summary(incident_id, session_id)
 
 
 @router.get(SESSION + "/images", dependencies=VIEW)
 async def list_images(
     incident_id: UUID, session_id: UUID, query: Annotated[c.ImageQuery, Query()], catalog: Catalog
-) -> Page[c.Image]:
+) -> Page[c.CaptureImage]:
     return await catalog.images(incident_id, session_id, query)
 
 
@@ -284,7 +286,7 @@ AnalysisService = Annotated[Analysis, Depends(_analysis)]
 
 
 @router.post(JOBS, dependencies=RUN, status_code=202)
-async def queue_job(body: c.Analyze, key: Key, service: AnalysisService) -> c.Accepted:
+async def queue_job(body: c.Analyze, key: Key, service: AnalysisService) -> c.AnalysisAccepted:
     return await service.queue(key, body)
 
 
@@ -299,7 +301,7 @@ async def get_job(job_id: UUID, service: AnalysisService) -> c.JobDetail:
 
 
 @router.post(JOBS + "/{job_id}/retry", dependencies=RUN, status_code=202)
-async def retry_job(job_id: UUID, key: Key, service: AnalysisService) -> c.Accepted:
+async def retry_job(job_id: UUID, key: Key, service: AnalysisService) -> c.AnalysisAccepted:
     return await service.queue(key, job_id)
 
 
@@ -318,7 +320,7 @@ async def list_rasters(
 )
 async def register_raster(
     session_id: UUID, body: c.ProductIn, key: Key, service: AnalysisService
-) -> c.Accepted:
+) -> c.AnalysisAccepted:
     return await Maps(service).register(session_id, body, key)
 
 

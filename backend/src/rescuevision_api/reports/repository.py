@@ -12,7 +12,7 @@ from rescuevision_api.reports import schemas as m
 
 async def listing(
     session: AsyncSession, incident: UUID, q: m.Query, after: Position | None
-) -> list[m.Summary]:
+) -> list[m.ReportSummary]:
     rows = await session.execute(
         text("""
       SELECT id,incident_id,title,report_type,status,created_at,
@@ -32,12 +32,12 @@ async def listing(
             "size": q.limit + 1,
         },
     )
-    return [m.Summary.model_validate(row) for row in rows.mappings()]
+    return [m.ReportSummary.model_validate(row) for row in rows.mappings()]
 
 
 async def detail(
     session: AsyncSession, incident: UUID, identifier: UUID
-) -> tuple[m.Report, str | None]:
+) -> tuple[m.ReportDetail, str | None]:
     row = (
         (
             await session.execute(
@@ -55,10 +55,10 @@ async def detail(
     )
     if row is None:
         raise NotFoundError("report_missing")
-    return m.Report.model_validate(row), row["pdf_storage_key"]
+    return m.ReportDetail.model_validate(row), row["pdf_storage_key"]
 
 
-async def create(session: AsyncSession, incident: UUID, body: m.Create) -> UUID:
+async def create(session: AsyncSession, incident: UUID, body: m.ReportCreate) -> UUID:
     result: UUID | None = await session.scalar(
         text("""
       WITH area AS (
@@ -156,7 +156,7 @@ async def locked(
 async def update(
     session: AsyncSession, identifier: UUID, status: m.Status, body: m.Payload
 ) -> None:
-    edit = body if isinstance(body, m.Edit) else None
+    edit = body if isinstance(body, m.ReportEdit) else None
     await session.execute(
         text("""
       UPDATE reports SET status=:status,title=coalesce(:title,title),

@@ -62,7 +62,7 @@ class Inventory:
             return await _building(session, incident, identifier)
 
     async def save(
-        self, incident: UUID, body: m.Edit, identifier: UUID | None = None
+        self, incident: UUID, body: m.BuildingEdit, identifier: UUID | None = None
     ) -> m.Building:
         if not body.model_dump(exclude_none=True):
             raise InvalidInputError
@@ -75,13 +75,15 @@ class Inventory:
                 raise InvalidInputError("invalid_footprint")
             return await _building(session, incident, saved)
 
-    async def imagery(self, incident: UUID, identifier: UUID) -> list[m.Image]:
+    async def imagery(self, incident: UUID, identifier: UUID) -> list[m.BuildingImage]:
         async with self.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, incident)
             await _building(session, incident, identifier)
             return await repo.imagery(session, identifier)
 
-    async def import_map(self, incident: UUID, body: m.Import, key: str) -> m.Accepted:
+    async def import_map(
+        self, incident: UUID, body: m.BuildingImport, key: str
+    ) -> m.BuildingAccepted:
         request = claim("buildings.import", key, path={"incident": incident}, body=body)
         async with self.db.as_user(self.actor.user_id) as session:
             await self._write(session, incident)
@@ -103,7 +105,7 @@ class Inventory:
 
             answer = await run_once(session, request, effect)
             job_id = m.Receipt.model_validate(answer.body).job_id
-            return m.Accepted(
+            return m.BuildingAccepted(
                 job_id=job_id, status_url=f"/api/v1/incidents/{incident}/jobs/{job_id}"
             )
 
@@ -144,7 +146,7 @@ class Inventory:
         )
 
     async def review(
-        self, incident: UUID, identifier: UUID, assessment: UUID, body: m.Review
+        self, incident: UUID, identifier: UUID, assessment: UUID, body: m.AssessmentReview
     ) -> m.ReviewResult:
         async with self.db.as_user(self.actor.user_id) as session:
             await self._write(session, incident)
@@ -209,12 +211,12 @@ class Inventory:
             )
             return row
 
-    async def summary(self, incident: UUID, zone: UUID | None) -> list[m.Summary]:
+    async def summary(self, incident: UUID, zone: UUID | None) -> list[m.DamageSummary]:
         async with self.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, incident)
             return await repo.summary(session, incident, zone)
 
-    async def profiles(self, q: m.ProfileQuery) -> Page[m.Profile]:
+    async def profiles(self, q: m.ProfileQuery) -> Page[m.CostProfile]:
         scope = q.scope("buildings.profiles", actor=self.actor.user_id)
         async with self.db.as_user(self.actor.user_id) as session:
             rows = await repo.profiles(session, q, position(q, scope, self.codec))
