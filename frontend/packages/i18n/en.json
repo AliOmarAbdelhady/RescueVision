@@ -650,5 +650,16 @@
   "errors.task_disabled": "The requested model or task is unavailable.",
   "errors.track_not_found": "The track was not found.",
   "errors.unmatched_owner_required": "Unmatched request handling awaits owner approval under OD-04.",
-  "errors.vision_input_missing": "Vision requires 1 to 512 located images at 5 cm per pixel or better."
+  "errors.vision_input_missing": "Vision requires 1 to 512 located images at 5 cm per pixel or better.",
+  "mfaTotp": "Six-digit authenticator code",
+  "mfaRecovery": "Recovery code",
+  "mfaUseRecovery": "Use a recovery code",
+  "mfaUseTotp": "Use the authenticator app",
+  "mfaVerify": "Verify code",
+  "mfaRestart": "Sign in again to request a new challenge.",
+  "mfaStart": "Set up an authenticator",
+  "mfaManual": "Enter this key in your authenticator app and verify within five minutes.",
+  "mfaSave": "Save these single-use recovery codes somewhere safe. They appear only once.",
+  "mfaSaved": "I saved the codes",
+  "mfaRefresh": "Check enrollment status"
 }

@@ -1,5 +1,7 @@
+import { Proof, Setup } from "./mfa";
+import { needsEnrollment, onEnrollmentRequired, type Challenge } from "@rescuevision/api";
 import type { ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "@tanstack/react-form";
 import { account, ApiError, profileKey, useProfile, type Gateway, type Profile } from "@rescuevision/api";
@@ -11,7 +13,7 @@ interface Props {
   client: Gateway;
   locale: ReturnType<typeof language>;
 }
-type Result = Awaited<ReturnType<typeof submit>> | { user: null };
+type Result = Awaited<ReturnType<typeof submit>> | { user: Profile | null };
 type Notice = Awaited<ReturnType<typeof submit>>["notice"] | "signoutFailed" | "unavailable";
 interface FormProps extends Props {
   user: Profile | null;
@@ -94,8 +96,20 @@ export function Account({ client, locale, children }: Props & { children?: (user
   const [notice, notify] = useState<Notice>();
   const [remoteFailure, setRemoteFailure] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const query = useProfile(client, !remoteFailure && !leaving);
+  const [challenge, setChallenge] = useState<Challenge>();
+  const [failure, fail] = useState<ApiError>();
+  const [setup, restrict] = useState<{ actor: string; required: boolean }>();
+  const query = useProfile(client, !remoteFailure && !leaving && !challenge && !setup && !failure);
+  const actor = query.data?.id;
+  useEffect(() => () => { challenge?.cancel(); }, [challenge]);
+  useLayoutEffect(() => {
+    if (!actor) return;
+    return onEnrollmentRequired(client, () => { restrict({ actor, required: true }); });
+  }, [actor, client]);
   function complete(result: Result) {
+    fail(undefined);
+    restrict(undefined);
+    setChallenge("challenge" in result ? result.challenge : undefined);
     cache.removeQueries({ predicate: entry => entry.queryKey[0] !== profileKey[0] || entry.queryKey[1] !== profileKey[1] });
     cache.setQueryData(profileKey, result.user);
     if (result.user) setRemoteFailure(false);
@@ -117,6 +131,14 @@ export function Account({ client, locale, children }: Props & { children?: (user
     }
   }
   if (query.isPending || leaving) return <p role="status">{t("loading")}</p>;
+  if (challenge) return <Proof locale={locale} cancel={() => { setRemoteFailure(true); setChallenge(undefined); }}
+    verify={async (kind, code) => {
+      try { complete({ user: await challenge.verify(kind, code) }); }
+      catch (error) {
+        setChallenge(undefined);
+        fail(error instanceof ApiError ? error : new ApiError(0));
+      }
+    }} />;
   if (query.isError) {
     return <>
       <p role="alert">{query.data ? t("stale") : t("unavailable")}</p>
@@ -130,6 +152,7 @@ export function Account({ client, locale, children }: Props & { children?: (user
   const updated = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
   const active = user ? (mode === "change" ? mode : "edit") : (mode === "edit" || mode === "change" ? "login" : mode ?? "login");
   return <>
+    {failure && <p role="alert">{t(failure.key)} {t("mfaRestart")}</p>}
     {notice && <p role="status">{t(notice)}</p>}
     {user && <>
       <bdi className="wrap-anywhere">{user.email}</bdi>
@@ -138,8 +161,14 @@ export function Account({ client, locale, children }: Props & { children?: (user
         logout().catch(() => { notify("signoutFailed"); setLeaving(false); });
       }} />
     </>}
+    {user && (needsEnrollment(user) || setup?.actor === user.id) ? <>
+      {(needsEnrollment(user) || setup?.required) && <p role="status">{t("errors.mfa_enrollment_required")}</p>}
+      <Setup cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} key={user.id} actor={user.id} client={client} locale={locale} finish={next => { complete({ user: next }); }} />
+    </> : <>
+    {user && !user.mfa_enabled && <Action label={t("mfaStart")} onPress={() => { restrict({ actor: user.id, required: false }); }} />}
     {user && children?.(user)}
     <Form key={(user?.id ?? "") + active} client={client} locale={locale} mode={active} user={user}
       complete={complete} select={next => { setMode(next); notify(undefined); }} />
+    </>}
   </>;
 }
