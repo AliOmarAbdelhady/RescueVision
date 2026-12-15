@@ -1,0 +1,107 @@
+import { useState } from "react";
+import { cases, type AssistanceCase, type Cases } from "@rescuevision/api";
+import { Action, RecoveryBoundary } from "@rescuevision/ui";
+import { fill, Results } from "../common";
+import { Area } from "./area";
+import type { Locale, Props } from "./manage";
+import type { Navigation } from "./search";
+
+interface Panel { locale: Locale; api: Cases }
+function Summary({ row, locale }: { row: AssistanceCase; locale: Locale }) {
+  const { t } = locale;
+  return <>
+    {row.inside_danger_zone && <strong>{t("caseDanger")}</strong>}
+    {row.is_outdated && <strong>{t("caseOld")}</strong>}
+    <p>{t(row.status)} · {t(row.triage)} · {t(row.source)}</p>
+    <p>{fill(t("caseCount"), { count: row.people_count.toLocaleString(locale.locale) })}</p>
+  </>;
+}
+
+function Timeline({ api, id, locale }: Panel & { id: string }) {
+  const { t } = locale;
+  const query = api.useTimeline(id);
+  const rows = query.data?.pages.flatMap(page => page.items);
+  return <Results query={query} locale={locale} empty={!rows?.length}>
+    <ol className="grid gap-2">
+      {rows?.map(row => <li key={row.id} className="grid gap-1 wrap-anywhere">
+        <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+        <strong>{t(row.event_type)}</strong>
+        {row.from_status && <span>{t(row.from_status)}</span>}
+        {row.to_status && <span>{t(row.to_status)}</span>}
+        {row.triage && <span>{t(row.triage)}</span>}
+        {row.note && <bdi>{row.note}</bdi>}
+        {row.media_id && <bdi>{row.media_id}</bdi>}
+        {row.location && <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>}
+      </li>)}
+    </ol>
+  </Results>;
+}
+
+function Detail({ api, id, locale }: Panel & { id: string }) {
+  const { t } = locale;
+  const [history, toggle] = useState(false);
+  const query = api.useCase(id);
+  const row = query.data;
+  return <section aria-label={t("caseDetail")} className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
+    <Results query={query} locale={locale}>
+      {row && <>
+        <h4><bdi>{row.code}</bdi></h4>
+        <Summary row={row} locale={locale} />
+        <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
+        {row.location_error_m !== null && <p>{fill(t("caseAccuracy"), { distance: row.location_error_m.toLocaleString(locale.locale) })}</p>}
+        {row.last_seen_at && <p>{fill(t("caseSeen"), { time: new Date(row.last_seen_at).toLocaleString(locale.locale) })}</p>}
+        {row.verified_at && <p>{fill(t("caseVerified"), { time: new Date(row.verified_at).toLocaleString(locale.locale) })}</p>}
+        {row.assigned_mission_id && <p>{t("caseMission")} <bdi>{row.assigned_mission_id}</bdi></p>}
+        {row.building_id && <p>{t("caseBuilding")} <bdi>{row.building_id}</bdi></p>}
+        {row.transported_to_facility_id && <p>{t("planFacility")} <bdi>{row.transported_to_facility_id}</bdi></p>}
+        {query.isSuccess && <>
+          <Action variant="secondary" label={t(history ? "caseTimelineHide" : "caseTimeline")} onPress={() => { toggle(!history); }} />
+          {history && <Timeline api={api} locale={locale} id={id} />}
+        </>}
+      </>}
+    </Results>
+  </section>;
+}
+
+function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
+  select: (id: string) => void; open: boolean; filter: (value: boolean) => void;
+  bbox?: string; apply: (value?: string) => void;
+}) {
+  const { t } = locale;
+  const query = api.useCases(open, bbox);
+  const rows = query.isFetchedAfterMount ? query.data?.pages.flatMap(page => page.items) : undefined;
+  return <>
+    <Action label={t(open ? "caseAll" : "caseOpen")} variant="secondary" onPress={() => { filter(!open); }} />
+    <Area locale={locale} label={t("positionArea")} apply={apply} />
+    {bbox && <><bdi className="wrap-anywhere">{bbox}</bdi>
+      <Action label={t("removeBounds")} variant="secondary" onPress={() => { apply(undefined); }} /></>}
+    <Results query={query} locale={locale} empty={!rows?.length}>
+      {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
+        <Action label={row.code} variant="secondary" onPress={() => { select(row.id); }} />
+        <Summary row={row} locale={locale} />
+      </article>)}
+    </Results>
+  </>;
+}
+
+export function CasePanel({ client, scope, user, incident, locale, navigation }: Props & { incident: string; navigation: Navigation }) {
+  const { selection, select } = navigation;
+  const { t } = locale;
+  const [api] = useState(() => cases(client, scope, incident));
+  const [openOnly, filter] = useState(true);
+  const [bbox, apply] = useState<string>();
+  const [open, toggle] = useState(Boolean(selection.caseId));
+  if (!user.permissions.includes("incident.view")) return null;
+  return <section aria-label={t("cases")} className="grid gap-3">
+    {selection.caseId ? <>
+      <Action label={t("caseBack")} variant="secondary" onPress={() => { toggle(true); select({ ...selection, caseId: undefined }); }} />
+      <RecoveryBoundary locale={locale}>
+        <Detail key={selection.caseId} api={api} locale={locale} id={selection.caseId} />
+      </RecoveryBoundary>
+    </> : <>
+      <Action label={t(open ? "caseHide" : "cases")} variant="secondary" onPress={() => { toggle(!open); }} />
+      {open && <Queue api={api} locale={locale} open={openOnly} filter={filter} bbox={bbox} apply={apply}
+        select={caseId => { select({ ...selection, caseId }); }} />}
+    </>}
+  </section>;
+}

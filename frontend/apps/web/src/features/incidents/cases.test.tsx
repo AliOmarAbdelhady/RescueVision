@@ -1,0 +1,99 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { gateway, type AssistanceCase, type Profile } from "@rescuevision/api";
+import { language } from "@rescuevision/i18n";
+import { afterEach, expect, test } from "vitest";
+import { useState } from "react";
+import { CasePanel } from "./cases";
+import { incidentSearch, type Selection } from "./search";
+
+const incident = "01939a00-0000-7000-8000-0000000000f1";
+const id = "01939a00-0000-7000-8000-0000000000a1";
+const locale = language("ar");
+const { t } = locale;
+const viewer: Profile = { id, email: "v@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST",
+  agency: null, mfa_enabled: false, permissions: ["incident.view"] };
+const row: AssistanceCase = {
+  id, incident_id: incident, code: "CASE-1", source: "AI_DETECTION", track_id: id, citizen_request_id: null, reported_by: null,
+  location: { lat: 30, lon: 31 }, location_error_m: 5, people_count: 2, building_id: null, assigned_mission_id: null,
+  transported_to_facility_id: null, triage: "UNTRIAGED", triage_colour: "UNKNOWN", status: "DETECTED",
+  verified_by: null, verified_at: null, closed_at: null, created_at: "2026-12-15T09:00:00Z",
+  inside_danger_zone: true, last_seen_at: null, is_outdated: true,
+};
+const page = (items: unknown[], next_cursor: string | null = null) => Response.json({ items, next_cursor });
+function setup(reply: (url: URL) => Response, caseId?: string, user = viewer) {
+  const hits: URL[] = [];
+  const client = gateway({ baseUrl: "https://console.example", send: request => {
+    const url = new URL(request.url);
+    hits.push(url);
+    return Promise.resolve(reply(url));
+  } });
+  function Screen() {
+    const [selection, select] = useState<Selection>(incidentSearch({ incident, caseId }));
+    return <CasePanel client={client} incident={incident} scope={{ channel: "web", actor: id }} user={user}
+      locale={locale} navigation={{ selection, select }} />;
+  }
+  const view = render(<QueryClientProvider client={new QueryClient()}><Screen /></QueryClientProvider>);
+  return { view, hits, actions: userEvent.setup() };
+}
+afterEach(cleanup);
+
+test("open queue shows AI provenance, stale position and danger with explicit detail and timeline reads", async () => {
+  const { view, hits, actions } = setup(url => {
+    if (url.pathname.endsWith("/events")) return page([{ id: 1, event_type: "NOTE", note: "عند البوابة",
+      location: null, created_at: row.created_at, actor_id: id, media_id: null, from_status: null, to_status: null, triage: null }]);
+    return url.pathname.endsWith(id) ? Response.json(row) : page([row]);
+  });
+  expect(hits).toHaveLength(0);
+  await actions.click(view.getByText(t("cases")));
+  await view.findByText(row.code);
+  expect(view.getByText(t("caseDanger"))).toBeTruthy();
+  expect(view.getByText(t("caseOld"))).toBeTruthy();
+  expect(view.getByText(new RegExp(t("AI_DETECTION"))).textContent).toContain(t("DETECTED"));
+  expect(hits).toHaveLength(1);
+  expect(hits[0]?.searchParams.get("open_only")).toBe("true");
+  await actions.click(view.getByText(row.code));
+  await view.findByText(t("caseTimeline"));
+  expect(hits).toHaveLength(2);
+  await actions.click(view.getByText(t("caseTimeline")));
+  await view.findByText("عند البوابة");
+  expect(hits).toHaveLength(3);
+  expect(hits[2]?.pathname).toContain("/cases/" + id + "/events");
+});
+
+test("a scoped deep link does not rely on list membership and rejects another incident", async () => {
+  const { view, hits } = setup(() => Response.json({ ...row, incident_id: id }), id);
+  await view.findByRole("alert");
+  expect(hits).toHaveLength(1);
+  expect(hits[0]?.pathname).toContain("/incidents/" + incident + "/cases/" + id);
+  expect(view.queryByText(row.code)).toBeNull();
+  expect(view.queryByText(t("caseTimeline"))).toBeNull();
+  expect(incidentSearch({ caseId: id })).toEqual({});
+  expect(incidentSearch({ incident, caseId: "bad" }).caseId).toBeUndefined();
+});
+
+test("denied detail refresh hides the timeline and a profile without view permission makes no request", async () => {
+  const denied = setup(() => page([]), id, { ...viewer, permissions: [] });
+  expect(denied.hits).toHaveLength(0);
+  denied.view.unmount();
+  let allow = true;
+  const { view, actions } = setup(() => allow ? Response.json(row) : new Response(null, { status: 403 }), id);
+  await view.findByText(row.code);
+  allow = false;
+  await actions.click(view.getByText(t("refresh")));
+  await view.findByRole("alert");
+  expect(view.queryByText(row.code)).toBeNull();
+  expect(view.queryByText(t("caseTimeline"))).toBeNull();
+});
+
+test("list pagination and all-cases filter use independent cursors", async () => {
+  const { view, hits, actions } = setup(url => url.searchParams.has("cursor") || url.searchParams.get("open_only") === "false"
+    ? page([]) : page([row], "one.two"));
+  await actions.click(view.getByText(t("cases")));
+  await actions.click(await view.findByText(t("more")));
+  await actions.click(view.getByText(t("caseAll")));
+  await view.findByText(t("noRecords"));
+  expect(hits.map(url => url.searchParams.get("cursor"))).toEqual([null, "one.two", null]);
+});
