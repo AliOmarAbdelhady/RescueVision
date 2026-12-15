@@ -67,6 +67,7 @@ The repository has the plan, prototype evidence, and a complete editable Main dr
 - [ ] Check the editable draft against the university requirements guide and review first-use acronym definitions after the remaining chapters arrive.
 - [x] Draft the System Prototype chapter using the existing figures, captions, imagery credits, and an evidence coverage table.
 - [x] Link Chapter 4's dated imagery, 2D map, and comparison evidence to the relevant IDs in Person 4's 23 November 2026 SRS draft.
+- [x] Record the separate local backend integration results in Chapter 4 under limitations. The three flow tests in `backend/tests/api/test_flow_{one,two,three}.py` passed on `5359dee` on 15 December 2026. Model responses were simulated. Team review remains open.
 - [ ] Confirm Chapter 4 scope and terminology with Persons 1 and 3, verify the IDs against Person 4's approved version, and have Person 2 check the evidence claims and citations.
 - [x] Merge Mahmoud's requirements into Main as Section 3.2. Keep the original requirement and use-case IDs, map the working goals to the Chapter 1 objectives, and place the SWOT analysis in Appendix C.
 - [x] Merge Bela's literature review into Chapter 2, verify the cited core studies against the original sources, and consolidate references in first-citation order.
