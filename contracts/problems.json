@@ -592,6 +592,34 @@
       409
     ]
   },
+  "model_active": {
+    "meaning": "An active model cannot be edited.",
+    "message_key": "errors.model_active",
+    "statuses": [
+      409
+    ]
+  },
+  "model_incomplete": {
+    "meaning": "The model needs weights, a digest and evaluation metrics.",
+    "message_key": "errors.model_incomplete",
+    "statuses": [
+      409
+    ]
+  },
+  "model_missing": {
+    "meaning": "The selected model was not found.",
+    "message_key": "errors.model_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "model_version_exists": {
+    "meaning": "That model version is already registered.",
+    "message_key": "errors.model_version_exists",
+    "statuses": [
+      409
+    ]
+  },
   "new_password_required": {
     "meaning": "A current password was sent without a new one.",
     "message_key": "errors.new_password_required",

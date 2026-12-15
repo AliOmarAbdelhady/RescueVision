@@ -235,3 +235,27 @@ async def correct_location(
 @router.delete(IMAGE, dependencies=UPLOAD, status_code=403)
 async def exclude_image(incident_id: UUID, image_id: UUID, catalog: Catalog) -> None:
     await catalog.correction(incident_id, image_id)
+
+
+MODELS = "/admin/ai-models"
+MODEL_ADMIN = [*limited("admin"), Depends(require("model.manage"))]
+
+
+@router.get("/ai-models", dependencies=limited("read"))
+async def model_list(query: Annotated[c.ModelQuery, Query()], catalog: Catalog) -> Page[c.Model]:
+    return await catalog.models(query)
+
+
+@router.post(MODELS, dependencies=MODEL_ADMIN, status_code=201)
+async def register_model(body: c.Register, catalog: Catalog) -> c.Model:
+    return await catalog.register(body)
+
+
+@router.patch(MODELS + "/{model_id}", dependencies=MODEL_ADMIN)
+async def change_model(model_id: UUID, body: c.Evidence, catalog: Catalog) -> c.Model:
+    return await catalog.edit_model(model_id, body)
+
+
+@router.post(MODELS + "/{model_id}/activate", dependencies=MODEL_ADMIN)
+async def activate_model(model_id: UUID, catalog: Catalog) -> c.Model:
+    return await catalog.activate(model_id)
