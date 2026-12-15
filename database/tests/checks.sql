@@ -2305,6 +2305,37 @@ BEGIN
   END IF;
 END $$;
 
+BEGIN;
+DO $$
+DECLARE
+  incident uuid;
+  first_session uuid;
+  second_session uuid;
+  digest text := repeat('0',64);
+BEGIN
+  SELECT id INTO incident FROM incidents LIMIT 1;
+  IF incident IS NULL THEN
+    INSERT INTO agencies(name,agency_type) VALUES ('MIG17','FIRE');
+    INSERT INTO incidents(code,name,disaster_type,severity,lead_agency_id,area)
+      SELECT 'MIG17','Test','FLOOD',2,id,ST_Multi(ST_MakeEnvelope(31,30,32,31,4326))
+      FROM agencies WHERE name='MIG17' RETURNING id INTO incident;
+  END IF;
+  INSERT INTO capture_sessions(incident_id,phase,source_type)
+    VALUES (incident,'PRE_EVENT','DRONE') RETURNING id INTO first_session;
+  INSERT INTO capture_sessions(incident_id,phase,source_type)
+    VALUES (incident,'POST_EVENT','DRONE') RETURNING id INTO second_session;
+  INSERT INTO images(session_id,storage_key,sha256,width_px,height_px)
+    VALUES (first_session,'first',digest,1,1),(second_session,'second',digest,1,1);
+  BEGIN
+    INSERT INTO images(session_id,storage_key,sha256,width_px,height_px)
+      VALUES (first_session,'repeated',digest,1,1);
+    RAISE EXCEPTION 'MIG-17: repeated photo within one session';
+  EXCEPTION WHEN unique_violation THEN
+    IF SQLERRM NOT LIKE '%images_session_checksum%' THEN RAISE; END IF;
+  END;
+END $$;
+ROLLBACK;
+
 -- MIG-05. Check effective rights, including inherited grants. OID zero is PUBLIC.
 DO $$
 DECLARE

@@ -634,3 +634,9 @@ review. CS-17 LOCATION requires a location point. RESCUED closes the case under 
 and permits only subsequent TRANSPORTED with a receiving facility. CS-18 orders by
 distance in metres when near is present. Agency administrators manage their agency's
 facilities and platform administrators can select an agency.
+
+IMG-01 to IMG-03 and IMG-06 to IMG-09 use the incident-scoped capture inventory.
+Session detail includes the count of validated, missing-GPS and excluded images, raster
+count and duplicates from the caller's upload intents. Downloads are opt-in, restricted
+to the selected raw image and expire after 60 seconds. GPS correction and exclusion return
+403 image_update_owner_required until OD-25 is approved.

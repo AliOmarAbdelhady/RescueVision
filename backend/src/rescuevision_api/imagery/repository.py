@@ -6,6 +6,10 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rescuevision_api.core import upload_models as m
+from rescuevision_api.core.pagination import (
+    Position,
+)
+from rescuevision_api.imagery import schemas as c
 
 
 async def capture_open(session: AsyncSession, incident: UUID, capture: UUID) -> bool:
@@ -98,3 +102,145 @@ async def complete(session: AsyncSession, identifier: UUID) -> bool:
         )
         is not None
     )
+
+
+_CAPTURE = """
+ SELECT id,incident_id,mission_id,source_type,phase,provider,captured_from,captured_to,
+        status,created_at FROM capture_sessions
+"""
+
+
+async def captures(
+    session: AsyncSession, incident: UUID, q: c.CaptureQuery, after: Position | None
+) -> list[c.Capture]:
+    rows = await session.execute(
+        text(
+            _CAPTURE
+            + """
+       WHERE incident_id=:incident AND (CAST(:phase AS capture_phase) IS NULL OR phase=:phase)
+         AND (CAST(:source AS capture_source) IS NULL OR source_type=:source)
+         AND (CAST(:status AS session_status) IS NULL OR status=:status)
+         AND (CAST(:after AS uuid) IS NULL OR (created_at,id)<(:stamp,:after))
+       ORDER BY created_at DESC,id DESC LIMIT :size
+    """
+        ),
+        {
+            "incident": incident,
+            "phase": q.phase,
+            "source": q.source_type,
+            "status": q.status,
+            "after": after.last_id if after else None,
+            "stamp": after.sort_value if after else None,
+            "size": q.limit + 1,
+        },
+    )
+    return [c.Capture.model_validate(row) for row in rows.mappings()]
+
+
+async def create_capture(
+    session: AsyncSession, incident: UUID, body: c.CaptureIn
+) -> c.Capture | None:
+    row = (
+        (
+            await session.execute(
+                text("""
+        INSERT INTO capture_sessions(incident_id,mission_id,source_type,phase,provider,
+             captured_from,captured_to,uploaded_by)
+        SELECT :incident,:mission_id,:source_type,:phase,:provider,:captured_from,:captured_to,
+               app.current_user_id()
+        WHERE CAST(:mission_id AS uuid) IS NULL OR EXISTS (
+          SELECT FROM missions WHERE id=:mission_id AND incident_id=:incident
+             AND mission_type='DRONE_SURVEY' AND status<>'CANCELLED')
+        RETURNING id,incident_id,mission_id,source_type,phase,provider,captured_from,captured_to,
+                  status,created_at
+    """),
+                {**body.model_dump(), "incident": incident},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return c.Capture.model_validate(row) if row else None
+
+
+async def summary(session: AsyncSession, incident: UUID, capture: UUID) -> c.Summary | None:
+    row = (
+        (
+            await session.execute(
+                text("""
+        SELECT s.id,s.incident_id,s.mission_id,s.source_type,s.phase,s.provider,
+               s.captured_from,s.captured_to,s.status,s.created_at,counts.*,
+               (SELECT count(*) FROM platform.upload_intents u WHERE u.session_id=s.id
+                AND u.owner_user_id=app.current_user_id() AND u.reject_code='duplicate')
+                 AS own_duplicates,
+               (SELECT count(*) FROM raster_products r WHERE r.session_id=s.id) AS raster_count
+        FROM capture_sessions s CROSS JOIN LATERAL (
+           SELECT count(*) FILTER(WHERE NOT excluded) AS valid,
+                  count(*) FILTER(WHERE camera_position IS NULL AND NOT excluded) AS missing_gps,
+                  count(*) FILTER(WHERE excluded) AS excluded
+           FROM images WHERE session_id=s.id
+        ) counts WHERE s.id=:capture AND s.incident_id=:incident
+    """),
+                {"incident": incident, "capture": capture},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return c.Summary.model_validate(row) if row else None
+
+
+_IMAGE = """
+ SELECT i.id,i.session_id,i.media_kind,i.frame_index,i.width_px,i.height_px,i.spectral_band,
+        i.captured_at,i.altitude_agl_m,i.gps_accuracy_m,i.gimbal_pitch,i.gimbal_yaw,i.gimbal_roll,
+        i.gsd_cm,i.excluded,i.excluded_reason,i.storage_key,
+        CASE WHEN i.camera_position IS NOT NULL THEN
+          jsonb_build_object('lon',ST_X(i.camera_position),'lat',ST_Y(i.camera_position),
+                             'altitude',ST_Z(i.camera_position)) END AS camera_position
+ FROM images i JOIN capture_sessions s ON s.id=i.session_id
+ WHERE s.incident_id=:incident
+"""
+
+
+async def images(
+    session: AsyncSession, incident: UUID, capture: UUID, q: c.ImageQuery, after: Position | None
+) -> list[c.Image]:
+    rows = await session.execute(
+        text(
+            _IMAGE
+            + """
+       AND i.session_id=:capture AND (:excluded OR NOT i.excluded)
+       AND (CAST(:band AS spectral_band) IS NULL OR i.spectral_band=:band)
+       AND (CAST(:kind AS media_kind) IS NULL OR i.media_kind=:kind)
+       AND (CAST(:gps AS bool) IS NULL OR (i.camera_position IS NULL)=:gps)
+       AND (CAST(:after AS uuid) IS NULL OR i.id>:after)
+       ORDER BY i.id LIMIT :size
+    """
+        ),
+        {
+            "incident": incident,
+            "capture": capture,
+            "excluded": q.include_excluded,
+            "band": q.spectral_band,
+            "kind": q.media_kind,
+            "gps": q.needs_geolocation,
+            "after": after.last_id if after else None,
+            "size": q.limit + 1,
+        },
+    )
+    return [c.Image.model_validate(row) for row in rows.mappings()]
+
+
+async def image(
+    session: AsyncSession, incident: UUID, identifier: UUID
+) -> tuple[c.Image, str] | None:
+    row = (
+        (
+            await session.execute(
+                text(_IMAGE + " AND i.id=:id"), {"incident": incident, "id": identifier}
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return (c.Image.model_validate(row), row["storage_key"]) if row else None
