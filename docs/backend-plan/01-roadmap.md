@@ -42,7 +42,7 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 
 **0.2 Decide the items that block early steps:** OD-08, OD-13, OD-15, OD-21, OD-34. Record each answer in this folder or, for lasting decisions, in `DECISIONS.md` (owner).
 
-Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md#decided). Steps 1.1 to 1.4 are built.
+Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md#decided). Steps 1.1 to 1.5 are built.
 
 **0.3 Schedule the rest.** Every other OD has a "Blocks" step. The owner answers it before that step starts, so no step stalls halfway.
 

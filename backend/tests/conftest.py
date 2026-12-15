@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from tests.fixtures.app import build_app, make_settings, ok_probe
+from tests.fixtures.contract_tools import ContractTools, tools_session
 from tests.fixtures.database import (
     TEMPLATE_DB,
     IsolatedDatabase,
@@ -81,6 +82,12 @@ def clock() -> FixedClock:
 def postgres_container() -> Iterator[RunningServer]:
     """One PostGIS container for the whole session (only for tests that ask for it)."""
     yield from server_session()
+
+
+@pytest.fixture(scope="session")
+def contract_tools() -> Iterator[ContractTools]:
+    """One contract tools container for the session (only for tests that ask for it)."""
+    yield from tools_session()
 
 
 @pytest.fixture(scope="session")

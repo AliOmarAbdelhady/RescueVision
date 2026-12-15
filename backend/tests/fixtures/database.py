@@ -143,7 +143,9 @@ def _database_archive() -> bytes:
 EXEC_EXIT_TIMEOUT_S = 30.0
 
 
-def _exec(container: DockerContainer, command: list[str], env: dict[str, str]) -> tuple[int, str]:
+def exec_in_container(
+    container: DockerContainer, command: list[str], env: dict[str, str]
+) -> tuple[int, str]:
     """Run a command in the container and return its exit code and output.
 
     docker-py's ``exec_run`` reads the exit code once, straight after the output
@@ -179,7 +181,7 @@ def _run(
 ) -> str:
     """Run a command in the container; on failure raise with its output, with
     every string in ``hide`` (passwords psql may echo back) replaced."""
-    exit_code, text = _exec(container, command, env)
+    exit_code, text = exec_in_container(container, command, env)
     if exit_code != 0:
         for secret in hide:
             text = text.replace(secret, "[hidden]")
@@ -199,7 +201,7 @@ def _wait_until_ready(container: DockerContainer, env: dict[str, str]) -> None:
     deadline = time.monotonic() + START_TIMEOUT_S
     command = ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
     while time.monotonic() < deadline:
-        exit_code, _ = _exec(container, command, env)
+        exit_code, _ = exec_in_container(container, command, env)
         if exit_code == 0:
             return
         time.sleep(0.5)
@@ -245,7 +247,7 @@ class RunningServer:
 
     def try_run(self, command: list[str], env: dict[str, str] | None = None) -> tuple[int, str]:
         """Run a command in the container and return its exit code and output."""
-        return _exec(self.container, command, {**self.admin_env, **(env or {})})
+        return exec_in_container(self.container, command, {**self.admin_env, **(env or {})})
 
     def put_files(self, folder: str, files: dict[str, str]) -> None:
         """Write text files into a new folder in the container."""
@@ -262,7 +264,7 @@ class RunningServer:
             raise HarnessError(msg)
 
 
-def _point_ryuk_at_the_vm_socket() -> None:
+def point_ryuk_at_the_vm_socket() -> None:
     """Ryuk (testcontainers' clean-up container, which removes our container if the test
     process dies) mounts the Docker socket by its path on the Docker host. Colima and
     Docker Desktop forward a socket that lives under the user's home folder, which does
@@ -279,7 +281,7 @@ def _point_ryuk_at_the_vm_socket() -> None:
 
 def start_server() -> RunningServer:
     tag = build_image()
-    _point_ryuk_at_the_vm_socket()
+    point_ryuk_at_the_vm_socket()
     admin_password = secrets.token_urlsafe(24)
     login_password = secrets.token_urlsafe(24)
     container = (

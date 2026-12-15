@@ -9,7 +9,8 @@ from pathlib import Path
 import pytest
 from testcontainers.core.config import testcontainers_config
 
-from tests.fixtures.database import PostgresServer, _point_ryuk_at_the_vm_socket
+from tests.fixtures.contract_tools import tools_image_tag
+from tests.fixtures.database import PostgresServer, point_ryuk_at_the_vm_socket
 
 
 @pytest.fixture
@@ -33,7 +34,7 @@ def test_ryuk_uses_the_vm_socket_only_for_a_forwarded_home_socket(
     detected: str, expected: str
 ) -> None:
     testcontainers_config.ryuk_docker_socket = detected
-    _point_ryuk_at_the_vm_socket()
+    point_ryuk_at_the_vm_socket()
     assert testcontainers_config.ryuk_docker_socket == expected
 
 
@@ -47,7 +48,7 @@ def test_an_explicit_socket_setting_is_left_alone(
     chosen = str(Path.home() / "custom/docker.sock")
     monkeypatch.setenv(variable, chosen)
     testcontainers_config.ryuk_docker_socket = chosen
-    _point_ryuk_at_the_vm_socket()
+    point_ryuk_at_the_vm_socket()
     assert testcontainers_config.ryuk_docker_socket == chosen
 
 
@@ -56,3 +57,14 @@ def test_server_passwords_never_appear_in_its_repr() -> None:
     server = PostgresServer(host="localhost", port=5432, admin_password=admin, login_password=login)
     assert admin not in repr(server)
     assert login not in repr(server)
+
+
+def test_the_tools_image_tag_covers_every_file_in_the_folder(tmp_path: Path) -> None:
+    (tmp_path / "Dockerfile").write_text("FROM scratch\n", encoding="utf-8")
+    first = tools_image_tag(tmp_path)
+    (tmp_path / "severity-levels.txt").write_text("x ERR\n", encoding="utf-8")
+    second = tools_image_tag(tmp_path)
+    (tmp_path / "severity-levels.txt").write_text("x WARN\n", encoding="utf-8")
+    third = tools_image_tag(tmp_path)
+    assert len({first, second, third}) == 3
+    assert tools_image_tag(tmp_path) == third

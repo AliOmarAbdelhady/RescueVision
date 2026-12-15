@@ -47,7 +47,7 @@ def _operations(environment: str) -> set[tuple[str, str]]:
     return {(m, p) for m, p in found if m != "HEAD"}
 
 
-@pytest.mark.parametrize("environment", ["test", "production"])
+@pytest.mark.parametrize("environment", ["development", "test", "production"])
 def test_every_route_is_public_on_purpose_or_in_the_matrix(environment: str) -> None:
     unaccounted = _operations(environment) - PUBLIC - MATRIX.keys()
     assert not unaccounted, f"routes without authorization cases: {sorted(unaccounted)}"
