@@ -6891,6 +6891,18 @@
             "title": "Location Error M",
             "type": "number"
           },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
           "message": {
             "anyOf": [
               {
@@ -12293,6 +12305,18 @@
             ],
             "title": "Location Error M"
           },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
           "message": {
             "anyOf": [
               {
@@ -12348,6 +12372,7 @@
           }
         },
         "required": [
+          "media_id",
           "id",
           "user_id",
           "location",

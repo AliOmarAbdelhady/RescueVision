@@ -99,6 +99,21 @@ async def test_upload_replay_owner_validation_and_promotion(
         assert await uploads.delete_one(conn, store)
     status = await upload_api.get(path, headers=actor.headers)
     assert status.json()["status"] == "ACCEPTED"
+    alert_path = f"/api/v1/incidents/{incident}/sos"
+    payload = {
+        "location": {"lat": 30.04, "lon": 31.24},
+        "location_error_m": 5,
+        "media_id": status.json()["result_id"],
+    }
+    denied = await upload_api.post(alert_path, json=payload, headers=_headers(other))
+    assert denied.status_code == 404, denied.text
+    keys = _headers(actor)
+    posted = await upload_api.post(alert_path, json=payload, headers=keys)
+    assert posted.status_code == 201, posted.text
+    assert (await upload_api.post(alert_path, json=payload, headers=keys)).json() == posted.json()
+    alerts = await upload_api.get(alert_path, headers=actor.headers)
+    (item,) = alerts.json()["items"]
+    assert item["media_id"] == payload["media_id"]
     async with owner.connect() as connection:
         assert await connection.scalar(text("SELECT count(*) FROM media_files")) == 1
         assert (
