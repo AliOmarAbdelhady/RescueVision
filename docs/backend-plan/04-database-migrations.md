@@ -176,6 +176,10 @@ Columns the screens and use cases need that the schema lacks:
 - `platform.session_is_live(p_session uuid) RETURNS boolean`, `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = platform, public, pg_temp`, `REVOKE EXECUTE ... FROM PUBLIC`, granted to `rescuevision_app` only. True when the session belongs to the signed-in user (`app.current_user_id()`), is not revoked, is within its access and absolute expiry (and, for the web, its idle window), and the user is still active. It only reads: `resolve_session` cannot be used by an open stream, because it slides the web idle window, so a console left open would never time out (NFR-SC-04).
 - **Checks** (`checks.sql`): true for the caller's own live session; false for another user's session, a revoked one, an expired one, an idle web one, a suspended user, and without an identity; granted to no other role.
 
+### MIG-20 Agency and user administration (step 3.1)
+
+`20261214000700_user_administration.sql` limits agency administrators to name, phone, jurisdiction and parent changes (OD-36). A transaction advisory lock serializes parent edits and a trigger rejects cycles. The app role can call `platform.suspend_user` and `platform.reactivate_user`. Both SECURITY DEFINER functions lock the target, verify the caller and scope, and reject self-management. Helper functions remain private. Suspension consumes unused tokens and ends sessions. Reactivation resets the lockout and checks the password hash to choose ACTIVE or INVITED. The API issues any replacement invitation in the same transaction.
+
 ## Operations the deploy area needs
 
 - Monthly partitions for `responder_positions` and `audit_log` exist only to December 2027 (`11_field_reports_audit.sql:168-169`). A monthly maintenance task with the owner credential calls `create_monthly_partitions()` and revokes direct access to the new partitions, like `15_security.sql` does.

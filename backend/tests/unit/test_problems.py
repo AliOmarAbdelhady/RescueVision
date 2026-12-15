@@ -45,7 +45,7 @@ DYNAMIC_SITES: dict[tuple[str, str, str], str] = {
     ): "relays an AppError, whose code is scanned where it is raised",
     ("core/errors.py", "_http_error", "code"): "maps Starlette statuses through _HTTP_CODES",
     ("core/middleware.py", "__call__", "*refusal"): "relays _declared_length_problem (scanned)",
-    ("identity/service.py", "_check_password_policy", "problem"): "relays policy_problem",
+    ("identity/service/__init__.py", "_check_password_policy", "problem"): "relays policy_problem",
 }
 # Functions whose return values are problem codes: the status they are sent
 # with, or None when they return (status, code) pairs.

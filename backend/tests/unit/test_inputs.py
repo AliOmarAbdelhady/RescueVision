@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import unicodedata
 from typing import Any
@@ -9,6 +10,9 @@ from typing import Any
 import pytest
 from pydantic import TypeAdapter, ValidationError
 from rescuevision_api.core.inputs import (
+    MAX_AREA_POLYGONS,
+    MAX_AREA_POSITIONS,
+    MAX_AREA_RINGS,
     MAX_BBOX_AREA_KM2,
     BBox,
     BBoxParam,
@@ -17,8 +21,10 @@ from rescuevision_api.core.inputs import (
     Latitude,
     LongText,
     Meters,
+    MultiPolygonIn,
     Name,
     Percent,
+    Phone,
     Point,
     ShortText,
     StrictInput,
@@ -389,3 +395,70 @@ def test_a_long_text_still_refuses_line_separators_but_keeps_newlines() -> None:
 def test_each_box_side_limit_refuses_on_its_own(text: str) -> None:
     with pytest.raises(ValidationError):
         TypeAdapter(BBoxParam).validate_python(text)
+
+
+# --- Areas (MultiPolygonIn) and phone numbers (step 3.1) -----------------------------
+
+_RING = [[31.0, 30.0], [31.1, 30.0], [31.1, 30.1], [31.0, 30.0]]
+
+
+def _area(coordinates: object) -> dict[str, object]:
+    return {"type": "MultiPolygon", "coordinates": coordinates}
+
+
+def test_a_closed_area_is_accepted_and_written_back_as_geojson() -> None:
+    area = MultiPolygonIn.model_validate(_area([[_RING]]))
+    assert json.loads(area.geojson()) == _area([[_RING]])
+
+
+@pytest.mark.parametrize(
+    "coordinates",
+    [
+        [],
+        [[]],
+        [[_RING[:3]]],  # three positions: not a ring
+        [[[*_RING[:3], [31.0, 30.05]]]],  # open
+        [[_RING]] * (MAX_AREA_POLYGONS + 1),
+        [[_RING] * (MAX_AREA_RINGS + 1)],
+        [[[[200.0, 30.0], [31.1, 30.0], [31.1, 30.1], [200.0, 30.0]]]],
+        [[[[31.0, 95.0], [31.1, 30.0], [31.1, 30.1], [31.0, 95.0]]]],
+        [[[[31.0, 30.0, 5.0], [31.1, 30.0], [31.1, 30.1], [31.0, 30.0]]]],
+        [[[[True, 30.0], [31.1, 30.0], [31.1, 30.1], [True, 30.0]]]],
+    ],
+)
+def test_an_area_that_is_not_closed_or_bounded_is_refused(coordinates: object) -> None:
+    with pytest.raises(ValidationError):
+        MultiPolygonIn.model_validate(_area(coordinates))
+
+
+def test_an_area_is_refused_past_the_total_position_limit() -> None:
+    per_ring = 1_000
+    ring = [[31.0 + i / 10_000, 30.0] for i in range(per_ring - 1)] + [[31.0, 30.0]]
+    under = [[ring]] * (MAX_AREA_POSITIONS // per_ring)
+    MultiPolygonIn.model_validate(_area(under))
+    with pytest.raises(ValidationError, match="more than"):
+        MultiPolygonIn.model_validate(_area([*under, [ring]]))
+
+
+def test_an_area_of_another_geometry_type_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        MultiPolygonIn.model_validate({"type": "Polygon", "coordinates": [_RING]})
+    with pytest.raises(ValidationError):
+        MultiPolygonIn.model_validate({**_area([[_RING]]), "bbox": [0, 0, 1, 1]})
+
+
+class _WithPhone(StrictInput):
+    phone: Phone
+
+
+@pytest.mark.parametrize("raw", ["+20 100 000 0000", "(02) 1234-5678", "112", "1"])
+def test_a_phone_number_as_people_write_it_is_accepted(raw: str) -> None:
+    assert _WithPhone(phone=raw).phone == raw
+
+
+@pytest.mark.parametrize(
+    "raw", ["", "   ", "+-()", "(+)", "call me", "1" * 33, "١٢٣", "112\n", " 112", "112 "]
+)
+def test_a_phone_number_without_digits_or_with_other_characters_is_refused(raw: str) -> None:
+    with pytest.raises(ValidationError):
+        _WithPhone(phone=raw)
