@@ -144,7 +144,7 @@
   "retryIn": "Try again in {seconds} seconds.",
   "updated": "Updated {time}",
   "setupMissing": "The secure service address is missing or invalid. Contact your administrator.",
-  "staffLogoutFailed": "Local credentials cleared. Server sign-out was not confirmed.",
+  "staffLogoutFailed": "Sign-out or device removal could not be confirmed.",
   "refresh": "Refresh",
   "incidents": "Incidents",
   "all": "All statuses",
@@ -402,5 +402,11 @@
   "positionOld": "Last fix is over five minutes old",
   "positionHistory": "View this responder’s last hour across the incident",
   "positionClose": "Close position history",
-  "positionInterval": "Positions from {start} to {end}"
+  "positionInterval": "Positions from {start} to {end}",
+  "deviceChannel": "Staff inbox",
+  "deviceOff": "No notification registration saved on this device.",
+  "deviceSaved": "Registration saved. Push delivery is unverified. Check your inbox.",
+  "deviceDenied": "Notifications unavailable. Check device permissions.",
+  "deviceAdd": "Register this device for notifications",
+  "deviceRemove": "Unregister this device"
 }
