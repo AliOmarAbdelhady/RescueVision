@@ -36,7 +36,7 @@ export function describe(locale: Locale, error: unknown, keys: string[] = []): F
   return { message: t(error.key) + wait, fields };
 }
 
-export function useCommand({ api, locale }: AdminProps) {
+export function useCommand({ api, locale }: { api: { useChanges: () => () => Promise<void> }; locale: Locale }) {
   return { locale, after: api.useChanges(), describe: (error: unknown, keys: string[]) => describe(locale, error, keys) };
 }
 
@@ -80,6 +80,11 @@ export function Results({ locale, query, empty, children }: {
 
 export function text(key: string, label: string, initial = "", limit = 120): Input {
   return { key, label, initial, limit, schema: z.string().trim().min(1).max(limit) };
+}
+
+// Accept Arabic-Indic digits as typed and send ASCII on the wire.
+export function ascii(input: string | undefined) {
+  return (input ?? "").replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660));
 }
 
 export function value(values: Record<string, string>, key: string) {

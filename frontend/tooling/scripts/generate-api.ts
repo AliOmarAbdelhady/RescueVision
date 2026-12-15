@@ -11,6 +11,15 @@ const check = process.argv.includes("--check");
 const target = check ? await mkdtemp(join(tmpdir(), "rv-client-")) : "packages";
 const spec = new URL("../../../contracts/openapi.json", import.meta.url);
 
+// Inline local component references so each validator stands alone.
+function inline(node: unknown, schemas: Record<string, unknown>): unknown {
+  if (Array.isArray(node)) return node.map(item => inline(item, schemas));
+  if (typeof node !== "object" || node === null) return node;
+  const ref = (node as { $ref?: unknown }).$ref;
+  if (typeof ref === "string") return inline(schemas[ref.replace("#/components/schemas/", "")], schemas);
+  return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, inline(value, schemas)]));
+}
+
 async function generate() {
   const source = await readFile(spec, "utf8");
   const hash = createHash("sha256").update(source).digest("hex");
@@ -26,11 +35,14 @@ async function generate() {
     agency: schemas.rescuevision_api__identity__router__admin__AgencyOut,
     agencySummary: schemas.AgencySummaryOut,
     audit: schemas.AuditEntryOut,
+    member: schemas.Member,
     person: schemas.UserOut,
     role: schemas.RoleOut,
+    team: schemas.Team,
+    vehicle: schemas.Vehicle,
   };
   const directory = ['import { z } from "zod";', ...Object.entries(models).map(([name, schema]) =>
-    "export const " + name + " = z.fromJSONSchema(" + JSON.stringify(schema) + ");"), ""].join("\n");
+    "export const " + name + " = z.fromJSONSchema(" + JSON.stringify(inline(schema, schemas)) + ");"), ""].join("\n");
   return {
     api: {
       "summary.gen.ts": 'import { z } from "zod";\nexport const summary = z.fromJSONSchema(' + JSON.stringify(summaries) + ");\n",
