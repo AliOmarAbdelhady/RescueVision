@@ -37,3 +37,15 @@ UUID with that credential pair. If startup cannot reach the profile endpoint,
 the UUID permits only the pending-count and explicit sign-out purge for that
 actor. It never enables navigation, viewing saved work or replay. Older pairs
 without an actor need a successful profile read before that cleanup is available.
+
+### Staff device registration (ID-12 and ID-13)
+
+Register only after an explicit request. Android creates an inbox channel before
+requesting permission. Use the native APNs or FCM token once, with a fresh UUID.
+Only the returned device ID joins the account in SecureStore. Remove it manually
+or during explicit sign-out. Failure to remove still triggers session revocation
+and reports an unconfirmed sign-out. A permission response arriving after leaving
+the account is ignored. Re-register manually if the native token changes.
+
+Rebuild the development client for expo-notifications. Provider credentials and
+notification payloads are unpublished. Registration does not verify delivery.
