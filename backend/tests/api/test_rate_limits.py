@@ -1,0 +1,557 @@
+"""Rate limits through the app (step 2.6; B6, B13, OD-21, OWASP API4).
+
+The probe routes run with the real limiter and a fixed clock, and with the
+signed-in user stubbed through ``dependency_overrides``, so each bucket's
+limit and reset can be shown without a database. The sign-in and reset tests
+run the whole app against a real database, with the real limiter (the shared
+``limiter`` fixture).
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from datetime import timedelta
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from asgi_lifespan import LifespanManager
+from fastapi import APIRouter, FastAPI, Request
+from fastapi.routing import APIRoute, iter_route_contexts
+from pydantic import BaseModel
+from rescuevision_api.core.auth import Principal, current_principal
+from rescuevision_api.core.background import BackgroundRunner
+from rescuevision_api.core.clock import FixedClock
+from rescuevision_api.core.errors import UnauthenticatedError
+from rescuevision_api.core.ratelimit import (
+    BUCKETS,
+    FLOOR,
+    HOUR,
+    LIMITER_STATE_KEY,
+    MINUTE,
+    NET_FACTOR,
+    ByAccount,
+    ByIp,
+    LimitedRoute,
+    LimiterState,
+    Rate,
+    RateLimiter,
+    bucket_of,
+    limited,
+)
+from rescuevision_api.main import Replacements
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+
+from tests.fixtures.app import build_app, make_settings, ok_probe
+from tests.fixtures.email import FakeEmailSender
+from tests.fixtures.factories import Factory
+
+CADDY = "172.18.0.2"
+STRANGER = "203.0.113.7"
+USER_HEADER = "X-Test-User"
+
+probe = APIRouter(prefix="/api/v1/_limits", route_class=LimitedRoute)
+for _name in BUCKETS:
+
+    def _endpoint() -> dict[str, bool]:
+        return {"ok": True}
+
+    probe.add_api_route(
+        f"/{_name}", _endpoint, methods=["POST"], dependencies=limited(_name), name=f"probe_{_name}"
+    )
+
+
+class ProbeBody(BaseModel):
+    note: str
+
+
+@probe.post("/body", dependencies=limited("auth_login"))
+async def _with_body(body: ProbeBody) -> dict[str, str]:
+    return {"note": body.note}
+
+
+class BodyWatch:
+    """Wraps the app and records whether anything read the request body."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self.read = False
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async def watched() -> Message:
+            message = await receive()
+            if message["type"] == "http.request":
+                self.read = True
+            return message
+
+        await self.app(scope, watched, send)
+
+
+def _principal(request: Request) -> Principal:
+    """Stands in for the session lookup: the user named by a test header."""
+    raw = request.headers.get(USER_HEADER)
+    if raw is None:
+        raise UnauthenticatedError
+    return Principal(
+        user_id=UUID(raw),
+        session_id=uuid4(),
+        client_kind="MOBILE",
+        agency_id=None,
+        agency_name=None,
+        role_code="FIELD_RESPONDER",
+        full_name="Probe User",
+        email="probe@example.test",
+        phone=None,
+        permissions=frozenset(),
+    )
+
+
+def _probe_app(clock: FixedClock, limiter: RateLimiter, **settings: object) -> FastAPI:
+    app = build_app(
+        make_settings(**settings),
+        {"database": ok_probe, "storage": ok_probe},
+        fakes=Replacements(clock=clock, limiter=limiter),
+    )
+    app.include_router(probe)
+    app.dependency_overrides[current_principal] = _principal
+    return app
+
+
+@pytest.fixture
+async def probe_app(clock: FixedClock, limiter: RateLimiter) -> AsyncIterator[ASGIApp]:
+    async with LifespanManager(_probe_app(clock, limiter, trusted_proxies=(CADDY,))) as manager:
+        yield manager.app
+
+
+def _client(app: ASGIApp, peer: str = STRANGER) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, client=(peer, 50000)), base_url="https://test"
+    )
+
+
+async def _spend(
+    client: httpx.AsyncClient,
+    bucket: str,
+    times: int,
+    user: UUID | None = None,
+    *,
+    forwarded: str | None = None,
+) -> list[int]:
+    headers: dict[str, str] = {}
+    if forwarded is not None:
+        headers["X-Forwarded-For"] = forwarded
+    if user is not None:
+        headers[USER_HEADER] = str(user)
+    return [
+        (await client.post(f"/api/v1/_limits/{bucket}", headers=headers)).status_code
+        for _ in range(times)
+    ]
+
+
+def _budget(bucket: str) -> int:
+    rates = [r for r in (BUCKETS[bucket].per_ip, BUCKETS[bucket].per_account) if r is not None]
+    return min(rate.count for rate in rates)
+
+
+@pytest.mark.parametrize("bucket", sorted(BUCKETS))
+async def test_each_bucket_allows_its_budget_then_429_then_resets(
+    probe_app: ASGIApp, clock: FixedClock, bucket: str
+) -> None:
+    budget = _budget(bucket)
+    user = uuid4()
+    async with _client(probe_app) as client:
+        assert await _spend(client, bucket, budget, user) == [200] * budget
+        refused = await client.post(
+            f"/api/v1/_limits/{bucket}", headers={USER_HEADER: str(user)}
+        )
+        assert refused.status_code == 429
+        assert refused.json()["code"] == "rate_limited"
+        assert refused.headers["content-type"] == "application/problem+json"
+        wait = int(refused.headers["Retry-After"])
+        assert wait >= 1
+        clock.advance(timedelta(seconds=wait - 1))
+        assert await _spend(client, bucket, 1, user) == [429]
+        clock.advance(timedelta(seconds=1))
+        assert await _spend(client, bucket, 1, user) == [200]
+        clock.advance(timedelta(hours=2))
+        assert await _spend(client, bucket, budget, user) == [200] * budget
+
+
+async def test_account_buckets_count_each_user_apart(probe_app: ASGIApp) -> None:
+    first, second = uuid4(), uuid4()
+    budget = _budget("write")
+    async with _client(probe_app) as client:
+        assert await _spend(client, "write", budget, first) == [200] * budget
+        assert await _spend(client, "write", 1, first) == [429]
+        assert await _spend(client, "write", 1, second) == [200]
+        # One user's write budget does not touch their read budget.
+        assert await _spend(client, "read", 1, first) == [200]
+
+
+async def test_an_account_keeps_its_budget_when_it_changes_address(probe_app: ASGIApp) -> None:
+    user = uuid4()
+    budget = _budget("write")
+    async with _client(probe_app, "198.51.100.1") as one, _client(probe_app) as two:
+        assert await _spend(one, "write", budget, user) == [200] * budget
+        assert await _spend(two, "write", 1, user) == [429]
+
+
+async def test_ip_buckets_count_each_address_apart(probe_app: ASGIApp) -> None:
+    async with _client(probe_app, "198.51.100.1") as one, _client(probe_app) as two:
+        assert await _spend(one, "auth_login", 10) == [200] * 10
+        assert await _spend(one, "auth_login", 1) == [429]
+        assert await _spend(two, "auth_login", 1) == [200]
+
+
+async def test_rotating_addresses_inside_one_64_shares_a_budget(probe_app: ASGIApp) -> None:
+    # P2: every IPv6 client holds a /64; each address in it is not a new client.
+    per_ip = BUCKETS["auth_login"].per_ip
+    assert per_ip is not None
+    allowed = per_ip.count * NET_FACTOR
+    statuses: list[int] = []
+    for n in range(allowed + 1):
+        async with _client(probe_app, f"2001:db8:1:2::{n + 1:x}") as client:
+            statuses += await _spend(client, "auth_login", 1)
+    assert statuses == [200] * allowed + [429]
+    async with _client(probe_app, "2001:db8:1:3::1") as neighbour:
+        assert await _spend(neighbour, "auth_login", 1) == [200]
+
+
+async def test_the_ip_check_runs_before_the_session_lookup(probe_app: ASGIApp) -> None:
+    # A flood of requests with no valid session is refused by the address
+    # limit, so it never reaches the database.
+    async with _client(probe_app) as client:
+        assert set(await _spend(client, "write", FLOOR.count)) == {401}
+        assert await _spend(client, "write", 1) == [429]
+
+
+async def test_an_exhausted_route_refuses_before_reading_the_body(
+    clock: FixedClock, limiter: RateLimiter
+) -> None:
+    # P1: the address check runs before FastAPI reads and parses the body, so
+    # a refused flood of large or malformed bodies costs no parsing.
+    app = _probe_app(clock, limiter)
+    budget = _budget("auth_login")
+    async with LifespanManager(app) as manager:
+        watch = BodyWatch(manager.app)
+        async with _client(watch) as client:
+            for _ in range(budget):
+                ok = await client.post("/api/v1/_limits/body", json={"note": "x"})
+                assert ok.status_code == 200
+            assert watch.read
+            watch.read = False
+            refused = await client.post(
+                "/api/v1/_limits/body",
+                content=b"{not json",
+                headers={"content-type": "application/json"},
+            )
+    assert refused.status_code == 429
+    assert not watch.read
+
+
+async def test_sos_is_accepted_while_the_floor_and_write_are_exhausted(probe_app: ASGIApp) -> None:
+    user = uuid4()
+    async with _client(probe_app) as client:
+        assert set(await _spend(client, "write", FLOOR.count, user)) == {200, 429}
+        assert await _spend(client, "write", 1, user) == [429]
+        assert await _spend(client, "read", 1, uuid4()) == [429]  # the floor is shared
+        assert await _spend(client, "sos", _budget("sos"), user) == [200] * _budget("sos")
+        assert await _spend(client, "sos", 1, user) == [429]  # SOS still has its own limit
+
+
+async def test_sos_has_its_own_address_limit(probe_app: ASGIApp) -> None:
+    # P4: one address cannot flood the reserved bucket through many accounts.
+    per_ip = BUCKETS["sos"].per_ip
+    assert per_ip is not None
+    per_account = _budget("sos")
+    async with _client(probe_app) as client:
+        for _ in range(per_ip.count // per_account):
+            assert await _spend(client, "sos", per_account, uuid4()) == [200] * per_account
+        assert await _spend(client, "sos", 1, uuid4()) == [429]
+    async with _client(probe_app, "198.51.100.1") as other:
+        assert await _spend(other, "sos", 1, uuid4()) == [200]
+
+
+async def test_a_spoofed_forwarded_for_from_a_stranger_is_ignored(probe_app: ASGIApp) -> None:
+    async with _client(probe_app) as client:
+        statuses = [
+            (
+                await client.post(
+                    "/api/v1/_limits/auth_login", headers={"X-Forwarded-For": f"10.9.0.{n}"}
+                )
+            ).status_code
+            for n in range(11)
+        ]
+    assert statuses == [200] * 10 + [429]
+
+
+async def test_the_trusted_proxy_forwarded_for_names_the_client(probe_app: ASGIApp) -> None:
+    async with _client(probe_app, CADDY) as caddy:
+        first = "198.51.100.1"
+        assert await _spend(caddy, "auth_login", 10, forwarded=first) == [200] * 10
+        assert await _spend(caddy, "auth_login", 1, forwarded=first) == [429]
+        # Another client behind the same proxy has its own budget, and a client
+        # cannot borrow one by writing its own hop in front of Caddy's.
+        assert await _spend(caddy, "auth_login", 1, forwarded="198.51.100.2") == [200]
+        spoofed = "198.51.100.2, 198.51.100.1"
+        assert await _spend(caddy, "auth_login", 1, forwarded=spoofed) == [429]
+        # An IPv4-mapped spelling of the same client is the same client (P10).
+        mapped = "::ffff:198.51.100.1"
+        assert await _spend(caddy, "auth_login", 1, forwarded=mapped) == [429]
+
+
+async def test_without_trusted_proxies_the_proxy_is_one_client(
+    clock: FixedClock, limiter: RateLimiter
+) -> None:
+    app = _probe_app(clock, limiter)
+    async with LifespanManager(app) as manager, _client(manager.app, CADDY) as caddy:
+        assert await _spend(caddy, "auth_login", 10, forwarded="198.51.100.1") == [
+            200
+        ] * 10
+        assert await _spend(caddy, "auth_login", 1, forwarded="198.51.100.2") == [429]
+
+
+async def test_the_app_uses_the_limiter_it_is_given_even_when_empty(
+    clock: FixedClock, limiter: RateLimiter
+) -> None:
+    # An empty limiter has len() 0; it must still be the one the app uses.
+    assert len(limiter) == 0
+    app = _probe_app(clock, limiter)
+    async with LifespanManager(app):
+        state: LimiterState = getattr(app.state, LIMITER_STATE_KEY)
+        assert state.limiter is limiter
+
+
+async def test_the_app_has_a_real_limiter_by_default() -> None:
+    app = build_app(make_settings(), {"database": ok_probe, "storage": ok_probe})
+    app.include_router(probe)
+    async with LifespanManager(app) as manager, _client(manager.app) as client:
+        state: LimiterState = getattr(app.state, LIMITER_STATE_KEY)
+        assert type(state.limiter) is RateLimiter
+        assert await _spend(client, "auth_login", 11) == [200] * 10 + [429]
+
+
+# --- the pinned tables ---------------------------------------------------------------
+
+# The bucket of every real API route, written out by hand: a route that moves
+# to a looser bucket, or loses its bucket, fails here (P5).
+ROUTE_BUCKETS = {
+    "POST /api/v1/auth/login": "auth_login",
+    "POST /api/v1/auth/refresh": "auth_refresh",
+    "POST /api/v1/auth/logout": "write",
+    "POST /api/v1/auth/invitations/accept": "auth_token",
+    "POST /api/v1/auth/password-reset/request": "reset_request",
+    "POST /api/v1/auth/password-reset/confirm": "auth_token",
+    "GET /api/v1/me": "read",
+    "PATCH /api/v1/me": "write",
+}
+
+# The rates of OD-21 as (per address, per account, reserved), written out by hand (P5).
+BUCKET_RATES: dict[str, tuple[Rate | None, Rate | None, bool]] = {
+    "auth_login": (Rate(10, 60.0), None, False),
+    "auth_refresh": (Rate(60, 60.0), None, False),
+    "auth_token": (Rate(10, 60.0), None, False),
+    "reset_request": (Rate(5, 3600.0), None, False),
+    "read": (None, Rate(300, 60.0), False),
+    "write": (None, Rate(60, 60.0), False),
+    "position": (None, Rate(30, 60.0), False),
+    "sos": (Rate(120, 60.0), Rate(10, 60.0), True),
+    "upload": (None, Rate(30, 60.0), False),
+    "admin": (None, Rate(30, 60.0), False),
+}
+
+
+def test_the_buckets_have_exactly_the_rates_written_out() -> None:
+    actual = {
+        name: (bucket.per_ip, bucket.per_account, bucket.reserved)
+        for name, bucket in BUCKETS.items()
+    }
+    assert actual == BUCKET_RATES
+    assert FLOOR == Rate(600, 60.0)
+    assert (MINUTE, HOUR) == (60.0, 3600.0)
+
+
+def _api_routes(app: FastAPI) -> list[tuple[str, str, APIRoute]]:
+    routes: list[tuple[str, str, APIRoute]] = []
+    for context in iter_route_contexts(app.routes):
+        route = context.original_route
+        path = context.path or ""
+        if isinstance(route, APIRoute) and path.startswith("/api/"):
+            routes += [(method, path, route) for method in sorted(context.methods or ())]
+    return routes
+
+
+def _route_table(app: FastAPI) -> dict[str, tuple[str | None, bool]]:
+    """Each API operation: its bucket, and whether it is admitted before the body."""
+    table: dict[str, tuple[str | None, bool]] = {}
+    for method, path, route in _api_routes(app):
+        bucket = bucket_of(dependency.call for dependency in route.dependant.dependencies)
+        table[f"{method} {path}"] = (
+            bucket.name if bucket is not None else None,
+            isinstance(route, LimitedRoute),
+        )
+    return table
+
+
+def test_every_api_route_has_exactly_its_written_bucket() -> None:
+    table = _route_table(build_app(make_settings(environment="development")))
+    assert table == {operation: (bucket, True) for operation, bucket in ROUTE_BUCKETS.items()}
+
+
+def test_the_limit_checks_come_first_and_in_order() -> None:
+    # The address check runs before every other dependency (the session lookup
+    # included), and the account check right after it iff the bucket has one.
+    app = build_app(make_settings(environment="development"))
+    for method, path, route in _api_routes(app):
+        calls = [dependency.call for dependency in route.dependant.dependencies]
+        bucket = bucket_of(calls)
+        assert bucket is not None, f"{method} {path}"
+        assert calls[0] == ByIp(bucket), f"{method} {path}"
+        accounts = [call for call in calls if isinstance(call, ByAccount)]
+        if bucket.per_account is None:
+            assert accounts == [], f"{method} {path}"
+        else:
+            assert calls[1] == ByAccount(bucket, bucket.per_account), f"{method} {path}"
+            assert len(accounts) == 1, f"{method} {path}"
+
+
+def test_the_route_guard_notices_a_bare_or_late_checked_route() -> None:
+    app = build_app(make_settings())
+    bare = APIRouter(prefix="/api/v1/_bare")
+    bare.add_api_route("/x", lambda: None, methods=["GET"])
+    bare.add_api_route("/y", lambda: None, methods=["GET"], dependencies=limited("read"))
+    app.include_router(bare)
+    table = _route_table(app)
+    assert table["GET /api/v1/_bare/x"] == (None, False)
+    assert table["GET /api/v1/_bare/y"] == ("read", False)
+
+
+# --- the real sign-in and reset routes, against a database ---------------------------
+
+
+async def test_sign_in_is_limited_per_address(
+    db_client: httpx.AsyncClient, clock: FixedClock
+) -> None:
+    body = {"email": "nobody@example.test", "password": "not the password", "client_type": "MOBILE"}
+    statuses = [
+        (await db_client.post("/api/v1/auth/login", json=body)).status_code for _ in range(11)
+    ]
+    assert statuses == [401] * 10 + [429]
+    clock.advance(timedelta(seconds=6))
+    assert (await db_client.post("/api/v1/auth/login", json=body)).status_code == 401
+
+
+async def test_invitation_accept_and_reset_confirm_share_one_token_budget(
+    db_client: httpx.AsyncClient,
+) -> None:
+    # Both take a one-time token: guessing through one route spends the other.
+    per_ip = BUCKETS["auth_token"].per_ip
+    assert per_ip is not None
+    half = per_ip.count // 2
+    accept = [
+        (await db_client.post("/api/v1/auth/invitations/accept", json={})).status_code
+        for _ in range(half)
+    ]
+    confirm = [
+        (await db_client.post("/api/v1/auth/password-reset/confirm", json={})).status_code
+        for _ in range(per_ip.count - half)
+    ]
+    assert set(accept + confirm) == {422}
+    assert (await db_client.post("/api/v1/auth/invitations/accept", json={})).status_code == 429
+    refused = await db_client.post("/api/v1/auth/password-reset/confirm", json={})
+    assert refused.status_code == 429
+
+
+async def test_a_reset_request_sends_one_e_mail_per_address_per_cooldown(
+    db_client: httpx.AsyncClient,
+    factory: Factory,
+    clock: FixedClock,
+    mailbox: FakeEmailSender,
+    jobs: BackgroundRunner,
+) -> None:
+    agency = await factory.agency()
+    await factory.user(agency_id=agency, email="staff@example.test")
+    url = "/api/v1/auth/password-reset/request"
+    for email in ("staff@example.test", "STAFF@example.test", "Staff@Example.Test"):
+        response = await db_client.post(url, json={"email": email})
+        assert response.status_code == 202
+    await jobs.wait()
+    assert len(mailbox.sent) == 1
+    clock.advance(timedelta(seconds=120))
+    assert (await db_client.post(url, json={"email": "staff@example.test"})).status_code == 202
+    await jobs.wait()
+    assert len(mailbox.sent) == 2
+
+
+async def test_each_reset_recipient_has_its_own_cooldown(
+    db_client: httpx.AsyncClient,
+    factory: Factory,
+    mailbox: FakeEmailSender,
+    jobs: BackgroundRunner,
+) -> None:
+    agency = await factory.agency()
+    await factory.user(agency_id=agency, email="one@example.test")
+    await factory.user(agency_id=agency, email="two@example.test")
+    url = "/api/v1/auth/password-reset/request"
+    for email in ("one@example.test", "two@example.test", "one@example.test"):
+        assert (await db_client.post(url, json={"email": email})).status_code == 202
+    await jobs.wait()
+    assert sorted(message.to for message in mailbox.sent) == [
+        "one@example.test",
+        "two@example.test",
+    ]
+
+
+async def test_the_reset_cooldown_ends_at_exactly_two_minutes(
+    db_client: httpx.AsyncClient,
+    factory: Factory,
+    clock: FixedClock,
+    mailbox: FakeEmailSender,
+    jobs: BackgroundRunner,
+) -> None:
+    agency = await factory.agency()
+    await factory.user(agency_id=agency, email="staff@example.test")
+    url = "/api/v1/auth/password-reset/request"
+    body = {"email": "staff@example.test"}
+    assert (await db_client.post(url, json=body)).status_code == 202
+    clock.advance(timedelta(seconds=119))
+    assert (await db_client.post(url, json=body)).status_code == 202
+    await jobs.wait()
+    assert len(mailbox.sent) == 1
+    clock.advance(timedelta(seconds=1))
+    assert (await db_client.post(url, json=body)).status_code == 202
+    await jobs.wait()
+    assert len(mailbox.sent) == 2
+
+
+async def test_a_dropped_reset_job_does_not_spend_the_cooldown(
+    db_client: httpx.AsyncClient,
+    factory: Factory,
+    mailbox: FakeEmailSender,
+    jobs: BackgroundRunner,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    agency = await factory.agency()
+    await factory.user(agency_id=agency, email="staff@example.test")
+    url = "/api/v1/auth/password-reset/request"
+    body = {"email": "staff@example.test"}
+    with monkeypatch.context() as full:
+        # The runner is at capacity and refuses the job, as under load.
+        full.setattr(jobs, "spawn", lambda _name, _job: False)
+        assert (await db_client.post(url, json=body)).status_code == 202
+    assert mailbox.sent == []
+    assert (await db_client.post(url, json=body)).status_code == 202
+    await jobs.wait()
+    assert len(mailbox.sent) == 1
+
+
+async def test_reset_requests_are_limited_per_address_whatever_the_e_mail(
+    db_client: httpx.AsyncClient, jobs: BackgroundRunner
+) -> None:
+    url = "/api/v1/auth/password-reset/request"
+    statuses = [
+        (await db_client.post(url, json={"email": f"user{n}@example.test"})).status_code
+        for n in range(6)
+    ]
+    await jobs.wait()
+    assert statuses == [202] * 5 + [429]

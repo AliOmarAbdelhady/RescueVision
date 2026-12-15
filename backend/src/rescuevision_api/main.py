@@ -22,6 +22,12 @@ from rescuevision_api.core.logging import configure_logging, get_logger
 from rescuevision_api.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from rescuevision_api.core.pagination import CURSORS_STATE_KEY, CursorCodec
 from rescuevision_api.core.passwords import PasswordHasher
+from rescuevision_api.core.ratelimit import (
+    LIMITER_STATE_KEY,
+    LimiterState,
+    RateLimiter,
+    parse_networks,
+)
 from rescuevision_api.core.settings import Settings, SettingsError, load_settings
 from rescuevision_api.core.storage import create_s3_client, ping_bucket
 from rescuevision_api.core.tokens import TokenHasher
@@ -43,6 +49,7 @@ class Replacements:
     email: EmailSender | None = None
     sleep: Callable[[float], Awaitable[None]] | None = None
     background: BackgroundRunner | None = None
+    limiter: RateLimiter | None = None
 
 
 def create_app(
@@ -54,6 +61,7 @@ def create_app(
     """Build the app. ``probes`` and ``replacements`` are for tests only."""
     fakes = replacements or Replacements()
     clock, email, sleep, background = fakes.clock, fakes.email, fakes.sleep, fakes.background
+    limiter = fakes.limiter
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -76,6 +84,14 @@ def create_app(
             services = replace(services, background=background)
         setattr(app.state, AUTH_STATE_KEY, services)
         app.state.clock = clock or SystemClock()
+        setattr(
+            app.state,
+            LIMITER_STATE_KEY,
+            LimiterState(
+                limiter if limiter is not None else RateLimiter(app.state.clock.monotonic_ns),
+                parse_networks(settings.trusted_proxies),
+            ),
+        )
         setattr(
             app.state,
             health.PROBES_STATE_KEY,
