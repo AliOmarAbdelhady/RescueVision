@@ -595,5 +595,6 @@
   "jurisdictionClear": "Clear jurisdiction",
   "jurisdictionVertex": "Polygon {polygon} · Ring {ring} · Longitude {lon} · Latitude {lat}",
   "nextVertices": "Next coordinates",
-  "previousVertices": "Previous coordinates"
+  "previousVertices": "Previous coordinates",
+  "jurisdictionMap": "Jurisdiction boundary map"
 }

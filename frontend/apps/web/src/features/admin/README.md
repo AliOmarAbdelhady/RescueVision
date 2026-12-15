@@ -10,3 +10,6 @@ null when clearing. PostGIS checks topology and a refusal preserves the preview.
 The admin map uses the shared local MapLibre worker and token palette. Without
 WebGL the paginated coordinate list remains available. Own-agency administrators
 and platform managers can edit. Other visible agencies are read-only.
+
+The boundary map and its enclosing administration section have separate
+landmark names in English and Arabic.
