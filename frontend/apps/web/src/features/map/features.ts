@@ -45,3 +45,31 @@ export function routeLine(id: string, coordinates: number[][]): Collection | und
     type: "Feature", geometry: { type: "LineString", coordinates }, properties: { id, route: true },
   }] };
 }
+
+export type AreaGeometry = { type: "Point"; coordinates: number[] } | { type: "LineString"; coordinates: number[][] }
+  | { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
+
+export function areaFeatures(rows: readonly { id: string; geom: AreaGeometry }[]): Collection | undefined {
+  const features: Collection["features"] = [];
+  let count = 0;
+  for (const { id, geom } of rows) {
+    const parts = geom.type === "MultiPolygon" ? geom.coordinates : [undefined];
+    for (const part of parts) {
+      const geometry = geom.type === "MultiPolygon" ? { type: "Polygon" as const, coordinates: part ?? [] } : geom;
+      const rings = geometry.type === "Point" ? [[geometry.coordinates]] :
+        geometry.type === "LineString" ? [geometry.coordinates] : geometry.coordinates;
+      if (!rings.length || features.length >= 5000) return;
+      for (const ring of rings) {
+        count += ring.length;
+        if (ring.length > 10000 || count > 100000) return;
+        if (geometry.type === "Polygon" && (ring.length < 4 || ring[0]?.[0] !== ring.at(-1)?.[0] ||
+          ring[0]?.[1] !== ring.at(-1)?.[1])) return;
+        for (const [lon = NaN, lat = NaN] of ring) {
+          if (!(lon >= -180 && lon <= 180 && lat >= -90 && lat <= 90)) return;
+        }
+      }
+      features.push({ type: "Feature", geometry, properties: { id } });
+    }
+  }
+  return features.length ? { type: "FeatureCollection", features } : undefined;
+}

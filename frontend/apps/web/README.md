@@ -101,3 +101,9 @@ before offering actions. Switching incident clears its child selections.
 A new viewport or road filter clears the selected segment. Browser history
 restores these choices. Enter the viewport again after reload. Coordinates,
 form drafts and notes stay out of the link.
+
+The incident hazards panel applies optional west, south, east and north bounds
+to both paginated lists. With the hazards layer enabled in the map preset,
+switch between loaded reports and infrastructure. Selecting a shape focuses
+the corresponding row. The list retains provenance and human review status
+and remains available without WebGL or when geometry exceeds the map budget.
