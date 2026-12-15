@@ -24,7 +24,7 @@ const { t } = locale;
 const id = "01939a00-0000-7000-8000-0000000000f1";
 const user: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Responder", phone: null,
-  role_code: "FIELD_RESPONDER", agency: null, permissions: ["incident.view"],
+  role_code: "FIELD_RESPONDER", agency: null, mfa_enabled: false, permissions: ["incident.view"],
 };
 const row = {
   incident_id: id, severity: 5, read_at: null, alert_id: null, mission_id: null, case_id: null, route_id: null,

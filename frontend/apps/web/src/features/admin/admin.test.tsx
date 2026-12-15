@@ -16,7 +16,7 @@ const locale = language("ar");
 const { t } = locale;
 const admin: Profile = {
   id: me, email: "admin@example.org", full_name: "Admin", phone: null, role_code: "AGENCY_ADMIN",
-  agency: { id: own, name: "Own" }, permissions: ["user.manage"],
+  agency: { id: own, name: "Own" }, mfa_enabled: false, permissions: ["user.manage"],
 };
 const platform: Profile = { ...admin, role_code: "PLATFORM_ADMIN", agency: null, permissions: ["user.manage", "agency.manage"] };
 function person(id: string, agency_id: string | null, status = "ACTIVE", role_code = "ANALYST") {

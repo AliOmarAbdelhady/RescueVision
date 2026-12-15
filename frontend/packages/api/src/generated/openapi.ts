@@ -1,4 +1,4 @@
-// Contract SHA256 b482eb514b4eb4322ae294f425f1395bbfe96a12df71090a3c2715fab7dc43ef
+// Contract SHA256 2a31be3d5a70d4d00192ee1c864f04343ae20ea259ff704abc1af2cfaf681ee1
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -11,6 +11,57 @@ export interface paths {
         put?: never;
         /** Create Agency */
         post: operations["create_agency_api_v1_admin_agencies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register Model */
+        post: operations["register_model_api_v1_admin_ai_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Model */
+        patch: operations["change_model_api_v1_admin_ai_models__model_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/ai-models/{model_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate Model */
+        post: operations["activate_model_api_v1_admin_ai_models__model_id__activate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -32,6 +83,125 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/citizen-requests/unmatched": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Unmatched Requests */
+        get: operations["unmatched_requests_api_v1_admin_citizen_requests_unmatched_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/citizen-requests/{request_id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Triage Request */
+        post: operations["triage_request_api_v1_admin_citizen_requests__request_id__triage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/citizens/{citizen_id}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Block Citizen */
+        post: operations["block_citizen_api_v1_admin_citizens__citizen_id__block_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/citizens/{citizen_id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Citizen History */
+        get: operations["citizen_history_api_v1_admin_citizens__citizen_id__requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/citizens/{citizen_id}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unblock Citizen */
+        post: operations["unblock_citizen_api_v1_admin_citizens__citizen_id__unblock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/hazard-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Hazard Rule */
+        post: operations["create_hazard_rule_api_v1_admin_hazard_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/hazard-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Hazard Rule */
+        patch: operations["edit_hazard_rule_api_v1_admin_hazard_rules__rule_id__patch"];
         trace?: never;
     };
     "/api/v1/agencies": {
@@ -67,6 +237,23 @@ export interface paths {
         head?: never;
         /** Update Agency */
         patch: operations["update_agency_api_v1_agencies__agency_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/ai-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Model List */
+        get: operations["model_list_api_v1_ai_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/auth/invitations/accept": {
@@ -120,6 +307,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/mfa/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Mfa */
+        post: operations["verify_mfa_api_v1_auth_mfa_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/password-reset/confirm": {
         parameters: {
             query?: never;
@@ -165,6 +369,249 @@ export interface paths {
         put?: never;
         /** Refresh */
         post: operations["refresh_api_v1_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/citizen/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Logout Citizen */
+        post: operations["logout_citizen_api_v1_citizen_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/citizen/auth/otp/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Code */
+        post: operations["request_code_api_v1_citizen_auth_otp_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/citizen/auth/otp/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Code */
+        post: operations["verify_code_api_v1_citizen_auth_otp_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/citizen/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Citizen Profile */
+        get: operations["citizen_profile_api_v1_citizen_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Language */
+        patch: operations["change_language_api_v1_citizen_me_patch"];
+        trace?: never;
+    };
+    "/api/v1/citizen/media/upload-intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Citizen Upload */
+        post: operations["create_citizen_upload_api_v1_citizen_media_upload_intents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/citizen/media/upload-intents/{intent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Citizen Upload Status */
+        get: operations["citizen_upload_status_api_v1_citizen_media_upload_intents__intent_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/citizen/media/upload-intents/{intent_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Citizen Upload */
+        post: operations["complete_citizen_upload_api_v1_citizen_media_upload_intents__intent_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/citizen/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Requests */
+        get: operations["list_requests_api_v1_citizen_requests_get"];
+        put?: never;
+        /** Request Help */
+        post: operations["request_help_api_v1_citizen_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/citizen/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Request Detail */
+        get: operations["request_detail_api_v1_citizen_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost-profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Cost Profiles */
+        get: operations["list_cost_profiles_api_v1_cost_profiles_get"];
+        put?: never;
+        /** Create Profile */
+        post: operations["create_profile_api_v1_cost_profiles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cost-profiles/{profile_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cost Profile */
+        get: operations["cost_profile_api_v1_cost_profiles__profile_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Profile */
+        patch: operations["update_profile_api_v1_cost_profiles__profile_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/facilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Facilities */
+        get: operations["list_facilities_api_v1_facilities_get"];
+        put?: never;
+        /** Create Facility */
+        post: operations["create_facility_api_v1_facilities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/facilities/{facility_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Facility */
+        patch: operations["edit_facility_api_v1_facilities__facility_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/hazard-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Hazard Rules */
+        get: operations["list_hazard_rules_api_v1_hazard_rules_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -309,6 +756,214 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/{incident_id}/buildings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Buildings */
+        get: operations["list_buildings_api_v1_incidents__incident_id__buildings_get"];
+        put?: never;
+        /** Create Building */
+        post: operations["create_building_api_v1_incidents__incident_id__buildings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/buildings/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Buildings */
+        post: operations["import_buildings_api_v1_incidents__incident_id__buildings_import_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/buildings/{building_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Building */
+        get: operations["get_building_api_v1_incidents__incident_id__buildings__building_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Building */
+        patch: operations["edit_building_api_v1_incidents__incident_id__buildings__building_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assessments */
+        get: operations["list_assessments_api_v1_incidents__incident_id__buildings__building_id__assessments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose Grade */
+        post: operations["propose_grade_api_v1_incidents__incident_id__buildings__building_id__assessments_propose_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/{assessment_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Assessment */
+        post: operations["review_assessment_api_v1_incidents__incident_id__buildings__building_id__assessments__assessment_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/buildings/{building_id}/cost-estimates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Estimates */
+        get: operations["list_estimates_api_v1_incidents__incident_id__buildings__building_id__cost_estimates_get"];
+        put?: never;
+        /** Compute Estimate */
+        post: operations["compute_estimate_api_v1_incidents__incident_id__buildings__building_id__cost_estimates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/buildings/{building_id}/imagery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Building Imagery */
+        get: operations["building_imagery_api_v1_incidents__incident_id__buildings__building_id__imagery_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/capture-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Captures */
+        get: operations["list_captures_api_v1_incidents__incident_id__capture_sessions_get"];
+        put?: never;
+        /** Create Capture */
+        post: operations["create_capture_api_v1_incidents__incident_id__capture_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Capture Detail */
+        get: operations["capture_detail_api_v1_incidents__incident_id__capture_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Images */
+        get: operations["list_images_api_v1_incidents__incident_id__capture_sessions__session_id__images_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/rasters/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register Raster */
+        post: operations["register_raster_api_v1_incidents__incident_id__capture_sessions__session_id__rasters_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents": {
         parameters: {
             query?: never;
@@ -360,6 +1015,281 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/{incident_id}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Cases */
+        get: operations["list_cases_api_v1_incidents__incident_id__cases_get"];
+        put?: never;
+        /** Report Case */
+        post: operations["report_case_api_v1_incidents__incident_id__cases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/cases/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Case */
+        get: operations["get_case_api_v1_incidents__incident_id__cases__case_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Case */
+        patch: operations["edit_case_api_v1_incidents__incident_id__cases__case_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Assign Case */
+        post: operations["assign_case_api_v1_incidents__incident_id__cases__case_id__assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Case History */
+        get: operations["case_history_api_v1_incidents__incident_id__cases__case_id__events_get"];
+        put?: never;
+        /** Record Event */
+        post: operations["record_event_api_v1_incidents__incident_id__cases__case_id__events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Progress Case */
+        post: operations["progress_case_api_v1_incidents__incident_id__cases__case_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/triage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Triage Case */
+        post: operations["triage_case_api_v1_incidents__incident_id__cases__case_id__triage_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Case */
+        post: operations["verify_case_api_v1_incidents__incident_id__cases__case_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/citizen-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Intake Requests */
+        get: operations["intake_requests_api_v1_incidents__incident_id__citizen_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect Request */
+        get: operations["inspect_request_api_v1_incidents__incident_id__citizen_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate Request */
+        post: operations["duplicate_request_api_v1_incidents__incident_id__citizen_requests__request_id__duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Request */
+        post: operations["reject_request_api_v1_incidents__incident_id__citizen_requests__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Request */
+        post: operations["verify_request_api_v1_incidents__incident_id__citizen_requests__request_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/damage-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Damage Summary */
+        get: operations["damage_summary_api_v1_incidents__incident_id__damage_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/detections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Detections */
+        get: operations["list_detections_api_v1_incidents__incident_id__detections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/detections/{detection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Detection */
+        get: operations["get_detection_api_v1_incidents__incident_id__detections__detection_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/detections/{detection_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Detection */
+        post: operations["review_detection_api_v1_incidents__incident_id__detections__detection_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{incident_id}/events": {
         parameters: {
             query?: never;
@@ -369,6 +1299,23 @@ export interface paths {
         };
         /** Incident Events */
         get: operations["incident_events_api_v1_incidents__incident_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/exports/geojson": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Geojson */
+        get: operations["export_geojson_api_v1_incidents__incident_id__exports_geojson_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -427,6 +1374,41 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/images/{image_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Image Detail */
+        get: operations["image_detail_api_v1_incidents__incident_id__images__image_id__get"];
+        put?: never;
+        post?: never;
+        /** Exclude Image */
+        delete: operations["exclude_image_api_v1_incidents__incident_id__images__image_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/images/{image_id}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct Location */
+        patch: operations["correct_location_api_v1_incidents__incident_id__images__image_id__location_patch"];
         trace?: never;
     };
     "/api/v1/incidents/{incident_id}/import-upload-intents": {
@@ -543,6 +1525,75 @@ export interface paths {
         put?: never;
         /** Answer */
         post: operations["answer_api_v1_incidents__incident_id__invitations_respond_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Jobs */
+        get: operations["list_jobs_api_v1_incidents__incident_id__jobs_get"];
+        put?: never;
+        /** Queue Job */
+        post: operations["queue_job_api_v1_incidents__incident_id__jobs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Job */
+        get: operations["get_job_api_v1_incidents__incident_id__jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/jobs/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Job */
+        post: operations["retry_job_api_v1_incidents__incident_id__jobs__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/layers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Map Layers */
+        get: operations["map_layers_api_v1_incidents__incident_id__layers_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -721,6 +1772,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/{incident_id}/rasters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rasters */
+        get: operations["list_rasters_api_v1_incidents__incident_id__rasters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reports */
+        get: operations["list_reports_api_v1_incidents__incident_id__reports_get"];
+        put?: never;
+        /** Generate Report */
+        post: operations["generate_report_api_v1_incidents__incident_id__reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_api_v1_incidents__incident_id__reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit Report */
+        patch: operations["edit_report_api_v1_incidents__incident_id__reports__report_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/reports/{report_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve Report */
+        post: operations["approve_report_api_v1_incidents__incident_id__reports__report_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/reports/{report_id}/export-pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Export Report */
+        post: operations["export_report_api_v1_incidents__incident_id__reports__report_id__export_pdf_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/reports/{report_id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Report */
+        get: operations["download_report_api_v1_incidents__incident_id__reports__report_id__pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/reports/{report_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish Report */
+        post: operations["publish_report_api_v1_incidents__incident_id__reports__report_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/reports/{report_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Return Report */
+        post: operations["return_report_api_v1_incidents__incident_id__reports__report_id__return_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/reports/{report_id}/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Share Report */
+        post: operations["share_report_api_v1_incidents__incident_id__reports__report_id__shares_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/reports/{report_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit Report */
+        post: operations["submit_report_api_v1_incidents__incident_id__reports__report_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{incident_id}/roads": {
         parameters: {
             query?: never;
@@ -842,6 +2065,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/{incident_id}/similar-incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Similar Incidents */
+        post: operations["similar_incidents_api_v1_incidents__incident_id__similar_incidents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{incident_id}/sos": {
         parameters: {
             query?: never;
@@ -905,6 +2145,57 @@ export interface paths {
         put?: never;
         /** Transition */
         post: operations["transition_api_v1_incidents__incident_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/tracks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tracks */
+        get: operations["list_tracks_api_v1_incidents__incident_id__tracks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/tracks/{track_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Track */
+        get: operations["get_track_api_v1_incidents__incident_id__tracks__track_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/tracks/{track_id}/convert-to-case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Convert Track */
+        post: operations["convert_track_api_v1_incidents__incident_id__tracks__track_id__convert_to_case_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -982,6 +2273,23 @@ export interface paths {
         patch: operations["update_me_api_v1_me_patch"];
         trace?: never;
     };
+    "/api/v1/me/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Cases */
+        get: operations["my_cases_api_v1_me_cases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/devices": {
         parameters: {
             query?: never;
@@ -1011,6 +2319,40 @@ export interface paths {
         post?: never;
         /** Remove Device */
         delete: operations["remove_device_api_v1_me_devices__device_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/mfa/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm Mfa */
+        post: operations["confirm_mfa_api_v1_me_mfa_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/mfa/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enroll Mfa */
+        post: operations["enroll_mfa_api_v1_me_mfa_enroll_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1129,6 +2471,23 @@ export interface paths {
         put?: never;
         /** Complete Media Upload */
         post: operations["complete_media_upload_api_v1_media_upload_intents__intent_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/media/{media_id}/download-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Media */
+        get: operations["download_media_api_v1_media__media_id__download_url_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1500,10 +2859,95 @@ export interface components {
              */
             triggered_at: string;
         };
+        /** AnalysisAccepted */
+        AnalysisAccepted: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Status Url */
+            status_url: string;
+        };
+        /** Analyze */
+        Analyze: {
+            /**
+             * Job Type
+             * @enum {string}
+             */
+            job_type: "ANALYZE" | "EMBED" | "STITCH";
+            /** Pre Session Id */
+            pre_session_id?: string | null;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /** Tasks */
+            tasks: ("BUILDING_SEGMENTATION" | "DAMAGE_CLASSIFICATION" | "CHANGE_DETECTION" | "PERSON_DETECTION" | "PERSON_TRACKING" | "ROAD_CONDITION" | "HAZARD_SEGMENTATION" | "FIRE_SMOKE_DETECTION" | "IMAGE_EMBEDDING")[];
+        };
         /** Answer */
         Answer: {
             /** Accept */
             accept: boolean;
+        };
+        /** Approval */
+        Approval: {
+            /** Review Note */
+            review_note?: string | null;
+        };
+        /** Assessment */
+        Assessment: {
+            /** Assessed By */
+            assessed_by: string | null;
+            /**
+             * Building Id
+             * Format: uuid
+             */
+            building_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Damage Grade
+             * @enum {string}
+             */
+            damage_grade: "NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Inference Run Id */
+            inference_run_id: string | null;
+            /** Is Current */
+            is_current: boolean;
+            /** Method */
+            method: string;
+            /** Review Note */
+            review_note: string | null;
+            /** Review Status */
+            review_status: ("CONFIRMED" | "CORRECTED" | "REJECTED") | "PENDING";
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Reviewed By */
+            reviewed_by: string | null;
+        };
+        /** AssessmentReview */
+        AssessmentReview: {
+            /** Cost Profile Id */
+            cost_profile_id?: string | null;
+            /** Damage Grade */
+            damage_grade?: ("NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED") | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "CONFIRMED" | "CORRECTED" | "REJECTED";
+            /** Reason */
+            reason?: string | null;
         };
         /** Asset */
         Asset: {
@@ -1645,6 +3089,127 @@ export interface components {
             /** Positions */
             positions: components["schemas"]["Fix"][];
         };
+        /** Building */
+        Building: {
+            /** Address */
+            address: string | null;
+            /** Area M2 */
+            area_m2: number;
+            /** Assessment Id */
+            assessment_id: string | null;
+            /**
+             * Construction
+             * @enum {string}
+             */
+            construction: "REINFORCED_CONCRETE" | "MASONRY" | "STEEL" | "WOOD" | "UNKNOWN";
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Damage Grade */
+            damage_grade: ("NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED") | null;
+            /** Est Occupants */
+            est_occupants: number | null;
+            /** Floors */
+            floors: number | null;
+            footprint: components["schemas"]["Polygon"];
+            /** Height M */
+            height_m: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /**
+             * Occupancy
+             * @enum {string}
+             */
+            occupancy: "RESIDENTIAL" | "COMMERCIAL" | "HOSPITAL" | "SCHOOL" | "GOVERNMENT" | "INDUSTRIAL" | "RELIGIOUS" | "UNKNOWN";
+            /** Review Status */
+            review_status: ("CONFIRMED" | "CORRECTED" | "REJECTED") | "PENDING" | null;
+            /** Source */
+            source: string;
+        };
+        /** BuildingAccepted */
+        BuildingAccepted: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Status Url */
+            status_url: string;
+        };
+        /** BuildingCreate */
+        BuildingCreate: {
+            /** Address */
+            address?: string | null;
+            /** Construction */
+            construction?: ("REINFORCED_CONCRETE" | "MASONRY" | "STEEL" | "WOOD" | "UNKNOWN") | null;
+            /** Est Occupants */
+            est_occupants?: number | null;
+            /** Floors */
+            floors?: number | null;
+            footprint: components["schemas"]["Polygon"];
+            /** Height M */
+            height_m?: number | null;
+            /** Occupancy */
+            occupancy?: ("RESIDENTIAL" | "COMMERCIAL" | "HOSPITAL" | "SCHOOL" | "GOVERNMENT" | "INDUSTRIAL" | "RELIGIOUS" | "UNKNOWN") | null;
+        };
+        /** BuildingEdit */
+        BuildingEdit: {
+            /** Address */
+            address?: string | null;
+            /** Construction */
+            construction?: ("REINFORCED_CONCRETE" | "MASONRY" | "STEEL" | "WOOD" | "UNKNOWN") | null;
+            /** Est Occupants */
+            est_occupants?: number | null;
+            /** Floors */
+            floors?: number | null;
+            /** Height M */
+            height_m?: number | null;
+            /** Occupancy */
+            occupancy?: ("RESIDENTIAL" | "COMMERCIAL" | "HOSPITAL" | "SCHOOL" | "GOVERNMENT" | "INDUSTRIAL" | "RELIGIOUS" | "UNKNOWN") | null;
+        };
+        /** BuildingImage */
+        BuildingImage: {
+            /** Captured At */
+            captured_at: string | null;
+            /**
+             * Image Id
+             * Format: uuid
+             */
+            image_id: string;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "PRE_EVENT" | "POST_EVENT";
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+        };
+        /** BuildingImport */
+        BuildingImport: {
+            /**
+             * Intent Id
+             * Format: uuid
+             */
+            intent_id: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "OSM" | "OVERTURE";
+        };
         /** Capture */
         Capture: {
             /** Client Sha256 */
@@ -1674,6 +3239,267 @@ export interface components {
              */
             spectral_band: "RGB" | "THERMAL";
         };
+        /** CaptureImage */
+        CaptureImage: {
+            /** Altitude Agl M */
+            altitude_agl_m: number | null;
+            camera_position: components["schemas"]["Pose"] | null;
+            /** Captured At */
+            captured_at: string | null;
+            /** Excluded */
+            excluded: boolean;
+            /** Excluded Reason */
+            excluded_reason: string | null;
+            /** Frame Index */
+            frame_index: number | null;
+            /** Gimbal Pitch */
+            gimbal_pitch: number | null;
+            /** Gimbal Roll */
+            gimbal_roll: number | null;
+            /** Gimbal Yaw */
+            gimbal_yaw: number | null;
+            /** Gps Accuracy M */
+            gps_accuracy_m: number | null;
+            /** Gsd Cm */
+            gsd_cm: number | null;
+            /** Height Px */
+            height_px: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "PHOTO" | "VIDEO_FRAME";
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Spectral Band
+             * @enum {string}
+             */
+            spectral_band: "RGB" | "THERMAL";
+            /** Width Px */
+            width_px: number;
+        };
+        /** CaptureIn */
+        CaptureIn: {
+            /** Captured From */
+            captured_from?: string | null;
+            /** Captured To */
+            captured_to?: string | null;
+            /** Mission Id */
+            mission_id?: string | null;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "PRE_EVENT" | "POST_EVENT";
+            /** Provider */
+            provider?: string | null;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "DRONE" | "SATELLITE" | "SIMULATION" | "FIELD_PHONE";
+        };
+        /** CaptureSession */
+        CaptureSession: {
+            /** Captured From */
+            captured_from: string | null;
+            /** Captured To */
+            captured_to: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Mission Id */
+            mission_id: string | null;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "PRE_EVENT" | "POST_EVENT";
+            /** Provider */
+            provider: string | null;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "DRONE" | "SATELLITE" | "SIMULATION" | "FIELD_PHONE";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "UPLOADING" | "PROCESSING" | "READY" | "FAILED";
+        };
+        /** CaptureSummary */
+        CaptureSummary: {
+            /** Captured From */
+            captured_from: string | null;
+            /** Captured To */
+            captured_to: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Excluded */
+            excluded: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Missing Gps */
+            missing_gps: number;
+            /** Mission Id */
+            mission_id: string | null;
+            /** Own Duplicates */
+            own_duplicates: number;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "PRE_EVENT" | "POST_EVENT";
+            /** Provider */
+            provider: string | null;
+            /** Raster Count */
+            raster_count: number;
+            /**
+             * Source Type
+             * @enum {string}
+             */
+            source_type: "DRONE" | "SATELLITE" | "SIMULATION" | "FIELD_PHONE";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "UPLOADING" | "PROCESSING" | "READY" | "FAILED";
+            /** Valid */
+            valid: number;
+        };
+        /** Case */
+        Case: {
+            /** Assigned Mission Id */
+            assigned_mission_id: string | null;
+            /** Building Id */
+            building_id: string | null;
+            /** Citizen Request Id */
+            citizen_request_id: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /** Code */
+            code: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Inside Danger Zone */
+            inside_danger_zone: boolean;
+            /** Is Outdated */
+            is_outdated: boolean;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Location Error M */
+            location_error_m: number | null;
+            /** People Count */
+            people_count: number;
+            /** Reported By */
+            reported_by: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "AI_DETECTION" | "CITIZEN_REQUEST" | "RESPONDER_REPORT";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "DETECTED" | "VERIFIED" | "ASSIGNED" | "EN_ROUTE" | "ON_SCENE" | "RESCUED" | "TRANSPORTED" | "DECEASED" | "FALSE_ALARM";
+            /** Track Id */
+            track_id: string | null;
+            /** Transported To Facility Id */
+            transported_to_facility_id: string | null;
+            /** Triage */
+            triage: ("IMMEDIATE" | "DELAYED" | "MINOR" | "EXPECTANT") | "UNTRIAGED";
+            /** Triage Colour */
+            triage_colour: string;
+            /** Verified At */
+            verified_at: string | null;
+            /** Verified By */
+            verified_by: string | null;
+        };
+        /** CaseAssign */
+        CaseAssign: {
+            /**
+             * Mission Id
+             * Format: uuid
+             */
+            mission_id: string;
+        };
+        /** CaseReceipt */
+        CaseReceipt: {
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            /** Event Id */
+            event_id?: number | null;
+        };
+        /** CaseReport */
+        CaseReport: {
+            /** Building Id */
+            building_id?: string | null;
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Location Error M */
+            location_error_m: number;
+            /** Note */
+            note?: string | null;
+            /** People Count */
+            people_count: number;
+            /** Triage */
+            triage?: ("IMMEDIATE" | "DELAYED" | "MINOR" | "EXPECTANT") | null;
+        };
+        /** CaseVerify */
+        CaseVerify: {
+            /** Note */
+            note?: string | null;
+        };
         /**
          * CatchUpOut
          * @description Missed events after ``since``, filtered exactly like the stream.
@@ -1692,6 +3518,19 @@ export interface components {
              */
             resync_required: boolean;
         };
+        /** Challenge */
+        Challenge: {
+            /**
+             * Challenge Id
+             * Format: uuid
+             */
+            challenge_id: string;
+        };
+        /** ChallengeOut */
+        ChallengeOut: {
+            /** Challenge Token */
+            challenge_token: string;
+        };
         /** Change */
         Change: {
             /** Note */
@@ -1702,10 +3541,137 @@ export interface components {
              */
             status: "CONFIRMED" | "MITIGATED" | "EXPIRED";
         };
+        /** CitizenProfile */
+        CitizenProfile: {
+            /** Phone Verified At */
+            phone_verified_at: string | null;
+            /**
+             * Preferred Language
+             * @enum {string}
+             */
+            preferred_language: "ar" | "en";
+        };
+        /** CitizenVerify */
+        CitizenVerify: {
+            /**
+             * Challenge Id
+             * Format: uuid
+             */
+            challenge_id: string;
+            /** Code */
+            code: string;
+            /** Phone */
+            phone: string;
+        };
         /** Complete */
         Complete: {
             /** Multipart Etags */
             multipart_etags?: components["schemas"]["Part"][] | null;
+        };
+        /** Compute */
+        Compute: {
+            /**
+             * Cost Profile Id
+             * Format: uuid
+             */
+            cost_profile_id: string;
+            /** Default Floors */
+            default_floors?: number | null;
+        };
+        /** ConfirmIn */
+        ConfirmIn: {
+            /** Code */
+            code: string;
+        };
+        /** Convert */
+        Convert: {
+            /** Building Id */
+            building_id?: string | null;
+            /**
+             * Force Create
+             * @default false
+             */
+            force_create: boolean;
+            /**
+             * People Count
+             * @default 1
+             */
+            people_count: number;
+            /** Triage */
+            triage?: ("IMMEDIATE" | "DELAYED" | "MINOR" | "EXPECTANT") | null;
+        };
+        /** Correction */
+        Correction: {
+            /** Altitude Agl M */
+            altitude_agl_m?: number | null;
+            camera_position: components["schemas"]["Pose"];
+            /** Gps Accuracy M */
+            gps_accuracy_m: number;
+        };
+        /** Cost */
+        Cost: {
+            /**
+             * Assessment Id
+             * Format: uuid
+             */
+            assessment_id: string;
+            /** Assumptions */
+            assumptions: {
+                [key: string]: unknown;
+            };
+            /**
+             * Building Id
+             * Format: uuid
+             */
+            building_id: string;
+            /**
+             * Computed At
+             * Format: date-time
+             */
+            computed_at: string;
+            /** Cost High */
+            cost_high: string;
+            /** Cost Low */
+            cost_low: string;
+            /**
+             * Cost Profile Id
+             * Format: uuid
+             */
+            cost_profile_id: string;
+            /** Currency */
+            currency: string;
+            /** Floor Area M2 */
+            floor_area_m2: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Repair Ratio High */
+            repair_ratio_high: string;
+            /** Repair Ratio Low */
+            repair_ratio_low: string;
+        };
+        /** CostProfile */
+        CostProfile: {
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Region */
+            region: string;
+            /** Source */
+            source: string;
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
         };
         /** Create */
         Create: {
@@ -1726,6 +3692,156 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** CreateFacility */
+        CreateFacility: {
+            /** Agency Id */
+            agency_id?: string | null;
+            /** Capacity Available */
+            capacity_available?: number | null;
+            /** Capacity Total */
+            capacity_total?: number | null;
+            /**
+             * Facility Type
+             * @enum {string}
+             */
+            facility_type: "HOSPITAL" | "FIELD_HOSPITAL" | "SHELTER" | "FIRE_STATION" | "POLICE_STATION";
+            geom: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Name */
+            name: string;
+        };
+        /** DamageSummary */
+        DamageSummary: {
+            /** Confirmed */
+            confirmed: number;
+            /** Count */
+            count: number;
+            /**
+             * Damage Grade
+             * @enum {string}
+             */
+            damage_grade: "NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED";
+            /** Pending */
+            pending: number;
+        };
+        /** Decision */
+        Decision: {
+            /** Case Id */
+            case_id?: string | null;
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "RECEIVED" | "VERIFYING" | "VERIFIED" | "DUPLICATE" | "REJECTED" | "CONVERTED";
+        };
+        /** Detection */
+        Detection: {
+            /** Confidence */
+            confidence: number;
+            /**
+             * Detected At
+             * Format: date-time
+             */
+            detected_at: string;
+            /** Id */
+            id: number;
+            /**
+             * Image Id
+             * Format: uuid
+             */
+            image_id: string;
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Location Error M */
+            location_error_m: number;
+            /**
+             * Posture
+             * @enum {string}
+             */
+            posture: "STANDING" | "SITTING" | "LYING" | "UNKNOWN";
+            /**
+             * Review Status
+             * @enum {string}
+             */
+            review_status: "PENDING" | "CONFIRMED" | "REJECTED";
+            /** Track Id */
+            track_id: string | null;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "FULL" | "PARTIAL" | "HEAD_ONLY" | "LIMBS_ONLY";
+        };
+        /** DetectionDetail */
+        DetectionDetail: {
+            /** Bbox H */
+            bbox_h: number;
+            /** Bbox W */
+            bbox_w: number;
+            /** Bbox X */
+            bbox_x: number;
+            /** Bbox Y */
+            bbox_y: number;
+            /** Confidence */
+            confidence: number;
+            /**
+             * Detected At
+             * Format: date-time
+             */
+            detected_at: string;
+            /** Id */
+            id: number;
+            /**
+             * Image Id
+             * Format: uuid
+             */
+            image_id: string;
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Location Error M */
+            location_error_m: number;
+            /** Model Name */
+            model_name: string;
+            /** Model Version */
+            model_version: string;
+            /** Occlusion Ratio */
+            occlusion_ratio: number | null;
+            /**
+             * Posture
+             * @enum {string}
+             */
+            posture: "STANDING" | "SITTING" | "LYING" | "UNKNOWN";
+            /** Review Note */
+            review_note: string | null;
+            /**
+             * Review Status
+             * @enum {string}
+             */
+            review_status: "PENDING" | "CONFIRMED" | "REJECTED";
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Reviewed By */
+            reviewed_by: string | null;
+            /** Track Id */
+            track_id: string | null;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "FULL" | "PARTIAL" | "HEAD_ONLY" | "LIMBS_ONLY";
+        };
+        /** DetectionReview */
+        DetectionReview: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "CONFIRMED" | "REJECTED";
+            /** Note */
+            note?: string | null;
+        };
         /** DeviceInput */
         DeviceInput: {
             /**
@@ -1744,10 +3860,61 @@ export interface components {
              */
             device_id: string;
         };
+        /** Duplicate */
+        Duplicate: {
+            /**
+             * Duplicate Of Id
+             * Format: uuid
+             */
+            duplicate_of_id: string;
+        };
+        /** EditFacility */
+        EditFacility: {
+            /** Capacity Available */
+            capacity_available?: number | null;
+            /** Capacity Total */
+            capacity_total?: number | null;
+            geom?: components["schemas"]["rescuevision_api__core__inputs__Point"] | null;
+            /** Name */
+            name?: string | null;
+        };
         /** EditMember */
         EditMember: {
             /** Is Leader */
             is_leader: boolean;
+        };
+        /** EnrollOut */
+        EnrollOut: {
+            /** Provisioning Uri */
+            provisioning_uri: string;
+        };
+        /** Event */
+        Event: {
+            /** Actor Id */
+            actor_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "STATUS" | "TRIAGE" | "NOTE" | "PHOTO" | "LOCATION";
+            /** From Status */
+            from_status: ("DETECTED" | "VERIFIED" | "ASSIGNED" | "EN_ROUTE" | "ON_SCENE" | "RESCUED" | "TRANSPORTED" | "DECEASED" | "FALSE_ALARM") | null;
+            /** Id */
+            id: number;
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"] | null;
+            /** Media Id */
+            media_id: string | null;
+            /** Note */
+            note: string | null;
+            /** To Status */
+            to_status: ("DETECTED" | "VERIFIED" | "ASSIGNED" | "EN_ROUTE" | "ON_SCENE" | "RESCUED" | "TRANSPORTED" | "DECEASED" | "FALSE_ALARM") | null;
+            /** Triage */
+            triage: ("IMMEDIATE" | "DELAYED" | "MINOR" | "EXPECTANT") | "UNTRIAGED" | null;
         };
         /**
          * EventOut
@@ -1783,6 +3950,83 @@ export interface components {
             /** Type */
             type: string;
         };
+        /** Evidence */
+        Evidence: {
+            /** Metrics */
+            metrics?: {
+                [key: string]: number;
+            } | null;
+            /** Training Datasets */
+            training_datasets?: string[] | null;
+            /** Weights Sha256 */
+            weights_sha256?: string | null;
+            /** Weights Uri */
+            weights_uri?: string | null;
+        };
+        /** ExportFeature */
+        ExportFeature: {
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            } | null;
+            /** Id */
+            id: string;
+            properties: components["schemas"]["ExportProperties"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "Feature";
+        };
+        /** ExportProperties */
+        ExportProperties: {
+            /** Category */
+            category: string | null;
+        };
+        /** Facility */
+        Facility: {
+            /** Agency Id */
+            agency_id: string | null;
+            /** Capacity Available */
+            capacity_available: number | null;
+            /** Capacity Total */
+            capacity_total: number | null;
+            /** Distance M */
+            distance_m: number | null;
+            /**
+             * Facility Type
+             * @enum {string}
+             */
+            facility_type: "HOSPITAL" | "FIELD_HOSPITAL" | "SHELTER" | "FIRE_STATION" | "POLICE_STATION";
+            geom: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** FeatureCollection */
+        FeatureCollection: {
+            /** Features */
+            features: components["schemas"]["ExportFeature"][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "FeatureCollection";
+        };
+        /**
+         * FieldError
+         * @description Where a request was invalid and why; the submitted value is never echoed (X3).
+         */
+        FieldError: {
+            /** Loc */
+            loc: string[];
+            /** Type */
+            type: string;
+        };
         /** Fix */
         Fix: {
             /** Accuracy M */
@@ -1802,10 +4046,18 @@ export interface components {
             /** Speed Mps */
             speed_mps?: number | null;
         };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
+        /** Footprint */
+        Footprint: {
+            /** Coordinates */
+            coordinates: [
+                number,
+                number
+            ][][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "Polygon";
         };
         /** Hazard */
         Hazard: {
@@ -1843,6 +4095,73 @@ export interface components {
              */
             status: "SUSPECTED" | "CONFIRMED" | "MITIGATED" | "EXPIRED";
         };
+        /** Help */
+        Help: {
+            /** Description */
+            description?: string | null;
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Location Accuracy M */
+            location_accuracy_m: number;
+            /** Media Ids */
+            media_ids?: string[];
+            /** People Count */
+            people_count?: number | null;
+            /**
+             * Request Type
+             * @enum {string}
+             */
+            request_type: "TRAPPED" | "INJURED" | "MEDICAL" | "FIRE" | "HAZARD" | "MISSING_PERSON" | "OTHER";
+        };
+        /** HelpPhoto */
+        HelpPhoto: {
+            /** Client Sha256 */
+            client_sha256?: string | null;
+            /**
+             * Declared Mime
+             * @enum {string}
+             */
+            declared_mime: "image/jpeg" | "image/png" | "image/webp";
+            /**
+             * Multipart
+             * @default false
+             */
+            multipart: boolean;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** HelpReceipt */
+        HelpReceipt: {
+            /**
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+        };
+        /** HelpRequest */
+        HelpRequest: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /**
+             * Request Type
+             * @enum {string}
+             */
+            request_type: "TRAPPED" | "INJURED" | "MEDICAL" | "FIRE" | "HAZARD" | "MISSING_PERSON" | "OTHER";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "RECEIVED" | "VERIFYING" | "VERIFIED" | "DUPLICATE" | "REJECTED" | "CONVERTED";
+        };
         /** History */
         History: {
             /**
@@ -1864,6 +4183,56 @@ export interface components {
              */
             to_status: "PLANNED" | "ASSIGNED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
         };
+        /** ImageDetail */
+        ImageDetail: {
+            /** Altitude Agl M */
+            altitude_agl_m: number | null;
+            camera_position: components["schemas"]["Pose"] | null;
+            /** Captured At */
+            captured_at: string | null;
+            /** Download Url */
+            download_url?: string | null;
+            /** Excluded */
+            excluded: boolean;
+            /** Excluded Reason */
+            excluded_reason: string | null;
+            /** Frame Index */
+            frame_index: number | null;
+            /** Gimbal Pitch */
+            gimbal_pitch: number | null;
+            /** Gimbal Roll */
+            gimbal_roll: number | null;
+            /** Gimbal Yaw */
+            gimbal_yaw: number | null;
+            /** Gps Accuracy M */
+            gps_accuracy_m: number | null;
+            /** Gsd Cm */
+            gsd_cm: number | null;
+            /** Height Px */
+            height_px: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "PHOTO" | "VIDEO_FRAME";
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Spectral Band
+             * @enum {string}
+             */
+            spectral_band: "RGB" | "THERMAL";
+            /** Width Px */
+            width_px: number;
+        };
         /** Import */
         Import: {
             /** Client Sha256 */
@@ -1872,7 +4241,7 @@ export interface components {
              * Declared Mime
              * @enum {string}
              */
-            declared_mime: "image/tiff" | "application/geo+json";
+            declared_mime: "image/tiff" | "application/geo+json" | "application/zip";
             /**
              * Multipart
              * @default false
@@ -1922,6 +4291,74 @@ export interface components {
             /** Severity */
             severity?: number | null;
         };
+        /** Intake */
+        Intake: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Location Accuracy M */
+            location_accuracy_m: number | null;
+            /** People Count */
+            people_count: number | null;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /**
+             * Request Type
+             * @enum {string}
+             */
+            request_type: "TRAPPED" | "INJURED" | "MEDICAL" | "FIRE" | "HAZARD" | "MISSING_PERSON" | "OTHER";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "RECEIVED" | "VERIFYING" | "VERIFIED" | "DUPLICATE" | "REJECTED" | "CONVERTED";
+        };
+        /** IntakeDetail */
+        IntakeDetail: {
+            /** Candidates */
+            candidates: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Location Accuracy M */
+            location_accuracy_m: number | null;
+            /** Media Ids */
+            media_ids: string[];
+            /** People Count */
+            people_count: number | null;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /**
+             * Request Type
+             * @enum {string}
+             */
+            request_type: "TRAPPED" | "INJURED" | "MEDICAL" | "FIRE" | "HAZARD" | "MISSING_PERSON" | "OTHER";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "RECEIVED" | "VERIFYING" | "VERIFIED" | "DUPLICATE" | "REJECTED" | "CONVERTED";
+        };
         /** Invite */
         Invite: {
             /**
@@ -1959,6 +4396,90 @@ export interface components {
             invitation_queued: boolean;
             user: components["schemas"]["UserOut"];
         };
+        /** Job */
+        Job: {
+            /** Error Code */
+            error_code: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /**
+             * Job Type
+             * @enum {string}
+             */
+            job_type: "ANALYZE" | "STITCH" | "EMBED" | "ROUTE" | "REPORT" | "IMPORT_BUILDINGS" | "IMPORT_ROADS" | "REGISTER_RASTER";
+            /** Progress Pct */
+            progress_pct: number;
+            /**
+             * Queued At
+             * Format: date-time
+             */
+            queued_at: string;
+            /** Retried From Job Id */
+            retried_from_job_id: string | null;
+            /** Session Id */
+            session_id: string | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
+        };
+        /** JobDetail */
+        JobDetail: {
+            /** Error Code */
+            error_code: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Inference Run Ids */
+            inference_run_ids: string[];
+            /**
+             * Job Type
+             * @enum {string}
+             */
+            job_type: "ANALYZE" | "STITCH" | "EMBED" | "ROUTE" | "REPORT" | "IMPORT_BUILDINGS" | "IMPORT_ROADS" | "REGISTER_RASTER";
+            /** Progress Pct */
+            progress_pct: number;
+            /**
+             * Queued At
+             * Format: date-time
+             */
+            queued_at: string;
+            /** Retried From Job Id */
+            retried_from_job_id: string | null;
+            /** Session Id */
+            session_id: string | null;
+            /** Skipped Low Resolution */
+            skipped_low_resolution: number;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
+        };
         JsonValue: unknown;
         /** Latest */
         Latest: {
@@ -1981,6 +4502,15 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** LayerInfo */
+        LayerInfo: {
+            /** Count */
+            count: number;
+            /** Layer */
+            layer: string;
+            /** Updated At */
+            updated_at: string | null;
         };
         /** Layout */
         Layout: {
@@ -2011,6 +4541,48 @@ export interface components {
              */
             type: "LineString";
         };
+        /** LinkCase */
+        LinkCase: {
+            /**
+             * Existing Case Id
+             * Format: uuid
+             */
+            existing_case_id: string;
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "LINK_CASE";
+        };
+        /** Locale */
+        Locale: {
+            /**
+             * Locale
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "ar";
+        };
+        /** LocationEvent */
+        LocationEvent: {
+            /**
+             * Event Type
+             * @constant
+             */
+            event_type: "LOCATION";
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Note */
+            note?: string | null;
+        };
+        /** LoggedOut */
+        LoggedOut: {
+            /**
+             * Revoked
+             * @default true
+             * @constant
+             */
+            revoked: true;
+        };
         /** LoginIn */
         LoginIn: {
             /**
@@ -2033,6 +4605,13 @@ export interface components {
              */
             all_sessions: boolean;
         };
+        /** MapInfo */
+        MapInfo: {
+            /** Ai Unavailable */
+            ai_unavailable: boolean;
+            /** Layers */
+            layers: components["schemas"]["LayerInfo"][];
+        };
         /** MarkRead */
         MarkRead: {
             /** All Before */
@@ -2047,6 +4626,16 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** Match */
+        Match: {
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Similarity */
+            similarity: number;
+        };
         /** MeOut */
         MeOut: {
             agency: components["schemas"]["rescuevision_api__identity__router__AgencyOut"] | null;
@@ -2059,6 +4648,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Mfa Enabled */
+            mfa_enabled: boolean;
             /** Permissions */
             permissions: string[];
             /** Phone */
@@ -2086,8 +4677,20 @@ export interface components {
              */
             signed_out: boolean;
         };
+        /** MediaDownload */
+        MediaDownload: {
+            /** Expires In */
+            expires_in: number;
+            /** Url */
+            url: string;
+        };
         /** Member */
         Member: {
+            /**
+             * Full Name
+             * @description The member's name; null when the caller may not see that user.
+             */
+            full_name: string | null;
             /**
              * Id
              * Format: uuid
@@ -2102,6 +4705,11 @@ export interface components {
             joined_at: string;
             /** Left At */
             left_at: string | null;
+            /**
+             * Role Code
+             * @description The member's role; null when the caller may not see that user.
+             */
+            role_code: string | null;
             /**
              * Team Id
              * Format: uuid
@@ -2155,6 +4763,40 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** Model */
+        Model: {
+            /** Architecture */
+            architecture: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Metrics */
+            metrics: {
+                [key: string]: unknown;
+            } | null;
+            /** Name */
+            name: string;
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "BUILDING_SEGMENTATION" | "DAMAGE_CLASSIFICATION" | "CHANGE_DETECTION" | "PERSON_DETECTION" | "PERSON_TRACKING" | "ROAD_CONDITION" | "HAZARD_SEGMENTATION" | "FIRE_SMOKE_DETECTION" | "IMAGE_EMBEDDING";
+            /** Training Datasets */
+            training_datasets: string[];
+            /** Version */
+            version: string;
+            /** Weights Sha256 */
+            weights_sha256: string | null;
+        };
         /**
          * MultiPolygonIn
          * @description ``{"type": "MultiPolygon", "coordinates": [[[[lon, lat], ...]]]}``: every
@@ -2172,6 +4814,52 @@ export interface components {
              * @constant
              */
             type: "MultiPolygon";
+        };
+        /** NewCase */
+        NewCase: {
+            /**
+             * Outcome
+             * @constant
+             */
+            outcome: "NEW_CASE";
+            /** People Count */
+            people_count?: number | null;
+            /**
+             * Triage
+             * @default UNTRIAGED
+             * @enum {string}
+             */
+            triage: "IMMEDIATE" | "DELAYED" | "MINOR" | "EXPECTANT" | "UNTRIAGED";
+        };
+        /** NewProfile */
+        NewProfile: {
+            /** Currency */
+            currency: string;
+            /** Name */
+            name: string;
+            /** Region */
+            region: string;
+            /** Repair Ratios */
+            repair_ratios?: components["schemas"]["Repair-Input"][];
+            /** Source */
+            source: string;
+            /** Unit Rates */
+            unit_rates?: components["schemas"]["UnitRate-Input"][];
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+        };
+        /** NoteEvent */
+        NoteEvent: {
+            /**
+             * Event Type
+             * @constant
+             */
+            event_type: "NOTE";
+            /** Note */
+            note: string;
         };
         /** Notification */
         Notification: {
@@ -2263,10 +4951,38 @@ export interface components {
             /** Unverified */
             unverified: number[];
         };
+        /** OtherTarget */
+        OtherTarget: {
+            /** Hazard Type */
+            hazard_type?: string | null;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "HAZARD" | "ROAD_OBSERVATION";
+            /** Road Condition */
+            road_condition?: string | null;
+            /** Segment Id */
+            segment_id?: number | null;
+            /** Severity */
+            severity?: number | null;
+            /** Water Depth Cm */
+            water_depth_cm?: number | null;
+        };
         /** Page[AgencySummaryOut] */
         Page_AgencySummaryOut_: {
             /** Items */
             items: components["schemas"]["AgencySummaryOut"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Assessment] */
+        Page_Assessment_: {
+            /** Items */
+            items: components["schemas"]["Assessment"][];
             /**
              * Next Cursor
              * @description Pass as ?cursor= for the next page; null on the last.
@@ -2293,6 +5009,96 @@ export interface components {
              */
             next_cursor: string | null;
         };
+        /** Page[Building] */
+        Page_Building_: {
+            /** Items */
+            items: components["schemas"]["Building"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[CaptureImage] */
+        Page_CaptureImage_: {
+            /** Items */
+            items: components["schemas"]["CaptureImage"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[CaptureSession] */
+        Page_CaptureSession_: {
+            /** Items */
+            items: components["schemas"]["CaptureSession"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Case] */
+        Page_Case_: {
+            /** Items */
+            items: components["schemas"]["Case"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[CostProfile] */
+        Page_CostProfile_: {
+            /** Items */
+            items: components["schemas"]["CostProfile"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Cost] */
+        Page_Cost_: {
+            /** Items */
+            items: components["schemas"]["Cost"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Detection] */
+        Page_Detection_: {
+            /** Items */
+            items: components["schemas"]["Detection"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Event] */
+        Page_Event_: {
+            /** Items */
+            items: components["schemas"]["Event"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Facility] */
+        Page_Facility_: {
+            /** Items */
+            items: components["schemas"]["Facility"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
         /** Page[Hazard] */
         Page_Hazard_: {
             /** Items */
@@ -2303,10 +5109,40 @@ export interface components {
              */
             next_cursor: string | null;
         };
+        /** Page[HelpRequest] */
+        Page_HelpRequest_: {
+            /** Items */
+            items: components["schemas"]["HelpRequest"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
         /** Page[History] */
         Page_History_: {
             /** Items */
             items: components["schemas"]["History"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Intake] */
+        Page_Intake_: {
+            /** Items */
+            items: components["schemas"]["Intake"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Job] */
+        Page_Job_: {
+            /** Items */
+            items: components["schemas"]["Job"][];
             /**
              * Next Cursor
              * @description Pass as ?cursor= for the next page; null on the last.
@@ -2343,6 +5179,16 @@ export interface components {
              */
             next_cursor: string | null;
         };
+        /** Page[Model] */
+        Page_Model_: {
+            /** Items */
+            items: components["schemas"]["Model"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
         /** Page[Notification] */
         Page_Notification_: {
             /** Items */
@@ -2357,6 +5203,36 @@ export interface components {
         Page_Observation_: {
             /** Items */
             items: components["schemas"]["Observation"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Raster] */
+        Page_Raster_: {
+            /** Items */
+            items: components["schemas"]["Raster"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[ReportSummary] */
+        Page_ReportSummary_: {
+            /** Items */
+            items: components["schemas"]["ReportSummary"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Rule] */
+        Page_Rule_: {
+            /** Items */
+            items: components["schemas"]["Rule"][];
             /**
              * Next Cursor
              * @description Pass as ?cursor= for the next page; null on the last.
@@ -2387,6 +5263,16 @@ export interface components {
         Page_Team_: {
             /** Items */
             items: components["schemas"]["Team"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[Track] */
+        Page_Track_: {
+            /** Items */
+            items: components["schemas"]["Track"][];
             /**
              * Next Cursor
              * @description Pass as ?cursor= for the next page; null on the last.
@@ -2470,6 +5356,18 @@ export interface components {
             /** Treated As Energized */
             treated_as_energized: boolean;
         };
+        /** Patch */
+        Patch: {
+            /** Building Id */
+            building_id?: string | null;
+            location?: components["schemas"]["rescuevision_api__core__inputs__Point"] | null;
+            /** Location Error M */
+            location_error_m?: number | null;
+            /** People Count */
+            people_count?: number | null;
+            /** Transported To Facility Id */
+            transported_to_facility_id?: string | null;
+        };
         /** PermissionOut */
         PermissionOut: {
             /** Code */
@@ -2500,6 +5398,21 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** PhotoEvent */
+        PhotoEvent: {
+            /**
+             * Event Type
+             * @constant
+             */
+            event_type: "PHOTO";
+            /**
+             * Media Id
+             * Format: uuid
+             */
+            media_id: string;
+            /** Note */
+            note?: string | null;
+        };
         /** @enum {string} */
         PhotoPurpose: "CASE_PHOTO" | "SOS_PHOTO" | "HAZARD_PHOTO";
         /** Plan */
@@ -2522,19 +5435,153 @@ export interface components {
              */
             type: "Polygon";
         };
+        /** Pose */
+        Pose: {
+            /** Altitude */
+            altitude: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+        };
+        /** Preference */
+        Preference: {
+            /**
+             * Preferred Language
+             * @enum {string}
+             */
+            preferred_language: "ar" | "en";
+        };
         /** Preset */
         Preset: {
             layout: components["schemas"]["Layout"];
             /** Version */
             version: number;
         };
+        /**
+         * ProblemDetails
+         * @description The body of every error response.
+         */
+        ProblemDetails: {
+            /** Code */
+            code: string;
+            /** Correlation Id */
+            correlation_id: string | null;
+            /** Errors */
+            errors?: components["schemas"]["FieldError"][];
+            /** Message Key */
+            message_key: string;
+            /** Status */
+            status: number;
+            /** Title */
+            title: string;
+            /** Type */
+            type: string;
+        };
+        /** ProductIn */
+        ProductIn: {
+            bounds: components["schemas"]["Footprint"];
+            /** Expected Sha256 */
+            expected_sha256: string;
+            /**
+             * Intent Id
+             * Format: uuid
+             */
+            intent_id: string;
+            /**
+             * Product Type
+             * @enum {string}
+             */
+            product_type: "ORTHOMOSAIC" | "DSM" | "DTM" | "MESH_3D_TILES";
+            /** Resolution M */
+            resolution_m?: number | null;
+        };
+        /** ProfileDetail */
+        ProfileDetail: {
+            /** Currency */
+            currency: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Region */
+            region: string;
+            /** Repair Ratios */
+            repair_ratios: components["schemas"]["Repair-Output"][];
+            /** Source */
+            source: string;
+            /** Unit Rates */
+            unit_rates: components["schemas"]["UnitRate-Output"][];
+            /**
+             * Valid From
+             * Format: date
+             */
+            valid_from: string;
+        };
+        /** Progress */
+        Progress: {
+            /** Note */
+            note?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "EN_ROUTE" | "ON_SCENE" | "RESCUED" | "TRANSPORTED" | "DECEASED" | "FALSE_ALARM";
+            /** Transported To Facility Id */
+            transported_to_facility_id?: string | null;
+            /** Triage */
+            triage?: ("IMMEDIATE" | "DELAYED" | "MINOR" | "EXPECTANT") | null;
+        };
+        /** Proposal */
+        Proposal: {
+            /**
+             * Damage Grade
+             * @enum {string}
+             */
+            damage_grade: "NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED";
+            /** Reason */
+            reason: string;
+        };
         /** RaiseAlert */
         RaiseAlert: {
             location: components["schemas"]["rescuevision_api__core__inputs__Point"];
             /** Location Error M */
             location_error_m: number;
+            /** Media Id */
+            media_id?: string | null;
             /** Message */
             message?: string | null;
+        };
+        /** Raster */
+        Raster: {
+            bounds: components["schemas"]["Footprint"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Download Url */
+            download_url?: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Product Type
+             * @enum {string}
+             */
+            product_type: "ORTHOMOSAIC" | "DSM" | "DTM" | "POINT_CLOUD" | "MESH_3D_TILES" | "DAMAGE_MASK" | "CHANGE_MASK" | "FLOOD_MASK";
+            /** Resolution M */
+            resolution_m: number | null;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
         };
         /** ReactivatedOut */
         ReactivatedOut: {
@@ -2545,10 +5592,68 @@ export interface components {
             invitation_queued: boolean | null;
             user: components["schemas"]["UserOut"];
         };
+        /** RecoveryOut */
+        RecoveryOut: {
+            /** Recovery Codes */
+            recovery_codes: string[];
+        };
         /** RefreshIn */
         RefreshIn: {
             /** Refresh Token */
             refresh_token: string;
+        };
+        /** Register */
+        Register: {
+            /** Architecture */
+            architecture: string;
+            /** Metrics */
+            metrics?: {
+                [key: string]: number;
+            } | null;
+            /** Name */
+            name: string;
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "BUILDING_SEGMENTATION" | "DAMAGE_CLASSIFICATION" | "CHANGE_DETECTION" | "PERSON_DETECTION" | "PERSON_TRACKING" | "ROAD_CONDITION" | "HAZARD_SEGMENTATION" | "FIRE_SMOKE_DETECTION" | "IMAGE_EMBEDDING";
+            /** Training Datasets */
+            training_datasets?: string[] | null;
+            /** Version */
+            version: string;
+            /** Weights Sha256 */
+            weights_sha256?: string | null;
+            /** Weights Uri */
+            weights_uri?: string | null;
+        };
+        /** Reject */
+        Reject: {
+            /** Reason */
+            reason: string;
+        };
+        /** Repair */
+        "Repair-Input": {
+            /**
+             * Damage Grade
+             * @enum {string}
+             */
+            damage_grade: "NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED";
+            /** Ratio High */
+            ratio_high: number | string;
+            /** Ratio Low */
+            ratio_low: number | string;
+        };
+        /** Repair */
+        "Repair-Output": {
+            /**
+             * Damage Grade
+             * @enum {string}
+             */
+            damage_grade: "NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED";
+            /** Ratio High */
+            ratio_high: string;
+            /** Ratio Low */
+            ratio_low: string;
         };
         /** Report */
         Report: {
@@ -2568,6 +5673,141 @@ export interface components {
             media_id?: string | null;
             /** Severity */
             severity: number;
+        };
+        /** ReportAccepted */
+        ReportAccepted: {
+            /**
+             * Job Id
+             * Format: uuid
+             */
+            job_id: string;
+            /** Status Url */
+            status_url: string;
+        };
+        /** ReportCreate */
+        ReportCreate: {
+            /**
+             * Locale
+             * @default en
+             * @enum {string}
+             */
+            locale: "en" | "ar";
+            /** Mission Id */
+            mission_id?: string | null;
+            /** Period From */
+            period_from?: string | null;
+            /** Period To */
+            period_to?: string | null;
+            /**
+             * Report Type
+             * @enum {string}
+             */
+            report_type: "SITUATION_REPORT" | "DAMAGE_AND_COST" | "CASUALTY_SUMMARY" | "MISSION_AFTER_ACTION" | "FULL_INCIDENT";
+            /** Scope Zone Id */
+            scope_zone_id?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** ReportDetail */
+        ReportDetail: {
+            /** Approved At */
+            approved_at: string | null;
+            /** Commentary */
+            commentary: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Disclaimer */
+            disclaimer: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Pdf Ready */
+            pdf_ready: boolean;
+            /** Period From */
+            period_from: string | null;
+            /** Period To */
+            period_to: string | null;
+            /**
+             * Report Type
+             * @enum {string}
+             */
+            report_type: "SITUATION_REPORT" | "DAMAGE_AND_COST" | "CASUALTY_SUMMARY" | "MISSION_AFTER_ACTION" | "FULL_INCIDENT";
+            /** Review Note */
+            review_note: string | null;
+            /** Scope Zone Id */
+            scope_zone_id: string | null;
+            /** Shares */
+            shares: string[];
+            /** Stats Snapshot */
+            stats_snapshot: {
+                [key: string]: components["schemas"]["JsonValue"];
+            };
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "PUBLISHED";
+            /** Title */
+            title: string;
+        };
+        /** ReportDownload */
+        ReportDownload: {
+            /** Download Url */
+            download_url: string;
+            /**
+             * Expires In
+             * @default 60
+             */
+            expires_in: number;
+        };
+        /** ReportEdit */
+        ReportEdit: {
+            /** Commentary */
+            commentary?: string | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** ReportSummary */
+        ReportSummary: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Pdf Ready */
+            pdf_ready: boolean;
+            /**
+             * Report Type
+             * @enum {string}
+             */
+            report_type: "SITUATION_REPORT" | "DAMAGE_AND_COST" | "CASUALTY_SUMMARY" | "MISSION_AFTER_ACTION" | "FULL_INCIDENT";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "PUBLISHED";
+            /** Title */
+            title: string;
         };
         /** Request */
         Request: {
@@ -2610,6 +5850,16 @@ export interface components {
              */
             response: "ACCEPTED" | "DECLINED";
         };
+        /** Return */
+        Return: {
+            /** Review Note */
+            review_note: string;
+        };
+        /** ReviewResult */
+        ReviewResult: {
+            assessment: components["schemas"]["Assessment"];
+            estimate?: components["schemas"]["Cost"] | null;
+        };
         /** RoleOut */
         RoleOut: {
             /** Code */
@@ -2630,6 +5880,96 @@ export interface components {
             permissions: components["schemas"]["PermissionOut"][];
             /** Roles */
             roles: components["schemas"]["RoleOut"][];
+        };
+        /** Rule */
+        Rule: {
+            /** Closes Roads */
+            closes_roads: boolean;
+            /** Code */
+            code: string;
+            /** Danger Buffer M */
+            danger_buffer_m: number;
+            /** Description */
+            description: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Max Distance M */
+            max_distance_m: number;
+            /** Name */
+            name: string;
+            /**
+             * Primary Hazard Type
+             * @enum {string}
+             */
+            primary_hazard_type: "FLOOD_WATER" | "FIRE" | "SMOKE" | "DOWNED_POWER_LINE" | "GAS_LEAK" | "COLLAPSE_RISK" | "DEBRIS" | "SINKHOLE" | "CHEMICAL_SPILL";
+            /** Resulting Severity */
+            resulting_severity: number;
+            /**
+             * Secondary Kind
+             * @enum {string}
+             */
+            secondary_kind: "ASSET" | "HAZARD" | "ROAD";
+            /** Secondary Types */
+            secondary_types: string[];
+            /** Warning Template */
+            warning_template: string;
+        };
+        /** RuleInput */
+        RuleInput: {
+            /** Closes Roads */
+            closes_roads: boolean;
+            /** Code */
+            code: string;
+            /** Danger Buffer M */
+            danger_buffer_m: number;
+            /** Description */
+            description: string;
+            /** Max Distance M */
+            max_distance_m: number;
+            /** Name */
+            name: string;
+            /**
+             * Primary Hazard Type
+             * @enum {string}
+             */
+            primary_hazard_type: "FLOOD_WATER" | "FIRE" | "SMOKE" | "DOWNED_POWER_LINE" | "GAS_LEAK" | "COLLAPSE_RISK" | "DEBRIS" | "SINKHOLE" | "CHEMICAL_SPILL";
+            /** Resulting Severity */
+            resulting_severity: number;
+            /**
+             * Secondary Kind
+             * @enum {string}
+             */
+            secondary_kind: "ASSET" | "HAZARD" | "ROAD";
+            /** Secondary Types */
+            secondary_types: string[];
+            /** Warning Template */
+            warning_template: string;
+        };
+        /** RulePatch */
+        RulePatch: {
+            /** Closes Roads */
+            closes_roads?: boolean | null;
+            /** Danger Buffer M */
+            danger_buffer_m?: number | null;
+            /** Description */
+            description?: string | null;
+            /** Is Active */
+            is_active?: boolean | null;
+            /** Max Distance M */
+            max_distance_m?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Resulting Severity */
+            resulting_severity?: number | null;
+            /** Secondary Types */
+            secondary_types?: string[] | null;
+            /** Warning Template */
+            warning_template?: string | null;
         };
         /** Sample */
         Sample: {
@@ -2709,6 +6049,27 @@ export interface components {
             /** Water Depth Cm */
             water_depth_cm: number | null;
         };
+        /** Send */
+        Send: {
+            /** Phone */
+            phone: string;
+            /**
+             * Preferred Language
+             * @default ar
+             * @enum {string}
+             */
+            preferred_language: "ar" | "en";
+        };
+        /** Session */
+        Session: {
+            /** Access Token */
+            access_token: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         /**
          * SessionOut
          * @description A new session. Tokens appear only for the mobile app.
@@ -2745,6 +6106,35 @@ export interface components {
              * @enum {string}
              */
             power_state: "UNKNOWN" | "ENERGIZED" | "DE_ENERGIZED";
+        };
+        /** SetTriage */
+        SetTriage: {
+            /** Note */
+            note?: string | null;
+            /** People Count */
+            people_count?: number | null;
+            /**
+             * Triage
+             * @enum {string}
+             */
+            triage: "IMMEDIATE" | "DELAYED" | "MINOR" | "EXPECTANT";
+        };
+        /** Share */
+        Share: {
+            /** Agency Ids */
+            agency_ids: string[];
+        };
+        /** Similar */
+        Similar: {
+            /** Building Id */
+            building_id?: string | null;
+            /** Image Id */
+            image_id?: string | null;
+            /**
+             * Limit
+             * @default 5
+             */
+            limit: number;
         };
         /** Status */
         Status: {
@@ -2836,6 +6226,80 @@ export interface components {
             /** Team Type */
             team_type?: ("AMBULANCE_UNIT" | "FIRE_ENGINE" | "RESCUE_SQUAD" | "POLICE_PATROL" | "DRONE_CREW" | "COMMAND_UNIT") | null;
         };
+        /** Track */
+        Track: {
+            /** Age Seconds */
+            age_seconds: number;
+            /** Detection Count */
+            detection_count: number;
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Outdated */
+            is_outdated: boolean;
+            last_position: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Last Position Error M */
+            last_position_error_m: number | null;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Max Confidence */
+            max_confidence: number | null;
+            /**
+             * Movement State
+             * @enum {string}
+             */
+            movement_state: "MOVING" | "STATIONARY" | "UNKNOWN";
+        };
+        /** TrackDetail */
+        TrackDetail: {
+            /** Age Seconds */
+            age_seconds: number;
+            /** Detection Count */
+            detection_count: number;
+            /** Detection Ids */
+            detection_ids: number[];
+            /**
+             * First Seen At
+             * Format: date-time
+             */
+            first_seen_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Outdated */
+            is_outdated: boolean;
+            last_position: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Last Position Error M */
+            last_position_error_m: number | null;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            /** Max Confidence */
+            max_confidence: number | null;
+            /**
+             * Movement State
+             * @enum {string}
+             */
+            movement_state: "MOVING" | "STATIONARY" | "UNKNOWN";
+            /** Nearby Request Ids */
+            nearby_request_ids: string[];
+            /** Path */
+            path: components["schemas"]["rescuevision_api__core__inputs__Point"][];
+        };
         /** Transition */
         "Transition-Input": {
             /**
@@ -2861,6 +6325,72 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "ACKNOWLEDGED" | "RESOLVED" | "FALSE_ALARM";
+        };
+        /** Triage */
+        Triage: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "ASSIGN_INCIDENT" | "REJECT";
+            /** Incident Id */
+            incident_id?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** Unblock */
+        Unblock: {
+            /** Reason */
+            reason?: string | null;
+        };
+        /** UnitRate */
+        "UnitRate-Input": {
+            /**
+             * Construction
+             * @enum {string}
+             */
+            construction: "REINFORCED_CONCRETE" | "MASONRY" | "STEEL" | "WOOD" | "UNKNOWN";
+            /** Cost Per M2 High */
+            cost_per_m2_high: number | string;
+            /** Cost Per M2 Low */
+            cost_per_m2_low: number | string;
+            /**
+             * Occupancy
+             * @enum {string}
+             */
+            occupancy: "RESIDENTIAL" | "COMMERCIAL" | "HOSPITAL" | "SCHOOL" | "GOVERNMENT" | "INDUSTRIAL" | "RELIGIOUS" | "UNKNOWN";
+        };
+        /** UnitRate */
+        "UnitRate-Output": {
+            /**
+             * Construction
+             * @enum {string}
+             */
+            construction: "REINFORCED_CONCRETE" | "MASONRY" | "STEEL" | "WOOD" | "UNKNOWN";
+            /** Cost Per M2 High */
+            cost_per_m2_high: string;
+            /** Cost Per M2 Low */
+            cost_per_m2_low: string;
+            /**
+             * Occupancy
+             * @enum {string}
+             */
+            occupancy: "RESIDENTIAL" | "COMMERCIAL" | "HOSPITAL" | "SCHOOL" | "GOVERNMENT" | "INDUSTRIAL" | "RELIGIOUS" | "UNKNOWN";
+        };
+        /** UpdateProfile */
+        UpdateProfile: {
+            /** Name */
+            name?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Repair Ratios */
+            repair_ratios?: components["schemas"]["Repair-Input"][];
+            /** Source */
+            source?: string | null;
+            /** Unit Rates */
+            unit_rates?: components["schemas"]["UnitRate-Input"][];
+            /** Valid From */
+            valid_from?: string | null;
         };
         /** Upload */
         Upload: {
@@ -2934,19 +6464,6 @@ export interface components {
             /** Role Code */
             role_code?: string | null;
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
-        };
         /** Vehicle */
         Vehicle: {
             /**
@@ -3008,6 +6525,18 @@ export interface components {
             team_id?: string | null;
             /** Vehicle Type */
             vehicle_type?: ("AMBULANCE" | "FIRE_TRUCK" | "PATROL_CAR" | "OFFROAD_4X4" | "BOAT" | "DRONE") | null;
+        };
+        /** VerifyIn */
+        VerifyIn: {
+            /** Challenge Token */
+            challenge_token: string;
+            /** Code */
+            code: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "TOTP" | "RECOVERY";
         };
         /** Widget */
         Widget: {
@@ -3302,6 +6831,8 @@ export interface components {
             location: components["schemas"]["rescuevision_api__core__inputs__Point"];
             /** Location Error M */
             location_error_m: number | null;
+            /** Media Id */
+            media_id: string | null;
             /** Message */
             message: string | null;
             /** Resolution Note */
@@ -3685,13 +7216,148 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__identity__router__admin__AgencyOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    register_model_api_v1_admin_ai_models_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Register"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Model"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    change_model_api_v1_admin_ai_models__model_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Evidence"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Model"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    activate_model_api_v1_admin_ai_models__model_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Model"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3723,13 +7389,309 @@ export interface operations {
                     "application/json": components["schemas"]["Page_AuditEntryOut_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    unmatched_requests_api_v1_admin_citizen_requests_unmatched_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Problem details (RFC 9457). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    triage_request_api_v1_admin_citizen_requests__request_id__triage_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Triage"];
+            };
+        };
+        responses: {
+            /** @description Problem details (RFC 9457). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    block_citizen_api_v1_admin_citizens__citizen_id__block_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                citizen_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reject"];
+            };
+        };
+        responses: {
+            /** @description Problem details (RFC 9457). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    citizen_history_api_v1_admin_citizens__citizen_id__requests_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                citizen_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Problem details (RFC 9457). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    unblock_citizen_api_v1_admin_citizens__citizen_id__unblock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                citizen_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Unblock"];
+            };
+        };
+        responses: {
+            /** @description Problem details (RFC 9457). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    create_hazard_rule_api_v1_admin_hazard_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleInput"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    edit_hazard_rule_api_v1_admin_hazard_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rule"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3758,13 +7720,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_AgencySummaryOut_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3789,13 +7760,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__identity__router__admin__AgencyOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3824,13 +7804,65 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__identity__router__admin__AgencyOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    model_list_api_v1_ai_models_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                task?: ("BUILDING_SEGMENTATION" | "DAMAGE_CLASSIFICATION" | "CHANGE_DETECTION" | "PERSON_DETECTION" | "PERSON_TRACKING" | "ROAD_CONDITION" | "HAZARD_SEGMENTATION" | "FIRE_SMOKE_DETECTION" | "IMAGE_EMBEDDING") | null;
+                is_active?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Model_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3855,13 +7887,22 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3885,16 +7926,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SessionOut"];
+                    "application/json": components["schemas"]["SessionOut"] | components["schemas"]["ChallengeOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3919,13 +7969,64 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    verify_mfa_api_v1_auth_mfa_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3950,13 +8051,22 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -3979,17 +8089,24 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": unknown;
-                };
+                content?: never;
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4016,13 +8133,807 @@ export interface operations {
                     "application/json": components["schemas"]["SessionOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    logout_citizen_api_v1_citizen_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoggedOut"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    request_code_api_v1_citizen_auth_otp_request_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Send"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Challenge"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    verify_code_api_v1_citizen_auth_otp_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CitizenVerify"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    citizen_profile_api_v1_citizen_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitizenProfile"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    change_language_api_v1_citizen_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Preference"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitizenProfile"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    create_citizen_upload_api_v1_citizen_media_upload_intents_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpPhoto"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    citizen_upload_status_api_v1_citizen_media_upload_intents__intent_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Status"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    complete_citizen_upload_api_v1_citizen_media_upload_intents__intent_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                intent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Complete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["rescuevision_api__core__upload_models__Accepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_requests_api_v1_citizen_requests_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                status?: ("RECEIVED" | "VERIFYING" | "VERIFIED" | "DUPLICATE" | "REJECTED" | "CONVERTED") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_HelpRequest_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    request_help_api_v1_citizen_requests_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Help"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    request_detail_api_v1_citizen_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpRequest"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_cost_profiles_api_v1_cost_profiles_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                region?: string | null;
+                currency?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CostProfile_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    create_profile_api_v1_cost_profiles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewProfile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    cost_profile_api_v1_cost_profiles__profile_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    update_profile_api_v1_cost_profiles__profile_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfile"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_facilities_api_v1_facilities_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                facility_type?: ("HOSPITAL" | "FIELD_HOSPITAL" | "SHELTER" | "FIRE_STATION" | "POLICE_STATION") | null;
+                has_capacity?: boolean | null;
+                near?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Facility_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    create_facility_api_v1_facilities_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFacility"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Facility"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    edit_facility_api_v1_facilities__facility_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facility_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditFacility"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Facility"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_hazard_rules_api_v1_hazard_rules_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                is_active?: boolean | null;
+                primary_hazard_type?: ("FLOOD_WATER" | "FIRE" | "SMOKE" | "DOWNED_POWER_LINE" | "GAS_LEAK" | "COLLAPSE_RISK" | "DEBRIS" | "SINKHOLE" | "CHEMICAL_SPILL") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Rule_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4052,13 +8963,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__core__pagination__Page_Summary___1"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4085,13 +9005,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__schemas__Summary"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4119,13 +9048,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__schemas__Detail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4154,13 +9092,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__schemas__Summary"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4189,13 +9136,22 @@ export interface operations {
                     "application/json": components["schemas"]["Participant"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4221,13 +9177,22 @@ export interface operations {
                     "application/json": components["schemas"]["Participant"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4237,7 +9202,7 @@ export interface operations {
             query?: {
                 cursor?: string | null;
                 limit?: number;
-                bbox?: components["schemas"]["BBox"] | null;
+                bbox?: string | null;
                 status?: ("ACTIVE" | "ACKNOWLEDGED" | "RESOLVED" | "FALSE_ALARM") | null;
                 min_severity?: number;
             };
@@ -4258,13 +9223,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__core__pagination__Page_Alert___1"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4290,13 +9264,22 @@ export interface operations {
                     "application/json": components["schemas"]["AlertDetail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4322,13 +9305,22 @@ export interface operations {
                     "application/json": components["schemas"]["Transition-Output"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4358,13 +9350,742 @@ export interface operations {
                     "application/json": components["schemas"]["Transition-Output"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_buildings_api_v1_incidents__incident_id__buildings_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                occupancy?: ("RESIDENTIAL" | "COMMERCIAL" | "HOSPITAL" | "SCHOOL" | "GOVERNMENT" | "INDUSTRIAL" | "RELIGIOUS" | "UNKNOWN") | null;
+                damage_grade?: ("NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED") | null;
+                review_status?: ("CONFIRMED" | "CORRECTED" | "REJECTED") | "PENDING" | null;
+                bbox?: string | null;
+                zone_id?: string | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Building_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    create_building_api_v1_incidents__incident_id__buildings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildingCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Building"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    import_buildings_api_v1_incidents__incident_id__buildings_import_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildingImport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_building_api_v1_incidents__incident_id__buildings__building_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                building_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Building"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    edit_building_api_v1_incidents__incident_id__buildings__building_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                building_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BuildingEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Building"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_assessments_api_v1_incidents__incident_id__buildings__building_id__assessments_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+                building_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Assessment_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    propose_grade_api_v1_incidents__incident_id__buildings__building_id__assessments_propose_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+                building_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Proposal"];
+            };
+        };
+        responses: {
+            /** @description Problem details (RFC 9457). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    review_assessment_api_v1_incidents__incident_id__buildings__building_id__assessments__assessment_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                building_id: string;
+                assessment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssessmentReview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewResult"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_estimates_api_v1_incidents__incident_id__buildings__building_id__cost_estimates_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+                building_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Cost_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    compute_estimate_api_v1_incidents__incident_id__buildings__building_id__cost_estimates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                building_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Compute"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cost"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    building_imagery_api_v1_incidents__incident_id__buildings__building_id__imagery_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                building_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuildingImage"][];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_captures_api_v1_incidents__incident_id__capture_sessions_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                phase?: ("PRE_EVENT" | "POST_EVENT") | null;
+                source_type?: ("DRONE" | "SATELLITE" | "SIMULATION" | "FIELD_PHONE") | null;
+                status?: ("UPLOADING" | "PROCESSING" | "READY" | "FAILED") | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CaptureSession_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    create_capture_api_v1_incidents__incident_id__capture_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptureIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureSession"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    capture_detail_api_v1_incidents__incident_id__capture_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptureSummary"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_images_api_v1_incidents__incident_id__capture_sessions__session_id__images_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                spectral_band?: ("RGB" | "THERMAL") | null;
+                media_kind?: ("PHOTO" | "VIDEO_FRAME") | null;
+                needs_geolocation?: boolean | null;
+                include_excluded?: boolean;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_CaptureImage_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    register_raster_api_v1_incidents__incident_id__capture_sessions__session_id__rasters_register_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                session_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4397,13 +10118,22 @@ export interface operations {
                     "application/json": components["schemas"]["Upload"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4430,13 +10160,22 @@ export interface operations {
                     "application/json": components["schemas"]["Status"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4470,13 +10209,886 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__core__upload_models__Accepted"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_cases_api_v1_incidents__incident_id__cases_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                bbox?: string | null;
+                status?: ("DETECTED" | "VERIFIED" | "ASSIGNED" | "EN_ROUTE" | "ON_SCENE" | "RESCUED" | "TRANSPORTED" | "DECEASED" | "FALSE_ALARM") | null;
+                triage?: ("IMMEDIATE" | "DELAYED" | "MINOR" | "EXPECTANT") | "UNTRIAGED" | null;
+                source?: ("AI_DETECTION" | "CITIZEN_REQUEST" | "RESPONDER_REPORT") | null;
+                assigned_mission_id?: string | null;
+                open_only?: boolean;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Case_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    report_case_api_v1_incidents__incident_id__cases_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_case_api_v1_incidents__incident_id__cases__case_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Case"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    edit_case_api_v1_incidents__incident_id__cases__case_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Patch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    assign_case_api_v1_incidents__incident_id__cases__case_id__assign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseAssign"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    case_history_api_v1_incidents__incident_id__cases__case_id__events_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                event_type?: ("STATUS" | "TRIAGE" | "NOTE" | "PHOTO" | "LOCATION") | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Event_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    record_event_api_v1_incidents__incident_id__cases__case_id__events_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteEvent"] | components["schemas"]["PhotoEvent"] | components["schemas"]["LocationEvent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    progress_case_api_v1_incidents__incident_id__cases__case_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Progress"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    triage_case_api_v1_incidents__incident_id__cases__case_id__triage_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTriage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    verify_case_api_v1_incidents__incident_id__cases__case_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseVerify"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    intake_requests_api_v1_incidents__incident_id__citizen_requests_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                status?: ("RECEIVED" | "VERIFYING" | "VERIFIED" | "DUPLICATE" | "REJECTED" | "CONVERTED") | null;
+                request_type?: ("TRAPPED" | "INJURED" | "MEDICAL" | "FIRE" | "HAZARD" | "MISSING_PERSON" | "OTHER") | null;
+                bbox?: string | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Intake_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    inspect_request_api_v1_incidents__incident_id__citizen_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    duplicate_request_api_v1_incidents__incident_id__citizen_requests__request_id__duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Duplicate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    reject_request_api_v1_incidents__incident_id__citizen_requests__request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Reject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    verify_request_api_v1_incidents__incident_id__citizen_requests__request_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewCase"] | components["schemas"]["LinkCase"] | components["schemas"]["OtherTarget"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    damage_summary_api_v1_incidents__incident_id__damage_summary_get: {
+        parameters: {
+            query?: {
+                zone_id?: string | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamageSummary"][];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_detections_api_v1_incidents__incident_id__detections_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                bbox?: string | null;
+                visibility?: ("FULL" | "PARTIAL" | "HEAD_ONLY" | "LIMBS_ONLY") | null;
+                posture?: ("STANDING" | "SITTING" | "LYING" | "UNKNOWN") | null;
+                min_confidence?: number;
+                review_status?: ("PENDING" | "CONFIRMED" | "REJECTED") | null;
+                track_id?: string | null;
+                image_id?: string | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Detection_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_detection_api_v1_incidents__incident_id__detections__detection_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                detection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DetectionDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    review_detection_api_v1_incidents__incident_id__detections__detection_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                detection_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DetectionReview"];
+            };
+        };
+        responses: {
+            /** @description Problem details (RFC 9457). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4508,13 +11120,65 @@ export interface operations {
                     "text/event-stream": string;
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    export_geojson_api_v1_incidents__incident_id__exports_geojson_get: {
+        parameters: {
+            query: {
+                layer: "buildings" | "roads" | "hazards" | "alerts" | "zones" | "cases" | "tracks";
+                bbox?: string | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/geo+json": components["schemas"]["FeatureCollection"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4524,7 +11188,7 @@ export interface operations {
             query?: {
                 cursor?: string | null;
                 limit?: number;
-                bbox?: components["schemas"]["BBox"] | null;
+                bbox?: string | null;
                 hazard_type?: ("FLOOD_WATER" | "FIRE" | "SMOKE" | "DOWNED_POWER_LINE" | "GAS_LEAK" | "COLLAPSE_RISK" | "DEBRIS" | "SINKHOLE" | "CHEMICAL_SPILL") | null;
                 status?: ("SUSPECTED" | "CONFIRMED" | "MITIGATED" | "EXPIRED") | null;
                 origin?: ("AI_DETECTED" | "RESPONDER_REPORTED" | "CITIZEN_REPORTED") | null;
@@ -4547,13 +11211,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Hazard_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4585,13 +11258,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__hazards__schemas__Reported"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4617,13 +11299,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__hazards__schemas__Detail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4653,13 +11344,151 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__hazards__schemas__Reported"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    image_detail_api_v1_incidents__incident_id__images__image_id__get: {
+        parameters: {
+            query?: {
+                include_download_url?: boolean;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    exclude_image_api_v1_incidents__incident_id__images__image_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Problem details (RFC 9457). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    correct_location_api_v1_incidents__incident_id__images__image_id__location_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Correction"];
+            };
+        };
+        responses: {
+            /** @description Problem details (RFC 9457). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4691,13 +11520,22 @@ export interface operations {
                     "application/json": components["schemas"]["Upload"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4723,13 +11561,22 @@ export interface operations {
                     "application/json": components["schemas"]["Status"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4762,13 +11609,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__core__upload_models__Accepted"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4778,7 +11634,7 @@ export interface operations {
             query?: {
                 cursor?: string | null;
                 limit?: number;
-                bbox?: components["schemas"]["BBox"] | null;
+                bbox?: string | null;
                 asset_type?: ("POWER_LINE" | "TRANSFORMER" | "SUBSTATION" | "GAS_PIPELINE" | "FUEL_STATION") | null;
                 power_state?: ("UNKNOWN" | "ENERGIZED" | "DE_ENERGIZED") | null;
             };
@@ -4799,13 +11655,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Asset_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4834,13 +11699,22 @@ export interface operations {
                     "application/json": components["schemas"]["Asset"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4870,13 +11744,22 @@ export interface operations {
                     "application/json": components["schemas"]["Asset"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4906,13 +11789,22 @@ export interface operations {
                     "application/json": components["schemas"]["Asset"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4941,13 +11833,240 @@ export interface operations {
                     "application/json": components["schemas"]["Participant"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_jobs_api_v1_incidents__incident_id__jobs_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                job_type?: ("ANALYZE" | "STITCH" | "EMBED" | "ROUTE" | "REPORT" | "IMPORT_BUILDINGS" | "IMPORT_ROADS" | "REGISTER_RASTER") | null;
+                status?: ("QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED") | null;
+                session_id?: string | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Job_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    queue_job_api_v1_incidents__incident_id__jobs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Analyze"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_job_api_v1_incidents__incident_id__jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    retry_job_api_v1_incidents__incident_id__jobs__job_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                job_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalysisAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    map_layers_api_v1_incidents__incident_id__layers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapInfo"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -4980,13 +12099,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Mission_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5015,13 +12143,22 @@ export interface operations {
                     "application/json": components["schemas"]["Mission"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5050,13 +12187,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__mission_models__Detail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5086,13 +12232,22 @@ export interface operations {
                     "application/json": components["schemas"]["Mission"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5122,13 +12277,22 @@ export interface operations {
                     "application/json": components["schemas"]["Assignment"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5155,13 +12319,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__mission_models__Receipt"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5195,13 +12368,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__mission_models__Receipt"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5230,13 +12412,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_History_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5269,13 +12460,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__mission_models__Receipt"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5307,13 +12507,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__field_models__Accepted"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5345,13 +12554,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Sample_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5382,13 +12600,550 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Latest_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_rasters_api_v1_incidents__incident_id__rasters_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                product_type?: ("ORTHOMOSAIC" | "DSM" | "DTM" | "POINT_CLOUD" | "MESH_3D_TILES" | "DAMAGE_MASK" | "CHANGE_MASK" | "FLOOD_MASK") | null;
+                phase?: ("PRE_EVENT" | "POST_EVENT") | null;
+                session_id?: string | null;
+                bbox?: string | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Raster_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_reports_api_v1_incidents__incident_id__reports_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                report_type?: ("SITUATION_REPORT" | "DAMAGE_AND_COST" | "CASUALTY_SUMMARY" | "MISSION_AFTER_ACTION" | "FULL_INCIDENT") | null;
+                status?: ("DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "PUBLISHED") | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ReportSummary_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    generate_report_api_v1_incidents__incident_id__reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_report_api_v1_incidents__incident_id__reports__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    edit_report_api_v1_incidents__incident_id__reports__report_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    approve_report_api_v1_incidents__incident_id__reports__report_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Approval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    export_report_api_v1_incidents__incident_id__reports__report_id__export_pdf_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Locale"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    download_report_api_v1_incidents__incident_id__reports__report_id__pdf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDownload"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    publish_report_api_v1_incidents__incident_id__reports__report_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    return_report_api_v1_incidents__incident_id__reports__report_id__return_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Return"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    share_report_api_v1_incidents__incident_id__reports__report_id__shares_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Share"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    submit_report_api_v1_incidents__incident_id__reports__report_id__submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5422,13 +13177,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Segment_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5460,13 +13224,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__roads__schemas__Accepted"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5492,13 +13265,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__roads__schemas__Detail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5527,13 +13309,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Observation_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5566,13 +13357,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__roads__schemas__Reported"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5603,13 +13403,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__core__pagination__Page_Summary___2"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5638,13 +13447,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__routing__schemas__Detail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5673,13 +13491,22 @@ export interface operations {
                     "application/json": components["schemas"]["Plan"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5705,13 +13532,66 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__routing__schemas__Detail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    similar_incidents_api_v1_incidents__incident_id__similar_incidents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Similar"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Match"][];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5740,13 +13620,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__core__pagination__Page_Alert___2"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5778,13 +13667,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__field_models__Receipt"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5810,13 +13708,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__field_models__Receipt"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5846,13 +13753,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__field_models__Receipt"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5881,13 +13797,155 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__schemas__Summary"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_tracks_api_v1_incidents__incident_id__tracks_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                bbox?: string | null;
+                movement_state?: ("MOVING" | "STATIONARY" | "UNKNOWN") | null;
+                sort?: "priority" | "last_seen";
+                outdated_only?: boolean;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Track_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_track_api_v1_incidents__incident_id__tracks__track_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackDetail"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    convert_track_api_v1_incidents__incident_id__tracks__track_id__convert_to_case_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Convert"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5917,13 +13975,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Zone_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5952,13 +14019,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__schemas__Zone"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -5984,13 +14060,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__schemas__Zone"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6020,13 +14105,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__incidents__schemas__Zone"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6040,13 +14134,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Problem details (RFC 9457). */
             403: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6067,6 +14170,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6093,13 +14205,65 @@ export interface operations {
                     "application/json": components["schemas"]["MeUpdateOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    my_cases_api_v1_me_cases_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                incident_id?: string | null;
+                status?: ("DETECTED" | "VERIFIED" | "ASSIGNED" | "EN_ROUTE" | "ON_SCENE" | "RESCUED" | "TRANSPORTED" | "DECEASED" | "FALSE_ALARM") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Case_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6138,13 +14302,22 @@ export interface operations {
                     "application/json": components["schemas"]["DeviceReceipt"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6169,13 +14342,93 @@ export interface operations {
                     "application/json": components["schemas"]["DeviceReceipt"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    confirm_mfa_api_v1_me_mfa_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryOut"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    enroll_mfa_api_v1_me_mfa_enroll_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollOut"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6203,13 +14456,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Mission_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6234,13 +14496,22 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__routing__schemas__Detail"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6269,13 +14540,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Notification_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6302,13 +14582,22 @@ export interface operations {
                     "application/json": components["schemas"]["Marked"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6338,13 +14627,22 @@ export interface operations {
                     "application/json": components["schemas"]["Upload"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6369,13 +14667,22 @@ export interface operations {
                     "application/json": components["schemas"]["Status"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6407,13 +14714,62 @@ export interface operations {
                     "application/json": components["schemas"]["rescuevision_api__core__upload_models__Accepted"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    download_media_api_v1_media__media_id__download_url_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MediaDownload"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6434,6 +14790,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RolesOut"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6462,13 +14827,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Team_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6495,13 +14869,22 @@ export interface operations {
                     "application/json": components["schemas"]["Team"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6530,13 +14913,22 @@ export interface operations {
                     "application/json": components["schemas"]["Team"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6565,13 +14957,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Member_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6607,15 +15008,26 @@ export interface operations {
                     "Current-Team"?: string;
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6645,13 +15057,22 @@ export interface operations {
                     "application/json": components["schemas"]["Member"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6677,13 +15098,22 @@ export interface operations {
                     "application/json": components["schemas"]["Member"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6696,6 +15126,8 @@ export interface operations {
                 agency_id?: string | null;
                 role_code?: string | null;
                 status?: ("INVITED" | "ACTIVE" | "SUSPENDED") | null;
+                /** @description true: only users on an active team; false: only users on none. */
+                on_team?: boolean | null;
                 sort?: "-created_at" | "created_at";
             };
             header?: never;
@@ -6713,13 +15145,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_UserOut_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6746,13 +15187,22 @@ export interface operations {
                     "application/json": components["schemas"]["InvitedOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6777,13 +15227,22 @@ export interface operations {
                     "application/json": components["schemas"]["UserOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6812,13 +15271,22 @@ export interface operations {
                     "application/json": components["schemas"]["UserOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6843,13 +15311,22 @@ export interface operations {
                     "application/json": components["schemas"]["InvitedOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6874,13 +15351,22 @@ export interface operations {
                     "application/json": components["schemas"]["ReactivatedOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6905,13 +15391,22 @@ export interface operations {
                     "application/json": components["schemas"]["SuspendedOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6941,13 +15436,22 @@ export interface operations {
                     "application/json": components["schemas"]["Page_Vehicle_"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -6974,13 +15478,22 @@ export interface operations {
                     "application/json": components["schemas"]["Vehicle"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -7009,13 +15522,22 @@ export interface operations {
                     "application/json": components["schemas"]["Vehicle"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Problem details (RFC 9457). */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };
@@ -7036,6 +15558,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Preset"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
         };

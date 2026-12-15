@@ -6,7 +6,7 @@ const baseUrl = "https://console.example";
 const login = { email: "user@example.org", password: "example password" };
 const me = {
   id: "01939a00-0000-7000-8000-000000000002", email: login.email,
-  full_name: "Test", phone: null, permissions: [], role_code: "ANALYST", agency: null,
+  full_name: "Test", phone: null, mfa_enabled: false, permissions: [], role_code: "ANALYST", agency: null,
 };
 
 test("web login leaves origin and cookies to the browser, then verifies the profile", async () => {

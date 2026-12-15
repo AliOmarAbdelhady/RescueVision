@@ -12,7 +12,7 @@ const { t } = locale;
 const incident = "01939a00-0000-7000-8000-0000000000f1";
 const actor = "01939a00-0000-7000-8000-0000000000a1";
 const viewer: Profile = { id: actor, email: "viewer@example.org", full_name: "Viewer", phone: null,
-  role_code: "COMMANDER", agency: null, permissions: ["incident.view"] };
+  role_code: "COMMANDER", agency: null, mfa_enabled: false, permissions: ["incident.view"] };
 const geom = { type: "Point", coordinates: [31, 30] };
 const hazard = { id: actor, geom, hazard_type: "FLOOD_WATER", severity: 4, origin: "AI_DETECTED",
   status: "SUSPECTED", observed_at: "2026-12-15T09:00:00Z", expires_at: null, location_error_m: null };

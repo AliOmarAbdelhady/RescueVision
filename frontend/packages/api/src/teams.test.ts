@@ -6,7 +6,7 @@ import { teams } from "./teams";
 const id = "01939a00-0000-7000-8000-000000000002";
 const profile = {
   id, email: "a@example.org", full_name: "Admin", phone: null, role_code: "AGENCY_ADMIN",
-  agency: { id, name: "Own" }, permissions: ["team.manage"],
+  agency: { id, name: "Own" }, mfa_enabled: false, permissions: ["team.manage"],
 };
 const vehicle = { id, agency_id: id, team_id: null, vehicle_type: "BOAT", call_sign: "B-1", plate_number: null,
   max_water_depth_cm: 40, status: "AVAILABLE" };

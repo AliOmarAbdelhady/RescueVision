@@ -17,7 +17,7 @@ const { t } = locale;
 const commander: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Commander", phone: null,
   role_code: "COMMANDER", agency: { id: own, name: "Own" },
-  permissions: ["incident.view", "mission.create", "mission.assign", "mission.update_status"],
+  mfa_enabled: false, permissions: ["incident.view", "mission.create", "mission.assign", "mission.update_status"],
 };
 const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: own, is_historical: false,
   participation_status: "ACTIVE" as const };

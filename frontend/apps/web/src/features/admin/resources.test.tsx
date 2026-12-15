@@ -15,11 +15,11 @@ const locale = language("ar");
 const { t } = locale;
 const admin: Profile = {
   id: me, email: "admin@example.org", full_name: "Admin", phone: null, role_code: "AGENCY_ADMIN",
-  agency: { id: own, name: "Own" }, permissions: ["user.manage", "team.manage"],
+  agency: { id: own, name: "Own" }, mfa_enabled: false, permissions: ["user.manage", "team.manage"],
 };
 const team = { id: teamId, agency_id: own, name: "فرقة ١", team_type: "RESCUE_SQUAD", status: "AVAILABLE",
   home_base: null, created_at: "2026-12-15T09:00:00Z" };
-const member = { id: "01939a00-0000-7000-8000-0000000000d1", team_id: teamId, user_id: responder, is_leader: false,
+const member = { full_name: null, role_code: null, id: "01939a00-0000-7000-8000-0000000000d1", team_id: teamId, user_id: responder, is_leader: false,
   joined_at: "2026-12-15T09:00:00Z", left_at: null };
 const vehicle = { id: "01939a00-0000-7000-8000-0000000000e1", agency_id: own, team_id: null, vehicle_type: "BOAT",
   call_sign: "B-1", plate_number: null, max_water_depth_cm: null, status: "AVAILABLE" };
