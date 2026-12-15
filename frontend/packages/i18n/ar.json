@@ -595,5 +595,6 @@
   "jurisdictionClear": "إزالة نطاق الاختصاص",
   "jurisdictionVertex": "مضلع {polygon} · حلقة {ring} · خط الطول {lon} · خط العرض {lat}",
   "nextVertices": "الإحداثيات التالية",
-  "previousVertices": "الإحداثيات السابقة"
+  "previousVertices": "الإحداثيات السابقة",
+  "jurisdictionMap": "خريطة حدود الاختصاص"
 }
