@@ -1,3 +1,4 @@
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
 import type { Map as Surface, GeoJSONSource } from "maplibre-gl";
 import type { language } from "@rescuevision/i18n";
@@ -31,12 +32,19 @@ function token(host: HTMLElement, name: string) {
 }
 
 function bounds(data: Collection): [number, number, number, number] | undefined {
-  const points = data.features.flatMap(feature => feature.geometry.type === "Point"
-    ? [feature.geometry.coordinates] : feature.geometry.coordinates.flat());
-  if (points.length === 0) return;
-  const lons = points.map(point => point[0] ?? 0);
-  const lats = points.map(point => point[1] ?? 0);
-  return [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+  let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
+  for (const { geometry } of data.features) {
+    const rings = geometry.type === "Point" ? [[geometry.coordinates]] : geometry.coordinates;
+    for (const ring of rings) {
+      for (const [lon = NaN, lat = NaN] of ring) {
+        west = Math.min(west, lon);
+        east = Math.max(east, lon);
+        south = Math.min(south, lat);
+        north = Math.max(north, lat);
+      }
+    }
+  }
+  if (west <= east) return [west, south, east, north];
 }
 
 export default function Canvas({ data, selected, select, locale, label }: Props) {
@@ -52,15 +60,18 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
     const element = host.current;
     if (!element) return;
     let live = true;
-    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map }]) => {
+    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map, setWorkerUrl }]) => {
       if (!live) return;
-      const surface = token(element, "--color-surface");
-      const accent = token(element, "--color-agency");
-      const ink = token(element, "--color-fg");
-      const instance = new Map({ container: element, attributionControl: false, style: { version: 8, sources: {},
+      setWorkerUrl(new URL(workerUrl, document.baseURI).href);
+      const surface = token(element, "--rs-surface");
+      const accent = token(element, "--rs-accent");
+      const ink = token(element, "--rs-fg");
+      const instance = new Map({ container: element, locale: { "Map.Title": label }, attributionControl: false, style: { version: 8, sources: {},
         layers: [{ id: "background", type: "background", paint: { "background-color": surface } }] } });
       map.current = instance;
+      instance.on("error", () => { if (live) fail(true); });
       instance.on("load", () => {
+        if (!live) return;
         instance.addSource(source, { type: "geojson", data: latest.current.data });
         const polygon = ["==", ["geometry-type"], "Polygon"] as ["==", ["geometry-type"], string];
         const point = ["==", ["geometry-type"], "Point"] as ["==", ["geometry-type"], string];
@@ -75,6 +86,7 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
         if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
       });
       instance.on("click", event => {
+        if (!instance.getLayer(layers[2])) return;
         const [hit] = instance.queryRenderedFeatures(event.point, { layers: [layers[0], layers[2]] });
         const id: unknown = hit?.properties.id;
         if (typeof id === "string") latest.current.select(id);
@@ -85,16 +97,23 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
       map.current?.remove();
       map.current = undefined;
     };
-  }, []);
+  }, [label]);
 
   useEffect(() => {
     const instance = map.current;
     if (!instance?.getLayer(layers[3])) return;
     instance.getSource<GeoJSONSource>(source)?.setData(data).catch(() => { fail(true); });
+    const box = bounds(data);
+    if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+  }, [data]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance?.getLayer(layers[3])) return;
     const chosen = ["==", ["get", "id"], selected ?? ""] as ["==", ["get", string], string];
     instance.setFilter(layers[3], ["all", ["==", ["geometry-type"], "Polygon"], chosen]);
     instance.setFilter(layers[4], ["all", ["==", ["geometry-type"], "Point"], chosen]);
-  }, [data, selected]);
+  }, [selected]);
 
   return <>
     {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}

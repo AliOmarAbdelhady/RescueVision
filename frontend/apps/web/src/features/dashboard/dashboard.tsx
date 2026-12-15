@@ -7,7 +7,7 @@ import { Administration, Agencies, Audit } from "../admin/administration";
 import { People } from "../admin/people";
 import { TeamsPanel, VehiclesPanel } from "../admin/resources";
 import { Incidents } from "../incidents/incidents";
-import { IncidentMap } from "../map/incident-map";
+import { MapPlacement, MapSlot } from "../map/slot";
 
 type Locale = ReturnType<typeof language>;
 type Key = Widget["key"];
@@ -48,7 +48,7 @@ function Body({ name, client, user, locale, layers }: Props & { name: Key; layer
       <TeamsPanel user={user} locale={locale} api={resources} />
       <VehiclesPanel user={user} locale={locale} api={resources} />
     </>;
-    case "incident_map": return <IncidentMap client={client} user={user} locale={locale} layers={layers} />;
+    case "incident_map": return <MapSlot locale={locale} layers={layers} />;
     default: return <Incidents client={client} user={user} locale={locale} />;
   }
 }
@@ -72,7 +72,7 @@ export function Dashboard({ client, user, locale }: Props) {
   const { layout } = query.data;
   const shown = layout.widgets.filter(widget => user.permissions.includes(needs[widget.key]));
   const rows = [...new Set(shown.map(widget => widget.row))];
-  return <div className="grid min-inline-0 gap-6 border-bs-4 border-agency pbs-4" data-agency={layout.accent}>
+  return <MapPlacement><div className="grid min-inline-0 gap-6 border-bs-4 border-agency pbs-4" data-agency={layout.accent}>
     {user.permissions.includes("incident.view") && !shown.some(widget => widget.key === "dispatch") &&
       <RecoveryBoundary locale={locale}>
         <Incidents client={client} user={user} locale={locale} />
@@ -89,5 +89,5 @@ export function Dashboard({ client, user, locale }: Props) {
         </section>)}
       </div>;
     })}
-  </div>;
+  </div></MapPlacement>;
 }
