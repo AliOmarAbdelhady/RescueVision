@@ -135,8 +135,11 @@ class Operations:
         scope = q.scope("cases.history", actor=self.actor.user_id, path=target.path)
         async with self.services.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, target.incident)
-            await target.load(session)
-            rows = await repo.history(session, target.identifier, q, position(q, scope, self.codec))
+            rows = await repo.history(
+                session, target.incident, target.identifier, q, position(q, scope, self.codec)
+            )
+            if rows is None:
+                raise NotFoundError("case_missing")
         return page_of(
             rows,
             query=q,

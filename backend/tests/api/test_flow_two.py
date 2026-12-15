@@ -1,6 +1,9 @@
 """T5. Flood warning, rerouting and reopening through Caddy, with no AI service."""
 
 import asyncio
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
+from time import perf_counter
 from uuid import UUID, uuid4
 
 import httpx
@@ -62,6 +65,31 @@ async def _push(database: IsolatedDatabase) -> None:
     ]
 
 
+async def _position(
+    client: httpx.AsyncClient, root: str, headers: dict[str, str], lines: AsyncIterator[str]
+) -> None:
+    async with asyncio.timeout(10):
+        position = await client.post(
+            root + "/positions",
+            headers={**headers, "Idempotency-Key": str(uuid4())},
+            json={
+                "positions": [
+                    {
+                        "recorded_at": datetime.now(UTC).isoformat(),
+                        "geom": {"lon": 31.235, "lat": 30.045},
+                        "accuracy_m": 3,
+                    }
+                ]
+            },
+        )
+        assert position.status_code == 201, position.text
+        async for line in lines:
+            if line == "event: position.updated":
+                break
+        else:
+            pytest.fail("position stream ended before the update")
+
+
 @pytest.mark.parametrize("edge_client", [1000000000, 250000000], indirect=True)
 async def test_flow_two(
     edge_client: httpx.AsyncClient, database: IsolatedDatabase, factory: Factory, owner: AsyncEngine
@@ -101,6 +129,8 @@ async def test_flow_two(
         assert stream.status_code == 200
         lines = stream.aiter_lines()
         assert await asyncio.wait_for(anext(lines), 10) == ": open"
+        await _position(client, root, responder.headers, lines)
+        started = perf_counter()
         # OD-01 permits the analyst to evaluate the report under existing RLS.
         result = await client.post(
             root + "/hazards",
@@ -121,6 +151,7 @@ async def test_flow_two(
                     break
         assert not needed
     await _push(database)
+    assert perf_counter() - started < 60
     mine = f"/api/v1/me/missions/{mission}/route"
     invalid = await client.get(mine, headers=responder.headers)
     assert invalid.json()["status"] == "INVALIDATED"

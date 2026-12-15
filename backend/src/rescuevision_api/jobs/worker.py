@@ -113,6 +113,17 @@ async def heartbeat(conn: Connection, job: Job) -> bool:
         """,
             (job.id, job.token),
         )
+        if cursor.rowcount:
+            await conn.execute(
+                """
+             SELECT platform.append_event_worker(incident_id,'job.progress',1,
+               jsonb_build_array(jsonb_build_object('users',jsonb_build_array(requested_by))),
+               jsonb_build_object('job_id',id,'progress_pct',progress_pct),correlation_id,NULL)
+             FROM processing_jobs WHERE id=%s AND requested_by IS NOT NULL
+               AND correlation_id IS NOT NULL
+            """,
+                (job.id,),
+            )
         return cursor.rowcount == 1
 
 
@@ -128,12 +139,14 @@ async def finish(conn: Connection, job: Job, error: str | None = None) -> bool:
         """,
             (error, error, error, job.id, job.token),
         )
-        if cursor.rowcount and job.kind == "ANALYZE":
+        if cursor.rowcount:
             await conn.execute(
                 """
-               SELECT platform.append_event_worker(incident_id,'job.finished',1,'[{"all":true}]',
+               SELECT platform.append_event_worker(incident_id,'job.finished',1,
+                 jsonb_build_array(jsonb_build_object('users',jsonb_build_array(requested_by))),
                  jsonb_build_object('job_id',id,'status',status),correlation_id,NULL)
                FROM processing_jobs WHERE id=%s AND correlation_id IS NOT NULL
+                 AND requested_by IS NOT NULL
             """,
                 (job.id,),
             )

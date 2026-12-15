@@ -193,3 +193,5 @@ records a terminal outcome only for the current lease holder.
 
 Review and cost writes publish assessment.reviewed and cost.estimated with the affected
 resource identifiers only. Building import publishes layer.available after insertion.
+
+Workers send job.progress at each successful 15-second heartbeat to the submitting user. Percentages may repeat while a long tile is processing. job.finished also uses the submitter audience. Layer changes remain incident-wide.

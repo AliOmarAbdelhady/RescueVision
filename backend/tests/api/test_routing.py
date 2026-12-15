@@ -151,6 +151,18 @@ async def test_plan_50000_edges_p95(
             {"id": dispatch.incident},
         )
         assert result.rowcount == 50000
+        await conn.execute(text("ANALYZE road_segments"))
+        plan = await conn.scalar(
+            text("""
+           EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+           SELECT id FROM road_segments WHERE incident_id=:id
+            AND geom && ST_MakeEnvelope(31.231,30.045,31.2311,30.0451,4326)
+        """),
+            {"id": dispatch.incident},
+        )
+        assert plan[0]["Plan"]["Actual Rows"] > 0
+        assert "Shared Hit Blocks" in plan[0]["Plan"]
+        assert "Index" in str(plan[0]["Plan"])
     timings = []
     for _ in range(20):
         start = perf_counter()

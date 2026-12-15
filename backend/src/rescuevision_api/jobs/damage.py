@@ -175,7 +175,7 @@ def _tiles(storage: Quarantine, job: Job, path: Path) -> list[Tile]:
     return tiles
 
 
-async def _progress(conn: Connection, job: Job, source: Source, pct: int) -> None:
+async def _progress(conn: Connection, job: Job, pct: int) -> None:
     async with conn.transaction():
         updated = await conn.execute(
             """
@@ -187,10 +187,12 @@ async def _progress(conn: Connection, job: Job, source: Source, pct: int) -> Non
         if updated.rowcount:
             await conn.execute(
                 """
-              SELECT platform.append_event_worker(%s,'job.progress',1,'[{"all":true}]',
-                jsonb_build_object('job_id',%s::uuid,'progress_pct',%s::int),%s,NULL)
+              SELECT platform.append_event_worker(incident_id,'job.progress',1,
+                jsonb_build_array(jsonb_build_object('users',jsonb_build_array(requested_by))),
+                jsonb_build_object('job_id',id,'progress_pct',progress_pct),correlation_id,NULL)
+              FROM processing_jobs WHERE id=%s
             """,
-                (job.incident, job.id, pct, source.correlation),
+                (job.id,),
             )
 
 
@@ -294,6 +296,6 @@ async def analyze(pool: Pool, storage: Quarantine, client: ai.Client, job: Job) 
         if len(proposals) > MAX_RESULTS:
             raise InvalidAnalysisError
         async with pool.connection() as conn:
-            await _progress(conn, job, source, index * 95 // len(tiles))
+            await _progress(conn, job, index * 95 // len(tiles))
     async with pool.connection() as conn:
         await _store(conn, job, source, proposals)
