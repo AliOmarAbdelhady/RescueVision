@@ -699,5 +699,20 @@
   "citizenUnverified": "Phone verification unavailable",
   "citizenLogoutFailure": "Sign-out could not be confirmed. Try again.",
   "helpPurgeWarning": "This device has an unconfirmed help request. Removing it stops retries and does not cancel any request already received.",
-  "helpPurge": "Remove saved request and sign out"
+  "helpPurge": "Remove saved request and sign out",
+  "citizenRequests": "My help requests",
+  "citizenDetails": "Check request status",
+  "citizenBack": "Back to my account",
+  "citizenReceived": "Received. Waiting for review.",
+  "citizenVerifying": "Under review",
+  "citizenVerifiedRequest": "Request verified",
+  "citizenDuplicate": "Marked as a duplicate",
+  "citizenRejected": "Request rejected",
+  "citizenConverted": "Converted to a case",
+  "citizenNoReason": "No rejection reason was provided.",
+  "TRAPPED": "Trapped",
+  "INJURED": "Injury",
+  "MEDICAL": "Medical help",
+  "HAZARD": "Hazard",
+  "MISSING_PERSON": "Missing person"
 }
