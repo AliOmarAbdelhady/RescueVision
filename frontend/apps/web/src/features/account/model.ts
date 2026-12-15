@@ -37,7 +37,10 @@ export async function submit(api: ReturnType<typeof account>, mode: Mode, value:
   const token = value.token.trim();
   switch (mode) {
     case "login":
-      return { user: await api.login({ email, password }) };
+      {
+        const result = await api.begin({ email, password });
+        return result.kind === "session" ? { user: result.user } : { challenge: result, user: null };
+      }
     case "edit":
       return { user: await api.update({ full_name: full_name.trim(), phone: phone || null }), notice: "done" } as const;
     case "change":
