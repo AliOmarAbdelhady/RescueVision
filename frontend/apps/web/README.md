@@ -107,3 +107,7 @@ to both paginated lists. With the hazards layer enabled in the map preset,
 switch between loaded reports and infrastructure. Selecting a shape focuses
 the corresponding row. The list retains provenance and human review status
 and remains available without WebGL or when geometry exceeds the map budget.
+
+The alert banner always shows incident-wide active and acknowledged warnings.
+Area search adds two separately paginated read-only lists. Clear the bounds
+to close the search. Respond from the incident-wide detail after refreshing.
