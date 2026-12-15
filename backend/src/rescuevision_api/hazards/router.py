@@ -121,3 +121,21 @@ async def resolve_alert(
     incident_id: UUID, alert_id: UUID, body: m.Resolution, ops: Ops
 ) -> m.Transition:
     return await ops.transition(incident_id, alert_id, body)
+
+
+MANAGE = [*limited("admin"), Depends(require("rule.manage"))]
+
+
+@router.get("/hazard-rules", dependencies=limited("read"))
+async def list_hazard_rules(query: Annotated[m.RuleQuery, Query()], ops: Ops) -> Page[m.Rule]:
+    return await ops.rules(query)
+
+
+@router.post("/admin/hazard-rules", dependencies=MANAGE, status_code=201)
+async def create_hazard_rule(body: m.RuleInput, ops: Ops) -> m.Rule:
+    return await ops.create_rule(body)
+
+
+@router.patch("/admin/hazard-rules/{rule_id}", dependencies=MANAGE)
+async def edit_hazard_rule(rule_id: UUID, body: m.RulePatch, ops: Ops) -> m.Rule:
+    return await ops.update_rule(rule_id, body)

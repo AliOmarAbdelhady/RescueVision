@@ -245,6 +245,20 @@
       404
     ]
   },
+  "hazard_rule_exists": {
+    "meaning": "This hazard rule code is in use.",
+    "message_key": "errors.hazard_rule_exists",
+    "statuses": [
+      409
+    ]
+  },
+  "hazard_rule_missing": {
+    "meaning": "The hazard rule was not found.",
+    "message_key": "errors.hazard_rule_missing",
+    "statuses": [
+      404
+    ]
+  },
   "hazard_transition": {
     "meaning": "The hazard cannot enter that state.",
     "message_key": "errors.hazard_transition",

@@ -578,3 +578,10 @@ hazard-closed edges are never used. Route confirmation recomputes the chosen
 rank while holding locks on the supplied edges. If it no longer matches,
 the write returns 409. The assigned-route read excludes declined and
 released responders. An empty plan includes up to 100 incident blockers.
+
+### Rule administration
+
+Secondary operands must be distinct asset or hazard type codes matching the
+operand kind. ROAD accepts only ANY. The warning template supports {street}.
+Changing the primary type or operand kind requires creating a new rule.
+Only platform administrators with rule.manage may change or deactivate rules.
