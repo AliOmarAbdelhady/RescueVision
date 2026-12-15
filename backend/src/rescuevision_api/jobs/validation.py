@@ -10,6 +10,8 @@ import rasterio
 from PIL import Image, UnidentifiedImageError
 from rasterio.errors import RasterioError
 
+from rescuevision_api.jobs.tiles import InvalidTilesError, validate_archive
+
 MAX_IMAGE_PIXELS = 50_000_000
 MAX_DECODED = 512 * 1024 * 1024
 MAX_JSON_BYTES = 32 * 1024 * 1024
@@ -110,6 +112,12 @@ def validate(path: Path, mime: str, size: int, expected: str | None) -> Verified
         return Verified(digest, 0, 0)
     if actual != mime:
         raise RejectedFileError("mime_mismatch")
+    if mime == "application/zip":
+        try:
+            validate_archive(path)
+        except InvalidTilesError as exc:
+            raise RejectedFileError("invalid_tileset") from exc
+        return Verified(digest, 0, 0)
     if mime == "image/tiff":
         width, height = _raster(path)
     elif mime in FORMATS:

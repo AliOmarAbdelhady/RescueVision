@@ -5,40 +5,23 @@ import hashlib
 from uuid import UUID, uuid4
 
 import httpx
-from rasterio.io import DatasetWriter, MemoryFile
-from rasterio.transform import from_bounds
 from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.jobs import ai, damage, worker
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from tests.fixtures.analysis import raster
+from tests.fixtures.analysis import geotiff, raster
 from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory
 from tests.fixtures.inference import InferenceService
 from tests.fixtures.staff import signed_in
 
 
-def _geotiff() -> bytes:
-    with MemoryFile() as mem:
-        with mem.open(
-            driver="GTiff",
-            width=1024,
-            height=32,
-            count=1,
-            dtype="uint8",
-            transform=from_bounds(31.231, 30.041, 31.239, 30.049, 1024, 32),
-            crs="EPSG:4326",
-        ) as output:
-            assert isinstance(output, DatasetWriter)
-        return mem.read()
-
-
 async def _seed(
     owner: AsyncEngine, incident: UUID, user: UUID, capture: UUID, store: Quarantine
 ) -> None:
     key = await raster(owner, incident, capture)
-    data = await asyncio.to_thread(_geotiff)
+    data = await asyncio.to_thread(geotiff)
     await asyncio.to_thread(store.client.put_object, Bucket=store.bucket, Key=key, Body=data)
     async with owner.begin() as conn:
         await conn.execute(

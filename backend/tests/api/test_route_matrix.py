@@ -1748,6 +1748,71 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="AGENCY_ADMIN",
         incident_scoped=False,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/rasters"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/rasters"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/layers"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/layers"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/exports/geojson"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/exports/geojson", params={"layer": "buildings"}
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/rasters/register",
+    ): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/capture-sessions/{w.capture}/rasters/register",
+            {
+                "product_type": "ORTHOMOSAIC",
+                "expected_sha256": "a" * 64,
+                "intent_id": str(w.intent),
+                "resolution_m": 0.04,
+                "bounds": {
+                    "type": "Polygon",
+                    "coordinates": [
+                        [
+                            [31.231, 30.041],
+                            [31.239, 30.041],
+                            [31.239, 30.049],
+                            [31.231, 30.049],
+                            [31.231, 30.041],
+                        ]
+                    ],
+                },
+            },
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -2373,7 +2438,27 @@ async def _credentials(
     factory = matrix_data.factory
     home = world.home_agency
     incident = world.incident
-    if operation[1].endswith(("/roads/import", "/buildings/import")) and denial is None:
+    if operation[1].endswith("/rasters/register") and denial is None:
+        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
+        headers = participant.headers
+        async with matrix_data.owner.begin() as conn:
+            await conn.execute(
+                text("""
+              WITH f AS (INSERT INTO media_files(storage_key,mime_type,sha256,uploaded_by_user)
+               VALUES (:key,'image/tiff',repeat('a',64),:actor) RETURNING id)
+              INSERT INTO platform.upload_intents(id,incident_id,owner_user_id,purpose,
+                quarantine_key,declared_size,declared_mime,status,result_id)
+              SELECT :id,:incident,:actor,'RASTER_PRODUCT','quarantine/'||id::text,20,'image/tiff',
+                     'ACCEPTED',id FROM f
+            """),
+                {
+                    "id": world.intent,
+                    "incident": incident,
+                    "actor": participant.user_id,
+                    "key": f"incidents/{incident}/media/{world.intent}",
+                },
+            )
+    elif operation[1].endswith(("/roads/import", "/buildings/import")) and denial is None:
         participant = await signed_in(client, factory, agency_id=home, role=cases.role)
         headers = participant.headers
         async with matrix_data.owner.begin() as conn:
@@ -2591,7 +2676,8 @@ async def _run(
     await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
     if operation[0] in {"POST", "PATCH"} and (
-        "/buildings/" in operation[1]
+        "/rasters/register" in operation[1]
+        or "/buildings/" in operation[1]
         or "/jobs" in operation[1]
         or "/cases" in operation[1]
         or operation[1].endswith("/hazards")
