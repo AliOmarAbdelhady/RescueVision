@@ -618,3 +618,19 @@ return 403 citizen_conversion_owner_required pending OD-31. CIT-19 and CIT-20 re
 CIT-21 to CIT-23 use the admin budget. Agency staff receive permission_denied. The platform
 administrator receives citizen_moderation_owner_required (403) pending the OD-05 grant.
 These calls never look up citizen identity, disclose history, or change an account.
+
+### Assistance cases and receiving facilities (6.5)
+
+CS-06 to CS-20 use server-side incident scope. A human explicitly converts a track after
+reviewing its evidence. Nearby open cases within 50 metres require force_create. Force
+never bypasses an existing track link or permits a track with only rejected detections.
+Track age beyond five minutes marks the last known position as outdated. This threshold
+is provisional. The separate detection review write still awaits OD-07.
+
+A field report, detail edit, START triage, progression and timeline append require an
+Idempotency-Key. Staff can edit people count, location and accuracy, receiving facility
+and, for a verifier, building. Source links are established at creation or in citizen
+review. CS-17 LOCATION requires a location point. RESCUED closes the case under OD-17
+and permits only subsequent TRANSPORTED with a receiving facility. CS-18 orders by
+distance in metres when near is present. Agency administrators manage their agency's
+facilities and platform administrators can select an agency.

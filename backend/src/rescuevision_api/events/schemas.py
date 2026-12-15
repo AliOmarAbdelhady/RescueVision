@@ -270,3 +270,8 @@ class CaseCreated(EventPayload):
 class CaseUpdated(EventPayload):
     event_type: ClassVar[str] = "case.updated"
     case_id: UUID
+
+
+class CaseClosed(EventPayload):
+    event_type: ClassVar[str] = "case.closed"
+    case_id: UUID

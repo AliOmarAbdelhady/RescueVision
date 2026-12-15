@@ -2296,6 +2296,15 @@ BEGIN
 END $$;
 ROLLBACK;
 
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM public.geometry_columns WHERE f_table_schema='public'
+      AND f_table_name='case_events' AND f_geometry_column='location'
+      AND type='POINT' AND srid=4326) THEN
+    RAISE EXCEPTION 'MIG-24: case event location must be a WGS84 point';
+  END IF;
+END $$;
+
 -- MIG-05. Check effective rights, including inherited grants. OID zero is PUBLIC.
 DO $$
 DECLARE
