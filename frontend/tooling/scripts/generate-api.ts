@@ -55,6 +55,8 @@ async function generate() {
     roadSegment: schemas.Segment,
     roadDetail: schemas.rescuevision_api__roads__schemas__Detail,
     roadObservation: schemas.Observation,
+    roadReported: schemas.rescuevision_api__roads__schemas__Reported,
+    observationInput: schemas.ObservationInput,
     role: schemas.RoleOut,
     sosAlert: schemas.rescuevision_api__incidents__field_models__Alert,
     sosReceipt: schemas.rescuevision_api__incidents__field_models__Receipt,

@@ -1,3 +1,4 @@
+import { Observation } from "./observation";
 import { MapContent } from "../map/slot";
 import { RoadMap } from "../map/road-map";
 import { useMemo, useState } from "react";
@@ -29,7 +30,7 @@ function History({ api, locale, id }: Selection) {
   </section>;
 }
 
-function Detail({ api, locale, id }: Selection) {
+function Detail({ api, locale, id, reporter }: Selection & { reporter?: Props["user"] }) {
   const query = api.useDetail(id);
   const row = query.data;
   const { t } = locale;
@@ -42,12 +43,14 @@ function Detail({ api, locale, id }: Selection) {
         <h4>{t("roadClosures")}</h4>
         <ul>{row.closing_alerts.map(alert => <li key={alert} className="wrap-anywhere"><bdi>{alert}</bdi></li>)}</ul>
       </>}
+      {query.isSuccess && reporter && <Observation api={api} id={id} user={reporter} locale={locale}
+        closed={row.condition === "HAZARD_CLOSED"} />}
       {query.isSuccess && <History id={id} api={api} locale={locale} />}
     </>}
   </Results>;
 }
 
-function Segments({ api, locale, bbox }: Panel & { bbox: string }) {
+function Segments({ api, locale, bbox, reporter }: Panel & { bbox: string; reporter?: Props["user"] }) {
   const { t } = locale;
   const [closed, filter] = useState(false);
   const [selected, select] = useState<number>();
@@ -64,13 +67,13 @@ function Segments({ api, locale, bbox }: Panel & { bbox: string }) {
         <Action variant="secondary" label={fill(t("roadId"), { id: String(row.id) })}
           onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         {row.name && <bdi className="wrap-anywhere">{row.name}</bdi>}
-        {selected === row.id && query.isSuccess ? <Detail api={api} locale={locale} id={row.id} /> : <strong>{t(row.condition)}</strong>}
+        {selected === row.id && query.isSuccess ? <Detail reporter={reporter} api={api} locale={locale} id={row.id} /> : <strong>{t(row.condition)}</strong>}
       </article>)}
     </Results>
   </>;
 }
 
-export function RoadPanel({ client, scope, incident, locale, user }: Props & { incident: string }) {
+export function RoadPanel({ client, scope, incident, locale, user, writable }: Props & { incident: string; writable: boolean }) {
   const [api] = useState(() => roads(client, scope, incident));
   const [bbox, apply] = useState<string>();
   if (!user.permissions.includes("incident.view")) return null;
@@ -79,7 +82,7 @@ export function RoadPanel({ client, scope, incident, locale, user }: Props & { i
     <Area locale={locale} label={locale.t("roadArea")} apply={apply} />
     {bbox && <>
       <bdi>{bbox}</bdi>
-      <Segments key={bbox} bbox={bbox} api={api} locale={locale} />
+      <Segments reporter={writable && user.permissions.includes("hazard.report") ? user : undefined} key={bbox} bbox={bbox} api={api} locale={locale} />
     </>}
   </section>;
 }

@@ -124,3 +124,9 @@ Every request uses the incident scope. Segment IDs are positive int64 in the
 API. Reject unsafe JS integers before exposing a link to a different segment.
 The generated transport widens coordinate tuples to arrays. Runtime validators
 require exactly two bounded coordinates per point and at least two points.
+
+RD-04 posts an explicit condition and optional depth for a selected segment
+in a participating, open incident. Flood depth is required and bounded to
+0–2000 cm. Reuse the command key on retry. A receipt confirms the observation
+only. Reload road conditions, closures and history from authorized queries.
+Responders see the OD-30 refusal. The API remains authoritative for every write.

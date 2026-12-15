@@ -17,25 +17,26 @@ const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
 const denied = () => Response.json({ code: "permission_denied", status: 403, message_key: "errors.permission_denied" },
   { status: 403, headers: { "content-type": "application/problem+json" } });
 
-function setup(reply: (url: URL) => Response, user = viewer) {
+function setup(reply: (url: URL, request: Request) => Response, user = viewer, writable = true, lang = locale) {
   const hits: URL[] = [];
-  const client = gateway({ baseUrl: "https://console.example", send: request => {
+  let clock = Date.now();
+  const client = gateway({ now: () => clock, baseUrl: "https://console.example", send: request => {
     const url = new URL(request.url);
     hits.push(url);
-    return Promise.resolve(reply(url));
+    return Promise.resolve(reply(url, request));
   } });
   const view = render(<QueryClientProvider client={new QueryClient()}>
-    <RoadPanel user={user} scope={{ channel: "web", actor }} client={client} incident={incident} locale={locale} />
+    <RoadPanel writable={writable} user={user} scope={{ channel: "web", actor }} client={client} incident={incident} locale={lang} />
   </QueryClientProvider>);
   const actions = userEvent.setup();
   async function search(east = "٣١.٠١") {
-    await actions.click(view.getByText(t("roadArea")));
+    await actions.click(view.getByText(lang.t("roadArea")));
     for (const [name, value] of [["west", "٣١"], ["south", "٣٠"], ["east", east], ["north", "٣٠.٠١"]] as const) {
-      await actions.type(view.getByLabelText(t(name)), value);
+      await actions.type(view.getByLabelText(lang.t(name)), value);
     }
-    await actions.click(view.getByText(t("continueAction")));
+    await actions.click(view.getByText(lang.t("continueAction")));
   }
-  return { view, actions, hits, search };
+  return { view, actions, hits, search, advance: () => { clock += 6000; } };
 }
 afterEach(cleanup);
 
@@ -98,4 +99,78 @@ test("a denied refresh hides cached roads and loss of permission prevents search
   const hidden = setup(denied, { ...viewer, permissions: [] });
   expect(hidden.view.queryByText(t("roadArea"))).toBeNull();
   expect(hidden.hits).toHaveLength(0);
+});
+
+const analyst = { ...viewer, role_code: "ANALYST", permissions: ["incident.view", "hazard.report", "analysis.run", "route.plan"] };
+const clear = { ...segment, condition: "CLEAR", water_depth_cm: null, cost: 1, reverse_cost: 1 };
+function reportSetup(write: (request: Request) => Response, user = analyst, writable = true, lang = locale) {
+  return setup((url, request) => {
+    if (request.method === "POST") return write(request);
+    if (url.pathname.endsWith("/91")) return Response.json({ ...clear, closing_alerts: [] });
+    return url.pathname.endsWith("/observations") ? page([]) : page([clear]);
+  }, user, writable, lang);
+}
+
+test.each(["ar", "en"])("OD-30 remains a translated refusal with no write in %s", async tag => {
+  const lang = language(tag);
+  const { view, actions, search, hits } = reportSetup(denied, {
+    ...viewer, role_code: "FIELD_RESPONDER", permissions: ["incident.view", "hazard.report"],
+  }, true, lang);
+  await search();
+  await actions.click(await view.findByText(lang.t("roadId").replace("{id}", "91")));
+  await view.findByText(lang.t("errors.road_effects_owner_required"));
+  expect(view.queryByText(lang.t("roadReport"))).toBeNull();
+  expect(hits).toHaveLength(3);
+});
+
+test("flood depth is bounded, retries reuse the key and only the server refresh changes conditions", async () => {
+  const requests: Request[] = [];
+  const { view, actions, search, hits, advance } = reportSetup(request => {
+    requests.push(request);
+    return requests.length === 1 ? new Response(null, { status: 503 }) : Response.json({ observation_id: 1 }, { status: 201 });
+  });
+  await search();
+  await actions.click(await view.findByText(label));
+  await actions.click(await view.findByText(t("roadReport")));
+  await actions.selectOptions(view.getByRole("combobox"), "FLOODED");
+  await actions.click(view.getByText(t("continueAction")));
+  expect(requests).toHaveLength(0);
+  const field = view.getByRole("textbox");
+  await actions.type(field, "٢٠٠١");
+  await actions.click(view.getByText(t("continueAction")));
+  expect(requests).toHaveLength(0);
+  await actions.clear(field);
+  await actions.type(field, "٢٥");
+  await actions.click(view.getByText(t("continueAction")));
+  expect(requests).toHaveLength(1);
+  expect(view.queryByText(t("roadRecorded"))).toBeNull();
+  await actions.click(view.getByText(t("continueAction")));
+  expect(requests).toHaveLength(1);
+  advance();
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("roadRecorded"));
+  expect(requests).toHaveLength(2);
+  const key = requests[0]?.headers.get("Idempotency-Key");
+  expect(key).toBeTruthy();
+  expect(requests[1]?.headers.get("Idempotency-Key")).toBe(key);
+  expect(await requests[1]?.json()).toEqual({ condition: "FLOODED", water_depth_cm: 25 });
+  expect(hits.filter(url => url.pathname.endsWith("/roads"))).toHaveLength(2);
+  expect(view.getByText(t("CLEAR"))).toBeTruthy();
+});
+
+test("closed or historical incidents cannot submit observations", async () => {
+  const { view, actions, search } = reportSetup(denied, analyst, false);
+  await search();
+  await actions.click(await view.findByText(label));
+  await view.findByText(t("roadHistory"));
+  expect(view.queryByText(t("roadReport"))).toBeNull();
+});
+
+test("an active closure displays the hazard refusal even to an analyst", async () => {
+  const { view, search, actions } = setup(url => url.pathname.endsWith("/91") ?
+    Response.json({ ...segment, closing_alerts: [actor] }) : page([segment]), analyst);
+  await search();
+  await actions.click(await view.findByText(label));
+  await view.findByText(t("errors.road_hazard_closed"));
+  expect(view.queryByText(t("roadReport"))).toBeNull();
 });
