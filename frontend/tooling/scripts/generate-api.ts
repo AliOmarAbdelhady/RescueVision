@@ -70,6 +70,8 @@ async function generate() {
     uploadAccepted: schemas.rescuevision_api__core__upload_models__Accepted,
     uploadState: schemas.Status,
     importJob: schemas.rescuevision_api__roads__schemas__Accepted,
+    jobDetail: schemas.JobDetail,
+    jobAccepted: schemas.AnalysisAccepted,
     routeRequest: schemas.Request,
     routeSave: schemas.Save,
     routePlan: schemas.Plan,

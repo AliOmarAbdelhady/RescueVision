@@ -36,7 +36,8 @@ Pending uploads can replay creation with the original command key while the
 screen is open. Switching accounts or leaving the incident discards local
 file references and aborts active transfers. No signed URL is saved.
 After verification select the source and confirm import separately. The job
-receipt indicates queuing only. Check job progress once the route is published.
+receipt identifies the queued job. Follow its verified progress and, on failure,
+confirm retry to follow the linked replacement. The original ID remains visible.
 
 ### Incident hazards
 
