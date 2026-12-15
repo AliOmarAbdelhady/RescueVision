@@ -35,6 +35,7 @@ async function generate() {
     agency: schemas.rescuevision_api__identity__router__admin__AgencyOut,
     agencySummary: schemas.AgencySummaryOut,
     audit: schemas.AuditEntryOut,
+    preset: schemas.Preset,
     assignment: schemas.Assignment,
     history: schemas.History,
     member: schemas.Member,
