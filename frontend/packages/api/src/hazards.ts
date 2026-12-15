@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Gateway } from "./client";
 import type { components } from "./generated/openapi";
 import { useScopeChanges } from "./lifecycle";
-import { hazardReport, hazardChange, hazardReceipt, asset, hazard, hazardDetail } from "./generated/directory.gen";
+import { assetEdit, assetInput, powerInput, hazardReport, hazardChange, hazardReceipt, asset, hazard, hazardDetail } from "./generated/directory.gen";
 import type { Scope } from "./pages";
 import { checked, scoped, uuid } from "./rows";
 
@@ -42,6 +42,24 @@ export function hazards(client: Gateway, scope: Scope, incident: string) {
     useDetail(id: string) {
       return useOne("detail", id, hazardDetail.and(shape), (hazard_id, signal) =>
         client.GET("/api/v1/incidents/{incident_id}/hazards/{hazard_id}", { params: { path: { ...path, hazard_id } }, signal }));
+    },
+    async create(body: components["schemas"]["AssetCreate"]) {
+      const result = await client.POST("/api/v1/incidents/{incident_id}/infrastructure-assets", {
+        params: { path }, body: checked(assetInput.and(shape), body),
+      });
+      return checked(asset.and(shape), result.data);
+    },
+    async edit(id: string, body: components["schemas"]["rescuevision_api__hazards__schemas__Edit"]) {
+      const result = await client.PATCH("/api/v1/incidents/{incident_id}/infrastructure-assets/{asset_id}", {
+        params: { path: { ...path, asset_id: uuid(id) } }, body: checked(assetEdit, body),
+      });
+      return checked(asset.and(shape).and(z.object({ id: z.literal(id) })), result.data);
+    },
+    async power(id: string, body: components["schemas"]["SetPower"]) {
+      const result = await client.POST("/api/v1/incidents/{incident_id}/infrastructure-assets/{asset_id}/power-state", {
+        params: { path: { ...path, asset_id: uuid(id) } }, body: checked(powerInput, body),
+      });
+      return checked(asset.and(shape).and(z.object({ id: z.literal(id), power_state: z.literal(body.power_state) })), result.data);
     },
     useAssets() {
       const { useRows } = scoped(base);

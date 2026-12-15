@@ -1,3 +1,4 @@
+import { AssetActions, AssetShape } from "./asset-actions";
 import { Report, Review } from "./hazard-actions";
 import { useState } from "react";
 import { hazards, type Hazards } from "@rescuevision/api";
@@ -55,20 +56,29 @@ function Reports({ api, locale, writer }: Panel) {
   </section>;
 }
 
-function Assets({ api, locale }: Panel) {
+function Assets({ api, locale, writer }: Panel) {
+  const [selected, select] = useState<string>();
+  const allowed = writer?.permissions.some(value => value === "analysis.run" || value === "alert.resolve");
   const query = api.useAssets();
   const { t } = locale;
   const rows = query.data?.pages.flatMap(page => page.items);
   return <section className="grid gap-2" aria-label={t("assets")}>
     <h3 className="text-xl">{t("assets")}</h3>
+    {allowed && query.isSuccess && <AssetShape api={api} locale={locale} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
         <h4>{t(row.asset_type)}</h4>
+        <bdi className="wrap-anywhere">{row.id}</bdi>
         {row.operator && <bdi className="wrap-anywhere">{row.operator}</bdi>}
         <Location geom={row.geom} locale={locale} />
         <strong>{t(row.power_state === "UNKNOWN" ? "powerUnknown" : row.power_state)}</strong>
         {row.state_updated_at && <p>{fill(t("powerUpdated"), { time: new Date(row.state_updated_at).toLocaleString(locale.locale) })}</p>}
         {row.voltage_kv !== null && <p>{fill(t("assetVoltage"), { voltage: row.voltage_kv.toLocaleString(locale.locale) })}</p>}
+        {allowed && query.isSuccess && <>
+          <Action variant="secondary" label={t("manageAsset")} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+          {selected === row.id && <AssetActions key={JSON.stringify([row.operator, row.voltage_kv, row.state_updated_at])}
+            locale={locale} api={api} row={row} />}
+        </>}
       </article>)}
     </Results>
   </section>;
@@ -83,7 +93,7 @@ export function HazardPanel({ client, user, scope, locale, incident, writable }:
     {open && <>
       {writable && <Report api={api} locale={locale} user={user} />}
       <Reports writer={writable ? user : undefined} api={api} locale={locale} />
-      <Assets api={api} locale={locale} />
+      <Assets writer={writable ? user : undefined} api={api} locale={locale} />
     </>}
   </section>;
 }
