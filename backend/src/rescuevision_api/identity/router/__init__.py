@@ -34,6 +34,7 @@ from rescuevision_api.core.ratelimit import (
 )
 from rescuevision_api.core.tokens import MAX_TOKEN_LENGTH
 from rescuevision_api.identity import service
+from rescuevision_api.identity.service import mfa
 
 router = APIRouter(tags=["identity"], route_class=LimitedRoute)
 
@@ -60,6 +61,28 @@ class LoginIn(_Input):
     password: Password
     client_type: Literal["WEB", "MOBILE"]
     device_info: Annotated[str | None, Field(max_length=200)] = None
+
+
+class ChallengeOut(BaseModel):
+    challenge_token: str = Field(repr=False)
+
+
+class EnrollOut(BaseModel):
+    provisioning_uri: str = Field(repr=False)
+
+
+class ConfirmIn(_Input):
+    code: Annotated[str, Field(pattern=r"^[0-9]{6}$", repr=False)]
+
+
+class VerifyIn(_Input):
+    challenge_token: Annotated[str, Field(min_length=1, max_length=128, repr=False)]
+    code: Annotated[str, Field(pattern=r"^([0-9]{6}|[a-f0-9]{16})$", repr=False)]
+    kind: Literal["TOTP", "RECOVERY"]
+
+
+class RecoveryOut(BaseModel):
+    recovery_codes: list[str] = Field(repr=False)
 
 
 class SessionOut(BaseModel):
@@ -101,6 +124,7 @@ class AgencyOut(BaseModel):
 
 
 class MeOut(BaseModel):
+    mfa_enabled: bool
     id: UUID
     email: str
     full_name: str
@@ -178,6 +202,7 @@ def _me(principal: Principal) -> MeOut:
         else None
     )
     return MeOut(
+        mfa_enabled=principal.mfa_enabled,
         id=principal.user_id,
         email=principal.email,
         full_name=principal.full_name,
@@ -190,13 +215,13 @@ def _me(principal: Principal) -> MeOut:
 
 @router.post(
     "/auth/login",
-    response_model=SessionOut,
+    response_model=SessionOut | ChallengeOut,
     response_model_exclude_none=True,
     dependencies=limited("auth_login"),
 )
 async def login(
     body: LoginIn, request: Request, response: Response, services: Services
-) -> SessionOut:
+) -> SessionOut | ChallengeOut:
     if body.client_type == "WEB":
         # Login CSRF: a cross-site form must not sign the browser into another account.
         require_same_origin(request, services.console_origin)
@@ -207,6 +232,8 @@ async def login(
         client_kind=body.client_type,
         device_info=body.device_info,
     )
+    if isinstance(issued, mfa.Challenge):
+        return ChallengeOut(challenge_token=issued.challenge_token)
     if issued.client_kind == "WEB":
         _set_session_cookie(response, issued.access_token, issued.expires_at)
     return _session_out(issued)
@@ -302,3 +329,32 @@ async def update_me(
         _clear_session_cookie(response)
     updated = replace(principal, full_name=result.full_name, phone=result.phone)
     return MeUpdateOut(me=_me(updated), signed_out=result.signed_out)
+
+
+@router.post(
+    "/auth/mfa/verify", response_model_exclude_none=True, dependencies=limited("auth_login")
+)
+async def verify_mfa(
+    body: VerifyIn, request: Request, response: Response, services: Services
+) -> SessionOut:
+    proof = mfa.Proof(body.challenge_token, body.code, body.kind)
+    if proof.client == "WEB":
+        require_same_origin(request, services.console_origin)
+    issued = await service.verify_mfa(services, proof)
+    if issued.client_kind == "WEB":
+        _set_session_cookie(response, issued.access_token, issued.expires_at)
+    return _session_out(issued)
+
+
+@router.post("/me/mfa/enroll", dependencies=limited("write"))
+async def enroll_mfa(principal: CurrentUser, services: Services, response: Response) -> EnrollOut:
+    response.headers["Cache-Control"] = "no-store"
+    return EnrollOut(provisioning_uri=await mfa.enroll(services, principal))
+
+
+@router.post("/me/mfa/confirm", dependencies=limited("write"))
+async def confirm_mfa(
+    body: ConfirmIn, principal: CurrentUser, services: Services, response: Response
+) -> RecoveryOut:
+    response.headers["Cache-Control"] = "no-store"
+    return RecoveryOut(recovery_codes=await mfa.confirm(services, principal, body.code))

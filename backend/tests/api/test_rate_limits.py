@@ -332,6 +332,9 @@ async def test_the_app_has_a_real_limiter_by_default() -> None:
 # The bucket of every real API route, written out by hand: a route that moves
 # to a looser bucket, or loses its bucket, fails here (P5).
 ROUTE_BUCKETS = {
+    "POST /api/v1/auth/mfa/verify": "auth_login",
+    "POST /api/v1/me/mfa/enroll": "write",
+    "POST /api/v1/me/mfa/confirm": "write",
     "POST /api/v1/auth/login": "auth_login",
     "POST /api/v1/auth/refresh": "auth_refresh",
     "POST /api/v1/auth/logout": "write",

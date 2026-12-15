@@ -24,6 +24,9 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal
+from uuid import UUID
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from rescuevision_api.core import tokens
 from rescuevision_api.core.auth import AuthServices, Principal
@@ -32,6 +35,7 @@ from rescuevision_api.core.errors import ForbiddenError, InvalidInputError, Unau
 from rescuevision_api.core.logging import get_logger
 from rescuevision_api.core.passwords import policy_problem
 from rescuevision_api.identity import repository as repo
+from rescuevision_api.identity.service import mfa
 
 ClientKind = Literal["WEB", "MOBILE"]
 FREE_FAILURES: Final = 3
@@ -117,7 +121,7 @@ async def login(
     password: str,
     client_kind: ClientKind,
     device_info: str | None,
-) -> IssuedSession:
+) -> IssuedSession | mfa.Challenge:
     async with services.db.pre_identity() as session:
         found = await repo.get_login(session, email)
     ok, rehashed = await services.passwords.verify(
@@ -129,29 +133,13 @@ async def login(
     if found.status != "ACTIVE":
         raise ForbiddenError("account_inactive")
 
-    access_secret = tokens.new_secret()
-    refresh_secret = tokens.new_secret() if client_kind == "MOBILE" else None
     try:
         async with services.db.pre_identity() as session:
-            await repo.record_login_result(session, found.user_id, ok=True)
-            created = await repo.create_session(
-                session,
-                repo.SessionRequest(
-                    user_id=found.user_id,
-                    kind=client_kind,
-                    access_hash=services.tokens.hash(access_secret),
-                    refresh_hash=(
-                        services.tokens.hash(refresh_secret) if refresh_secret is not None else None
-                    ),
-                    device=device_info,
-                ),
-            )
-            await repo.write_security_audit(
-                session, "LOGIN_SUCCEEDED", found.user_id, _detail(client=client_kind)
-            )
-    except repo.SignInRefusedError:
-        # Locked (the password was right, so saying so reveals nothing new),
-        # or suspended between the lookup and now.
+            challenge = await mfa.challenge(session, services, found.user_id, client_kind)
+            if challenge is not None:
+                return challenge
+            issued = await _issue(session, services, found.user_id, client_kind, device_info)
+    except (repo.SignInRefusedError, repo.ActionTokenRefusedError):
         raise ForbiddenError("account_locked") from None
 
     if rehashed is not None:
@@ -161,6 +149,45 @@ async def login(
         except repo.UserGoneError:
             # Suspended a moment ago: the new session will not resolve either.
             log.info("password_rehash_skipped")
+    return issued
+
+
+async def verify_mfa(services: AuthServices, proof: mfa.Proof) -> IssuedSession:
+    try:
+        async with services.db.pre_identity() as session:
+            user = await mfa.verify(session, services, proof)
+            if user is not None:
+                return await _issue(session, services, user, proof.client, None)
+    except repo.SignInRefusedError:
+        raise ForbiddenError("account_locked") from None
+    raise UnauthenticatedError("invalid_token")
+
+
+async def _issue(
+    session: AsyncSession,
+    services: AuthServices,
+    user_id: UUID,
+    client_kind: ClientKind,
+    device_info: str | None,
+) -> IssuedSession:
+    access_secret = tokens.new_secret()
+    refresh_secret = tokens.new_secret() if client_kind == "MOBILE" else None
+    await repo.record_login_result(session, user_id, ok=True)
+    created = await repo.create_session(
+        session,
+        repo.SessionRequest(
+            user_id=user_id,
+            kind=client_kind,
+            access_hash=services.tokens.hash(access_secret),
+            refresh_hash=(
+                services.tokens.hash(refresh_secret) if refresh_secret is not None else None
+            ),
+            device=device_info,
+        ),
+    )
+    await repo.write_security_audit(
+        session, "LOGIN_SUCCEEDED", user_id, _detail(client=client_kind)
+    )
     return IssuedSession(
         client_kind=client_kind,
         access_token=tokens.compose(created.session_id, access_secret),

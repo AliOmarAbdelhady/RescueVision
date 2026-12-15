@@ -29,6 +29,8 @@ SecurityAction = Literal[
     "PASSWORD_RESET",
     "INVITATION_SENT",
     "INVITATION_ACCEPTED",
+    "MFA_FAILED",
+    "MFA_ENABLED",
 ]
 # 28000: the database refused the sign-in (inactive user, locked account).
 _SIGN_IN_REFUSED: Final = "28000"

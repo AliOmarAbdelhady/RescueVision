@@ -1740,6 +1740,19 @@
         "title": "Challenge",
         "type": "object"
       },
+      "ChallengeOut": {
+        "properties": {
+          "challenge_token": {
+            "title": "Challenge Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_token"
+        ],
+        "title": "ChallengeOut",
+        "type": "object"
+      },
       "Change": {
         "additionalProperties": false,
         "properties": {
@@ -1821,6 +1834,21 @@
           "cost_profile_id"
         ],
         "title": "Compute",
+        "type": "object"
+      },
+      "ConfirmIn": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "ConfirmIn",
         "type": "object"
       },
       "Convert": {
@@ -2297,6 +2325,19 @@
           "is_leader"
         ],
         "title": "EditMember",
+        "type": "object"
+      },
+      "EnrollOut": {
+        "properties": {
+          "provisioning_uri": {
+            "title": "Provisioning Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provisioning_uri"
+        ],
+        "title": "EnrollOut",
         "type": "object"
       },
       "Event": {
@@ -4343,6 +4384,10 @@
             "title": "Id",
             "type": "string"
           },
+          "mfa_enabled": {
+            "title": "Mfa Enabled",
+            "type": "boolean"
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -4367,6 +4412,7 @@
           }
         },
         "required": [
+          "mfa_enabled",
           "id",
           "email",
           "full_name",
@@ -6957,6 +7003,22 @@
           "invitation_queued"
         ],
         "title": "ReactivatedOut",
+        "type": "object"
+      },
+      "RecoveryOut": {
+        "properties": {
+          "recovery_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Recovery Codes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "recovery_codes"
+        ],
+        "title": "RecoveryOut",
         "type": "object"
       },
       "RefreshIn": {
@@ -9820,6 +9882,37 @@
           }
         },
         "title": "VehicleEdit",
+        "type": "object"
+      },
+      "VerifyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge_token": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Challenge Token",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "^([0-9]{6}|[a-f0-9]{16})$",
+            "title": "Code",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "TOTP",
+              "RECOVERY"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_token",
+          "code",
+          "kind"
+        ],
+        "title": "VerifyIn",
         "type": "object"
       },
       "Widget": {
@@ -14584,7 +14677,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SessionOut"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SessionOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ChallengeOut"
+                    }
+                  ],
+                  "title": "Response Login Api V1 Auth Login Post"
                 }
               }
             },
@@ -14643,6 +14744,47 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/api/v1/auth/mfa/verify": {
+      "post": {
+        "operationId": "verify_mfa_api_v1_auth_mfa_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Mfa",
         "tags": [
           "identity"
         ]
@@ -25301,6 +25443,68 @@
         "summary": "Remove Device",
         "tags": [
           "devices"
+        ]
+      }
+    },
+    "/api/v1/me/mfa/confirm": {
+      "post": {
+        "operationId": "confirm_mfa_api_v1_me_mfa_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoveryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Mfa",
+        "tags": [
+          "identity"
+        ]
+      }
+    },
+    "/api/v1/me/mfa/enroll": {
+      "post": {
+        "operationId": "enroll_mfa_api_v1_me_mfa_enroll_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Enroll Mfa",
+        "tags": [
+          "identity"
         ]
       }
     },
