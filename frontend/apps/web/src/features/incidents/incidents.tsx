@@ -100,15 +100,23 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
         <bdi className="wrap-anywhere">{agency.agency_id}</bdi>
         <p>{t(agency.participation)} · {t(agency.status)}</p>
       </li>)}</ul>
-      <Manage client={client} scope={scope} user={user} locale={locale} item={item} agencies={agencies ?? []} />
+      <RecoveryBoundary locale={locale}>
+        <Manage client={client} scope={scope} user={user} locale={locale} item={item} agencies={agencies ?? []} />
+      </RecoveryBoundary>
       <MapContent>
         <RecoveryBoundary locale={locale}>
           <ZoneMap client={client} user={user} locale={locale} incident={id} />
         </RecoveryBoundary>
       </MapContent>
-      <Zones client={client} scope={scope} user={user} locale={locale} item={item} />
-      <MissionsPanel connected={live === "live"} client={client} scope={scope} user={user} locale={locale} item={item} />
-      <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />
+      <RecoveryBoundary locale={locale}>
+        <Zones client={client} scope={scope} user={user} locale={locale} item={item} />
+      </RecoveryBoundary>
+      <RecoveryBoundary locale={locale}>
+        <MissionsPanel connected={live === "live"} client={client} scope={scope} user={user} locale={locale} item={item} />
+      </RecoveryBoundary>
+      <RecoveryBoundary locale={locale}>
+        <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />
+      </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         <PositionPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
