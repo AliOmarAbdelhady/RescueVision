@@ -646,3 +646,9 @@ are relative models/ keys ending in .onnx, supplied with a lowercase SHA-256 dig
 The registry accepts up to 100 named, finite numeric evaluation scores. Replacing a
 digest clears previous scores unless the request includes replacement metrics. Atomic
 activation serializes by task. Reactivate a prior complete version to roll back.
+
+IMG-12 through IMG-15 expose the durable worker queue. Submission and retry use the
+write rate limit in addition to the server-wide heavy queue limit. This first ANALYZE
+path accepts one DAMAGE_CLASSIFICATION task and a post-event session with a registered
+orthomosaic. A before/after model, STITCH and unpromoted tasks are unavailable.
+The 202 receipt names the status URL. A retry creates a new job linked to the failed row.

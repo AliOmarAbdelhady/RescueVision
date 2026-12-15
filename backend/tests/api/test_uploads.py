@@ -1,6 +1,5 @@
 """Direct upload, completion, validation and deletion against Docker SeaweedFS."""
 
-import asyncio
 from collections.abc import AsyncIterator
 from io import BytesIO
 from uuid import uuid4
@@ -8,60 +7,23 @@ from uuid import uuid4
 import httpx
 import pytest
 from asgi_lifespan import LifespanManager
-from botocore.exceptions import BotoCoreError, ClientError
 from PIL import Image
-from rescuevision_api.core.storage import Quarantine, create_s3_client
+from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.jobs import uploads, worker
 from rescuevision_api.main import Replacements
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
-from testcontainers.core.container import DockerContainer
 
 from tests.fixtures.app import build_app, ok_probe
-from tests.fixtures.database import IsolatedDatabase, point_ryuk_at_the_vm_socket
+from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory
 from tests.fixtures.staff import SignedIn, signed_in
 
 BASE = "/api/v1/media/upload-intents"
-IMAGE = (
-    "chrislusf/seaweedfs:3.97@"
-    "sha256:bb05d66d2963b1cc48073190781c3dd29e2c4c88a2ae2986bf58e38c86d89c6e"
-)
 
 
 def _headers(user: SignedIn) -> dict[str, str]:
     return {**user.headers, "Idempotency-Key": str(uuid4())}
-
-
-@pytest.fixture
-async def store(database: IsolatedDatabase) -> AsyncIterator[Quarantine]:
-    point_ryuk_at_the_vm_socket()
-    container = (
-        DockerContainer(IMAGE)
-        .with_kwargs(platform="linux/amd64")
-        .with_exposed_ports(8333)
-        .with_command("server -dir=/data -s3 -ip=127.0.0.1 -ip.bind=0.0.0.0")
-    )
-    await asyncio.to_thread(container.start)
-    try:
-        endpoint = f"http://127.0.0.1:{container.get_exposed_port(8333)}"
-        settings = database.settings(s3_endpoint_url=endpoint, readiness_timeout_s=5.0)
-        client = create_s3_client(settings)
-        try:
-            async with asyncio.timeout(90):
-                for _ in range(90):
-                    try:
-                        await asyncio.to_thread(client.create_bucket, Bucket=settings.s3_bucket)
-                        break
-                    except (BotoCoreError, ClientError, OSError):
-                        await asyncio.sleep(1)
-                else:
-                    pytest.fail("SeaweedFS failed to create the private test bucket")
-            yield Quarantine(client, settings.s3_bucket)
-        finally:
-            client.close()
-    finally:
-        await asyncio.to_thread(container.stop)
 
 
 @pytest.fixture

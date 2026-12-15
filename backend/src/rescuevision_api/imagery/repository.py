@@ -354,3 +354,75 @@ async def activate(session: AsyncSession, candidate: c.Model) -> bool:
         {"id": candidate.id},
     )
     return activated is not None
+
+
+_JOB = """
+ SELECT id,incident_id,session_id,job_type,status,progress_pct,queued_at,started_at,
+        finished_at,retried_from_job_id,error_code FROM processing_jobs WHERE incident_id=:incident
+"""
+
+
+async def jobs(
+    session: AsyncSession, incident: UUID, q: c.JobQuery, after: Position | None
+) -> list[c.Job]:
+    rows = await session.execute(
+        text(
+            _JOB
+            + """
+        AND (CAST(:kind AS job_type) IS NULL OR job_type=:kind)
+        AND (CAST(:state AS job_status) IS NULL OR status=:state)
+        AND (CAST(:capture AS uuid) IS NULL OR session_id=:capture)
+        AND (CAST(:after AS uuid) IS NULL OR (queued_at,id)<(:stamp,:after))
+        ORDER BY queued_at DESC,id DESC LIMIT :size
+    """
+        ),
+        {
+            "incident": incident,
+            "kind": q.job_type,
+            "state": q.status,
+            "capture": q.session_id,
+            "after": after.last_id if after else None,
+            "stamp": after.sort_value if after else None,
+            "size": q.limit + 1,
+        },
+    )
+    return [c.Job.model_validate(row) for row in rows.mappings()]
+
+
+async def job(session: AsyncSession, incident: UUID, identifier: UUID) -> c.JobDetail | None:
+    row = (
+        (
+            await session.execute(
+                text("""
+        SELECT j.id,j.incident_id,j.session_id,j.job_type,j.status,j.progress_pct,j.queued_at,
+               j.started_at,j.finished_at,j.retried_from_job_id,j.error_code,
+               ARRAY(SELECT id FROM inference_runs WHERE job_id=j.id ORDER BY id LIMIT 100)
+                 AS inference_run_ids,
+               coalesce((j.payload->>'skipped_low_resolution')::int,0) AS skipped_low_resolution
+        FROM processing_jobs j WHERE j.id=:id AND j.incident_id=:incident
+    """),
+                {"incident": incident, "id": identifier},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return c.JobDetail.model_validate(row) if row else None
+
+
+async def damage_input(
+    session: AsyncSession, incident: UUID, capture: UUID
+) -> tuple[UUID, UUID | None] | None:
+    row = (
+        await session.execute(
+            text("""
+        SELECT r.id,(SELECT id FROM ai_models WHERE task='DAMAGE_CLASSIFICATION' AND is_active)
+        FROM capture_sessions s JOIN raster_products r ON r.session_id=s.id
+        WHERE s.incident_id=:incident AND s.id=:capture AND s.phase='POST_EVENT'
+          AND r.product_type='ORTHOMOSAIC' AND r.resolution_m>0
+        ORDER BY r.created_at DESC,r.id DESC LIMIT 1
+    """),
+            {"incident": incident, "capture": capture},
+        )
+    ).one_or_none()
+    return (row[0], row[1]) if row else None

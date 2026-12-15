@@ -162,3 +162,12 @@ A call has a 60-second maximum and the shorter supplied absolute deadline. Three
 failed calls open that service's circuit for 30 seconds before one probe is admitted.
 The worker must separately handle a typed failure. A model mismatch or invalid response
 does not produce a proposal.
+
+The damage worker reads an accepted raster object, checks the stored hash and creates
+bounded north-up GeoTIFF windows. It submits each window under a deterministic identifier.
+A response supplies normalized bounding boxes and all four damage probabilities.
+The worker matches building representative points against these boxes and records one
+pending proposal per matched building. A proposal never supersedes the human verdict.
+A returned box is not a segmentation mask. Mask products need a model that supplies
+pixel labels. Cost estimation follows human confirmation. Storage and AI unavailability
+defer the durable job by 30 seconds. Jobs with invalid provenance fail explicitly.

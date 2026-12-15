@@ -48,6 +48,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.routing import Mount, Route, WebSocketRoute
 
+from tests.fixtures.analysis import raster
 from tests.fixtures.app import build_app, make_settings, ok_probe
 from tests.fixtures.citizens import CITIZEN_MATRIX, CITIZEN_REQUEST_MATRIX
 from tests.fixtures.database import IsolatedDatabase
@@ -111,6 +112,7 @@ class World:
     facility: UUID
     image: UUID
     model: UUID
+    job: UUID
     rule: UUID
     route: UUID
     alert: UUID
@@ -1494,6 +1496,53 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         permission="model.manage",
         denied_role="ANALYST",
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/jobs"): RouteCases(
+        allowed=("participating analyst",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/jobs"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/jobs"): RouteCases(
+        allowed=("participating analyst",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/jobs",
+            {
+                "job_type": "ANALYZE",
+                "session_id": str(w.capture),
+                "tasks": ["DAMAGE_CLASSIFICATION"],
+            },
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/jobs/{job_id}"): RouteCases(
+        allowed=("participating analyst",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/jobs/{w.job}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/jobs/{job_id}/retry"): RouteCases(
+        allowed=("participating analyst",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/jobs/{w.job}/retry"),
+        ok_status=202,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1877,6 +1926,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "facility_id": {str(world.facility)},
         "image_id": {str(world.image)},
         "model_id": {str(world.model)},
+        "job_id": {str(world.job)},
         "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
@@ -2163,6 +2213,21 @@ async def _credentials(
     return headers, world
 
 
+async def _job_world(owner: AsyncEngine, world: World, operation: tuple[str, str]) -> None:
+    if "/jobs" not in operation[1]:
+        return
+    await raster(owner, world.incident, world.capture)
+    if "{job_id}" in operation[1]:
+        async with owner.begin() as conn:
+            await conn.execute(
+                text("""
+               INSERT INTO processing_jobs(id,incident_id,job_type,status,error_code,session_id)
+               VALUES (:job,:incident,'ANALYZE','FAILED','unavailable',:capture)
+            """),
+                {"incident": world.incident, "job": world.job, "capture": world.capture},
+            )
+
+
 async def _model_world(owner: AsyncEngine, world: World, operation: tuple[str, str]) -> None:
     if "{model_id}" in operation[1]:
         async with owner.begin() as conn:
@@ -2274,6 +2339,7 @@ async def _run(
         facility=uuid4(),
         image=uuid4(),
         model=uuid4(),
+        job=uuid4(),
         rule=uuid4(),
         route=uuid4(),
         alert=uuid4(),
@@ -2295,6 +2361,7 @@ async def _run(
     call = cases.call(world)
     _check_call(operation, call, world)
     headers, world = await _credentials(Trial(operation, cases, denial), client, matrix_data, world)
+    await _job_world(matrix_data.owner, world, operation)
     await _model_world(matrix_data.owner, world, operation)
     await _images(matrix_data.owner, world, operation)
     await _case_world(matrix_data.owner, world, operation)
@@ -2302,7 +2369,8 @@ async def _run(
     await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
     if operation[0] in {"POST", "PATCH"} and (
-        "/cases" in operation[1]
+        "/jobs" in operation[1]
+        or "/cases" in operation[1]
         or operation[1].endswith("/hazards")
         or "/roads/" in operation[1]
         or "upload-intents" in operation[1]
@@ -2557,6 +2625,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         facility=UUID(int=30),
         image=UUID(int=31),
         model=UUID(int=32),
+        job=UUID(int=33),
         rule=UUID(int=23),
         route=UUID(int=22),
         alert=UUID(int=21),

@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
+from rescuevision_api.core.idempotency import StorableAnswer
 from rescuevision_api.core.inputs import Point, StrictInput
 from rescuevision_api.core.pagination import PageQuery
 
@@ -160,3 +161,57 @@ class Model(BaseModel):
     metrics: dict[str, object] | None
     is_active: bool
     created_at: datetime
+
+
+JobType = Literal[
+    "ANALYZE",
+    "STITCH",
+    "EMBED",
+    "ROUTE",
+    "REPORT",
+    "IMPORT_BUILDINGS",
+    "IMPORT_ROADS",
+    "REGISTER_RASTER",
+]
+JobStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED"]
+
+
+class Analyze(StrictInput):
+    job_type: Literal["ANALYZE", "EMBED", "STITCH"]
+    session_id: UUID
+    pre_session_id: UUID | None = None
+    tasks: Annotated[list[Task], Field(min_length=1, max_length=9)]
+
+
+class JobQuery(PageQuery):
+    job_type: JobType | None = None
+    status: JobStatus | None = None
+    session_id: UUID | None = None
+
+
+class Job(BaseModel):
+    id: UUID
+    incident_id: UUID
+    session_id: UUID | None
+    job_type: JobType
+    status: JobStatus
+    progress_pct: int
+    queued_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+    retried_from_job_id: UUID | None
+    error_code: str | None
+
+
+class JobDetail(Job):
+    inference_run_ids: list[UUID]
+    skipped_low_resolution: int
+
+
+class JobReceipt(StorableAnswer):
+    job_id: UUID
+
+
+class Accepted(BaseModel):
+    job_id: UUID
+    status_url: str

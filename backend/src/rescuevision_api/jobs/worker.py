@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
 
+import httpx
 import procrastinate
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
@@ -17,7 +18,7 @@ from sqlalchemy import make_url
 
 from rescuevision_api.core.settings import Settings, load_settings
 from rescuevision_api.core.storage import Quarantine, create_s3_client
-from rescuevision_api.jobs import delivery, roads, uploads
+from rescuevision_api.jobs import ai, damage, delivery, roads, uploads
 
 type Connection = AsyncConnection[tuple[Any, ...]]
 type Pool = AsyncConnectionPool[Connection]
@@ -77,7 +78,7 @@ async def claim(conn: Connection, identifier: UUID) -> Job | None:
             await conn.execute(
                 """
             UPDATE public.processing_jobs SET status='RUNNING',attempts=attempts+1,
-                started_at=now(),heartbeat_at=now(),lease_token=%s,
+                started_at=now(),heartbeat_at=now(),lease_token=%s,error_code=NULL,
                 lease_expires_at=now()+interval '60 seconds'
             WHERE id=%s AND status='QUEUED' AND attempts<max_attempts
             RETURNING job_type,payload,incident_id
@@ -113,6 +114,15 @@ async def finish(conn: Connection, job: Job, error: str | None = None) -> bool:
         """,
             (error, error, error, job.id, job.token),
         )
+        if cursor.rowcount and job.kind == "ANALYZE":
+            await conn.execute(
+                """
+               SELECT platform.append_event_worker(incident_id,'job.finished',1,'[{"all":true}]',
+                 jsonb_build_object('job_id',id,'status',status),correlation_id,NULL)
+               FROM processing_jobs WHERE id=%s AND correlation_id IS NOT NULL
+            """,
+                (job.id,),
+            )
         return cursor.rowcount == 1
 
 
@@ -160,6 +170,23 @@ async def _execute(pool: Pool, job: Job, handler: Handler) -> None:
                         return
 
 
+async def _defer_ai(app: procrastinate.App, conn: Connection, job: Job) -> None:
+    async with conn.transaction():
+        result = await conn.execute(
+            """
+           UPDATE processing_jobs SET status='QUEUED',error_code='ai_unavailable',
+              lease_token=NULL,lease_expires_at=NULL,heartbeat_at=NULL,
+              attempts=greatest(0,attempts-1)
+           WHERE id=%s AND lease_token=%s AND status='RUNNING' AND lease_expires_at>now()
+        """,
+            (job.id, job.token),
+        )
+        if result.rowcount:
+            await app.configure_task(
+                TASK, connection=conn, queueing_lock=str(job.id), schedule_in={"seconds": 30}
+            ).defer_async(identifier=str(job.id))
+
+
 def configure(pool: Pool, handlers: Mapping[str, Handler]) -> procrastinate.App:
     app = procrastinate.App(connector=procrastinate.PsycopgConnector())
 
@@ -176,6 +203,12 @@ def configure(pool: Pool, handlers: Mapping[str, Handler]) -> procrastinate.App:
             return
         try:
             await _execute(pool, job, handler)
+        except* ai.UnavailableError:
+            async with pool.connection() as conn:
+                await _defer_ai(app, conn, job)
+        except* (damage.InvalidAnalysisError, ai.ContractError):
+            async with pool.connection() as conn:
+                await finish(conn, job, "invalid_analysis")
         except* RetryableError:
             # Leave the lease for the bounded expiry path. No handler text is logged.
             async with pool.connection() as conn:
@@ -230,7 +263,14 @@ async def serve(handlers: Mapping[str, Handler]) -> None:
 
 
 async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Quarantine) -> None:
-    async with worker_pool(settings.database_url_worker.get_secret_value()) as pool:
+    async with (
+        worker_pool(settings.database_url_worker.get_secret_value()) as pool,
+        httpx.AsyncClient(trust_env=False, follow_redirects=False) as http,
+    ):
+        client = ai.Client(http)
+
+        async def analyze(job: Job) -> None:
+            await damage.analyze(pool, storage, client, job)
 
         async def import_roads(job: Job) -> None:
             async with pool.connection() as conn:
@@ -241,7 +281,7 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
                 except roads.StorageError as exc:
                     raise RetryableError from exc
 
-        app = configure(pool, {"IMPORT_ROADS": import_roads, **handlers})
+        app = configure(pool, {"IMPORT_ROADS": import_roads, "ANALYZE": analyze, **handlers})
         async with app.open_async(pool=pool), asyncio.TaskGroup() as group:
             stop = asyncio.Event()
             group.create_task(maintain(app, pool, stop))

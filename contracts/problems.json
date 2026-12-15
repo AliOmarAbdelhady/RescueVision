@@ -112,6 +112,13 @@
       409
     ]
   },
+  "analysis_input_missing": {
+    "meaning": "A georeferenced post-event raster is required.",
+    "message_key": "errors.analysis_input_missing",
+    "statuses": [
+      409
+    ]
+  },
   "asset_not_found": {
     "meaning": "The asset was not found.",
     "message_key": "errors.asset_not_found",
@@ -536,9 +543,23 @@
       409
     ]
   },
+  "job_missing": {
+    "meaning": "The processing job was not found.",
+    "message_key": "errors.job_missing",
+    "statuses": [
+      404
+    ]
+  },
   "job_not_failed": {
     "meaning": "Only a failed job can be retried.",
     "message_key": "errors.job_not_failed",
+    "statuses": [
+      409
+    ]
+  },
+  "job_type_disabled": {
+    "meaning": "This job type is unavailable.",
+    "message_key": "errors.job_type_disabled",
     "statuses": [
       409
     ]
@@ -826,6 +847,13 @@
   "support_not_participating": {
     "meaning": "No open or active support participation exists.",
     "message_key": "errors.support_not_participating",
+    "statuses": [
+      409
+    ]
+  },
+  "task_disabled": {
+    "meaning": "The requested model or task is unavailable.",
+    "message_key": "errors.task_disabled",
     "statuses": [
       409
     ]
