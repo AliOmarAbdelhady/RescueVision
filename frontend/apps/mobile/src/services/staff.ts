@@ -1,3 +1,4 @@
+import { fetch as stream } from "expo/fetch";
 import * as SecureStore from "expo-secure-store";
 import { staffSession } from "@rescuevision/api";
 import { z } from "zod";
@@ -12,5 +13,7 @@ export const staff = origin.success && new URL(origin.data).origin === origin.da
         keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
       }),
       remove: () => SecureStore.deleteItemAsync(key),
-    })
+    }, undefined, request => stream(request.url, {
+      headers: request.headers, credentials: "omit", redirect: "error", signal: request.signal,
+    }))
   : null;

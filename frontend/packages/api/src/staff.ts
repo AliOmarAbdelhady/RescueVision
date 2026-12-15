@@ -23,7 +23,7 @@ type Pair = z.infer<typeof credentials>;
 type Login = Pick<components["schemas"]["LoginIn"], "email" | "password">;
 type Send = (request: Request) => Promise<Response>;
 
-export function staffSession(baseUrl: string, store: CredentialStore, send: Send = request => fetch(request)) {
+export function staffSession(baseUrl: string, store: CredentialStore, send: Send = request => fetch(request), stream: Send = send) {
   const anonymous = gateway({ baseUrl, send, bearer: () => undefined });
   let current: Pair | undefined;
   let actor: string | undefined;
@@ -99,7 +99,8 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     const version = generation;
     const pair = current;
     if (!pair) throw new ApiError(401, "unauthenticated");
-    const response = await send(request);
+    const transport = request.method === "GET" && request.headers.get("Accept") === "text/event-stream" ? stream : send;
+    const response = await transport(request);
     check(version);
     if (response.status !== 401) return response;
     if (request.method !== "GET") {
@@ -113,7 +114,7 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     check(version);
     if (!current) throw new ApiError(401, "unauthenticated");
     request.headers.set("Authorization", "Bearer " + current.access_token);
-    const retry = await send(request);
+    const retry = await transport(request);
     check(version);
     if (retry.status === 401) await clear();
     return retry;

@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Gateway } from "./client";
 import { ApiError } from "./problem";
@@ -50,6 +51,18 @@ export function routes(client: Gateway, scope: Scope, incident: string, mission:
       }
       return saved;
     },
+    useAssigned: () => useQuery({
+      queryKey: [{ ...scope, incident }, "routes", mission_id, "assigned"], retry: false, gcTime: 0,
+      queryFn: async ({ signal }) => {
+        try {
+          const { data } = await client.GET("/api/v1/me/missions/{mission_id}/route", { params: { path: { mission_id } }, signal });
+          return checked(routeDetail.and(pathData).and(matching), data);
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 404 && error.code === "route_not_found") return null;
+          throw error;
+        }
+      },
+    }),
     useRoutes: () => useRows("all", routeSummary.and(metrics).and(matching), (query, signal) =>
       client.GET("/api/v1/incidents/{incident_id}/routes", { params: { path, query: { ...query, mission_id } }, signal })),
     useDetail: (id: string) => useOne("detail", id, routeDetail.and(pathData).and(matching), (route_id, signal) =>
