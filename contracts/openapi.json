@@ -6055,6 +6055,18 @@
       },
       "Member": {
         "properties": {
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member's name; null when the caller may not see that user.",
+            "title": "Full Name"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -6081,6 +6093,18 @@
             ],
             "title": "Left At"
           },
+          "role_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The member's role; null when the caller may not see that user.",
+            "title": "Role Code"
+          },
           "team_id": {
             "format": "uuid",
             "title": "Team Id",
@@ -6098,7 +6122,9 @@
           "user_id",
           "is_leader",
           "joined_at",
-          "left_at"
+          "left_at",
+          "full_name",
+          "role_code"
         ],
         "title": "Member",
         "type": "object"
@@ -28506,6 +28532,24 @@
                 }
               ],
               "title": "Status"
+            }
+          },
+          {
+            "description": "true: only users on an active team; false: only users on none.",
+            "in": "query",
+            "name": "on_team",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "true: only users on an active team; false: only users on none.",
+              "title": "On Team"
             }
           },
           {
