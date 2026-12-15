@@ -43,7 +43,7 @@ class Polygon(StrictInput):
         return self
 
 
-class Edit(StrictInput):
+class BuildingEdit(StrictInput):
     floors: Floors | None = None
     height_m: Annotated[float, Field(gt=0, le=1000)] | None = None
     occupancy: Occupancy | None = None
@@ -52,7 +52,7 @@ class Edit(StrictInput):
     address: Description | None = None
 
 
-class Create(Edit):
+class BuildingCreate(BuildingEdit):
     footprint: Polygon
 
 
@@ -82,7 +82,7 @@ class Query(PageQuery):
     zone_id: UUID | None = None
 
 
-class Import(StrictInput):
+class BuildingImport(StrictInput):
     source: Literal["OSM", "OVERTURE"]
     intent_id: UUID
 
@@ -91,12 +91,12 @@ class Receipt(StorableAnswer):
     job_id: UUID
 
 
-class Accepted(BaseModel):
+class BuildingAccepted(BaseModel):
     job_id: UUID
     status_url: str
 
 
-class Image(BaseModel):
+class BuildingImage(BaseModel):
     image_id: UUID
     session_id: UUID
     phase: Literal["PRE_EVENT", "POST_EVENT"]
@@ -118,7 +118,7 @@ class Assessment(BaseModel):
     created_at: datetime
 
 
-class Review(StrictInput):
+class AssessmentReview(StrictInput):
     decision: Decision
     reason: Reason | None = None
     damage_grade: Grade | None = None
@@ -168,7 +168,7 @@ class ReviewResult(BaseModel):
     estimate: Cost | None = None
 
 
-class Summary(BaseModel):
+class DamageSummary(BaseModel):
     damage_grade: Grade
     count: int
     confirmed: int
@@ -236,7 +236,7 @@ class ProfileQuery(PageQuery):
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] | None = None
 
 
-class Profile(BaseModel):
+class CostProfile(BaseModel):
     id: UUID
     name: str
     region: str
@@ -245,6 +245,6 @@ class Profile(BaseModel):
     valid_from: date
 
 
-class ProfileDetail(Profile):
+class ProfileDetail(CostProfile):
     unit_rates: list[UnitRate]
     repair_ratios: list[Repair]

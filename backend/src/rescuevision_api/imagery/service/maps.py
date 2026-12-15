@@ -45,7 +45,7 @@ class Maps:
             position_of=lambda row: Position(row.created_at, row.id),
         )
 
-    async def register(self, capture: UUID, body: m.ProductIn, key: str) -> m.Accepted:
+    async def register(self, capture: UUID, body: m.ProductIn, key: str) -> m.AnalysisAccepted:
         inventory = self.analysis.inventory
         incident = self.analysis.incident
         request = claim(
@@ -74,7 +74,7 @@ class Maps:
 
             result = await run_once(session, request, effect)
             receipt = m.JobReceipt.model_validate(result.body)
-            return m.Accepted(
+            return m.AnalysisAccepted(
                 job_id=receipt.job_id,
                 status_url=f"/api/v1/incidents/{incident}/jobs/{receipt.job_id}",
             )

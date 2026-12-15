@@ -49,7 +49,7 @@ class Reports:
             if not await repo.shared(session, incident):
                 raise
 
-    async def listing(self, incident: UUID, q: m.Query) -> Page[m.Summary]:
+    async def listing(self, incident: UUID, q: m.Query) -> Page[m.ReportSummary]:
         scope = q.scope("reports.list", actor=self.actor.user_id, path={"incident": incident})
         async with self.db.as_user(self.actor.user_id) as session:
             await self._visible(session, incident)
@@ -62,12 +62,12 @@ class Reports:
             position_of=lambda row: Position(row.created_at, row.id),
         )
 
-    async def detail(self, incident: UUID, identifier: UUID) -> m.Report:
+    async def detail(self, incident: UUID, identifier: UUID) -> m.ReportDetail:
         async with self.db.as_user(self.actor.user_id) as session:
             await self._visible(session, incident)
             return (await repo.detail(session, incident, identifier))[0]
 
-    async def _event(self, session: AsyncSession, report: m.Report) -> None:
+    async def _event(self, session: AsyncSession, report: m.ReportDetail) -> None:
         agency = self.actor.agency_id
         if agency is None:
             raise ForbiddenError("not_authoring_agency")
@@ -83,7 +83,7 @@ class Reports:
             ),
         )
 
-    async def generate(self, incident: UUID, body: m.Create) -> m.Report:
+    async def generate(self, incident: UUID, body: m.ReportCreate) -> m.ReportDetail:
         async with self.db.as_user(self.actor.user_id) as session:
             await access.participating_agency(session, self.actor, incident)
             identifier = await repo.create(session, incident, body)
@@ -93,7 +93,7 @@ class Reports:
 
     async def export(
         self, incident: UUID, identifier: UUID, body: m.Locale, key: str
-    ) -> m.Accepted:
+    ) -> m.ReportAccepted:
         request = claim(
             "reports.pdf", key, path={"incident": incident, "report": identifier}, body=body
         )
@@ -117,12 +117,12 @@ class Reports:
 
             result = await run_once(session, request, effect)
             receipt = m.Receipt.model_validate(result.body)
-            return m.Accepted(
+            return m.ReportAccepted(
                 job_id=receipt.job_id,
                 status_url=f"/api/v1/incidents/{incident}/jobs/{receipt.job_id}",
             )
 
-    async def pdf(self, incident: UUID, identifier: UUID) -> m.Download:
+    async def pdf(self, incident: UUID, identifier: UUID) -> m.ReportDownload:
         async with self.db.as_user(self.actor.user_id) as session:
             await self._visible(session, incident)
             _, key = await repo.detail(session, incident, identifier)
@@ -131,13 +131,13 @@ class Reports:
         ):
             raise NotFoundError("report_pdf_missing")
         try:
-            return m.Download(download_url=self.storage.download(key, 60))
+            return m.ReportDownload(download_url=self.storage.download(key, 60))
         except (OSError, BotoCoreError, ClientError) as exc:
             raise UnavailableError from exc
 
     async def change(
         self, incident: UUID, identifier: UUID, action: m.Action, body: m.Payload = None
-    ) -> m.Report:
+    ) -> m.ReportDetail:
         async with self.db.as_user(self.actor.user_id) as session:
             await access.participating_agency(session, self.actor, incident)
             if action in ("edit", "submit") and not self.actor.can("report.approve"):

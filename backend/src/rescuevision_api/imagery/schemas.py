@@ -39,7 +39,7 @@ class CaptureQuery(PageQuery):
     status: Status | None = None
 
 
-class Capture(BaseModel):
+class CaptureSession(BaseModel):
     id: UUID
     incident_id: UUID
     mission_id: UUID | None
@@ -52,7 +52,7 @@ class Capture(BaseModel):
     created_at: datetime
 
 
-class Summary(Capture):
+class CaptureSummary(CaptureSession):
     valid: int
     missing_gps: int
     excluded: int
@@ -77,7 +77,7 @@ class Correction(StrictInput):
     gps_accuracy_m: Annotated[float, Field(ge=0, le=10000)]
 
 
-class Image(BaseModel):
+class CaptureImage(BaseModel):
     id: UUID
     session_id: UUID
     media_kind: Kind
@@ -97,7 +97,7 @@ class Image(BaseModel):
     excluded_reason: str | None
 
 
-class ImageDetail(Image):
+class ImageDetail(CaptureImage):
     download_url: str | None = Field(default=None, repr=False)
 
 
@@ -212,7 +212,7 @@ class JobReceipt(StorableAnswer):
     job_id: UUID
 
 
-class Accepted(BaseModel):
+class AnalysisAccepted(BaseModel):
     job_id: UUID
     status_url: str
 

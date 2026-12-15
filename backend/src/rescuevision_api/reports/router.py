@@ -45,22 +45,22 @@ Key = Annotated[str, Depends(idempotency_key)]
 @router.get(ROOT, dependencies=VIEW)
 async def list_reports(
     incident_id: UUID, query: Annotated[m.Query, Query()], ops: Ops
-) -> Page[m.Summary]:
+) -> Page[m.ReportSummary]:
     return await ops.listing(incident_id, query)
 
 
 @router.post(ROOT, dependencies=WRITE, status_code=201)
-async def generate_report(incident_id: UUID, body: m.Create, ops: Ops) -> m.Report:
+async def generate_report(incident_id: UUID, body: m.ReportCreate, ops: Ops) -> m.ReportDetail:
     return await ops.generate(incident_id, body)
 
 
 @router.get(ITEM, dependencies=VIEW)
-async def get_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.Report:
+async def get_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.ReportDetail:
     return await ops.detail(incident_id, report_id)
 
 
 @router.get(ITEM + "/pdf", dependencies=VIEW)
-async def download_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.Download:
+async def download_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.ReportDownload:
     return await ops.pdf(incident_id, report_id)
 
 
@@ -71,7 +71,7 @@ async def download_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.Dow
 )
 async def export_report(
     incident_id: UUID, report_id: UUID, body: m.Locale, ops: Ops, key: Key
-) -> m.Accepted:
+) -> m.ReportAccepted:
     return await ops.export(incident_id, report_id, body, key)
 
 
@@ -80,34 +80,40 @@ SHARE = [*limited("write"), Depends(require("report.share"))]
 
 
 @router.patch(ITEM, dependencies=WRITE)
-async def edit_report(incident_id: UUID, report_id: UUID, ops: Ops, body: m.Edit) -> m.Report:
+async def edit_report(
+    incident_id: UUID, report_id: UUID, ops: Ops, body: m.ReportEdit
+) -> m.ReportDetail:
     return await ops.change(incident_id, report_id, "edit", body)
 
 
 @router.post(ITEM + "/submit", dependencies=WRITE)
-async def submit_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.Report:
+async def submit_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.ReportDetail:
     return await ops.change(incident_id, report_id, "submit")
 
 
 @router.post(ITEM + "/return", dependencies=REVIEW)
-async def return_report(incident_id: UUID, report_id: UUID, ops: Ops, body: m.Return) -> m.Report:
+async def return_report(
+    incident_id: UUID, report_id: UUID, ops: Ops, body: m.Return
+) -> m.ReportDetail:
     return await ops.change(incident_id, report_id, "return", body)
 
 
 @router.post(ITEM + "/approve", dependencies=REVIEW)
 async def approve_report(
     incident_id: UUID, report_id: UUID, ops: Ops, body: m.Approval
-) -> m.Report:
+) -> m.ReportDetail:
     return await ops.change(incident_id, report_id, "approve", body)
 
 
 @router.post(ITEM + "/publish", dependencies=REVIEW)
-async def publish_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.Report:
+async def publish_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.ReportDetail:
     return await ops.change(incident_id, report_id, "publish")
 
 
 @router.post(ITEM + "/shares", dependencies=SHARE, status_code=201)
-async def share_report(incident_id: UUID, report_id: UUID, ops: Ops, body: m.Share) -> m.Report:
+async def share_report(
+    incident_id: UUID, report_id: UUID, ops: Ops, body: m.Share
+) -> m.ReportDetail:
     return await ops.change(incident_id, report_id, "share", body)
 
 

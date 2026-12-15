@@ -76,7 +76,7 @@ class Citizens:
             raise UnavailableError("otp_unavailable") from None
         return m.Challenge(challenge_id=identifier)
 
-    async def verify(self, body: m.Verify) -> m.Session:
+    async def verify(self, body: m.CitizenVerify) -> m.Session:
         proof = self._proof(body.challenge_id, body.phone, body.code)
         secret = tokens.new_secret()
         async with self.db.citizen_login() as session:
@@ -106,18 +106,18 @@ class Citizens:
         return Actor(identifier, presented.row_id)
 
     @asynccontextmanager
-    async def unit(self, actor: Actor) -> AsyncIterator[tuple[AsyncSession, m.Profile]]:
+    async def unit(self, actor: Actor) -> AsyncIterator[tuple[AsyncSession, m.CitizenProfile]]:
         async with self.db.as_citizen(actor.citizen) as session:
             profile = await repo.profile(session, actor.session)
             if not profile:
                 raise UnauthenticatedError
             yield session, profile
 
-    async def profile(self, actor: Actor) -> m.Profile:
+    async def profile(self, actor: Actor) -> m.CitizenProfile:
         async with self.unit(actor) as (_, profile):
             return profile
 
-    async def update(self, actor: Actor, body: m.Preference) -> m.Profile:
+    async def update(self, actor: Actor, body: m.Preference) -> m.CitizenProfile:
         async with self.unit(actor) as (session, _):
             return await repo.set_language(session, body.preferred_language)
 
@@ -130,15 +130,17 @@ class Citizens:
         request = claim("citizens.submit", key, body=body)
         async with self.unit(actor) as (session, _):
 
-            async def effect() -> tuple[int, m.Receipt]:
+            async def effect() -> tuple[int, m.HelpReceipt]:
                 identifier = await repo.submit(session, body)
                 if body.media_ids and not await repo.attach(session, identifier, body.media_ids):
                     raise NotFoundError("upload_not_found")
-                return 201, m.Receipt(request_id=identifier)
+                return 201, m.HelpReceipt(request_id=identifier)
 
             return await run_once(session, request, effect)
 
-    async def requests(self, actor: Actor, query: m.Query, codec: CursorCodec) -> Page[m.Request]:
+    async def requests(
+        self, actor: Actor, query: m.Query, codec: CursorCodec
+    ) -> Page[m.HelpRequest]:
         scope = query.scope("citizens.requests", actor=actor.citizen)
         async with self.unit(actor) as (session, _):
             rows = await repo.requests(session, query, position(query, scope, codec))
@@ -150,7 +152,7 @@ class Citizens:
             position_of=lambda r: Position(r.created_at, r.id),
         )
 
-    async def detail(self, actor: Actor, identifier: UUID) -> m.Request:
+    async def detail(self, actor: Actor, identifier: UUID) -> m.HelpRequest:
         async with self.unit(actor) as (session, _):
             row = await repo.detail(session, identifier)
             if row is None:
@@ -165,7 +167,7 @@ class Citizens:
             row.status = "EXPIRED"
         return row
 
-    async def photo(self, actor: Actor, body: m.Photo, key: str) -> Answer:
+    async def photo(self, actor: Actor, body: m.HelpPhoto, key: str) -> Answer:
         request = claim("citizens.photo", key, body=body)
         async with self.unit(actor) as (session, _):
 
@@ -227,14 +229,14 @@ class Intake:
 
     storage: Quarantine
 
-    async def download(self, media: UUID) -> m.Download:
+    async def download(self, media: UUID) -> m.MediaDownload:
         async with self.db.as_user(self.actor.user_id) as session:
             key = await repo.media_key(session, media)
             if key is None:
                 raise NotFoundError("media_missing")
         lifetime = 60
         try:
-            return m.Download(url=self.storage.download(key, lifetime), expires_in=lifetime)
+            return m.MediaDownload(url=self.storage.download(key, lifetime), expires_in=lifetime)
         except (ClientError, BotoCoreError, OSError) as exc:
             raise UnavailableError from exc
 
@@ -258,7 +260,7 @@ class Intake:
             position_of=lambda r: Position(r.created_at, r.id),
         )
 
-    async def detail(self, incident: UUID, request: UUID) -> m.Detail:
+    async def detail(self, incident: UUID, request: UUID) -> m.IntakeDetail:
         async with self.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, incident)
             row = await repo.inspect_request(session, incident, request)
