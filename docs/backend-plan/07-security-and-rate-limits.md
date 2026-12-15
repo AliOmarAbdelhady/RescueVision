@@ -266,3 +266,7 @@ Model listing uses the read budget. Model writes use the admin budget and requir
 model.manage and PLATFORM_ADMIN. The registry validates evidence shape. The AI service
 must still verify the digest of the loaded file, and human review of evaluation quality
 remains required by A3.
+
+### Report access
+
+Report reads rely on report row security, including a separate published share for an agency outside an incident. Draft events address the authoring agency. The worker checks the requesting account, participating agency, job lease, report visibility and source document before publishing its private PDF. A report export stores only the job ID for idempotency.

@@ -686,6 +686,36 @@
       "schema_version": 1,
       "type": "position.updated"
     },
+    "report.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "report_id": {
+            "format": "uuid",
+            "title": "Report Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PENDING_APPROVAL",
+              "APPROVED",
+              "PUBLISHED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_id",
+          "status"
+        ],
+        "title": "ReportUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "report.updated"
+    },
     "road.condition_changed@1": {
       "schema": {
         "additionalProperties": false,
