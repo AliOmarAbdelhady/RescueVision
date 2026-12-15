@@ -26,11 +26,11 @@ export function uuid(value: string) {
 }
 
 // Paginated reads and single-row reads scoped under one cache key prefix (actor and agency).
-export function scoped(base: readonly unknown[]) {
+export function scoped(base: readonly unknown[], gcTime?: number) {
   function useRows<T>(name: string, schema: z.ZodType, load: (query: Bounds, signal: AbortSignal) => Read<Page<T>>) {
     const queryKey = [...base, name];
     const rows = useInfiniteQuery({
-      queryKey, retry: false,
+      queryKey, retry: false, gcTime,
       initialPageParam: undefined as string | undefined,
       queryFn: async ({ pageParam, signal }) =>
         page(schema, (await load(bounds.parse({ cursor: pageParam }), signal)).data, pageParam),
