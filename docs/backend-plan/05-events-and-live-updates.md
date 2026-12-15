@@ -154,3 +154,11 @@ worker emits layer.available after installing the incident graph.
 Alert acknowledgment and resolution each publish one event. Resolution
 includes the false_alarm flag. A roads.reopened event carries the count only
 when the database actually restores at least one road.
+
+### Flow 2 integration
+
+The integration test runs a real Uvicorn server behind the pinned Caddy image,
+with the database and a fake push provider. An analyst reports the flood under
+OD-01. The commander follows the SSE stream and dispatches the detour. The
+responder reads the invalidated route and its replacement. The test repeats
+with the proxy limited to a quarter of one CPU. AI services are absent.
