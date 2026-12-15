@@ -12,10 +12,10 @@ export function language(tag: string) {
 }
 
 type Locale = ReturnType<typeof language>;
-type Key = keyof typeof en;
-// Server notifications carry catalogue keys; hazard rules carry their own authored text, shown as written.
-const keys: readonly string[] = ["sos", "assignment", "invitation", "route_changed"]
-  .flatMap(kind => ["notifications." + kind + ".title", "notifications." + kind + ".body"]);
-export function notificationText(t: Locale["t"], value: string) {
-  return keys.includes(value) ? t(value as Key) : value;
+// Only the expected catalogue key for this notification kind and field is translated.
+const kinds = { SOS: "sos", ASSIGNMENT: "assignment", INVITATION: "invitation", ROUTE_CHANGED: "route_changed" } as const;
+export function notificationText(t: Locale["t"], row: { kind: string; title: string; body: string }, field: "title" | "body") {
+  if (!Object.hasOwn(kinds, row.kind)) return row[field];
+  const expected = `notifications.${kinds[row.kind as keyof typeof kinds]}.${field}` as const;
+  return row[field] === expected ? t(expected) : row[field];
 }

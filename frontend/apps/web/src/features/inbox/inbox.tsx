@@ -18,8 +18,8 @@ function Row({ row, locale, api, command, open }: {
   const incident = row.incident_id;
   return <li className="grid gap-2 rounded-lg bg-surface-raised p-3">
     <p className="text-sm text-fg-muted">{heading}</p>
-    <bdi className="font-semibold">{notificationText(t, row.title)}</bdi>
-    <p><bdi>{notificationText(t, row.body)}</bdi></p>
+    <bdi className="font-semibold">{notificationText(t, row, "title")}</bdi>
+    <p><bdi>{notificationText(t, row, "body")}</bdi></p>
     <p className="text-sm text-fg-muted">{when}{row.read_at === null && <> · <strong>{t("unread")}</strong></>}</p>
     {incident && <Action variant="secondary" label={t("openIncident")} onPress={() => { open(incident); }} />}
     {row.read_at === null && <Command {...command} label={t("markRead")} run={async () => {
