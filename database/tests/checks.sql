@@ -471,3 +471,1186 @@ BEGIN
 END $$;
 
 ROLLBACK;
+
+-- Step 1.3: migrations are recorded by dbmate outside `public`, and the
+-- `platform` schema is closed to everyone but the roles that need it.
+BEGIN;
+DO $$
+DECLARE
+  r text;
+  missing text;
+BEGIN
+  IF to_regclass('dbmate.schema_migrations') IS NULL THEN
+    RAISE EXCEPTION 'Migrations: dbmate.schema_migrations is missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM dbmate.schema_migrations WHERE version = '20261214000100') THEN
+    RAISE EXCEPTION 'Migrations: the platform schema migration is not recorded';
+  END IF;
+
+  IF to_regnamespace('platform') IS NULL THEN
+    RAISE EXCEPTION 'Platform: schema platform is missing';
+  END IF;
+  IF has_schema_privilege('public', 'platform', 'USAGE')
+     OR has_schema_privilege('public', 'platform', 'CREATE') THEN
+    RAISE EXCEPTION 'Platform: PUBLIC may use or create in schema platform';
+  END IF;
+  FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen'] LOOP
+    IF NOT has_schema_privilege(r, 'platform', 'USAGE') THEN
+      RAISE EXCEPTION 'Platform: % cannot use schema platform', r;
+    END IF;
+  END LOOP;
+  FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
+                           'rescuevision_readonly'] LOOP
+    IF has_schema_privilege(r, 'platform', 'CREATE') THEN
+      RAISE EXCEPTION 'Platform: % may create objects in schema platform', r;
+    END IF;
+  END LOOP;
+  IF has_schema_privilege('rescuevision_readonly', 'platform', 'USAGE') THEN
+    RAISE EXCEPTION 'Platform: the read-only role can use schema platform';
+  END IF;
+
+  -- A function the owner creates in platform is not executable by any
+  -- application role until a migration grants it (the default privilege).
+  CREATE FUNCTION platform.zz_check_default_privilege() RETURNS int
+    LANGUAGE sql SECURITY DEFINER SET search_path = platform, pg_temp AS 'SELECT 1';
+  SELECT string_agg(x, ', ') INTO missing
+  FROM unnest(ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
+                    'rescuevision_readonly']) AS x
+  WHERE has_function_privilege(x, 'platform.zz_check_default_privilege()', 'EXECUTE');
+  IF missing IS NOT NULL THEN
+    RAISE EXCEPTION 'Platform: new functions are executable by default by %', missing;
+  END IF;
+
+  RAISE NOTICE 'Migration checks passed: dbmate table outside public; platform schema closed to PUBLIC and the read-only role';
+END $$;
+ROLLBACK;
+
+-- Step 1.4, MIG-01 to MIG-03: event log, outbox and idempotency keys, each
+-- allowed and denied per role, with their own data (no demo rows needed).
+BEGIN;
+CREATE FUNCTION pg_temp.act_as(p_role text, p_user uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.user_id', coalesce(p_user::text, ''), true);
+  PERFORM set_config('app.citizen_id', '', true);
+  EXECUTE format('SET LOCAL ROLE %I', p_role);
+END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.act_as(text, uuid) TO PUBLIC;
+
+DO $$
+DECLARE
+  ag uuid; other_ag uuid; partner_ag uuid; inc uuid; other_inc uuid; hist_inc uuid;
+  u uuid; u2 uuid; cmd uuid; partner uuid; outsider uuid; suspended uuid; cit uuid; blocked_cit uuid;
+  s1 bigint; s2 bigint; n int; f text; r text;
+  aud constant jsonb := '[{"all": true}]';
+  corr constant uuid := '00000000-0000-4000-8000-000000000001';
+BEGIN
+  EXECUTE 'RESET ROLE';
+  INSERT INTO agencies (name, agency_type) VALUES ('MIG Test Agency', 'EMS') RETURNING id INTO ag;
+  INSERT INTO agencies (name, agency_type) VALUES ('MIG Other Agency', 'FIRE') RETURNING id INTO other_ag;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area)
+  VALUES ('MIG-LIVE', 'MIG live', 'FLOOD', 2, ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326))) RETURNING id INTO inc;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area)
+  VALUES ('MIG-OTHER', 'MIG other', 'FLOOD', 2, other_ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326))) RETURNING id INTO other_inc;
+  INSERT INTO incident_agencies (incident_id, agency_id, participation, status, joined_at)
+  VALUES (inc, ag, 'LEAD', 'ACTIVE', now()), (other_inc, other_ag, 'LEAD', 'ACTIVE', now())
+  ON CONFLICT (incident_id, agency_id) DO UPDATE SET status = 'ACTIVE';
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Mig One', 'one@mig.test', 'x', 'ACTIVE') RETURNING id INTO u;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Mig Two', 'two@mig.test', 'x', 'ACTIVE') RETURNING id INTO u2;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (other_ag, 'COMMANDER', 'Mig Outsider', 'out@mig.test', 'x', 'ACTIVE') RETURNING id INTO outsider;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'COMMANDER', 'Mig Commander', 'cmd@mig.test', 'x', 'ACTIVE') RETURNING id INTO cmd;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Mig Suspended', 'susp@mig.test', 'x', 'SUSPENDED') RETURNING id INTO suspended;
+  INSERT INTO agencies (name, agency_type) VALUES ('MIG Partner Agency', 'POLICE') RETURNING id INTO partner_ag;
+  INSERT INTO incident_agencies (incident_id, agency_id, participation, status, joined_at)
+  VALUES (inc, partner_ag, 'SUPPORT', 'ACTIVE', now());
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (partner_ag, 'FIELD_RESPONDER', 'Mig Partner', 'partner@mig.test', 'x', 'ACTIVE') RETURNING id INTO partner;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area, is_historical)
+  VALUES ('MIG-HIST', 'MIG historical', 'FLOOD', 2, other_ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326)), true) RETURNING id INTO hist_inc;
+  INSERT INTO citizens (phone) VALUES ('+20 100 000 7001') RETURNING id INTO cit;
+  INSERT INTO citizens (phone, is_blocked, blocked_at, blocked_reason)
+  VALUES ('+20 100 000 7002', true, now(), 'abuse') RETURNING id INTO blocked_cit;
+
+  -- Function attributes and who may execute what.
+  FOREACH f IN ARRAY ARRAY[
+    'platform.append_event_system(uuid,text,bigint,jsonb,jsonb,uuid,uuid,timestamptz)',
+    'platform.append_event(uuid,text,bigint,jsonb,jsonb,uuid,timestamptz)',
+    'platform.append_event_worker(uuid,text,bigint,jsonb,jsonb,uuid,timestamptz)'] LOOP
+    IF NOT (SELECT prosecdef AND proconfig @> ARRAY['search_path=platform, public, pg_temp']
+            FROM pg_proc WHERE oid = f::regprocedure) THEN
+      RAISE EXCEPTION 'MIG-01: % must be SECURITY DEFINER with a fixed search_path', f;
+    END IF;
+    FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
+                             'rescuevision_readonly'] LOOP
+      IF has_function_privilege(r, f, 'EXECUTE') <> (
+           (f LIKE 'platform.append_event(%' AND r = 'rescuevision_app')
+           OR (f LIKE 'platform.append_event_worker(%' AND r = 'rescuevision_worker')) THEN
+        RAISE EXCEPTION 'MIG-01: wrong EXECUTE privilege on % for %', f, r;
+      END IF;
+    END LOOP;
+  END LOOP;
+
+  -- MIG-01 allowed: a member appends; cursors count up from 1; the actor is the user.
+  PERFORM pg_temp.act_as('rescuevision_app', u);
+  s1 := platform.append_event(inc, 'mission.created', 1, aud, '{"mission_id": "x"}', corr);
+  s2 := platform.append_event(inc, 'mission.updated', 1,
+                              ('[{"users": ["' || u2 || '"]}, {"permission": "case.verify"}]')::jsonb, '{}', corr);
+  IF s1 <> 1 OR s2 <> 2 THEN RAISE EXCEPTION 'MIG-01: cursors % and %, expected 1 and 2', s1, s2; END IF;
+  -- Event 2 is addressed to u2 and to case.verify holders, so u reads only event 1.
+  IF (SELECT array_agg(seq ORDER BY seq) FROM platform.incident_events
+      WHERE incident_id = inc AND actor_id = u) IS DISTINCT FROM ARRAY[1::bigint]
+     OR (SELECT last_seq FROM platform.incident_event_counters WHERE incident_id = inc) <> 2 THEN
+    RAISE EXCEPTION 'MIG-01: the member cannot read back its events with the actor set';
+  END IF;
+
+  -- The audience helpers: the staff API only (its read policy calls them with
+  -- the reader's rights); the citizen trigger function: nobody.
+  FOREACH f IN ARRAY ARRAY['platform.can_receive_event(jsonb)', 'platform.is_valid_audience(jsonb)',
+                           'platform.citizen_request_incident_from_location()'] LOOP
+    FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
+                             'rescuevision_readonly'] LOOP
+      IF has_function_privilege(r, f, 'EXECUTE')
+         <> (r = 'rescuevision_app' AND f NOT LIKE '%incident_from_location%') THEN
+        RAISE EXCEPTION 'MIG-01: wrong EXECUTE privilege on % for %', f, r;
+      END IF;
+    END LOOP;
+  END LOOP;
+  -- An audience of the wrong shape matches nobody, and never raises.
+  IF platform.can_receive_event('{"all": true}')
+     OR platform.can_receive_event(('[{"users": "' || u || '"}]')::jsonb)
+     OR platform.can_receive_event('[{"agency": "not-a-uuid"}]')
+     OR platform.can_receive_event(NULL) THEN
+    RAISE EXCEPTION 'MIG-01: a malformed audience matched a user';
+  END IF;
+
+  -- MIG-01 denied: another incident; no user; direct writes; bad envelopes.
+  BEGIN
+    PERFORM platform.append_event(other_inc, 'mission.created', 1, aud, '{}', corr);
+    RAISE EXCEPTION 'MIG-01: appended to an incident the user cannot see';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  IF EXISTS (SELECT 1 FROM platform.incident_events WHERE incident_id = other_inc) THEN
+    RAISE EXCEPTION 'MIG-01: a user reads events of an incident they cannot see';
+  END IF;
+  BEGIN
+    INSERT INTO platform.incident_events (incident_id, seq, type, schema_version, correlation_id, audience, payload)
+    VALUES (inc, 99, 'x.y', 1, corr, aud, '{}');
+    RAISE EXCEPTION 'MIG-01: the API inserted an event directly';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE platform.incident_events SET payload = '{}' WHERE incident_id = inc;
+    RAISE EXCEPTION 'MIG-01: the API updated an event';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    DELETE FROM platform.incident_events WHERE incident_id = inc;
+    RAISE EXCEPTION 'MIG-01: the API deleted an event';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE platform.incident_event_counters SET last_seq = 0;
+    RAISE EXCEPTION 'MIG-01: the API moved a cursor';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  FOREACH f IN ARRAY ARRAY['[]', '[{"all": false}]', '[{"agency": "nope"}]', '[{"users": []}]',
+                           '[{"all": true, "agency": "00000000-0000-4000-8000-000000000001"}]',
+                           '{"all": true}', '[{"role": "COMMANDER"}]', '[{"users": "x"}]',
+                           '[{"users": [1]}]', '[{"permission": "Case Verify"}]', '[["all"]]',
+                           '"all"', 'null', '[{"agency": "00000000-0000-4000-8000-00000000000G"}]'] LOOP
+    BEGIN
+      PERFORM platform.append_event(inc, 'mission.created', 1, f::jsonb, '{}', corr);
+      RAISE EXCEPTION 'MIG-01: accepted the audience %', f;
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+  END LOOP;
+  BEGIN
+    PERFORM platform.append_event(inc, 'Mission Created', 1, aud, '{}', corr);
+    RAISE EXCEPTION 'MIG-01: accepted a malformed event type';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    PERFORM platform.append_event(inc, 'mission.created', 1, aud,
+                                  jsonb_build_object('big', repeat('x', 20000)), corr);
+    RAISE EXCEPTION 'MIG-01: accepted an oversized payload';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  -- A rejected append leaves no gap: the next cursor is still 3.
+  IF platform.append_event(inc, 'zone.changed', 1, aud, '{}', corr) <> 3 THEN
+    RAISE EXCEPTION 'MIG-01: a failed append left a gap in the cursors';
+  END IF;
+
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM platform.incident_events) THEN
+    RAISE EXCEPTION 'MIG-01: events are readable with no user set';
+  END IF;
+  BEGIN
+    PERFORM platform.append_event(inc, 'zone.changed', 1, aud, '{}', corr);
+    RAISE EXCEPTION 'MIG-01: appended with no user set';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  -- Revoked membership: once the agency withdraws, its users see no events.
+  EXECUTE 'RESET ROLE';
+  UPDATE incident_agencies SET status = 'WITHDRAWN' WHERE incident_id = inc AND agency_id = ag;
+  PERFORM pg_temp.act_as('rescuevision_app', u);
+  IF EXISTS (SELECT 1 FROM platform.incident_events) THEN
+    RAISE EXCEPTION 'MIG-01: a withdrawn agency still reads the incident''s events';
+  END IF;
+  BEGIN
+    PERFORM platform.append_event(inc, 'zone.changed', 1, aud, '{}', corr);
+    RAISE EXCEPTION 'MIG-01: a withdrawn agency appended an event';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  EXECUTE 'RESET ROLE';
+  UPDATE incident_agencies SET status = 'ACTIVE' WHERE incident_id = inc AND agency_id = ag;
+
+  -- The worker appends without an actor and reads everything; nobody else reads.
+  PERFORM pg_temp.act_as('rescuevision_worker', NULL);
+  s1 := platform.append_event_worker(other_inc, 'job.progress', 1, aud, '{}', corr);
+  IF s1 <> 1 OR (SELECT actor_id FROM platform.incident_events WHERE incident_id = other_inc AND seq = 1) IS NOT NULL
+     OR (SELECT count(*) FROM platform.incident_events WHERE incident_id IN (inc, other_inc)) <> 4 THEN
+    RAISE EXCEPTION 'MIG-01: the worker append or read is wrong';
+  END IF;
+  FOREACH r IN ARRAY ARRAY['rescuevision_citizen', 'rescuevision_readonly'] LOOP
+    PERFORM pg_temp.act_as(r, NULL);
+    BEGIN
+      PERFORM 1 FROM platform.incident_events;
+      RAISE EXCEPTION 'MIG-01: % can read the event log', r;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+
+  -- MIG-01 audience: the read policy shows an event only to its audience.
+  EXECUTE 'RESET ROLE';
+  DELETE FROM platform.incident_events WHERE incident_id = inc;
+  PERFORM pg_temp.act_as('rescuevision_app', cmd);
+  PERFORM platform.append_event(inc, 'report.updated', 1,
+                                ('[{"agency": "' || ag || '"}]')::jsonb, '{}', corr);
+  PERFORM platform.append_event(inc, 'mission.updated', 1,
+                                ('[{"users": ["' || u2 || '"]}]')::jsonb, '{}', corr);
+  PERFORM platform.append_event(inc, 'case.updated', 1, '[{"permission": "case.verify"}]', '{}', corr);
+  PERFORM platform.append_event(inc, 'zone.changed', 1, aud, '{}', corr);
+  FOR r, f IN SELECT * FROM (VALUES
+      ('partner', 'zone.changed'),
+      ('u', 'report.updated,zone.changed'),
+      ('u2', 'mission.updated,report.updated,zone.changed'),
+      ('cmd', 'case.updated,report.updated,zone.changed')) AS t(who, expected) LOOP
+    PERFORM pg_temp.act_as('rescuevision_app',
+      CASE r WHEN 'partner' THEN partner WHEN 'u' THEN u WHEN 'u2' THEN u2 ELSE cmd END);
+    IF (SELECT string_agg(type, ',' ORDER BY type) FROM platform.incident_events WHERE incident_id = inc)
+       IS DISTINCT FROM f THEN
+      RAISE EXCEPTION 'MIG-01: % reads the wrong events: %', r,
+        (SELECT string_agg(type, ',' ORDER BY type) FROM platform.incident_events WHERE incident_id = inc);
+    END IF;
+  END LOOP;
+  -- Seeing a historical incident is not taking part in it.
+  PERFORM pg_temp.act_as('rescuevision_app', u);
+  IF NOT hist_inc = ANY (app.visible_incident_ids()) THEN
+    RAISE EXCEPTION 'MIG-01: precondition: historical incidents are visible';
+  END IF;
+  BEGIN
+    PERFORM platform.append_event(hist_inc, 'mission.created', 1, aud, '{}', corr);
+    RAISE EXCEPTION 'MIG-01: appended to a historical incident the agency never joined';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM pg_temp.act_as('rescuevision_app', suspended);
+  BEGIN
+    PERFORM platform.append_event(inc, 'mission.created', 1, aud, '{}', corr);
+    RAISE EXCEPTION 'MIG-01: a suspended user appended an event';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  -- MIG-02 outbox: the API enqueues fresh rows and cannot read them back.
+  PERFORM pg_temp.act_as('rescuevision_app', u);
+  INSERT INTO platform.outbox (kind, payload) VALUES ('PUSH', '{"alert_id": "x"}');
+  BEGIN
+    PERFORM 1 FROM platform.outbox;
+    RAISE EXCEPTION 'MIG-02: the API can read the outbox';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO platform.outbox (kind, payload, dispatched_at) VALUES ('PUSH', '{}', now());
+    RAISE EXCEPTION 'MIG-02: the API enqueued an already dispatched row';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO platform.outbox (kind, payload) VALUES ('FAX', '{}');
+    RAISE EXCEPTION 'MIG-02: accepted an unknown kind';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO platform.outbox (kind, payload, created_at, available_at)
+    VALUES ('JOB', '{}', '2000-01-01', '2000-01-01');
+    RAISE EXCEPTION 'MIG-02: the API enqueued a backdated row';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO platform.outbox (kind, payload, available_at) VALUES ('JOB', '{}', now() - interval '1 hour');
+    RAISE EXCEPTION 'MIG-02: the API enqueued a row that jumps the queue';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO platform.outbox (kind, payload, available_at) VALUES ('JOB', '{}', now() + interval '30 days');
+    RAISE EXCEPTION 'MIG-02: the API enqueued a row due in a month';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  FOREACH r IN ARRAY ARRAY['none', 'suspended'] LOOP
+    PERFORM pg_temp.act_as('rescuevision_app', CASE r WHEN 'suspended' THEN suspended END);
+    BEGIN
+      INSERT INTO platform.outbox (kind, payload) VALUES ('SMS', '{}');
+      RAISE EXCEPTION 'MIG-02: the API enqueued with % user', r;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+  PERFORM pg_temp.act_as('rescuevision_worker', NULL);
+  PERFORM 1 FROM platform.outbox WHERE dispatched_at IS NULL FOR UPDATE SKIP LOCKED;
+  UPDATE platform.outbox SET dispatched_at = now(), attempts = attempts + 1 WHERE kind = 'PUSH';
+  IF NOT FOUND THEN RAISE EXCEPTION 'MIG-02: the worker cannot claim a row'; END IF;
+  FOREACH r IN ARRAY ARRAY['rescuevision_citizen', 'rescuevision_readonly'] LOOP
+    PERFORM pg_temp.act_as(r, NULL);
+    BEGIN
+      INSERT INTO platform.outbox (kind, payload) VALUES ('SMS', '{}');
+      RAISE EXCEPTION 'MIG-02: % can write the outbox', r;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+
+  -- MIG-03 idempotency keys: own keys only; one per (actor, operation, key).
+  PERFORM pg_temp.act_as('rescuevision_app', u);
+  INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash, expires_at)
+  VALUES ('USER', u, 'sos.raise', 'k-1', sha256('a'), now() + interval '7 days');
+  BEGIN
+    INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash, expires_at)
+    VALUES ('USER', u, 'sos.raise', 'k-1', sha256('b'), now() + interval '7 days');
+    RAISE EXCEPTION 'MIG-03: a duplicate key was stored';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash, expires_at)
+    VALUES ('USER', u2, 'sos.raise', 'k-2', sha256('a'), now() + interval '7 days');
+    RAISE EXCEPTION 'MIG-03: a user stored a key for another user';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash, expires_at)
+    VALUES ('USER', u, 'sos.raise', 'bad key with spaces', sha256('a'), now() + interval '7 days');
+    RAISE EXCEPTION 'MIG-03: accepted a key with spaces';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash, expires_at)
+    VALUES ('USER', u, 'sos.raise', 'k-long', sha256('a'), '2099-01-01');
+    RAISE EXCEPTION 'MIG-03: a key was stored with a longer life';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash, status,
+                                           response_status, expires_at)
+    VALUES ('USER', u, 'sos.raise', 'k-done', sha256('a'), 'COMPLETED', 200, now() + interval '7 days');
+    RAISE EXCEPTION 'MIG-03: a key was stored already completed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  FOREACH f IN ARRAY ARRAY['request_hash = sha256(''x'')', 'expires_at = ''2099-01-01''',
+                           'operation = ''other''', 'actor_id = actor_id'] LOOP
+    BEGIN
+      EXECUTE format('UPDATE platform.idempotency_keys SET %s WHERE key = %L', f, 'k-1');
+      RAISE EXCEPTION 'MIG-03: the API changed a key with %', f;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+  UPDATE platform.idempotency_keys SET status = 'COMPLETED', response_status = 201, response_body = '{}'
+  WHERE key = 'k-1';
+  IF NOT FOUND THEN RAISE EXCEPTION 'MIG-03: the owner of a key cannot complete it'; END IF;
+  -- The answer is written once.
+  UPDATE platform.idempotency_keys SET status = 'COMPLETED', response_status = 500, response_body = '{"x": 1}'
+  WHERE key = 'k-1';
+  IF FOUND OR (SELECT response_status FROM platform.idempotency_keys WHERE key = 'k-1') <> 201 THEN
+    RAISE EXCEPTION 'MIG-03: a completed key was overwritten';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', suspended);
+  IF EXISTS (SELECT 1 FROM platform.idempotency_keys) THEN
+    RAISE EXCEPTION 'MIG-03: a suspended user sees keys';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', u2);
+  IF EXISTS (SELECT 1 FROM platform.idempotency_keys) THEN
+    RAISE EXCEPTION 'MIG-03: another user sees a key';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM platform.idempotency_keys) THEN
+    RAISE EXCEPTION 'MIG-03: keys are readable with no user set';
+  END IF;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', cit::text, true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_citizen';
+  IF EXISTS (SELECT 1 FROM platform.idempotency_keys) THEN
+    RAISE EXCEPTION 'MIG-03: a citizen sees a staff key';
+  END IF;
+  INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash, expires_at)
+  VALUES ('CITIZEN', cit, 'request.submit', 'k-1', sha256('a'), now() + interval '7 days');
+  -- A citizen blocked while a request is in flight cannot complete its key.
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', '', true);
+  UPDATE citizens SET is_blocked = true, blocked_at = now(), blocked_reason = 'abuse' WHERE id = cit;
+  PERFORM set_config('app.citizen_id', cit::text, true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_citizen';
+  UPDATE platform.idempotency_keys SET status = 'COMPLETED', response_status = 201, response_body = '{}'
+  WHERE key = 'k-1';
+  IF FOUND THEN RAISE EXCEPTION 'MIG-03: a blocked citizen completed a key'; END IF;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', '', true);
+  IF (SELECT status FROM platform.idempotency_keys WHERE actor_kind = 'CITIZEN' AND key = 'k-1') <> 'IN_PROGRESS' THEN
+    RAISE EXCEPTION 'MIG-03: a blocked citizen''s key changed';
+  END IF;
+  UPDATE citizens SET is_blocked = false, blocked_at = NULL, blocked_reason = NULL WHERE id = cit;
+  -- A blocked citizen neither stores nor reads keys.
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', blocked_cit::text, true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_citizen';
+  BEGIN
+    INSERT INTO platform.idempotency_keys (actor_kind, actor_id, operation, key, request_hash, expires_at)
+    VALUES ('CITIZEN', blocked_cit, 'request.submit', 'k-b', sha256('a'), now() + interval '7 days');
+    RAISE EXCEPTION 'MIG-03: a blocked citizen stored a key';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  -- The worker sees and deletes only expired keys.
+  PERFORM pg_temp.act_as('rescuevision_worker', NULL);
+  IF EXISTS (SELECT 1 FROM platform.idempotency_keys) THEN
+    RAISE EXCEPTION 'MIG-03: the worker sees unexpired keys';
+  END IF;
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.idempotency_keys SET created_at = now() - interval '8 days', expires_at = now() - interval '1 day'
+  WHERE actor_kind = 'USER';
+  PERFORM pg_temp.act_as('rescuevision_worker', NULL);
+  DELETE FROM platform.idempotency_keys;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  IF n <> 1 THEN RAISE EXCEPTION 'MIG-03: the worker deleted % keys, expected the 1 expired', n; END IF;
+  PERFORM pg_temp.act_as('rescuevision_readonly', NULL);
+  BEGIN
+    PERFORM 1 FROM platform.idempotency_keys;
+    RAISE EXCEPTION 'MIG-03: analytics can read idempotency keys';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  EXECUTE 'RESET ROLE';
+
+  RAISE NOTICE 'Platform table checks passed: event log, outbox and idempotency keys, allowed and denied per role';
+END $$;
+ROLLBACK;
+
+-- Step 1.4, MIG-04: staff sign-in. Times are moved by the owner (now() is fixed
+-- inside one transaction), so expiry is proved both ways without waiting.
+BEGIN;
+CREATE FUNCTION pg_temp.act_as(p_role text, p_user uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.user_id', coalesce(p_user::text, ''), true);
+  EXECUTE format('SET LOCAL ROLE %I', p_role);
+END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.act_as(text, uuid) TO PUBLIC;
+CREATE FUNCTION pg_temp.h(p text) RETURNS text LANGUAGE sql AS $$ SELECT encode(sha256(p::bytea), 'hex') $$;
+GRANT EXECUTE ON FUNCTION pg_temp.h(text) TO PUBLIC;
+
+DO $$
+DECLARE
+  ag uuid; other_ag uuid; resp uuid; admin uuid; invited uuid; invited2 uuid; padmin uuid;
+  outsider uuid; suspended uuid; ts timestamptz;
+  web uuid; mob uuid; mob2 uuid; mob3 uuid; tok uuid; n bigint; f text; r text; ok boolean;
+  st record;
+  pw constant text := '$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$' || repeat('h', 43);
+  granted constant text[] := ARRAY[
+    'platform.write_security_audit(text,uuid,jsonb)', 'platform.login_state(uuid)',
+    'platform.record_login_result(uuid,boolean)', 'platform.create_session(uuid,text,text,text,text)',
+    'platform.resolve_session(uuid,text)', 'platform.rotate_session(uuid,text,text,text)',
+    'platform.revoke_session(uuid)', 'platform.revoke_user_sessions(uuid)',
+    'platform.issue_action_token(uuid,text,text)', 'platform.accept_invitation(uuid,text,text)',
+    'platform.reset_password(uuid,text,text)'];
+BEGIN
+  EXECUTE 'RESET ROLE';
+  INSERT INTO agencies (name, agency_type) VALUES ('MIG04 Agency', 'EMS') RETURNING id INTO ag;
+  INSERT INTO agencies (name, agency_type) VALUES ('MIG04 Other', 'FIRE') RETURNING id INTO other_ag;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'R', 'resp@mig04.test', 'x', 'ACTIVE') RETURNING id INTO resp;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'AGENCY_ADMIN', 'A', 'admin@mig04.test', 'x', 'ACTIVE') RETURNING id INTO admin;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'I', 'invited@mig04.test', 'x', 'INVITED') RETURNING id INTO invited;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (other_ag, 'AGENCY_ADMIN', 'O', 'out@mig04.test', 'x', 'ACTIVE') RETURNING id INTO outsider;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'S', 'susp@mig04.test', 'x', 'SUSPENDED') RETURNING id INTO suspended;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'I2', 'invited2@mig04.test', 'x', 'INVITED') RETURNING id INTO invited2;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (NULL, 'PLATFORM_ADMIN', 'P', 'padmin@mig04.test', 'x', 'ACTIVE') RETURNING id INTO padmin;
+
+  -- Every function is SECURITY DEFINER with a fixed search_path, executable by
+  -- the staff API only; the helpers by nobody.
+  FOR f IN SELECT p.oid::regprocedure::text FROM pg_proc p
+           WHERE p.pronamespace = 'platform'::regnamespace
+             AND p.proname NOT IN ('append_event', 'append_event_worker', 'append_event_system',
+                                   'is_valid_audience', 'can_receive_event',
+                                   'citizen_request_incident_from_location') LOOP
+    FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
+                             'rescuevision_readonly'] LOOP
+      IF has_function_privilege(r, f, 'EXECUTE') <> (r = 'rescuevision_app' AND f = ANY (granted)) THEN
+        RAISE EXCEPTION 'MIG-04: wrong EXECUTE privilege on % for %', f, r;
+      END IF;
+    END LOOP;
+    IF f = ANY (granted) AND NOT (SELECT prosecdef AND proconfig @> ARRAY['search_path=platform, public, pg_temp']
+                                  FROM pg_proc WHERE oid = f::regprocedure) THEN
+      RAISE EXCEPTION 'MIG-04: % must be SECURITY DEFINER with a fixed search_path', f;
+    END IF;
+  END LOOP;
+
+  -- Lockout: nine failures leave the account open, the tenth locks it.
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  FOR i IN 1..9 LOOP PERFORM platform.record_login_result(resp, false); END LOOP;
+  SELECT * INTO st FROM platform.login_state(resp);
+  IF st.failed_logins <> 9 OR st.locked_until IS NOT NULL THEN RAISE EXCEPTION 'MIG-04: locked too early'; END IF;
+  SELECT * INTO st FROM platform.record_login_result(resp, false);
+  IF st.locked_until IS NULL THEN RAISE EXCEPTION 'MIG-04: ten failures did not lock the account'; END IF;
+  BEGIN
+    PERFORM platform.create_session(resp, 'WEB', pg_temp.h('w'), NULL, 'test');
+    RAISE EXCEPTION 'MIG-04: a locked account got a session';
+  EXCEPTION WHEN invalid_authorization_specification THEN NULL;
+  END;
+  -- The lock lapses after its time; a success then clears the counter.
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.user_security SET locked_until = now() - interval '1 second' WHERE user_id = resp;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  SELECT * INTO st FROM platform.record_login_result(resp, true);
+  IF st.failed_logins <> 0 OR st.locked_until IS NOT NULL THEN RAISE EXCEPTION 'MIG-04: success did not reset'; END IF;
+
+  -- The API never reads or writes session, lockout or token rows directly.
+  BEGIN
+    PERFORM access_token_hash FROM platform.staff_sessions;
+    RAISE EXCEPTION 'MIG-04: the API can read a token hash';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  FOREACH f IN ARRAY ARRAY[
+    'INSERT INTO platform.staff_sessions (user_id, client_kind, family_id, access_token_hash, access_expires_at, idle_expires_at, expires_at) VALUES (''' || resp || ''', ''WEB'', uuidv7(), ''' || pg_temp.h('x') || ''', now() + interval ''1 hour'', now() + interval ''1 hour'', now() + interval ''1 hour'')',
+    'UPDATE platform.staff_sessions SET revoked_at = NULL',
+    'DELETE FROM platform.staff_sessions',
+    'SELECT 1 FROM platform.user_security',
+    'UPDATE platform.user_security SET locked_until = NULL',
+    'SELECT 1 FROM platform.user_action_tokens'] LOOP
+    BEGIN
+      EXECUTE f;
+      RAISE EXCEPTION 'MIG-04: the API ran: %', f;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+
+  -- Web session: resolves; wrong secret, revoked, idle, absolute expiry, suspended do not.
+  SELECT session_id INTO web FROM platform.create_session(resp, 'WEB', pg_temp.h('w'), NULL, 'browser');
+  IF (SELECT user_id FROM platform.resolve_session(web, pg_temp.h('w'))) IS DISTINCT FROM resp THEN
+    RAISE EXCEPTION 'MIG-04: a fresh web session does not resolve';
+  END IF;
+  IF EXISTS (SELECT 1 FROM platform.resolve_session(web, pg_temp.h('wrong'))) THEN
+    RAISE EXCEPTION 'MIG-04: a wrong secret resolved';
+  END IF;
+  BEGIN
+    PERFORM platform.create_session(resp, 'WEB', pg_temp.h('w2'), pg_temp.h('r'), 'browser');
+    RAISE EXCEPTION 'MIG-04: a web session took a refresh token';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  -- Idle: one second left resolves and slides the window; one second past does not.
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.staff_sessions SET idle_expires_at = now() + interval '1 second',
+         last_seen_at = now() - interval '29 minutes 59 seconds' WHERE id = web;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF NOT EXISTS (SELECT 1 FROM platform.resolve_session(web, pg_temp.h('w'))) THEN
+    RAISE EXCEPTION 'MIG-04: a web session with time left did not resolve';
+  END IF;
+  EXECUTE 'RESET ROLE';
+  IF (SELECT idle_expires_at FROM platform.staff_sessions WHERE id = web) <> now() + interval '30 minutes' THEN
+    RAISE EXCEPTION 'MIG-04: using a web session did not slide its idle window';
+  END IF;
+  -- Absolute: sliding never passes the 12-hour limit.
+  UPDATE platform.staff_sessions SET expires_at = now() + interval '10 minutes',
+         access_expires_at = now() + interval '10 minutes', idle_expires_at = now() + interval '5 minutes',
+         last_seen_at = now() - interval '2 minutes' WHERE id = web;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  PERFORM platform.resolve_session(web, pg_temp.h('w'));
+  EXECUTE 'RESET ROLE';
+  IF (SELECT idle_expires_at FROM platform.staff_sessions WHERE id = web) <> now() + interval '10 minutes' THEN
+    RAISE EXCEPTION 'MIG-04: sliding moved the idle window past the absolute expiry';
+  END IF;
+  UPDATE platform.staff_sessions SET idle_expires_at = now() - interval '1 second' WHERE id = web;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM platform.resolve_session(web, pg_temp.h('w'))) THEN
+    RAISE EXCEPTION 'MIG-04: an idle web session resolved';
+  END IF;
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.staff_sessions SET idle_expires_at = now() + interval '10 minutes' WHERE id = web;
+  UPDATE users SET status = 'SUSPENDED' WHERE id = resp;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM platform.resolve_session(web, pg_temp.h('w'))) THEN
+    RAISE EXCEPTION 'MIG-04: a suspended user''s session resolved';
+  END IF;
+  BEGIN
+    PERFORM platform.create_session(suspended, 'WEB', pg_temp.h('s'), NULL, NULL);
+    RAISE EXCEPTION 'MIG-04: a suspended user got a session';
+  EXCEPTION WHEN invalid_authorization_specification THEN NULL;
+  END;
+  EXECUTE 'RESET ROLE';
+  UPDATE users SET status = 'ACTIVE' WHERE id = resp;
+
+  -- Mobile: rotation gives a new pair; reusing the old refresh token revokes the family.
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  SELECT session_id INTO mob FROM platform.create_session(resp, 'MOBILE', pg_temp.h('a1'), pg_temp.h('r1'), 'phone');
+  SELECT session_id INTO mob2 FROM platform.rotate_session(mob, pg_temp.h('r1'), pg_temp.h('a2'), pg_temp.h('r2'));
+  IF mob2 IS NULL OR EXISTS (SELECT 1 FROM platform.resolve_session(mob, pg_temp.h('a1')))
+     OR NOT EXISTS (SELECT 1 FROM platform.resolve_session(mob2, pg_temp.h('a2'))) THEN
+    RAISE EXCEPTION 'MIG-04: rotation did not replace the old pair';
+  END IF;
+  IF NOT (SELECT reused FROM platform.rotate_session(mob, pg_temp.h('r1'), pg_temp.h('a3'), pg_temp.h('r3'))) THEN
+    RAISE EXCEPTION 'MIG-04: reusing a rotated refresh token was not detected';
+  END IF;
+  IF EXISTS (SELECT 1 FROM platform.resolve_session(mob2, pg_temp.h('a2'))) THEN
+    RAISE EXCEPTION 'MIG-04: refresh-token reuse left the family signed in';
+  END IF;
+  IF EXISTS (SELECT 1 FROM platform.rotate_session(mob2, pg_temp.h('wrong'), pg_temp.h('a4'), pg_temp.h('r4'))) THEN
+    RAISE EXCEPTION 'MIG-04: a wrong refresh token rotated';
+  END IF;
+  -- Access tokens expire after 15 minutes even while the refresh token lives.
+  SELECT session_id INTO mob FROM platform.create_session(resp, 'MOBILE', pg_temp.h('a5'), pg_temp.h('r5'), 'phone');
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.staff_sessions SET access_expires_at = now() - interval '1 second' WHERE id = mob;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM platform.resolve_session(mob, pg_temp.h('a5'))) THEN
+    RAISE EXCEPTION 'MIG-04: an expired access token resolved';
+  END IF;
+
+  -- Signing out with a rotated session ends its successor too (the family).
+  SELECT session_id INTO mob FROM platform.create_session(resp, 'MOBILE', pg_temp.h('f1'), pg_temp.h('g1'), 'phone');
+  SELECT session_id INTO mob2 FROM platform.rotate_session(mob, pg_temp.h('g1'), pg_temp.h('f2'), pg_temp.h('g2'));
+  PERFORM pg_temp.act_as('rescuevision_app', resp);
+  PERFORM platform.revoke_session(mob);
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM platform.resolve_session(mob2, pg_temp.h('f2'))) THEN
+    RAISE EXCEPTION 'MIG-04: signing out left the rotated session signed in';
+  END IF;
+
+  -- Sign-out: own session only.
+  SELECT session_id INTO web FROM platform.create_session(resp, 'WEB', pg_temp.h('w9'), NULL, NULL);
+  PERFORM pg_temp.act_as('rescuevision_app', outsider);
+  IF platform.revoke_session(web) THEN RAISE EXCEPTION 'MIG-04: a user ended someone else''s session'; END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', resp);
+  IF NOT platform.revoke_session(web) THEN RAISE EXCEPTION 'MIG-04: a user cannot sign out'; END IF;
+  IF (SELECT count(*) FROM platform.staff_sessions) = 0 THEN
+    RAISE EXCEPTION 'MIG-04: a user cannot list their own sessions';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', outsider);
+  IF EXISTS (SELECT 1 FROM platform.staff_sessions) THEN
+    RAISE EXCEPTION 'MIG-04: a user sees another user''s sessions';
+  END IF;
+
+  -- Revoke everything: another agency's admin no; a responder for a colleague no; own admin yes.
+  BEGIN
+    PERFORM platform.revoke_user_sessions(resp);
+    RAISE EXCEPTION 'MIG-04: another agency''s admin revoked sessions';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM pg_temp.act_as('rescuevision_app', suspended);
+  BEGIN
+    PERFORM platform.revoke_user_sessions(resp);
+    RAISE EXCEPTION 'MIG-04: a user who is not active revoked sessions';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM pg_temp.act_as('rescuevision_app', admin);
+  IF platform.revoke_user_sessions(resp) < 1 THEN RAISE EXCEPTION 'MIG-04: the agency admin revoked nothing'; END IF;
+
+  -- Invitation: only someone who manages the user; single use; wrong secret refused.
+  PERFORM pg_temp.act_as('rescuevision_app', resp);
+  BEGIN
+    PERFORM platform.issue_action_token(invited, 'INVITE', pg_temp.h('inv'));
+    RAISE EXCEPTION 'MIG-04: a responder issued an invitation';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM pg_temp.act_as('rescuevision_app', outsider);
+  BEGIN
+    PERFORM platform.issue_action_token(invited, 'INVITE', pg_temp.h('inv'));
+    RAISE EXCEPTION 'MIG-04: another agency''s admin issued an invitation';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM pg_temp.act_as('rescuevision_app', admin);
+  SELECT token_id INTO tok FROM platform.issue_action_token(invited, 'INVITE', pg_temp.h('inv'));
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF platform.accept_invitation(tok, pg_temp.h('nope'), pw) IS NOT NULL THEN
+    RAISE EXCEPTION 'MIG-04: an invitation accepted a wrong secret';
+  END IF;
+  BEGIN
+    PERFORM platform.accept_invitation(tok, pg_temp.h('inv'), 'plain-text-password');
+    RAISE EXCEPTION 'MIG-04: a password that is not an Argon2id hash was stored';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  IF platform.accept_invitation(tok, pg_temp.h('inv'), pw) IS DISTINCT FROM invited THEN
+    RAISE EXCEPTION 'MIG-04: a valid invitation was refused';
+  END IF;
+  IF platform.accept_invitation(tok, pg_temp.h('inv'), pw) IS NOT NULL THEN
+    RAISE EXCEPTION 'MIG-04: an invitation was used twice';
+  END IF;
+  EXECUTE 'RESET ROLE';
+  IF (SELECT status FROM users WHERE id = invited) <> 'ACTIVE'
+     OR (SELECT password_hash FROM users WHERE id = invited) <> pw THEN
+    RAISE EXCEPTION 'MIG-04: accepting an invitation did not activate the user';
+  END IF;
+
+  -- Password reset: before sign-in; ends every session and clears the lockout; expires.
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  PERFORM platform.create_session(resp, 'WEB', pg_temp.h('w10'), NULL, NULL);
+  PERFORM platform.record_login_result(resp, false);
+  SELECT token_id INTO tok FROM platform.issue_action_token(resp, 'PASSWORD_RESET', pg_temp.h('rst'));
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.user_action_tokens SET expires_at = now() - interval '1 second',
+         created_at = now() - interval '31 minutes' WHERE id = tok;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF platform.reset_password(tok, pg_temp.h('rst'), pw) IS NOT NULL THEN
+    RAISE EXCEPTION 'MIG-04: an expired reset token worked';
+  END IF;
+  SELECT token_id INTO tok FROM platform.issue_action_token(resp, 'PASSWORD_RESET', pg_temp.h('rst2'));
+  IF platform.reset_password(tok, pg_temp.h('rst2'), pw) IS DISTINCT FROM resp THEN
+    RAISE EXCEPTION 'MIG-04: a valid reset token was refused';
+  END IF;
+  EXECUTE 'RESET ROLE';
+  IF EXISTS (SELECT 1 FROM platform.staff_sessions WHERE user_id = resp AND revoked_at IS NULL)
+     OR (SELECT failed_logins FROM platform.user_security WHERE user_id = resp) <> 0 THEN
+    RAISE EXCEPTION 'MIG-04: a password reset left sessions open or the counter set';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  BEGIN
+    PERFORM platform.issue_action_token(suspended, 'PASSWORD_RESET', pg_temp.h('rst3'));
+    RAISE EXCEPTION 'MIG-04: a suspended user got a reset token';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  -- Review fixes (step 1.4 test round): NULL arguments are refused, never
+  -- read as a default.
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  BEGIN
+    PERFORM platform.create_session(resp, NULL, pg_temp.h('n1'), pg_temp.h('n2'), NULL);
+    RAISE EXCEPTION 'MIG-04: a session was created with no client kind';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  BEGIN
+    PERFORM platform.write_security_audit(NULL, resp, NULL);
+    RAISE EXCEPTION 'MIG-04: a security audit row without an action was accepted';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+
+  -- While locked, a correct password does not lift the lock and more failures
+  -- do not extend it.
+  FOR i IN 1..10 LOOP PERFORM platform.record_login_result(resp, false); END LOOP;
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.user_security SET locked_until = now() + interval '5 minutes' WHERE user_id = resp;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  BEGIN
+    PERFORM platform.record_login_result(resp, true);
+    RAISE EXCEPTION 'MIG-04: a correct password lifted the lock';
+  EXCEPTION WHEN invalid_authorization_specification THEN NULL;
+  END;
+  FOR i IN 1..10 LOOP PERFORM platform.record_login_result(resp, false); END LOOP;
+  IF (SELECT locked_until FROM platform.login_state(resp)) <> now() + interval '5 minutes' THEN
+    RAISE EXCEPTION 'MIG-04: failures while locked extended the lock';
+  END IF;
+  -- Failures an hour apart do not add up.
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.user_security SET locked_until = NULL, failed_logins = 9,
+         last_failed_at = now() - interval '2 hours' WHERE user_id = resp;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  SELECT * INTO st FROM platform.login_state(resp);
+  IF st.failed_logins <> 0 THEN
+    RAISE EXCEPTION 'MIG-04: login_state still reports old failures: %', row_to_json(st);
+  END IF;
+  SELECT * INTO st FROM platform.record_login_result(resp, false);
+  IF st.failed_logins <> 1 OR st.locked_until IS NOT NULL THEN
+    RAISE EXCEPTION 'MIG-04: an old failure still counted: %', row_to_json(st);
+  END IF;
+  PERFORM platform.record_login_result(resp, true);
+  -- A user who is not active cannot record a successful sign-in.
+  BEGIN
+    PERFORM platform.record_login_result(suspended, true);
+    RAISE EXCEPTION 'MIG-04: a suspended user recorded a successful sign-in';
+  EXCEPTION WHEN invalid_authorization_specification THEN NULL;
+  END;
+  EXECUTE 'RESET ROLE';
+  IF (SELECT last_login_at FROM users WHERE id = suspended) IS NOT NULL THEN
+    RAISE EXCEPTION 'MIG-04: a suspended user''s last sign-in moved';
+  END IF;
+
+  -- An invitation is accepted before sign-in, never with an identity set.
+  PERFORM pg_temp.act_as('rescuevision_app', admin);
+  SELECT token_id INTO tok FROM platform.issue_action_token(invited2, 'INVITE', pg_temp.h('inv2'));
+  PERFORM pg_temp.act_as('rescuevision_app', resp);
+  BEGIN
+    PERFORM platform.accept_invitation(tok, pg_temp.h('inv2'), pw);
+    RAISE EXCEPTION 'MIG-04: an invitation was accepted with an identity set';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  -- Who may end every session of a user.
+  BEGIN
+    PERFORM platform.revoke_user_sessions(invited);
+    RAISE EXCEPTION 'MIG-04: a responder signed a colleague out everywhere';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM platform.revoke_user_sessions(resp);
+  PERFORM pg_temp.act_as('rescuevision_app', admin);
+  BEGIN
+    PERFORM platform.revoke_user_sessions(padmin);
+    RAISE EXCEPTION 'MIG-04: an agency admin signed the platform admin out';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM pg_temp.act_as('rescuevision_app', padmin);
+  PERFORM platform.revoke_user_sessions(admin);
+
+  -- An MFA challenge lives five minutes; a password reset uses up every open token.
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF (SELECT expires_at FROM platform.issue_action_token(resp, 'MFA_CHALLENGE', pg_temp.h('mfa')))
+     <> now() + interval '5 minutes' THEN
+    RAISE EXCEPTION 'MIG-04: an MFA challenge has the wrong life';
+  END IF;
+  SELECT token_id INTO tok FROM platform.issue_action_token(resp, 'PASSWORD_RESET', pg_temp.h('rst4'));
+  PERFORM platform.reset_password(tok, pg_temp.h('rst4'), pw);
+  EXECUTE 'RESET ROLE';
+  IF EXISTS (SELECT 1 FROM platform.user_action_tokens WHERE user_id = resp AND consumed_at IS NULL) THEN
+    RAISE EXCEPTION 'MIG-04: a password reset left a token usable';
+  END IF;
+
+  -- Mobile limits: the refresh window is 24 hours and the family ends after 7
+  -- days, fixed at sign-in, so deleting old rows never extends it.
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  SELECT session_id INTO mob FROM platform.create_session(resp, 'MOBILE', pg_temp.h('b1'), pg_temp.h('s1'), NULL);
+  EXECUTE 'RESET ROLE';
+  SELECT family_expires_at INTO ts FROM platform.staff_sessions WHERE id = mob;
+  IF ts <> now() + interval '7 days'
+     OR (SELECT expires_at FROM platform.staff_sessions WHERE id = mob) <> now() + interval '24 hours' THEN
+    RAISE EXCEPTION 'MIG-04: a new mobile family has the wrong limits';
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  SELECT session_id INTO mob2 FROM platform.rotate_session(mob, pg_temp.h('s1'), pg_temp.h('b2'), pg_temp.h('s2'));
+  EXECUTE 'RESET ROLE';
+  DELETE FROM platform.staff_sessions WHERE id = mob;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  SELECT session_id INTO mob3 FROM platform.rotate_session(mob2, pg_temp.h('s2'), pg_temp.h('b3'), pg_temp.h('s3'));
+  EXECUTE 'RESET ROLE';
+  IF (SELECT family_expires_at FROM platform.staff_sessions WHERE id = mob3) IS DISTINCT FROM ts THEN
+    RAISE EXCEPTION 'MIG-04: deleting an old session moved the family''s end';
+  END IF;
+  -- Past the refresh window: no new pair.
+  UPDATE platform.staff_sessions SET created_at = now() - interval '25 hours',
+         expires_at = now() - interval '1 second', access_expires_at = now() - interval '1 second'
+   WHERE id = mob3;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM platform.rotate_session(mob3, pg_temp.h('s3'), pg_temp.h('b4'), pg_temp.h('s4'))) THEN
+    RAISE EXCEPTION 'MIG-04: a refresh token past its 24 hours rotated';
+  END IF;
+  -- At the family's end: no new pair, and no error.
+  SELECT session_id INTO mob FROM platform.create_session(resp, 'MOBILE', pg_temp.h('c1'), pg_temp.h('t1'), NULL);
+  EXECUTE 'RESET ROLE';
+  UPDATE platform.staff_sessions SET created_at = now() - interval '7 days 1 hour',
+         family_expires_at = now(), expires_at = now(), access_expires_at = now() - interval '1 hour'
+   WHERE id = mob;
+  PERFORM pg_temp.act_as('rescuevision_app', NULL);
+  IF EXISTS (SELECT 1 FROM platform.rotate_session(mob, pg_temp.h('t1'), pg_temp.h('c2'), pg_temp.h('t2'))) THEN
+    RAISE EXCEPTION 'MIG-04: a family past 7 days rotated';
+  END IF;
+
+  -- Security audit: fixed actions only; written even before an identity is set.
+  PERFORM platform.write_security_audit('LOGIN_FAILED', resp, '{"reason": "bad_password"}');
+  BEGIN
+    PERFORM platform.write_security_audit('DROP TABLE', resp, NULL);
+    RAISE EXCEPTION 'MIG-04: an unknown security action was written';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+  EXECUTE 'RESET ROLE';
+  IF NOT EXISTS (SELECT 1 FROM audit_log WHERE entity_table = 'security' AND action = 'LOGIN_FAILED'
+                 AND entity_id = resp::text) THEN
+    RAISE EXCEPTION 'MIG-04: the security audit row is missing';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM audit_log WHERE entity_table = 'security' AND action = 'REFRESH_REUSED') THEN
+    RAISE EXCEPTION 'MIG-04: refresh-token reuse was not audited';
+  END IF;
+
+  -- Other roles cannot reach any of it.
+  FOREACH r IN ARRAY ARRAY['rescuevision_worker', 'rescuevision_citizen', 'rescuevision_readonly'] LOOP
+    PERFORM pg_temp.act_as(r, NULL);
+    BEGIN
+      PERFORM platform.resolve_session(web, pg_temp.h('w'));
+      RAISE EXCEPTION 'MIG-04: % can resolve sessions', r;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+  END LOOP;
+  EXECUTE 'RESET ROLE';
+
+  RAISE NOTICE 'Sign-in checks passed: lockout, web idle and absolute expiry, mobile rotation and reuse, sign-out, revocation, invitation, reset, audit';
+END $$;
+ROLLBACK;
+
+-- Step 1.4, MIG-15, MIG-16, OD-34 and OD-38, with their own data.
+BEGIN;
+CREATE FUNCTION pg_temp.act_as(p_role text, p_user uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.user_id', coalesce(p_user::text, ''), true);
+  PERFORM set_config('app.citizen_id', '', true);
+  EXECUTE format('SET LOCAL ROLE %I', p_role);
+END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.act_as(text, uuid) TO PUBLIC;
+
+DO $$
+DECLARE
+  ag uuid; inc uuid; cmd uuid; resp uuid; m uuid; a uuid; c uuid; cit uuid; req uuid; r record;
+  bad text; ts timestamptz; f text; n bigint; sos uuid; closed_inc uuid; cit2 uuid;
+BEGIN
+  EXECUTE 'RESET ROLE';
+  -- A concurrent index build that did not finish leaves an invalid index behind.
+  SELECT string_agg(i.indexrelid::regclass::text, ', ') INTO bad FROM pg_index i WHERE NOT i.indisvalid;
+  IF bad IS NOT NULL THEN RAISE EXCEPTION 'Invalid indexes (an unfinished concurrent build?): %', bad; END IF;
+  SELECT string_agg(conrelid::regclass || '.' || conname, ', ') INTO bad FROM pg_constraint WHERE NOT convalidated;
+  IF bad IS NOT NULL THEN RAISE EXCEPTION 'Constraints left NOT VALID: %', bad; END IF;
+
+  INSERT INTO agencies (name, agency_type) VALUES ('MIG16 Agency', 'FIRE') RETURNING id INTO ag;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area)
+  VALUES ('MIG16-LIVE', 'MIG16', 'FLOOD', 2, ag, ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326)))
+  RETURNING id INTO inc;
+  INSERT INTO incident_agencies (incident_id, agency_id, participation, status, joined_at)
+  VALUES (inc, ag, 'LEAD', 'ACTIVE', now()) ON CONFLICT (incident_id, agency_id) DO UPDATE SET status = 'ACTIVE';
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'COMMANDER', 'C', 'cmd@mig16.test', 'x', 'ACTIVE') RETURNING id INTO cmd;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'R', 'resp@mig16.test', 'x', 'ACTIVE') RETURNING id INTO resp;
+  INSERT INTO missions (incident_id, agency_id, code, title, mission_type)
+  VALUES (inc, ag, 'MIG16-M1', 'MIG16 mission', 'DAMAGE_SURVEY') RETURNING id INTO m;
+  INSERT INTO mission_assignments (mission_id, user_id, assigned_by) VALUES (m, resp, cmd) RETURNING id INTO a;
+
+  -- MIG-15: the actor and note reach the mission history; the worker records no actor.
+  PERFORM pg_temp.act_as('rescuevision_app', cmd);
+  PERFORM set_config('app.change_note', 'road blocked, going around', true);
+  UPDATE missions SET status = 'ASSIGNED' WHERE id = m;
+  EXECUTE 'RESET ROLE';
+  SELECT * INTO r FROM mission_status_history WHERE mission_id = m AND to_status = 'ASSIGNED';
+  IF r.changed_by IS DISTINCT FROM cmd OR r.note IS DISTINCT FROM 'road blocked, going around' THEN
+    RAISE EXCEPTION 'MIG-15: mission history lacks the actor or note: %', row_to_json(r);
+  END IF;
+  PERFORM pg_temp.act_as('rescuevision_worker', NULL);
+  PERFORM set_config('app.change_note', 'job 42', true);
+  UPDATE missions SET status = 'CANCELLED' WHERE id = m;
+  PERFORM set_config('app.change_note', '', true);
+  EXECUTE 'RESET ROLE';
+  SELECT * INTO r FROM mission_status_history WHERE mission_id = m AND to_status = 'CANCELLED';
+  IF r.changed_by IS NOT NULL OR r.note IS DISTINCT FROM 'job 42' THEN
+    RAISE EXCEPTION 'MIG-15: a worker change should have no actor and the job note: %', row_to_json(r);
+  END IF;
+  UPDATE missions SET status = 'PLANNED' WHERE id = m;
+
+  -- MIG-15: case events carry the actor and the note.
+  INSERT INTO assistance_cases (incident_id, code, source, reported_by, location)
+  VALUES (inc, 'MIG16-C1', 'RESPONDER_REPORT', resp, ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326))
+  RETURNING id INTO c;
+  PERFORM pg_temp.act_as('rescuevision_app', cmd);
+  PERFORM set_config('app.change_note', 'confirmed by drone', true);
+  UPDATE assistance_cases SET status = 'VERIFIED', verified_by = cmd WHERE id = c;
+  PERFORM set_config('app.change_note', '', true);
+  EXECUTE 'RESET ROLE';
+  SELECT * INTO r FROM case_events WHERE case_id = c AND to_status = 'VERIFIED';
+  IF r.actor_id IS DISTINCT FROM cmd OR r.note IS DISTINCT FROM 'confirmed by drone' THEN
+    RAISE EXCEPTION 'MIG-15: the case event lacks the actor or note: %', row_to_json(r);
+  END IF;
+
+  -- OD-34: the assignee may now answer with a time and a reason, still nothing else.
+  PERFORM pg_temp.act_as('rescuevision_app', resp);
+  UPDATE mission_assignments SET response = 'DECLINED', response_note = 'vehicle broken'
+  WHERE id = a;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OD-34: the assignee cannot decline with a reason'; END IF;
+  BEGIN
+    UPDATE mission_assignments SET vehicle_id = NULL, released_at = now() WHERE id = a;
+    RAISE EXCEPTION 'OD-34: the assignee changed a column outside the answer';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    UPDATE mission_assignments SET responded_at = now() - interval '1 day' WHERE id = a;
+    RAISE EXCEPTION 'OD-34: the assignee backdated their answer';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  EXECUTE 'RESET ROLE';
+
+  -- MIG-16: the server dates every answer and ignores a time sent with it,
+  -- even from a commander, who may set any column.
+  PERFORM pg_temp.act_as('rescuevision_app', cmd);
+  SELECT responded_at INTO ts FROM mission_assignments WHERE id = a;
+  IF ts IS DISTINCT FROM now() THEN
+    RAISE EXCEPTION 'MIG-16: the answer was not dated by the server: %', ts;
+  END IF;
+  UPDATE mission_assignments SET response_note = 'still broken', responded_at = NULL WHERE id = a;
+  SELECT responded_at INTO ts FROM mission_assignments WHERE id = a;
+  IF ts IS DISTINCT FROM now() THEN
+    RAISE EXCEPTION 'MIG-16: an edit that kept the answer changed its time: %', ts;
+  END IF;
+  UPDATE mission_assignments SET response = 'PENDING', responded_at = now() WHERE id = a;
+  SELECT responded_at INTO ts FROM mission_assignments WHERE id = a;
+  IF ts IS NOT NULL THEN RAISE EXCEPTION 'MIG-16: a pending answer kept a time'; END IF;
+  INSERT INTO mission_assignments (mission_id, user_id, assigned_by, response, responded_at)
+  SELECT mission_id, cmd, cmd, 'ACCEPTED', '2000-01-01' FROM mission_assignments WHERE id = a
+  RETURNING responded_at INTO ts;
+  IF ts IS DISTINCT FROM now() THEN
+    RAISE EXCEPTION 'MIG-16: a new answer kept the time it was sent with: %', ts;
+  END IF;
+  EXECUTE 'RESET ROLE';
+  INSERT INTO citizens (phone) VALUES ('+20 100 000 7101') RETURNING id INTO cit;
+  INSERT INTO citizen_requests (citizen_id, request_type, location)
+  VALUES (cit, 'HAZARD', ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326)) RETURNING id INTO req;
+  BEGIN
+    UPDATE citizen_requests SET status = 'REJECTED' WHERE id = req;
+    RAISE EXCEPTION 'MIG-16: a request was rejected without a reason';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  UPDATE citizen_requests SET status = 'REJECTED', rejection_reason = 'outside the area' WHERE id = req;
+  BEGIN
+    UPDATE citizens SET is_blocked = true WHERE id = cit;
+    RAISE EXCEPTION 'MIG-16: a citizen was blocked without a time and reason';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO sos_alerts (incident_id, user_id, location, location_error_m)
+    VALUES (inc, resp, ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326), -1);
+    RAISE EXCEPTION 'MIG-16: a negative location error was stored';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  UPDATE citizens SET is_blocked = true, blocked_at = now(), blocked_reason = 'abuse', blocked_by = cmd
+  WHERE id = cit;
+
+  -- OD-38: a blocked citizen cannot unblock themself or change their phone; a
+  -- citizen may still change their name and language.
+  PERFORM set_config('app.citizen_id', cit::text, true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_citizen';
+  BEGIN
+    UPDATE citizens SET is_blocked = false, blocked_at = NULL, blocked_reason = NULL, blocked_by = NULL
+    WHERE id = cit;
+    RAISE EXCEPTION 'OD-38: a blocked citizen unblocked themself';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', '', true);
+  UPDATE citizens SET is_blocked = false, blocked_at = NULL, blocked_reason = NULL, blocked_by = NULL
+  WHERE id = cit;
+  PERFORM set_config('app.citizen_id', cit::text, true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_citizen';
+  BEGIN
+    UPDATE citizens SET phone = '+20 100 000 7999' WHERE id = cit;
+    RAISE EXCEPTION 'OD-38: a citizen changed their verified phone number';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  UPDATE citizens SET full_name = 'Name', preferred_language = 'en' WHERE id = cit;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OD-38: a citizen cannot change their name and language'; END IF;
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', '', true);
+
+  -- MIG-16: every other new constraint, refused one way and accepted the other.
+  INSERT INTO sos_alerts (incident_id, user_id, location, location_error_m)
+  VALUES (inc, resp, ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326), 12.5) RETURNING id INTO sos;
+  UPDATE sos_alerts SET resolution_note = repeat('x', 2000) WHERE id = sos;
+  INSERT INTO hazards (incident_id, hazard_type, geom, severity, origin, reported_by, location_error_m)
+  VALUES (inc, 'DEBRIS', ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326), 3, 'RESPONDER_REPORTED', resp, 0);
+  UPDATE mission_assignments SET response_note = repeat('x', 1000) WHERE id = a;
+  UPDATE citizen_requests SET rejection_reason = repeat('x', 1000) WHERE id = req;
+  FOREACH f IN ARRAY ARRAY[
+    format('UPDATE mission_assignments SET response_note = repeat(%L, 1001) WHERE id = %L', 'x', a),
+    format('UPDATE sos_alerts SET resolution_note = repeat(%L, 2001) WHERE id = %L', 'x', sos),
+    format('UPDATE sos_alerts SET location_error_m = -0.5 WHERE id = %L', sos),
+    format('INSERT INTO hazards (incident_id, hazard_type, geom, severity, origin, reported_by, location_error_m) '
+           'VALUES (%L, %L, ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326), 3, %L, %L, -1)',
+           inc, 'DEBRIS', 'RESPONDER_REPORTED', resp),
+    format('UPDATE citizen_requests SET rejection_reason = repeat(%L, 1001) WHERE id = %L', 'x', req),
+    format('UPDATE citizen_requests SET rejection_reason = NULL WHERE id = %L', req),
+    format('UPDATE citizens SET blocked_at = now() WHERE id = %L', cit),
+    format('UPDATE citizens SET is_blocked = true, blocked_at = now(), blocked_reason = repeat(%L, 1001) '
+           'WHERE id = %L', 'x', cit)] LOOP
+    BEGIN
+      EXECUTE f;
+      RAISE EXCEPTION 'MIG-16: a constraint let through: %', f;
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+  END LOOP;
+  BEGIN
+    UPDATE citizens SET is_blocked = true, blocked_at = now(), blocked_reason = 'abuse',
+           blocked_by = '00000000-0000-4000-8000-00000000dead' WHERE id = cit;
+    RAISE EXCEPTION 'MIG-16: a citizen was blocked by a user who does not exist';
+  EXCEPTION WHEN foreign_key_violation THEN NULL;
+  END;
+
+  -- Row-Level Security is on for every table in public and platform (rule D2).
+  -- Partitions are closed by grants instead (15_security.sql); spatial_ref_sys
+  -- belongs to PostGIS.
+  SELECT string_agg(c.oid::regclass::text, ', ') INTO bad
+  FROM pg_class c JOIN pg_namespace ns ON ns.oid = c.relnamespace
+  WHERE ns.nspname IN ('public', 'platform') AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+    AND c.relname <> 'spatial_ref_sys' AND NOT c.relrowsecurity;
+  IF bad IS NOT NULL THEN RAISE EXCEPTION 'D2: tables without Row-Level Security: %', bad; END IF;
+
+  -- The trigger functions MIG-15 replaced keep the attributes 15_security.sql gave them.
+  FOREACH f IN ARRAY ARRAY['public.log_mission_status()', 'public.log_case_changes()'] LOOP
+    IF NOT (SELECT prosecdef AND proconfig @> ARRAY['search_path=public, pg_temp']
+            FROM pg_proc WHERE oid = f::regprocedure) THEN
+      RAISE EXCEPTION 'MIG-15: % lost SECURITY DEFINER or its search_path', f;
+    END IF;
+  END LOOP;
+
+  -- MIG-01: a citizen request inside a live incident reaches staff as one event.
+  SELECT count(*) INTO n FROM platform.incident_events
+  WHERE incident_id = inc AND type = 'citizen_request.received'
+    AND payload ->> 'citizen_request_id' = req::text
+    AND audience = '[{"permission": "case.verify"}]';
+  IF n <> 1 THEN RAISE EXCEPTION 'MIG-01: a citizen request appended % events, expected 1', n; END IF;
+
+  -- OD-40: a citizen cannot choose the incident. A request naming a closed
+  -- incident is matched by location instead, and the closed incident gets no
+  -- event. A system insert into a closed incident keeps it but raises no event.
+  EXECUTE 'RESET ROLE';
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area, status,
+                         started_at, closed_at)
+  VALUES ('MIG16-CLOSED', 'MIG16 closed', 'FLOOD', 2, ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326)), 'CLOSED',
+          now() - interval '2 days', now() - interval '1 day') RETURNING id INTO closed_inc;
+  INSERT INTO citizens (phone) VALUES ('+20 100 000 7102') RETURNING id INTO cit2;
+  PERFORM set_config('app.user_id', '', true);
+  PERFORM set_config('app.citizen_id', cit2::text, true);
+  EXECUTE 'SET LOCAL ROLE rescuevision_citizen';
+  INSERT INTO citizen_requests (citizen_id, incident_id, request_type, location)
+  VALUES (cit2, closed_inc, 'HAZARD', ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326));
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('app.citizen_id', '', true);
+  IF (SELECT incident_id FROM citizen_requests WHERE citizen_id = cit2) IS DISTINCT FROM inc THEN
+    RAISE EXCEPTION 'OD-40: the citizen chose the incident: %',
+      (SELECT incident_id FROM citizen_requests WHERE citizen_id = cit2);
+  END IF;
+  INSERT INTO citizen_requests (citizen_id, incident_id, request_type, location)
+  VALUES (cit2, closed_inc, 'HAZARD', ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326));
+  IF NOT EXISTS (SELECT 1 FROM citizen_requests WHERE incident_id = closed_inc) THEN
+    RAISE EXCEPTION 'OD-40: a system insert lost its incident';
+  END IF;
+  IF EXISTS (SELECT 1 FROM platform.incident_events WHERE incident_id = closed_inc) THEN
+    RAISE EXCEPTION 'MIG-01: a closed incident received a citizen request event';
+  END IF;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area, is_historical)
+  VALUES ('MIG16-HIST', 'MIG16 historical', 'FLOOD', 2, ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.21, 30.01, 4326)), true) RETURNING id INTO closed_inc;
+  INSERT INTO citizen_requests (citizen_id, incident_id, request_type, location)
+  VALUES (cit2, closed_inc, 'HAZARD', ST_SetSRID(ST_MakePoint(31.205, 30.005), 4326));
+  IF NOT EXISTS (SELECT 1 FROM citizen_requests WHERE incident_id = closed_inc)
+     OR EXISTS (SELECT 1 FROM platform.incident_events WHERE incident_id = closed_inc) THEN
+    RAISE EXCEPTION 'MIG-01: a historical incident received a citizen request event';
+  END IF;
+
+  RAISE NOTICE 'History and column checks passed: actor and note in history, decline reason (OD-34), MIG-16 constraints, citizen self-update guard (OD-38), no invalid index or constraint';
+END $$;
+ROLLBACK;

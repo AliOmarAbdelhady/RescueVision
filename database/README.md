@@ -44,10 +44,71 @@ runs (including the OD-08 security checks, which create their own data), and the
 checks that exercise the demo scenario stop with a notice. The full build runs all
 of them.
 
+## Migrations
+
+The files in `schema/` are the frozen baseline; every change after it is a
+forward-only [dbmate](https://github.com/amacneil/dbmate) migration in
+`migrations/` (rule D1). On a real server they are applied with dbmate, as the
+owner:
+
+```bash
+export DATABASE_URL="postgres://<owner>@<host>:5432/rescuevision?sslmode=require&options=-c%20lock_timeout%3D2s"
+export DBMATE_MIGRATIONS_DIR=database/migrations
+export DBMATE_MIGRATIONS_TABLE=dbmate.schema_migrations   # outside `public`
+export DBMATE_NO_DUMP_SCHEMA=true
+dbmate up
+```
+
+`build.sh` applies the same files with `tools/apply_migrations.sh` and records
+each in `dbmate.schema_migrations`, so a database it built is upgraded later by
+`dbmate up` with only the newer migrations. The backend tests prove the two
+paths agree: `dbmate up` twice from the bare baseline, and from every earlier
+migration, gives exactly the schema `build.sh` gives (`pg_dump --schema-only`).
+
+Rules for a migration file (checked by `backend/tests/unit/test_migration_files.py`
+and `backend/tests/db/test_migrations.py`):
+
+- Name `YYYYMMDDHHMMSS_lower_snake.sql`; first line `-- migrate:up`.
+- One `-- migrate:down` line, followed only by a comment: dbmate refuses a file
+  without it, and nothing is ever rolled back (fix forward).
+- `SET LOCAL lock_timeout` and `SET LOCAL statement_timeout` at the top.
+- `-- migrate:up transaction:false` only for `CREATE INDEX CONCURRENTLY`, and then
+  the file holds that **one** statement: dbmate sends a file as one query, and
+  PostgreSQL wraps a query with several statements in a transaction. Its timeouts
+  come from the connection (`options` in `DATABASE_URL`).
+- No psql backslash commands (dbmate sends plain SQL).
+- Squawk passes (`squawk --pg-version 18 --assume-in-transaction`; for a
+  single-statement `transaction:false` file, without the three rules it cannot
+  meet: the timeouts and `IF NOT EXISTS`). Migrations
+  up to `20261130000000`, written before the gate, are not linted again.
+- A new `CHECK` or foreign key on an existing table is added `NOT VALID` and
+  validated by the next migration; an index on an existing table is built
+  `CONCURRENTLY` in its own file. `checks.sql` fails on an invalid index or a
+  constraint left `NOT VALID`.
+- New tables for the backend's machinery go in schema `platform` (only the app,
+  worker and citizen roles may use it; the read-only role may not). Since
+  `20261214000100`, a function the owner creates is executable by nobody until
+  its migration grants it to a named role.
+
+## Platform schema
+
+Tables the backend adds for its own machinery (migrations since `20261214000100`).
+No application role writes them except as listed; the read-only role sees none.
+
+| Table | Written by | Read by |
+|---|---|---|
+| `incident_event_counters`, `incident_events` | `platform.append_event()` (API, a user whose agency takes part in the live incident), `append_event_worker()` (worker), and the `citizen_requests` insert trigger | API: incidents its user may see, events whose audience includes that user; worker |
+| `outbox` | API inserts fresh rows, for a signed-in active user only | worker (claims, dispatches, deletes) |
+| `idempotency_keys` | API (an active user's own keys) and citizen channel (an unblocked citizen's own keys); the answer is written once | the same; worker deletes expired keys |
+| `staff_sessions` | sign-in functions only | API: the user's own sessions, never a token hash |
+| `user_security`, `user_action_tokens` | sign-in functions only | nobody |
+
 ## Test image for the backend
 
-`test-image/Dockerfile` is PostGIS 18 with pgRouting and pgvector installed at
-build time, so backend tests need no network once it is built. The backend test
+`test-image/Dockerfile` is PostGIS 18 with pgRouting, pgvector, dbmate and
+Squawk (pinned by SHA-256) installed at build time, so backend tests need no
+network once it is built. Its tag carries a hash of the Dockerfile, so branches
+with different images never overwrite each other. The backend test
 session builds it (Docker caches it), starts one container, builds the schema
 with `build.sh --no-demo` into a template database, and copies that template for
 each test (`backend/tests/fixtures/database.py`).
@@ -75,6 +136,7 @@ each test (`backend/tests/fixtures/database.py`).
 | `seed/01_reference_data.sql` | roles, permissions, hazard rules, cost profile, model registry |
 | `seed/02_demo_scenario.sql` | fictional Downtown Cairo scenario exercising every feature |
 | `tests/checks.sql` | self-checks run by `build.sh` |
+| `tools/apply_migrations.sh` | applies and records dbmate migrations for `build.sh` and the tests |
 
 ## Security model
 
