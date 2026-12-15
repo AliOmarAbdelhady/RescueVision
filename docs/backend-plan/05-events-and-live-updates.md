@@ -181,3 +181,8 @@ client-supplied time alone. For replay compatibility see tests/fixtures/offline/
 
 After replay, read events from the stored since position and advance only to next_since
 after applying the entire page. When resync_required is true, refresh the incident snapshot.
+
+Flow three replays the responder queue twice over Caddy. The field hazard command returns
+403 hazard_engine_owner_required under OD-01. It cannot delay the later case status or
+SOS. A separately authenticated analyst can independently file a confirmed hazard. The
+commander catches up from the previous cursor and sees each committed change once.
