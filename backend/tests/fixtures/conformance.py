@@ -30,9 +30,10 @@ async def check_success(response: httpx.Response) -> None:
     for pattern, path in _paths():
         if pattern.fullmatch(request.url.path) and request.method.lower() in contract()[path]:
             operation = contract()[path][request.method]
-            assert str(response.status_code) in operation.definition.raw["responses"]
+            responses = operation.definition.raw["responses"]
+            assert str(response.status_code) in responses
             await response.aread()
-            if response.status_code == 204:
+            if not responses[str(response.status_code)].get("content"):
                 assert not response.content
             else:
                 operation.validate_response(response)
