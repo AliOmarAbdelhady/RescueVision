@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "RescueVision",
+    "slug": "rescuevision",
+    "scheme": "rescuevision",
+    "ios": {
+      "bundleIdentifier": "org.rescuevision.field"
+    },
+    "android": {
+      "package": "org.rescuevision.field"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-dev-client",
+      "expo-localization"
+    ],
+    "extra": {
+      "supportsRTL": true
+    }
+  }
+}
