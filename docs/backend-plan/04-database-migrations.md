@@ -234,3 +234,19 @@ UPLOADED. Only the worker writes result identifiers and deletion receipts.
 UPLOADED rows are the durable validation queue. The worker claims one row
 with SKIP LOCKED and commits the promoted object reference, terminal status
 and cleanup request together. A crash releases the row for the next worker.
+
+### MIG-11 implementation
+
+The engine serializes evaluation and resolution per incident. A closure
+overlapping another active closure inherits its saved direction costs and
+condition. Resolution restores those values only after the last live alert
+ends. Reports sharing an asset or secondary hazard and an overlapping zone
+add sources to the same alert. The zone expands before road and route checks.
+Both operands must be live, and AI detections need human confirmation.
+Both functions retain SECURITY INVOKER. OD-01 remains an owner decision.
+
+Before applying the concurrent recipient index, check for existing duplicate
+HAZARD_ALERT notifications grouped by alert_id and user_id. Resolve legacy
+duplicates with the owner before rollout. The index protects against repeated
+warnings even when inbox policies hide the recipient's notification from the
+caller. New warnings are eligible for immediate delivery.
