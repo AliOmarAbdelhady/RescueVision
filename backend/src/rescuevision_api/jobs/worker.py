@@ -1,0 +1,235 @@
+"""PostgreSQL job relay and worker (OD-15).
+
+Only the job identifier crosses the queue. The relay and dispatch marker commit
+on the same psycopg connection. A new lease token fences off old attempts.
+"""
+
+import asyncio
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+from typing import Any
+from uuid import UUID, uuid4
+
+import procrastinate
+from psycopg import AsyncConnection
+from psycopg_pool import AsyncConnectionPool
+from sqlalchemy import make_url
+
+from rescuevision_api.core.settings import load_settings
+
+type Connection = AsyncConnection[tuple[Any, ...]]
+type Pool = AsyncConnectionPool[Connection]
+TASK = "rescuevision.execute"
+OPTIONS = "-c search_path=procrastinate,public -c statement_timeout=30000 -c lock_timeout=2000"
+
+
+@dataclass(frozen=True, slots=True)
+class Job:
+    id: UUID
+    token: UUID
+    kind: str
+    payload: dict[str, Any]
+    incident: UUID
+
+
+type Handler = Callable[[Job], Awaitable[None]]
+
+
+class RetryableError(Exception):
+    """A handler can safely repeat the work after a transient failure."""
+
+
+async def _enqueue(app: procrastinate.App, conn: Connection, identifier: UUID) -> None:
+    await app.configure_task(TASK, connection=conn, queueing_lock=str(identifier)).defer_async(
+        identifier=str(identifier)
+    )
+
+
+async def relay(app: procrastinate.App, conn: Connection) -> int:
+    """Claim pending work without waiting on another relay or duplicating a job."""
+    async with conn.transaction():
+        rows = await conn.execute("""
+            SELECT o.id,j.id FROM platform.outbox o
+            LEFT JOIN public.processing_jobs j ON j.id::text=o.payload->>'job_id'
+            WHERE o.kind='JOB' AND o.dispatched_at IS NULL AND o.available_at<=now()
+            ORDER BY o.available_at,o.id LIMIT 32 FOR UPDATE OF o SKIP LOCKED
+        """)
+        batch = await rows.fetchall()
+        for entry, identifier in batch:
+            if identifier is not None:
+                await _enqueue(app, conn, identifier)
+            await conn.execute(
+                """
+                UPDATE platform.outbox SET dispatched_at=clock_timestamp(), attempts=attempts+1,
+                    last_error=%s WHERE id=%s
+            """,
+                (None if identifier else "job_not_found", entry),
+            )
+        return len(batch)
+
+
+async def claim(conn: Connection, identifier: UUID) -> Job | None:
+    token = uuid4()
+    async with conn.transaction():
+        row = await (
+            await conn.execute(
+                """
+            UPDATE public.processing_jobs SET status='RUNNING',attempts=attempts+1,
+                started_at=now(),heartbeat_at=now(),lease_token=%s,
+                lease_expires_at=now()+interval '60 seconds'
+            WHERE id=%s AND status='QUEUED' AND attempts<max_attempts
+            RETURNING job_type,payload,incident_id
+        """,
+                (token, identifier),
+            )
+        ).fetchone()
+        return Job(identifier, token, *row) if row else None
+
+
+async def heartbeat(conn: Connection, job: Job) -> bool:
+    async with conn.transaction():
+        cursor = await conn.execute(
+            """
+            UPDATE public.processing_jobs SET heartbeat_at=now(),
+                lease_expires_at=now()+interval '60 seconds'
+            WHERE id=%s AND lease_token=%s AND status='RUNNING' AND lease_expires_at>now()
+        """,
+            (job.id, job.token),
+        )
+        return cursor.rowcount == 1
+
+
+async def finish(conn: Connection, job: Job, error: str | None = None) -> bool:
+    async with conn.transaction():
+        cursor = await conn.execute(
+            """
+            UPDATE public.processing_jobs SET status=CASE WHEN %s::text IS NULL
+                    THEN 'SUCCEEDED' ELSE 'FAILED' END::job_status,
+                finished_at=now(),error_code=%s,lease_token=NULL,lease_expires_at=NULL,
+                progress_pct=CASE WHEN %s::text IS NULL THEN 100 ELSE progress_pct END
+            WHERE id=%s AND lease_token=%s AND status='RUNNING' AND lease_expires_at>now()
+        """,
+            (error, error, error, job.id, job.token),
+        )
+        return cursor.rowcount == 1
+
+
+async def reclaim(app: procrastinate.App, conn: Connection) -> int:
+    """Retry expired leases atomically. An exhausted attempt is terminal."""
+    async with conn.transaction():
+        cursor = await conn.execute("""
+            WITH expired AS (
+                SELECT id FROM public.processing_jobs
+                WHERE status='RUNNING' AND lease_expires_at<=now()
+                ORDER BY lease_expires_at LIMIT 32 FOR UPDATE SKIP LOCKED
+            )
+            UPDATE public.processing_jobs j SET
+                status=CASE WHEN attempts>=max_attempts THEN 'FAILED' ELSE 'QUEUED' END::job_status,
+                error_code=CASE WHEN attempts>=max_attempts THEN 'attempts_exhausted' END,
+                finished_at=CASE WHEN attempts>=max_attempts THEN now() END,
+                lease_token=NULL,lease_expires_at=NULL
+            FROM expired WHERE j.id=expired.id RETURNING j.id,j.status
+        """)
+        batch = await cursor.fetchall()
+        for identifier, status in batch:
+            if status == "QUEUED":
+                await _enqueue(app, conn, identifier)
+        return len(batch)
+
+
+async def _execute(pool: Pool, job: Job, handler: Handler) -> None:
+    done = asyncio.Event()
+
+    async def work() -> None:
+        try:
+            await handler(job)
+        finally:
+            done.set()
+
+    async with asyncio.TaskGroup() as group:
+        active = group.create_task(work())
+        while not done.is_set():
+            try:
+                await asyncio.wait_for(done.wait(), 15)
+            except TimeoutError:
+                async with pool.connection() as conn:
+                    if not await heartbeat(conn, job):
+                        active.cancel()
+                        return
+
+
+def configure(pool: Pool, handlers: Mapping[str, Handler]) -> procrastinate.App:
+    app = procrastinate.App(connector=procrastinate.PsycopgConnector())
+
+    @app.task(name=TASK, queue="heavy")
+    async def execute(identifier: str) -> None:
+        async with pool.connection() as conn:
+            job = await claim(conn, UUID(identifier))
+        if job is None:
+            return
+        handler = handlers.get(job.kind)
+        if handler is None:
+            async with pool.connection() as conn:
+                await finish(conn, job, "handler_unavailable")
+            return
+        try:
+            await _execute(pool, job, handler)
+        except* RetryableError:
+            # Leave the lease for the bounded expiry path. No handler text is logged.
+            async with pool.connection() as conn:
+                await conn.execute(
+                    """
+                    UPDATE public.processing_jobs SET lease_expires_at=now()
+                    WHERE id=%s AND lease_token=%s
+                """,
+                    (job.id, job.token),
+                )
+        else:
+            async with pool.connection() as conn:
+                await finish(conn, job)
+
+    return app
+
+
+async def maintain(app: procrastinate.App, pool: Pool, stop: asyncio.Event) -> None:
+    while not stop.is_set():
+        async with pool.connection() as conn:
+            await relay(app, conn)
+            await reclaim(app, conn)
+            await conn.execute("""
+                DELETE FROM platform.idempotency_keys WHERE id IN (
+                    SELECT id FROM platform.idempotency_keys WHERE expires_at<now()
+                    ORDER BY expires_at LIMIT 100)
+            """)
+        try:
+            await asyncio.wait_for(stop.wait(), 1)
+        except TimeoutError:
+            continue
+
+
+def worker_pool(dsn: str) -> Pool:
+    url = make_url(dsn).set(drivername="postgresql").render_as_string(hide_password=False)
+    return AsyncConnectionPool(
+        conninfo=url,
+        kwargs={"options": OPTIONS, "autocommit": True},
+        min_size=1,
+        max_size=6,
+        open=False,
+    )
+
+
+async def serve(handlers: Mapping[str, Handler]) -> None:
+    settings = load_settings()
+    async with worker_pool(settings.database_url_worker.get_secret_value()) as pool:
+        app = configure(pool, handlers)
+        async with app.open_async(pool=pool), asyncio.TaskGroup() as group:
+            stop = asyncio.Event()
+            group.create_task(maintain(app, pool, stop))
+            try:
+                await app.run_worker_async(queues=["heavy"], concurrency=1, listen_notify=False)
+            finally:
+                stop.set()
+
+
+def main() -> None:
+    asyncio.run(serve({}))

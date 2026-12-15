@@ -14,6 +14,8 @@ dependencies = [
   "asyncpg>=0.31",
   "boto3>=1.42",
   "pwdlib[argon2]>=0.3",
+  "procrastinate==3.12.0",
+  "psycopg[binary,pool]>=3.3.10",
 ]
 
 [dependency-groups]
@@ -32,6 +34,7 @@ dev = [
 ]
 
 [project.scripts]
+rescuevision-worker = "rescuevision_api.jobs.worker:main"
 rescuevision-admin = "rescuevision_api.identity.cli:main"
 rescuevision-api = "rescuevision_api.main:run"
 rescuevision-openapi = "rescuevision_api.openapi:main"
