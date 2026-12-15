@@ -240,3 +240,14 @@ Hazard writes require an active participant and a current incident. Engine
 effects run under the staff database identity. The API refuses callers whose
 database permissions cannot complete them. OD-01, OD-12 and OD-37 remain
 unavailable, including utility requests with a signature header.
+
+### Citizen sessions
+
+OTP sends use durable sliding limits of three per phone in 15 minutes and
+ten per address in an hour. Verification requires the challenge ID, normalized
+phone and six digits. A new send consumes the previous challenge. The server
+stores a challenge-bound HMAC and blinds both values with fresh randomness
+before comparing them. Sessions expire after 24 hours. Logout revokes the
+current session. The citizen database role has no direct access to OTP rows
+or session hashes. Phone verification is separate from staff credentials.
+The process returns 503 when no SMS provider is configured.

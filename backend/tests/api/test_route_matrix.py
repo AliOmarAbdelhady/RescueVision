@@ -49,6 +49,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.routing import Mount, Route, WebSocketRoute
 
 from tests.fixtures.app import build_app, make_settings, ok_probe
+from tests.fixtures.citizens import CITIZEN_MATRIX
 from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.detections import sample
 from tests.fixtures.factories import Factory, RoleCode
@@ -63,6 +64,8 @@ PUBLIC: frozenset[tuple[str, str]] = frozenset(
     {
         # Refused before body parsing until the signed utility feed is approved (OD-37).
         ("POST", "/api/v1/integrations/utility/power-states"),
+        ("POST", "/api/v1/citizen/auth/otp/request"),
+        ("POST", "/api/v1/citizen/auth/otp/verify"),
         ("GET", "/healthz"),
         ("GET", "/readyz"),
         ("GET", "/api/v1/openapi.json"),
@@ -1242,7 +1245,7 @@ def _operations(environment: str) -> set[tuple[str, str]]:
 
 
 def _unaccounted(app: FastAPI) -> set[tuple[str, str]]:
-    return _operations_of(app) - PUBLIC - MATRIX.keys()
+    return _operations_of(app) - PUBLIC - MATRIX.keys() - CITIZEN_MATRIX.keys()
 
 
 def _required_permissions(app: FastAPI) -> dict[tuple[str, str], set[str]]:
@@ -1312,6 +1315,8 @@ def test_the_walk_sees_every_documented_operation() -> None:
 def test_the_matrix_names_no_route_that_does_not_exist() -> None:
     assert not MATRIX.keys() - _operations("test")
     assert not MATRIX.keys() & PUBLIC
+    assert not CITIZEN_MATRIX.keys() - _operations("test")
+    assert not CITIZEN_MATRIX.keys() & (PUBLIC | MATRIX.keys())
 
 
 def test_every_matrix_entry_has_allowed_and_denied_cases() -> None:

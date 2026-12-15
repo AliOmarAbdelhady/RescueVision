@@ -135,6 +135,11 @@ _ENTRIES: dict[str, Problem] = {
     "detection_review_owner_required": Problem(
         (403,), "Detection review awaits owner approval under OD-07."
     ),
+    "citizen_registration_owner_required": Problem(
+        (403,), "New citizen registration awaits owner approval under OD-09."
+    ),
+    "citizen_blocked": Problem((403,), "This account cannot submit requests."),
+    "otp_unavailable": Problem((503,), "The SMS provider is unavailable."),
     "alert_not_found": Problem((404,), "The alert was not found."),
     "alert_transition": Problem((409,), "The alert cannot enter that state."),
     "hazard_not_found": Problem((404,), "The hazard was not found."),

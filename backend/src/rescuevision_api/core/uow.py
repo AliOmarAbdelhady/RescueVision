@@ -68,7 +68,15 @@ STAFF_PRE_IDENTITY_FUNCTIONS: Final = frozenset(
         "platform.issue_action_token",
     }
 )
-# The citizen channel has no pre-identity calls until citizen sign-in (step 6.2).
+# Ordinary citizen transactions cannot call a function before setting identity.
+# The dedicated OTP transaction additionally permits exactly these three calls.
+_CITIZEN_LOGIN: Final = frozenset(
+    {
+        "platform.issue_citizen_otp",
+        "platform.verify_citizen_otp",
+        "platform.resolve_citizen_session",
+    }
+)
 CITIZEN_PRE_IDENTITY_FUNCTIONS: Final[frozenset[str]] = frozenset()
 
 _SETTER_OF: Final[dict[Kind, str]] = {
@@ -167,6 +175,8 @@ def _make_guard(allowed: frozenset[str]) -> Any:
             setting = conn.info.get(SETTING_KEY)
             if setting is not None and function == _SETTER_OF.get(setting):
                 return
+            if setting == "citizen_login" and function in _CITIZEN_LOGIN and not allowed:
+                return
             if function in allowed or _PROBE.match(statement):
                 return
         msg = "refusing a statement with no RLS identity set (OD-08)"
@@ -231,6 +241,18 @@ class Database:
         """A citizen-channel unit of work."""
         async with self._unit(self._citizen, _SET_CITIZEN, citizen_id, "citizen") as session:
             yield session
+
+    @asynccontextmanager
+    async def citizen_login(self) -> AsyncIterator[AsyncSession]:
+        """Only the citizen login functions, never general data statements."""
+        async with self._citizen() as session, session.begin():
+            conn = await session.connection()
+            conn.info[SETTING_KEY] = "citizen_login"
+            try:
+                yield session
+            finally:
+                if not conn.invalidated and not conn.closed:
+                    conn.info.pop(SETTING_KEY, None)
 
     @asynccontextmanager
     async def pre_identity(self) -> AsyncIterator[AsyncSession]:
