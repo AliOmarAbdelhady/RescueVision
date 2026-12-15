@@ -350,3 +350,22 @@ test("an obsolete decision can be found and reconciled even after the assignment
   expect(await box.reviewAnswer(actor, incident, sosId, assignment, id)).toBe(1);
   expect(await box.removeAnswer(actor, incident, sosId, assignment, id)).toBe(1);
 });
+
+test("an SOS photo survives lost-receipt replay and a foreign photo is never silently detached", async () => {
+  const { box, client, seen, tick } = setup((_, count) => count === 1 ? new Response(null, { status: 502 })
+    : count === 2 ? receipt() : problem("media_missing", 404));
+  await box.migrate();
+  const body = { ...savedV1, media_id: sosId };
+  await box.enqueue(actor, "sos.raise", incident, body);
+  await box.drain(client, actor, "sos");
+  tick(2000);
+  await box.drain(client, actor, "sos");
+  const first = await seen[0]?.text();
+  expect(JSON.parse(first ?? "")).toEqual(body);
+  expect(await seen[1]?.text()).toBe(first);
+  expect(seen[1]?.headers.get("Idempotency-Key")).toBe(seen[0]?.headers.get("Idempotency-Key"));
+  const id = await box.enqueue(actor, "sos.raise", incident, { ...body, media_id: actor });
+  await box.drain(client, actor, "sos");
+  expect((await box.list(actor)).find(row => row.id === id)).toMatchObject({ state: "review", last_error: "media_missing" });
+  expect(seen).toHaveLength(3);
+});
