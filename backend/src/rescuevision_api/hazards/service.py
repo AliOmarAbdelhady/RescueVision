@@ -16,10 +16,14 @@ from rescuevision_api.core.errors import (
 from rescuevision_api.core.idempotency import Answer, claim, run_once
 from rescuevision_api.core.pagination import CursorCodec, Page, Position, page_of, position
 from rescuevision_api.events.schemas import (
+    AlertAcknowledged,
+    AlertResolved,
     AssetUpdated,
+    EventPayload,
     HazardReported,
     HazardUpdated,
     NewEvent,
+    RoadsReopened,
     ToEveryone,
 )
 from rescuevision_api.events.service import append
@@ -45,7 +49,7 @@ class Operations:
         self,
         session: AsyncSession,
         incident: UUID,
-        event: HazardReported | HazardUpdated | AssetUpdated,
+        event: EventPayload,
         *,
         evaluate: bool = True,
     ) -> None:
@@ -148,3 +152,58 @@ class Operations:
                 evaluate=isinstance(body, m.SetPower) or body.geom is not None,
             )
             return row
+
+    async def alerts(self, incident: UUID, query: m.AlertQuery) -> Page[m.Alert]:
+        scope = query.scope("alerts.list", actor=self.actor.user_id, path={"incident": incident})
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, incident)
+            rows = await repo.alerts(session, incident, query, position(query, scope, self.codec))
+        return page_of(
+            rows,
+            query=query,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda r: Position(r.id, r.id),
+        )
+
+    async def alert(self, incident: UUID, alert: UUID) -> m.AlertDetail:
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, incident)
+            row = await repo.alert_detail(session, incident, alert)
+            if row is None:
+                raise NotFoundError("alert_not_found")
+            return row
+
+    async def transition(
+        self, incident: UUID, alert: UUID, body: m.Resolution | None
+    ) -> m.Transition:
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            await self._active(session, incident)
+            status = await repo.lock_alert(session, incident, alert)
+            if status is None:
+                raise NotFoundError("alert_not_found")
+            if status not in ("ACTIVE", "ACKNOWLEDGED"):
+                raise ConflictError("alert_transition")
+            if body is None:
+                if not await repo.acknowledge(session, alert):
+                    raise ConflictError("alert_transition")
+                await self._publish(
+                    session, incident, AlertAcknowledged(alert_id=alert), evaluate=False
+                )
+                return m.Transition(alert_id=alert, status="ACKNOWLEDGED")
+            count = await repo.resolve(session, alert, body)
+            await self._publish(
+                session,
+                incident,
+                AlertResolved(alert_id=alert, false_alarm=body.false_alarm),
+                evaluate=False,
+            )
+            if count:
+                await self._publish(
+                    session, incident, RoadsReopened(alert_id=alert, count=count), evaluate=False
+                )
+            return m.Transition(
+                alert_id=alert,
+                status="FALSE_ALARM" if body.false_alarm else "RESOLVED",
+                reopened=count,
+            )

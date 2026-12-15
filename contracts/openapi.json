@@ -258,7 +258,7 @@
         "title": "AgencyUpdateIn",
         "type": "object"
       },
-      "Alert": {
+      "AlertDetail": {
         "properties": {
           "acknowledged_at": {
             "anyOf": [
@@ -272,27 +272,24 @@
             ],
             "title": "Acknowledged At"
           },
-          "acknowledged_by": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Acknowledged By"
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/Partner"
+            },
+            "title": "Assets",
+            "type": "array"
           },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
+          "closed_segments": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Closed Segments",
+            "type": "array"
           },
-          "location": {
-            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          "danger_zone": {
+            "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Zone"
           },
-          "location_error_m": {
+          "distance_m": {
             "anyOf": [
               {
                 "type": "number"
@@ -301,18 +298,20 @@
                 "type": "null"
               }
             ],
-            "title": "Location Error M"
+            "title": "Distance M"
           },
-          "message": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Message"
+          "hazard_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Hazard Ids",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
           },
           "resolution_note": {
             "anyOf": [
@@ -337,40 +336,53 @@
             ],
             "title": "Resolved At"
           },
+          "rule_code": {
+            "title": "Rule Code",
+            "type": "string"
+          },
+          "severity": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Severity",
+            "type": "integer"
+          },
           "status": {
             "enum": [
-              "TRIGGERED",
+              "ACTIVE",
               "ACKNOWLEDGED",
-              "RESOLVED"
+              "RESOLVED",
+              "FALSE_ALARM"
             ],
             "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
             "type": "string"
           },
           "triggered_at": {
             "format": "date-time",
             "title": "Triggered At",
             "type": "string"
-          },
-          "user_id": {
-            "format": "uuid",
-            "title": "User Id",
-            "type": "string"
           }
         },
         "required": [
           "id",
-          "user_id",
-          "location",
-          "location_error_m",
-          "message",
+          "title",
+          "severity",
           "status",
           "triggered_at",
+          "rule_code",
+          "hazard_ids",
+          "assets",
+          "distance_m",
+          "danger_zone",
+          "closed_segments",
           "acknowledged_at",
-          "acknowledged_by",
           "resolved_at",
           "resolution_note"
         ],
-        "title": "Alert",
+        "title": "AlertDetail",
         "type": "object"
       },
       "Answer": {
@@ -2670,35 +2682,6 @@
         "title": "Page[AgencySummaryOut]",
         "type": "object"
       },
-      "Page_Alert_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Alert"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Pass as ?cursor= for the next page; null on the last.",
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "title": "Page[Alert]",
-        "type": "object"
-      },
       "Page_Asset_": {
         "properties": {
           "items": {
@@ -3138,7 +3121,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/Zone"
+              "$ref": "#/components/schemas/rescuevision_api__incidents__schemas__Zone"
             },
             "title": "Items",
             "type": "array"
@@ -3235,6 +3218,35 @@
           "joined_at"
         ],
         "title": "Participant",
+        "type": "object"
+      },
+      "Partner": {
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "power_state": {
+            "enum": [
+              "UNKNOWN",
+              "ENERGIZED",
+              "DE_ENERGIZED"
+            ],
+            "title": "Power State",
+            "type": "string"
+          },
+          "treated_as_energized": {
+            "title": "Treated As Energized",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "asset_id",
+          "power_state",
+          "treated_as_energized"
+        ],
+        "title": "Partner",
         "type": "object"
       },
       "PermissionOut": {
@@ -3568,26 +3580,6 @@
           "email"
         ],
         "title": "ResetRequestIn",
-        "type": "object"
-      },
-      "Resolution": {
-        "additionalProperties": false,
-        "properties": {
-          "note": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "title": "Resolution",
         "type": "object"
       },
       "Response": {
@@ -4356,7 +4348,7 @@
         "title": "TeamEdit",
         "type": "object"
       },
-      "Transition": {
+      "Transition-Input": {
         "additionalProperties": false,
         "properties": {
           "status": {
@@ -4369,6 +4361,36 @@
           }
         },
         "required": [
+          "status"
+        ],
+        "title": "Transition",
+        "type": "object"
+      },
+      "Transition-Output": {
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "reopened": {
+            "default": 0,
+            "title": "Reopened",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "ACKNOWLEDGED",
+              "RESOLVED",
+              "FALSE_ALARM"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id",
           "status"
         ],
         "title": "Transition",
@@ -4932,55 +4954,6 @@
         "title": "Widget",
         "type": "object"
       },
-      "Zone": {
-        "properties": {
-          "geom": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ZonePoint"
-              },
-              {
-                "$ref": "#/components/schemas/ZonePolygon"
-              }
-            ],
-            "title": "Geom"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "incident_id": {
-            "format": "uuid",
-            "title": "Incident Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "zone_type": {
-            "enum": [
-              "SECTOR",
-              "STAGING_AREA",
-              "SAFE_ZONE",
-              "EVACUATION_POINT",
-              "NO_ENTRY"
-            ],
-            "title": "Zone Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "incident_id",
-          "zone_type",
-          "name",
-          "geom"
-        ],
-        "title": "Zone",
-        "type": "object"
-      },
       "ZoneCreate": {
         "additionalProperties": false,
         "properties": {
@@ -5174,6 +5147,64 @@
         "title": "Point",
         "type": "object"
       },
+      "rescuevision_api__core__pagination__Page_Alert___1": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Alert"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Alert]",
+        "type": "object"
+      },
+      "rescuevision_api__core__pagination__Page_Alert___2": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/rescuevision_api__incidents__field_models__Alert"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Alert]",
+        "type": "object"
+      },
       "rescuevision_api__core__upload_models__Accepted": {
         "properties": {
           "intent_id": {
@@ -5191,6 +5222,54 @@
           "status_url"
         ],
         "title": "Accepted",
+        "type": "object"
+      },
+      "rescuevision_api__hazards__schemas__Alert": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "rule_code": {
+            "title": "Rule Code",
+            "type": "string"
+          },
+          "severity": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Severity",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "ACKNOWLEDGED",
+              "RESOLVED",
+              "FALSE_ALARM"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "triggered_at": {
+            "format": "date-time",
+            "title": "Triggered At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "severity",
+          "status",
+          "triggered_at",
+          "rule_code"
+        ],
+        "title": "Alert",
         "type": "object"
       },
       "rescuevision_api__hazards__schemas__Detail": {
@@ -5404,6 +5483,66 @@
         "title": "Reported",
         "type": "object"
       },
+      "rescuevision_api__hazards__schemas__Resolution": {
+        "additionalProperties": false,
+        "properties": {
+          "false_alarm": {
+            "default": false,
+            "title": "False Alarm",
+            "type": "boolean"
+          },
+          "resolution_note": {
+            "maxLength": 500,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Resolution Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resolution_note"
+        ],
+        "title": "Resolution",
+        "type": "object"
+      },
+      "rescuevision_api__hazards__schemas__Zone": {
+        "properties": {
+          "coordinates": {
+            "items": {
+              "items": {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "type": {
+            "const": "MultiPolygon",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "Zone",
+        "type": "object"
+      },
       "rescuevision_api__identity__router__AgencyOut": {
         "properties": {
           "id": {
@@ -5516,6 +5655,121 @@
         "title": "Accepted",
         "type": "object"
       },
+      "rescuevision_api__incidents__field_models__Alert": {
+        "properties": {
+          "acknowledged_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged At"
+          },
+          "acknowledged_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acknowledged By"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "location_error_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Error M"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Message"
+          },
+          "resolution_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note"
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved At"
+          },
+          "status": {
+            "enum": [
+              "TRIGGERED",
+              "ACKNOWLEDGED",
+              "RESOLVED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "triggered_at": {
+            "format": "date-time",
+            "title": "Triggered At",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "location",
+          "location_error_m",
+          "message",
+          "status",
+          "triggered_at",
+          "acknowledged_at",
+          "acknowledged_by",
+          "resolved_at",
+          "resolution_note"
+        ],
+        "title": "Alert",
+        "type": "object"
+      },
       "rescuevision_api__incidents__field_models__Receipt": {
         "properties": {
           "sos_id": {
@@ -5538,6 +5792,26 @@
           "status"
         ],
         "title": "Receipt",
+        "type": "object"
+      },
+      "rescuevision_api__incidents__field_models__Resolution": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "Resolution",
         "type": "object"
       },
       "rescuevision_api__incidents__mission_models__Detail": {
@@ -5934,6 +6208,55 @@
           "next_cursor"
         ],
         "title": "Detail",
+        "type": "object"
+      },
+      "rescuevision_api__incidents__schemas__Zone": {
+        "properties": {
+          "geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZonePoint"
+              },
+              {
+                "$ref": "#/components/schemas/ZonePolygon"
+              }
+            ],
+            "title": "Geom"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "zone_type": {
+            "enum": [
+              "SECTOR",
+              "STAGING_AREA",
+              "SAFE_ZONE",
+              "EVACUATION_POINT",
+              "NO_ENTRY"
+            ],
+            "title": "Zone Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incident_id",
+          "zone_type",
+          "name",
+          "geom"
+        ],
+        "title": "Zone",
         "type": "object"
       },
       "rescuevision_api__roads__schemas__Accepted": {
@@ -7164,6 +7487,298 @@
         "summary": "Withdraw",
         "tags": [
           "incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/alerts": {
+      "get": {
+        "operationId": "list_alerts_api_v1_incidents__incident_id__alerts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ACTIVE",
+                    "ACKNOWLEDGED",
+                    "RESOLVED",
+                    "FALSE_ALARM"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_severity",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 5,
+              "minimum": 1,
+              "title": "Min Severity",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__core__pagination__Page_Alert___1"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Alerts",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/alerts/{alert_id}": {
+      "get": {
+        "operationId": "get_alert_api_v1_incidents__incident_id__alerts__alert_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Alert",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/alerts/{alert_id}/acknowledge": {
+      "post": {
+        "operationId": "acknowledge_alert_api_v1_incidents__incident_id__alerts__alert_id__acknowledge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transition-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Acknowledge Alert",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/alerts/{alert_id}/resolve": {
+      "post": {
+        "operationId": "resolve_alert_api_v1_incidents__incident_id__alerts__alert_id__resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "alert_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Alert Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Resolution"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transition-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Resolve Alert",
+        "tags": [
+          "hazards"
         ]
       }
     },
@@ -10036,7 +10651,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_Alert_"
+                  "$ref": "#/components/schemas/rescuevision_api__core__pagination__Page_Alert___2"
                 }
               }
             },
@@ -10210,7 +10825,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Resolution"
+                "$ref": "#/components/schemas/rescuevision_api__incidents__field_models__Resolution"
               }
             }
           },
@@ -10263,7 +10878,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Transition"
+                "$ref": "#/components/schemas/Transition-Input"
               }
             }
           },
@@ -10438,7 +11053,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Zone"
+                  "$ref": "#/components/schemas/rescuevision_api__incidents__schemas__Zone"
                 }
               }
             },
@@ -10491,7 +11106,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Zone"
+                  "$ref": "#/components/schemas/rescuevision_api__incidents__schemas__Zone"
                 }
               }
             },
@@ -10552,7 +11167,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Zone"
+                  "$ref": "#/components/schemas/rescuevision_api__incidents__schemas__Zone"
                 }
               }
             },

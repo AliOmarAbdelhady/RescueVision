@@ -143,3 +143,54 @@ class Hazard(BaseModel):
 
 class Detail(Hazard):
     alert_ids: list[UUID]
+
+
+AlertStatus = Literal["ACTIVE", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM"]
+
+
+class AlertQuery(PageQuery):
+    bbox: BBoxParam | None = None
+    status: AlertStatus | None = None
+    min_severity: Severity = 1
+
+
+class Alert(BaseModel):
+    id: UUID
+    title: str
+    severity: Severity
+    status: AlertStatus
+    triggered_at: datetime
+    rule_code: str
+
+
+class Partner(BaseModel):
+    asset_id: UUID
+    power_state: Power
+    treated_as_energized: bool
+
+
+class Zone(BaseModel):
+    type: Literal["MultiPolygon"]
+    coordinates: list[list[list[tuple[float, float]]]]
+
+
+class AlertDetail(Alert):
+    hazard_ids: list[UUID]
+    assets: list[Partner]
+    distance_m: float | None
+    danger_zone: Zone
+    closed_segments: list[int]
+    acknowledged_at: datetime | None
+    resolved_at: datetime | None
+    resolution_note: str | None
+
+
+class Resolution(StrictInput):
+    resolution_note: Annotated[str, Field(min_length=3, max_length=500, pattern=r"\S")]
+    false_alarm: bool = False
+
+
+class Transition(BaseModel):
+    alert_id: UUID
+    status: AlertStatus
+    reopened: int = 0
