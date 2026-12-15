@@ -114,3 +114,13 @@ preceding hour, fixed across pages. No request is issued for each row. Both
 queries are scoped to the actor, agency and incident and drop inactive
 results immediately. The incident stream refreshes these reads. No precise
 coordinates are included in the browser route.
+
+### Road reads (RD-01 to RD-03)
+
+Search an incident with an explicit validated viewport, optionally restricting
+results to closed roads. The server decides closure. Select a segment for
+details and closing alert IDs before loading its paginated observations.
+Every request uses the incident scope. Segment IDs are positive int64 in the
+API. Reject unsafe JS integers before exposing a link to a different segment.
+The generated transport widens coordinate tuples to arrays. Runtime validators
+require exactly two bounded coordinates per point and at least two points.
