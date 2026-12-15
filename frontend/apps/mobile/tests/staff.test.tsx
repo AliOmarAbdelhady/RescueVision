@@ -9,7 +9,7 @@ test("an Arabic staff login keeps the form on rejection", async () => {
     restore: () => Promise.resolve(null),
     refreshProfile: () => Promise.resolve(null),
     logout: () => Promise.resolve(),
-    begin: jest.fn(), login: jest.fn(() => Promise.reject(new ApiError(401, "invalid_credentials"))),
+    login: jest.fn(), begin: jest.fn(() => Promise.reject(new ApiError(401, "invalid_credentials"))),
     client: gateway({ baseUrl: "https://api.example", send: () => Promise.reject(new ApiError(0)) }),
   };
   const view = await render(<Staff session={session} locale={language("ar")} />);
@@ -18,5 +18,5 @@ test("an Arabic staff login keeps the form on rejection", async () => {
   await fireEvent.press(view.getByRole("button", { name: "تسجيل الدخول" }));
   expect(await view.findByText("البريد الإلكتروني أو كلمة المرور غير صحيحة")).toBeTruthy();
   expect(view.getByDisplayValue("a@example.org")).toBeTruthy();
-  expect(session.login).toHaveBeenCalledTimes(1);
+  expect(session.begin).toHaveBeenCalledTimes(1);
 });
