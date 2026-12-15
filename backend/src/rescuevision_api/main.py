@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from functools import partial
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 from rescuevision_api.buildings.router import router as building_router
 from rescuevision_api.cases.router import router as cases_router
@@ -28,6 +28,7 @@ from rescuevision_api.core.middleware import BodySizeLimitMiddleware, RequestCon
 from rescuevision_api.core.pagination import CURSORS_STATE_KEY, CursorCodec
 from rescuevision_api.core.passwords import PasswordHasher
 from rescuevision_api.core.problem_docs import ProblemDocumentedAPI
+from rescuevision_api.core.query_keys import refuse_unknown_query_keys
 from rescuevision_api.core.ratelimit import (
     LIMITER_STATE_KEY,
     LimiterState,
@@ -192,6 +193,7 @@ def build_routes(
     middleware. ``create_app`` and the OpenAPI export (rule C1) both start
     here, so the committed contract is the served one."""
     app = ProblemDocumentedAPI(
+        dependencies=[Depends(refuse_unknown_query_keys)],
         title=API_TITLE,
         version=API_VERSION,
         openapi_url=None if production else f"{API_PREFIX}/openapi.json",

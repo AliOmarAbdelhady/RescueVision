@@ -86,30 +86,18 @@ def _negated(case: Case[Any]) -> set[ParameterLocation]:
     return {loc for loc, info in components.items() if info.mode is GenerationMode.NEGATIVE}
 
 
-def _documented_query(path: str, method: str) -> set[str]:
-    parameters = PATHS[path][method].get("parameters", [])
-    return {p["name"] for p in parameters if p["in"] == "query"}
-
-
-def _prepared(case: Case[Any], path: str, method: str, incident: UUID) -> tuple[Case[Any], bool]:
+def _prepared(case: Case[Any], incident: UUID) -> tuple[Case[Any], bool]:
     """The case as sent, and whether it must be refused.
 
     A valid path keeps the live incident, so the request reaches the handler.
-    Query keys the operation does not document are dropped: a route without a
-    query model ignores them (reported to the lead as a B2 question), so a
-    case whose only negative part was such a key is not classified.
+    Every negative case must be refused, including an undocumented query key
+    (core/query_keys.py).
     """
     negated = _negated(case)
     path_parameters = dict(case.path_parameters or {})
     if "incident_id" in path_parameters and ParameterLocation.PATH not in negated:
         case.path_parameters = {**path_parameters, "incident_id": str(incident)}
-    query = dict(case.query or {})
-    known = _documented_query(path, method)
-    dropped = {key for key in query if key not in known}
-    if dropped:
-        case.query = {k: v for k, v in query.items() if k in known}
-    must_refuse = bool(negated) and not (dropped and negated == {ParameterLocation.QUERY})
-    return case, must_refuse
+    return case, bool(negated)
 
 
 async def _send(
@@ -143,7 +131,7 @@ async def test_generated_requests_get_documented_answers(
         modes.append(GenerationMode.NEGATIVE)
     for mode in modes:
         for generated_case in generated(path, method, mode):
-            case, must_refuse = _prepared(generated_case, path, method, incident)
+            case, must_refuse = _prepared(generated_case, incident)
             response = await _send(db_client, case, user.headers)
             if response is None:
                 continue
