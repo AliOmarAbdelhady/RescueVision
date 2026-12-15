@@ -9,6 +9,7 @@ from rescuevision_api.jobs import worker
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from tests.fixtures.crash import crash_worker
 from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory
 
@@ -120,6 +121,24 @@ async def test_unknown_job_type_fails_explicitly(pool: worker.Pool, identifier: 
                     "SELECT status,error_code FROM processing_jobs WHERE id=%s", (identifier,)
                 )
             ).fetchone() == ("FAILED", "handler_unavailable")
+
+
+async def test_killed_process_loses_its_lease(
+    database: IsolatedDatabase, pool: worker.Pool, identifier: UUID
+) -> None:
+    lost = await crash_worker(database, identifier)
+    app = worker.configure(pool, {})
+    async with app.open_async(pool=pool), pool.connection() as conn:
+        assert await worker.reclaim(app, conn) == 0
+        await conn.execute(
+            "UPDATE processing_jobs SET lease_expires_at=now() WHERE id=%s", (identifier,)
+        )
+        assert await worker.reclaim(app, conn) == 1
+        replacement = await worker.claim(conn, identifier)
+        assert replacement
+        assert replacement.token != lost.token
+        assert not await worker.finish(conn, lost)
+        assert await worker.finish(conn, replacement)
 
 
 async def test_lease_events_are_scoped_to_the_requester(
