@@ -1,0 +1,97 @@
+import { useEffect, useState } from "react";
+import { AppState, Text, View } from "react-native";
+import { ApiError, limits, savedProblem, sos, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
+import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
+import type { language } from "@rescuevision/i18n";
+import { Status, report } from "../status";
+import { SosForm } from "./form";
+import type { Queue } from "./queue";
+
+type Locale = ReturnType<typeof language>;
+interface Props { client: Gateway; user: Profile; locale: Locale; queue: Queue }
+const states = {
+  queued: "sosQueued", sending: "sosSending", unconfirmed: "sosUnconfirmed",
+  confirmed: "sosConfirmed", review: "sosReview", expired: "sosExpired",
+} as const;
+
+function Reason({ locale, code }: { locale: Locale; code: string | null }) {
+  const key = savedProblem(code);
+  return key ? <Text accessibilityRole="alert" className="text-fg">{locale.t(key)}</Text> : null;
+}
+
+function Alerts({ client, scope, locale, incident }: Pick<Props, "client" | "locale"> & { scope: Scope; incident: string }) {
+  const [api] = useState(() => sos(client, scope, incident));
+  const query = api.useAlerts();
+  const rows = query.data?.pages.flatMap(page => page.items).filter(row => row.user_id === scope.actor);
+  const { refetch } = query;
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") refetch().catch(report);
+    });
+    return () => { subscription.remove(); };
+  }, [refetch]);
+  return <View className="gap-2">
+    <Text accessibilityRole="header" className="text-fg">{locale.t("sosResponse")}</Text>
+    <Status locale={locale} query={query} />
+    {query.isSuccess && !rows?.length && <Text className="text-fg">{locale.t("noRecords")}</Text>}
+    {query.isSuccess && rows?.map(row => <Text key={row.id} className="text-fg">
+      {new Date(row.triggered_at).toLocaleString(locale.locale)} · {locale.t(row.status)}
+    </Text>)}
+    {!query.error && query.hasNextPage && <Action label={locale.t("more")} disabled={query.isFetching}
+      onPress={() => { query.fetchNextPage().catch(report); }} />}
+  </View>;
+}
+
+export function SosPanel({ client, user, locale, queue }: Props) {
+  const { t } = locale;
+  const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
+  const query = useIncidents(client, scope, { participation_status: "ACTIVE" });
+  const [selected, select] = useState<string>();
+  const [discarding, confirm] = useState<string>();
+  const [visible, expand] = useState(5);
+  const rows = query.data?.pages.flatMap(page => page.items).filter(row => !row.is_historical && row.status !== "CLOSED");
+  const denied = query.error instanceof ApiError && [401, 403, 404].includes(query.error.status);
+  const incident = !denied && rows?.find(row => row.id === selected);
+  const saved = queue.rows?.filter(row => row.lane === "sos");
+  const lastReceipt = saved?.find(row => row.state === "confirmed" && row.incident === selected);
+  const pending = saved?.filter(row => row.state !== "confirmed" && row.state !== "expired");
+  const known = new Map(!denied ? rows?.map(row => [row.id, row.name]) : []);
+  return <View className="gap-3 rounded-lg bg-surface-raised p-3">
+    <Text accessibilityRole="header" className="text-xl font-semibold text-fg">{t("sosAlerts")}</Text>
+    {!saved && !queue.error && <Text className="text-fg">{t("loading")}</Text>}
+    {pending && pending.length >= limits.sos - 1 && <Text accessibilityRole="alert" className="text-fg">{t("sosCapacity")}</Text>}
+    <Action label={t("sosSync")} disabled={queue.busy} variant="secondary"
+      onPress={() => { queue.run().catch(report); }} />
+    {saved?.slice(0, visible).map(row => <View key={row.id} className="gap-2">
+      <Text className="text-fg" accessibilityLiveRegion="polite">
+        {new Date(row.queued_at).toLocaleString(locale.locale)} · {t(states[row.state])}
+      </Text>
+      <Text className="text-fg">{known.get(row.incident) ?? row.incident}</Text>
+      <Reason locale={locale} code={row.last_error} />
+      {row.state === "review" && (row.last_error === "retry_limit" || row.last_error === "clock_rollback") &&
+        <Action label={t("retry")} disabled={queue.busy}
+          onPress={() => { queue.run(box => box.retry(user.id, row.id)).catch(report); }} />}
+      {(row.state === "review" || row.state === "expired" || row.state === "confirmed") &&
+        (discarding === row.id ? <>
+          <Action label={t("continueAction")} disabled={queue.busy}
+            onPress={() => { confirm(undefined); queue.run(box => box.discard(user.id, row.id)).catch(report); }} />
+          <Action label={t("cancel")} variant="secondary" onPress={() => { confirm(undefined); }} />
+        </> : <Action label={t("sosDismiss")} disabled={queue.busy} variant="secondary" onPress={() => { confirm(row.id); }} />)}
+    </View>)}
+    {saved && saved.length > visible && <Action label={t("more")} variant="secondary"
+      onPress={() => { expand(count => count + 5); }} />}
+    <Text className="text-fg">{t("sosChoose")}</Text>
+    <Status query={query} locale={locale} />
+    {query.isSuccess && !rows?.length && <Text className="text-fg">{t("noIncidents")}</Text>}
+    {!denied && rows?.map(row => <Action key={row.id} label={row.name} variant={incident && incident.id === row.id ? "primary" : "secondary"}
+      onPress={() => { select(row.id); }} />)}
+    {!query.error && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
+      onPress={() => { query.fetchNextPage().catch(report); }} />}
+    {incident && <>
+      <SosForm actor={user.id} key={incident.id} incident={incident.id} queue={queue} locale={locale} />
+      <RecoveryBoundary locale={locale}>
+        <Alerts key={lastReceipt?.id ?? incident.id} incident={incident.id} scope={scope} client={client} locale={locale} />
+      </RecoveryBoundary>
+    </>}
+  </View>;
+}

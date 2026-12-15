@@ -1,6 +1,6 @@
 import { rmSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { gateway } from "./client";
 import { limits, outbox, OutboxError, type Database, type Sql, type Value } from "./outbox";
 
@@ -164,4 +164,23 @@ test("the SOS screen sees pending work ahead of old receipts and purge affects o
   await box.purge(actor);
   expect(await box.list(actor)).toEqual([]);
   expect(await box.pending(sosId)).toBe(1);
+});
+
+test("a stalled SOS send releases its lease as unconfirmed and keeps the original key", async () => {
+  vi.useFakeTimers();
+  try {
+    const { box, client, seen } = setup(request => new Promise((_resolve, reject) => {
+      request.signal.addEventListener("abort", () => { reject(new Error("timeout")); }, { once: true });
+    }));
+    await box.migrate();
+    await box.enqueue(actor, "sos.raise", incident, savedV1);
+    const sending = box.drain(client, actor, "sos");
+    await vi.advanceTimersByTimeAsync(limits.lease);
+    expect(await sending).toBe("waiting");
+    expect((await box.list(actor))[0]).toMatchObject({
+      state: "unconfirmed", lease_until: null, key: seen[0]?.headers.get("Idempotency-Key"),
+    });
+  } finally {
+    vi.useRealTimers();
+  }
 });

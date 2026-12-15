@@ -1,3 +1,4 @@
+import { problems, type ProblemCode } from "@rescuevision/contracts";
 import { z } from "zod";
 import type { Gateway } from "./client";
 import { raiseAlert, sosReceipt } from "./generated/directory.gen";
@@ -48,11 +49,18 @@ const operations = {
     lane: "sos", version: 1, readers: { 1: sos } as Record<number, (body: unknown) => unknown>,
     path: (incident: string) => `/api/v1/incidents/${incident}/sos`,
     async send(client: Gateway, command: Command) {
-      const { data } = await client.POST("/api/v1/incidents/{incident_id}/sos", {
-        params: { path: { incident_id: command.incident }, header: { "Idempotency-Key": command.key } },
-        body: JSON.parse(command.body) as components["schemas"]["RaiseAlert"], bodySerializer: () => command.body,
-      });
-      return checked(sosReceipt, data);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => { controller.abort(); }, limits.lease);
+      try {
+        const { data } = await client.POST("/api/v1/incidents/{incident_id}/sos", {
+          signal: controller.signal,
+          params: { path: { incident_id: command.incident }, header: { "Idempotency-Key": command.key } },
+          body: JSON.parse(command.body) as components["schemas"]["RaiseAlert"], bodySerializer: () => command.body,
+        });
+        return checked(sosReceipt, data);
+      } finally {
+        clearTimeout(timeout);
+      }
     },
   },
 } as const;
@@ -179,7 +187,8 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
     enqueue,
     take,
     settle,
-    list: (actor: string) => db.all<Command>("SELECT * FROM outbox WHERE actor = ? ORDER BY queued_at, id LIMIT 200", [actor]),
+    list: (actor: string) => db.all<Command>(`SELECT * FROM outbox WHERE actor = ?
+      ORDER BY state IN ${open} DESC, CASE WHEN state IN ${open} THEN queued_at ELSE -queued_at END, id LIMIT 200`, [actor]),
     pending: async (actor: string) =>
       (await db.all<{ n: number }>(`SELECT COUNT(*) AS n FROM outbox WHERE actor = ? AND state IN ${open}`, [actor]))[0]?.n ?? 0,
     // A person retries a command held for review; its key, path and body never change.
@@ -204,3 +213,7 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
   };
 }
 export type Outbox = ReturnType<typeof outbox>;
+
+export function savedProblem(code: string | null) {
+  return code && Object.hasOwn(problems, code) ? problems[code as ProblemCode].key : undefined;
+}
