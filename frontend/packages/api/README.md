@@ -87,7 +87,8 @@ applied twice.
 ## Notifications
 
 inbox(client, scope) reads the signed-in user's notifications (INC-30), all
-or unread only, and marks them read (INC-31) either by ID or up to the
-newest one shown, so nothing unseen is marked. Keys carry the actor. Titles
+or unread only, and marks them read (INC-31) by displayed unread ID only. Bulk
+confirmation is available for up to 100 unread rows. Larger selections keep
+individual actions. Keys carry the actor. Titles
 and bodies that are catalogue keys (notifications.<kind>.title and .body)
 are translated by the screen; hazard-rule text is shown as written.

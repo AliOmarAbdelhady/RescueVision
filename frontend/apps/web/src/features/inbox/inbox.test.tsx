@@ -22,13 +22,13 @@ const sos = { ...base, id: "01939a00-0000-7000-8000-0000000000b1", kind: "SOS", 
 const hazard = { ...base, id: "01939a00-0000-7000-8000-0000000000b2", kind: "HAZARD_ALERT", severity: 4,
   title: "Flooded line", body: "Water near live cable on Nile St", created_at: "2026-12-15T08:00:00Z", sos_id: null };
 
-function setup(rows: unknown[], write: () => Response = () => Response.json({ updated: 1 })) {
+function setup(rows: unknown[], write: () => Response = () => Response.json({ updated: 1 }), next: string | null = null) {
   const reads: URL[] = [];
   const writes: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     if (request.method === "GET") {
       reads.push(new URL(request.url));
-      return Promise.resolve(Response.json({ items: rows, next_cursor: null }));
+      return Promise.resolve(Response.json({ items: rows, next_cursor: next }));
     }
     writes.push(request);
     return Promise.resolve(write());
@@ -61,7 +61,7 @@ test("marking one as read sends its id, and mark all covers only what is shown",
   await userActions.click(view.getByRole("button", { name: t("markAllRead") }));
   await userActions.click(view.getByRole("button", { name: t("continueAction") }));
   await view.findAllByText(t("done"));
-  expect(await writes[1]?.json()).toEqual({ all_before: "2026-12-15T09:00:00.124Z" });
+  expect(await writes[1]?.json()).toEqual({ notification_ids: [sos.id, hazard.id] });
 });
 
 test("all notifications drops the unread filter, and opening one selects its incident", async () => {
@@ -85,4 +85,15 @@ test("a refused read shows the catalogued message and an empty inbox says so", a
   cleanup();
   const empty = setup([]);
   expect(await empty.view.findByText(t("noRecords"))).toBeTruthy();
+});
+
+test("bulk confirmation excludes already read rows and never selects unseen pages by timestamp", async () => {
+  const actions = userEvent.setup();
+  const { view, writes } = setup([sos, { ...hazard, read_at: hazard.created_at }], undefined, "older.page");
+  await actions.click(await view.findByRole("button", { name: t("allNotifications") }));
+  await view.findByRole("button", { name: t("more") });
+  await actions.click(view.getByRole("button", { name: t("markAllRead") }));
+  await actions.click(view.getByRole("button", { name: t("continueAction") }));
+  await view.findByText(t("done"));
+  expect(await writes[0]?.json()).toEqual({ notification_ids: [sos.id] });
 });
