@@ -697,5 +697,7 @@
   "citizenProfile": "My citizen account",
   "citizenVerified": "Phone verified",
   "citizenUnverified": "Phone verification unavailable",
-  "citizenLogoutFailure": "Sign-out could not be confirmed. Try again."
+  "citizenLogoutFailure": "Sign-out could not be confirmed. Try again.",
+  "helpPurgeWarning": "This device has an unconfirmed help request. Removing it stops retries and does not cancel any request already received.",
+  "helpPurge": "Remove saved request and sign out"
 }
