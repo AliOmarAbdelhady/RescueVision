@@ -1,3 +1,5 @@
+import { put, storageOrigin } from "./objects";
+export { storageOrigin } from "./objects";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Gateway } from "./client";
@@ -10,26 +12,6 @@ import { checked, uuid } from "./rows";
 const geo = "application/geo+json";
 const size = z.int().min(1).max(32 * 1024 * 1024);
 const key = (value: string) => ({ "Idempotency-Key": uuid(value) });
-export function storageOrigin(value: unknown) {
-  if (typeof value !== "string" || !URL.canParse(value)) return;
-  const url = new URL(value);
-  if (url.protocol === "https:" && url.origin === value) return value;
-}
-
-// Signed object requests bypass the staff gateway. Never return a signed URL to the screen.
-async function put(origin: string, address: string, file: Blob, signal: AbortSignal) {
-  if (!storageOrigin(origin) || !URL.canParse(address)) throw new ApiError(0);
-  const url = new URL(address);
-  const [, bucket, folder, id, ...rest] = url.pathname.split("/");
-  if (url.origin !== origin || url.username || url.password || url.hash || !bucket || folder !== "quarantine" ||
-    !z.uuid().safeParse(id).success || rest.length || !url.searchParams.get("X-Amz-Signature")) throw new ApiError(0);
-  const response = await fetch(url, {
-    method: "PUT", headers: { "Content-Type": geo }, body: file, signal,
-    credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
-  }).catch(() => { throw new ApiError(0); });
-  if (!response.ok) throw new ApiError(response.status);
-}
-
 export function imports(client: Gateway, scope: Scope, incident: string) {
   const path = { incident_id: uuid(incident) };
   const at = (id: string) => ({ ...path, intent_id: uuid(id) });
@@ -46,7 +28,7 @@ export function imports(client: Gateway, scope: Scope, incident: string) {
       if (Date.parse(grant.expires_at) <= Date.now()) throw new ApiError(409, "upload_closed");
       const [target] = grant.put_urls;
       if (!target || grant.part_size !== null || grant.put_urls.length !== 1) throw new ApiError(0);
-      await put(origin, target, file, signal);
+      await put(origin, target, file, signal, geo);
       signal.throwIfAborted();
       const accepted = await client.POST("/api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}/complete", {
         params: { path: at(grant.intent_id), header: key(complete) }, body: {}, signal,

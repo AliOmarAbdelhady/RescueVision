@@ -66,6 +66,7 @@ async function generate() {
     raiseAlert: schemas.RaiseAlert,
     receipt: schemas.rescuevision_api__incidents__mission_models__Receipt,
     uploadGrant: schemas.Upload,
+    mediaDownload: schemas.MediaDownload,
     uploadAccepted: schemas.rescuevision_api__core__upload_models__Accepted,
     uploadState: schemas.Status,
     importJob: schemas.rescuevision_api__roads__schemas__Accepted,
