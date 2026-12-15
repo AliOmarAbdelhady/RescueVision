@@ -557,5 +557,8 @@
   "planSaved": "Route saved. Check current mission routes.",
   "planEmpty": "Choose exactly one destination and leave unrelated fields empty.",
   "planAgain": "Discard alternatives and replan",
-  "planReverse": "Reverse direction"
+  "planReverse": "Reverse direction",
+  "nextSegments": "Next segments",
+  "previousSegments": "Previous segments",
+  "hideRoute": "Hide route"
 }

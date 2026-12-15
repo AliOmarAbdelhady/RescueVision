@@ -1,3 +1,4 @@
+import { AssignedRoute } from "./route";
 import { message, report, Status } from "../status";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
@@ -45,15 +46,20 @@ function Answer({ api, scope, locale, mission, assignment }: { api: Mine; scope:
   </View>;
 }
 
-function Assigned({ client, user, locale, api, scope, mission }: Props & { api: Mine; scope: Scope; mission: Mission }) {
+function Assigned({ client, user, locale, api, scope, mission, refreshing }: Props & { refreshing: boolean; api: Mine; scope: Scope; mission: Mission }) {
   const { t } = locale;
   const [detail] = useState(() => missions(client, scope, mission.incident_id));
   const query = detail.useMission(mission.id);
-  const pending = query.data?.assignments.filter(row => row.response === "PENDING" && row.released_at === null &&
+  const found = query.isSuccess && query.data.incident_id === mission.incident_id ? query.data : undefined;
+  const pending = found?.assignments.filter(row => row.response === "PENDING" && row.released_at === null &&
     (row.user_id === user.id || row.team_id !== null)) ?? [];
   return <View className="gap-2">
     <Status locale={locale} query={query} />
-    {query.data && !pending.length && <Text className="text-fg">{t("noPendingAssignment")}</Text>}
+    {found && !pending.length && <Text className="text-fg">{t("noPendingAssignment")}</Text>}
+    {found && user.permissions.includes("incident.view") &&
+      <AssignedRoute client={client} scope={scope} locale={locale} incident={mission.incident_id} mission={mission.id}
+        current={!refreshing && !query.isFetching && ["PLANNED", "ASSIGNED", "IN_PROGRESS"].includes(found.status)
+          ? found.active_route_id : null} />}
     {pending.map(row => <Answer key={row.id} api={api} scope={scope} locale={locale} mission={mission} assignment={row.id} />)}
   </View>;
 }
@@ -69,10 +75,11 @@ export function MyMissions(props: Props) {
   useEffect(() => {
     const subscription = AppState.addEventListener("change", state => {
       if (state === "active") refetch().catch(report);
+      else select(undefined);
     });
     return () => { subscription.remove(); };
   }, [refetch]);
-  const rows = query.data?.pages.flatMap(page => page.items);
+  const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <View className="gap-3">
     <Text accessibilityRole="header" className="text-2xl text-fg">{t("myMissions")}</Text>
     <Status locale={locale} query={query} />
@@ -80,7 +87,7 @@ export function MyMissions(props: Props) {
     {rows?.map(row => <View key={row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
       <Action variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
       <Text className="text-fg-muted">{t(row.mission_type)} · {t(row.status)}</Text>
-      {selected === row.id && <Assigned {...props} api={api} scope={scope} mission={row} />}
+      {selected === row.id && <Assigned {...props} refreshing={query.isFetching} api={api} scope={scope} mission={row} />}
     </View>)}
     {query.hasNextPage && !query.error && <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
