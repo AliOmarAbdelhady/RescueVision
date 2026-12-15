@@ -42,3 +42,13 @@ The backend worker answered the screen and event questions in `msg_1241e089c7e2`
 | w2 similar results | RP-12 returns matches synchronously. Feature off by default, 409 `task_disabled`. EMBED uses regular jobs, scene vectors only. Keep building-crop search unavailable until supported (S `reports/router.py:114–116`, `reports/service.py:38–43`, catalogue:687) |
 
 Recheck each dependency when its backend PR merges. Do not translate a permission refusal into a missing feature, implement a client-side workaround for an owner decision, or expose secret-bearing integrations.
+
+## Frontend follow-ups from shipped slices
+
+These are screen gaps against merged operations. None of them needs a backend change, and none should be hidden behind a flag.
+
+| Slice | Gap | Next step |
+|---|---|---|
+| 09 (#59) | ID-18 agency edit covers name and active state only. Jurisdiction (MultiPolygon), parent agency and phone are not editable yet. | Add phone and parent with the agency picker, and jurisdiction with the map slice (16). |
+| 09 (#59) | A platform admin enters an invitation's agency as a UUID. | Replace it with a choice fed by the paginated ID-16 list. |
+| 10 | A team member row shows the responder's user ID, because `Member` carries no name. A per-row ID-20 lookup would be N+1 (B9). Adding a responder also takes a UUID. | Ask backend for a name on `Member`, or pick from a paginated responder list. |
