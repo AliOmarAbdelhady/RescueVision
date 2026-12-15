@@ -110,6 +110,7 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
+    vision_enabled: bool = False
     environment: Literal["development", "test", "production"] = "production"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Inside the container this is 0.0.0.0, set by the Compose file; Caddy is the only client.

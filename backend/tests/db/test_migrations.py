@@ -523,3 +523,31 @@ def test_session_key_upgrade_preserves_the_schema_with_a_renamed_checksum(
     code, output = _dbmate(postgres_container, database, "up")
     assert code == 0, output
     assert _schema_dump(postgres_container, database) == built_schema
+
+
+def test_image_sources_upgrade_matches_the_original_constraints_by_definition(
+    postgres_container: RunningServer, baseline: str, built_schema: str, fresh: list[str]
+) -> None:
+    database = _copy(postgres_container, baseline, fresh)
+    _sql(
+        postgres_container,
+        database,
+        """
+        ALTER TABLE inference_runs RENAME CONSTRAINT
+          inference_runs_pre_differs_from_post TO legacy_pair;
+        DO $$
+        DECLARE original name;
+        BEGIN
+          SELECT c.conname INTO STRICT original FROM pg_constraint c
+          JOIN pg_attribute a ON a.attrelid=c.conrelid AND c.conkey=ARRAY[a.attnum]
+          WHERE c.conrelid='inference_runs'::regclass AND c.contype='n'
+            AND a.attname='post_raster_id';
+          EXECUTE format(
+            'ALTER TABLE inference_runs RENAME CONSTRAINT %I TO required_post',original
+          );
+        END $$;
+        """,
+    )
+    code, output = _dbmate(postgres_container, database, "up")
+    assert code == 0, output
+    assert _schema_dump(postgres_container, database) == built_schema

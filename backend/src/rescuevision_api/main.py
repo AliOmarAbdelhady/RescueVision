@@ -93,6 +93,7 @@ def create_app(
         s3 = create_s3_client(settings)
         app.state.quarantine = Quarantine(s3, settings.s3_bucket)
         timeout = settings.readiness_timeout_s
+        app.state.vision_enabled = settings.vision_enabled
         app.state.engines = engines
         app.state.db = Database(engines)
         setattr(app.state, CURSORS_STATE_KEY, CursorCodec(settings.cursor_signing_key))

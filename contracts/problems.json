@@ -991,6 +991,13 @@
       404
     ]
   },
+  "vision_input_missing": {
+    "meaning": "Vision requires 1 to 512 located images at 5 cm per pixel or better.",
+    "message_key": "errors.vision_input_missing",
+    "statuses": [
+      409
+    ]
+  },
   "zone_not_found": {
     "meaning": "No such zone in this incident.",
     "message_key": "errors.zone_not_found",
