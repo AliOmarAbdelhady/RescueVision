@@ -65,3 +65,9 @@ body survive restart. Progress and position requests cannot replay each other.
 Cancellation is outside this allowlist. Only a receipt matching both mission
 and requested status confirms the command. Review or expired rows require a
 person to reconcile them before submitting a new decision.
+
+INC-21 keeps the response and optional decline note in a versioned assignment
+command. The actor, incident, mission and assignment must match at replay.
+Unresolved decisions block later responses and progress on the same mission. A matching receipt clears
+the stored body atomically. An interrupted attempt retains the original key.
+Only a deliberate action may replay an answer. Recheck team leadership first.

@@ -317,3 +317,63 @@ test("setting a superseded update aside requires the same actor, mission and com
   expect(seen).toHaveLength(0);
   expect(await box.removeProgress(actor, incident, sosId, id)).toBe(1);
 });
+
+const assignment = "01939a00-0000-7000-8000-0000000000a1";
+const decline = { response: "DECLINED", note: "الطريق مغلق" };
+test("an unresolved assignment answer blocks mission progress and a changed answer until a matching receipt", async () => {
+  const { box, client, seen, tick } = setup((_request, n) => Response.json({ mission_id: sosId,
+    assignment_id: n === 1 ? actor : assignment, response: n === 2 ? "ACCEPTED" : "DECLINED", status: "ASSIGNED" }));
+  await box.migrate();
+  const id = await box.enqueue(actor, "assignments.respond", incident, decline, sosId, assignment);
+  const signal = new AbortController().signal;
+  await box.sendAnswer(client, actor, incident, sosId, assignment, id, signal);
+  expect(await box.answer(actor, incident, sosId, assignment)).toMatchObject({ state: "unconfirmed" });
+  await expect(box.enqueue(actor, "mission.status", incident, progress, sosId)).rejects.toThrow("mission_pending");
+  await expect(box.enqueue(actor, "assignments.respond", incident, { response: "ACCEPTED", note: null }, sosId, assignment))
+    .rejects.toThrow("mission_pending");
+  await box.migrate();
+  tick(2000);
+  await box.sendAnswer(client, actor, incident, sosId, assignment, id, signal);
+  expect(await box.pending(actor)).toBe(1);
+  tick(4000);
+  await box.sendAnswer(client, actor, incident, sosId, assignment, id, signal);
+  expect(seen).toHaveLength(3);
+  for (const request of seen) {
+    expect(request.url).toBe("https://api.example/api/v1/incidents/" + incident + "/missions/" + sosId + "/assignments/" + assignment + "/respond");
+    expect(request.headers.get("Idempotency-Key")).toBe(seen[0]?.headers.get("Idempotency-Key"));
+    expect(await request.json()).toEqual(decline);
+  }
+  expect(await box.answer(actor, incident, sosId, assignment)).toBeUndefined();
+  expect((await box.list(actor))[0]?.body).toBe("");
+  await box.enqueue(actor, "mission.status", incident, progress, sosId);
+  await expect(box.enqueue(actor, "assignments.respond", incident, decline, sosId, assignment)).rejects.toThrow("mission_pending");
+});
+
+test("answer replay and review cleanup require the same actor, assignment and mission", async () => {
+  const { box, client, seen } = setup(() => problem("assignment_not_pending", 409));
+  await box.migrate();
+  await expect(box.enqueue(actor, "assignments.respond", incident, { ...decline, note: "x".repeat(301) }, sosId, assignment)).rejects.toThrow();
+  const id = await box.enqueue(actor, "assignments.respond", incident, decline, sosId, assignment);
+  const signal = new AbortController().signal;
+  await box.sendAnswer(client, actor, incident, sosId, actor, id, signal);
+  await box.sendAnswer(client, actor, incident, actor, assignment, id, signal);
+  await box.sendAnswer(client, incident, incident, sosId, assignment, id, signal);
+  await box.sendAnswer(client, actor, incident, sosId, assignment, id, AbortSignal.abort());
+  expect(seen).toHaveLength(0);
+  expect(await box.removeAnswer(actor, incident, sosId, assignment, id)).toBe(0);
+  await box.sendAnswer(client, actor, incident, sosId, assignment, id, signal);
+  expect(await box.answer(actor, incident, sosId, assignment)).toMatchObject({ state: "review", last_error: "assignment_not_pending" });
+  expect(await box.removeAnswer(actor, incident, sosId, actor, id)).toBe(0);
+  expect(await box.removeAnswer(actor, incident, sosId, assignment, id)).toBe(1);
+});
+
+test("an obsolete decision can be found and reconciled even after the assignment disappears", async () => {
+  const { box } = setup(receipt);
+  await box.migrate();
+  const id = await box.enqueue(actor, "assignments.respond", incident, decline, sosId, assignment);
+  expect(await box.savedAnswer(actor, incident, sosId)).toMatchObject({ assignment, decision: decline, command: { id } });
+  expect(await box.savedAnswer(incident, incident, sosId)).toBeNull();
+  expect(await box.reviewAnswer(actor, incident, actor, assignment, id)).toBe(0);
+  expect(await box.reviewAnswer(actor, incident, sosId, assignment, id)).toBe(1);
+  expect(await box.removeAnswer(actor, incident, sosId, assignment, id)).toBe(1);
+});
