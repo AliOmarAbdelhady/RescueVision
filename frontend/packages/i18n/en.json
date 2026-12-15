@@ -408,5 +408,6 @@
   "deviceSaved": "Registration saved. Push delivery is unverified. Check your inbox.",
   "deviceDenied": "Notifications unavailable. Check device permissions.",
   "deviceAdd": "Register this device for notifications",
-  "deviceRemove": "Unregister this device"
+  "deviceRemove": "Unregister this device",
+  "inboxEmpty": "No notifications here."
 }

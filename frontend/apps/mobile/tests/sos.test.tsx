@@ -8,6 +8,7 @@ const mockQueue = {
 };
 const mockFix = jest.fn<ReturnType<typeof import("../src/services/location").foregroundFix>, []>();
 jest.mock("../src/features/services", () => ({
+  watchInbox: () => jest.fn(),
   deviceQueue: () => Promise.resolve(mockQueue),
   foregroundFix: () => mockFix(),
 }));
