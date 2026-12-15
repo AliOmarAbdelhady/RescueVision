@@ -88,7 +88,7 @@ class _CatchUp(BaseModel):
 
 
 def _sse_contract() -> str:
-    """The catch-up route of docs/backend-plan/05: JSON or an event stream."""
+    """The catch-up route of docs/BACKEND.md, "Events and live updates": JSON or an event stream."""
     app: FastAPI = build_routes()
 
     @app.get(

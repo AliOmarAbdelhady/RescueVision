@@ -1,1 +1,1 @@
-"""Worker entry point and tasks (docs/backend-plan/06)."""
+"""Worker entry point and tasks (docs/BACKEND.md, "Jobs, uploads and AI")."""
