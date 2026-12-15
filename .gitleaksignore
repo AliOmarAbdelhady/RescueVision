@@ -1,0 +1,2 @@
+# 2026-12-15. Synthetic redaction-test value (rvs_secret12345) in a historical commit. History is not rewritten.
+18303557b1c067db56a555cb9d8010a1c36dfca6:backend/tests/unit/test_logging.py:generic-api-key:94
