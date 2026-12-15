@@ -1,0 +1,96 @@
+import { useEffect, useState } from "react";
+import { AppState, Text, View } from "react-native";
+import { useForm } from "@tanstack/react-form";
+import { z } from "zod";
+import { ApiError, type Profile, type StaffSession } from "@rescuevision/api";
+import { Action, Field } from "@rescuevision/ui/native";
+import type { language } from "@rescuevision/i18n";
+
+interface Props {
+  session: StaffSession;
+  locale: ReturnType<typeof language>;
+}
+
+const fieldNames = ["email", "password"] as const;
+const validators = {
+  email: z.email().max(254),
+  password: z.string().min(1).max(128),
+};
+
+export function Staff({ session, locale }: Props) {
+  const { t } = locale;
+  const [user, show] = useState<Profile | null>();
+  const [problem, report] = useState<ApiError>();
+  const [busy, setBusy] = useState(false);
+  const [remoteFailure, warn] = useState(false);
+  const [version, reload] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    session.restore().then(profile => {
+      if (active) { show(profile); report(undefined); }
+    }).catch((error: unknown) => {
+      if (active) report(error instanceof ApiError ? error : new ApiError(0));
+    });
+    return () => { active = false; };
+  }, [session, version]);
+
+  useEffect(() => {
+    if (!user) return;
+    const subscription = AppState.addEventListener("change", state => {
+      if (state === "active") reload(value => value + 1);
+    });
+    return () => { subscription.remove(); };
+  }, [user]);
+
+  const form = useForm({
+    defaultValues: { email: "", password: "" },
+    onSubmit: async ({ value }) => {
+      if (busy) return;
+      setBusy(true);
+      try {
+        const profile = await session.login(value);
+        form.reset();
+        report(undefined);
+        warn(false);
+        show(profile);
+      } catch (error) {
+        report(error instanceof ApiError ? error : new ApiError(0));
+      } finally {
+        setBusy(false);
+      }
+    },
+  });
+  function logout() {
+    setBusy(true);
+    session.logout().then(() => { warn(false); }).catch(() => { warn(true); }).finally(() => {
+      report(undefined);
+      show(null);
+      setBusy(false);
+    }).catch(() => { report(new ApiError(0)); });
+  }
+  if (user === undefined && !problem) return <Text className="text-fg">{t("loading")}</Text>;
+  return <View className="gap-4 py-6">
+    {problem && <Text accessibilityRole="alert" className="text-fg">{t(problem.key)}</Text>}
+    {remoteFailure && <Text accessibilityRole="alert" className="text-fg">{t("staffLogoutFailed")}</Text>}
+    {user === null ? <>
+      {fieldNames.map(name => (
+        <form.Field key={name} name={name} validators={{
+          onSubmit: ({ value }) => validators[name].safeParse(value).success ? undefined : t("invalidField"),
+        }}>
+          {field => <Field label={t(name)} secret={name === "password"} value={field.state.value}
+            maxLength={name === "email" ? 254 : 128} onChange={field.handleChange}
+            error={field.state.meta.errors.length ? t("invalidField") : undefined} />}
+        </form.Field>
+      ))}
+      <Action label={t(busy ? "loading" : "login")} disabled={busy}
+        onPress={() => { form.handleSubmit().catch(() => { report(new ApiError(0)); }); }} />
+    </> : <>
+      {user && !problem && <Text className="text-fg">{user.full_name}</Text>}
+      {user && problem && <Text className="text-fg">{t("stale")}</Text>}
+      <Action variant="secondary" disabled={busy} label={t(problem ? "retry" : "refresh")}
+        onPress={() => { reload(value => value + 1); }} />
+      <Action label={t("logout")} disabled={busy} onPress={logout} />
+    </>}
+  </View>;
+}

@@ -1,0 +1,75 @@
+import { expect, test, vi } from "vitest";
+import { staffSession } from "./staff";
+
+const base = "https://api.example";
+const pair = {
+  client_type: "MOBILE", access_token: "first", refresh_token: "rotation",
+  access_expires_at: "2099-01-01T00:00:00Z", expires_at: "2099-02-01T00:00:00Z",
+};
+const fresh = { ...pair, access_token: "second", refresh_token: "replacement" };
+const user = {
+  id: "01939a00-0000-7000-8000-000000000002", email: "example@example.org",
+  full_name: "Test", permissions: [], role_code: "FIELD_RESPONDER", agency: null, phone: null,
+};
+function memory() {
+  let value: string | null = JSON.stringify(pair);
+  return {
+    read: () => Promise.resolve(value),
+    write: (next: string) => { value = next; return Promise.resolve(); },
+    remove: () => { value = null; return Promise.resolve(); },
+  };
+}
+
+test("simultaneous expired reads share a single atomic rotation", async () => {
+  const store = memory();
+  let rotations = 0;
+  let expired = false;
+  const session = staffSession(base, store, async request => {
+    expect(request.credentials).toBe("omit");
+    if (request.url.endsWith("/refresh")) {
+      rotations++;
+      expect(request.headers.has("Authorization")).toBe(false);
+      expect(await request.json()).toEqual({ refresh_token: pair.refresh_token });
+      return Response.json(fresh);
+    }
+    return expired && request.headers.get("Authorization") !== "Bearer second"
+      ? new Response(null, { status: 401 }) : Response.json(user);
+  });
+  expect(await session.restore()).toEqual(user);
+  expired = true;
+  const results = await Promise.all([session.refreshProfile(), session.refreshProfile()]);
+  expect(results).toEqual([user, user]);
+  expect(rotations).toBe(1);
+  expect(await store.read()).toBe(JSON.stringify(fresh));
+});
+
+test("rejected rotation clears storage without looping", async () => {
+  const store = memory();
+  const send = vi.fn(() => Promise.resolve(new Response(null, { status: 401 })));
+  const session = staffSession(base, store, send);
+  expect(await session.restore()).toBeNull();
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(await store.read()).toBeNull();
+});
+
+test("logout rejects late profile data even during remote failure", async () => {
+  const store = memory();
+  let release: (response: Response) => void = () => { throw new Error("missing request"); };
+  const pending = new Promise<Response>(resolve => { release = resolve; });
+  const send = vi.fn((request: Request) => request.url.endsWith("/logout")
+    ? Promise.resolve(new Response(null, { status: 503 })) : pending);
+  const session = staffSession(base, store, send);
+  const loading = session.restore();
+  await vi.waitFor(() => { expect(send).toHaveBeenCalledTimes(1); });
+  await expect(session.logout()).rejects.toMatchObject({ status: 503 });
+  release(Response.json(user));
+  await expect(loading).resolves.toBeNull();
+  expect(await store.read()).toBeNull();
+});
+
+test("switching accounts removes the old pair and never stores a challenge", async () => {
+  const store = memory();
+  const session = staffSession(base, store, () => Promise.resolve(Response.json({ challenge_token: "test" })));
+  await expect(session.login({ email: user.email, password: "example" })).rejects.toThrow();
+  expect(await store.read()).toBeNull();
+});

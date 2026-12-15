@@ -142,5 +142,8 @@
   "unavailable": "Unable to verify access.",
   "invalidField": "Check this value.",
   "retryIn": "Try again in {seconds} seconds.",
-  "updated": "Updated {time}"
+  "updated": "Updated {time}",
+  "setupMissing": "The secure service address is missing or invalid. Contact your administrator.",
+  "staffLogoutFailed": "Local credentials cleared. Server sign-out was not confirmed.",
+  "refresh": "Refresh"
 }

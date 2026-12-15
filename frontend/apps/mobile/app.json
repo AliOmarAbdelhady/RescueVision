@@ -12,7 +12,8 @@
     "plugins": [
       "expo-router",
       "expo-dev-client",
-      "expo-localization"
+      "expo-localization",
+      "expo-secure-store"
     ],
     "extra": {
       "supportsRTL": true

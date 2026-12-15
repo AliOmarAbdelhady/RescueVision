@@ -1,8 +1,15 @@
-# feature: auth (mobile)
+# Staff sign-in
 
-Login flow, session lifecycle, token persistence (via `expo-secure-store` through
-`services/StorageService`), role resolution on boot.
+Set EXPO_PUBLIC_API_URL to the HTTPS API origin without a path or trailing slash
+before building the development client. Missing configuration blocks sign-in.
+Rebuild the native app after adding SecureStore.
 
-Scope: login screen logic, session store wiring, auth-state gate used by `(auth)`
-route group. JWT refresh itself lives in `@rescuevision/api` — this feature only
-supplies the platform token store.
+The credentials adapter stores a single pair in the staff namespace using
+device-only keychain accessibility. The shared session serializes writes,
+rotates once for simultaneous reads, and rejects old responses after logout.
+The profile is checked on start, foreground and explicit refresh. Remote
+sign-out failure is reported even after local credential removal.
+
+Run `pnpm --filter @rescuevision/api test` and `pnpm --filter mobile test`
+from frontend. Exercise foreground, relaunch, rotation and account switching
+on an installed client before deployment.
