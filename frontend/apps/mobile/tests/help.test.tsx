@@ -6,10 +6,11 @@ import { citizenSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { Help } from "../src/features/citizen/help";
 
+const mockPhotos = jest.fn<ReturnType<typeof import("../src/services/photos").helpPhotoService>, []>();
 const mockQueue = { list: jest.fn(), enqueue: jest.fn(), sendHelp: jest.fn(), retry: jest.fn(), discard: jest.fn() };
 const mockFix = jest.fn<ReturnType<typeof import("../src/services/location").foregroundFix>, []>();
 jest.mock("../src/features/services", () => ({
-  deviceQueue: () => Promise.resolve(mockQueue), foregroundFix: () => mockFix(),
+  helpPhotoService: () => mockPhotos(), deviceQueue: () => Promise.resolve(mockQueue), foregroundFix: () => mockFix(),
 }));
 const locale = language("ar");
 const { t } = locale;
@@ -23,7 +24,12 @@ async function setup() {
   await session.restore();
   return render(<Help session={session} locale={locale} close={jest.fn()} />);
 }
-beforeEach(() => { jest.resetAllMocks(); });
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockPhotos.mockReset();
+  mockFix.mockReset();
+  for (const method of Object.values(mockQueue)) method.mockReset();
+});
 
 test("denied location allows manual Arabic coordinates, validation and one explicit saved retry", async () => {
   mockFix.mockResolvedValue(null);
@@ -108,4 +114,43 @@ test.each([true, false])("a deferred fix survives the permission prompt only wit
     expect(view.queryByDisplayValue("عند الباب", { includeHiddenElements: true })).toBeNull();
   }
   expect(mockQueue.enqueue).not.toHaveBeenCalled();
+});
+
+test.each(["ACCEPTED", "VERIFYING"])("a %s citizen photo requires explicit attachment before enqueue", async status => {
+  const media = "01939a00-0000-7000-8000-0000000000c2";
+  const origin = "https://storage.example";
+  const expires_at = "2099-01-01T00:00:00Z";
+  const session = citizenSession("https://example.org", {
+    proof: () => id, write: jest.fn(), remove: jest.fn(),
+    read: () => Promise.resolve(JSON.stringify({ access_token: "fixture", expires_at })),
+  }, request => {
+    const path = new URL(request.url).pathname;
+    if (path.endsWith("/me")) return Promise.resolve(Response.json({ preferred_language: "ar", phone_verified_at: null }));
+    if (path.endsWith("/complete")) return Promise.resolve(Response.json({ intent_id: media, status_url: "/status" }));
+    if (request.method === "GET") return Promise.resolve(Response.json({
+      status, intent_id: media, result_id: status === "ACCEPTED" ? media : null, reject_code: null, expires_at,
+    }));
+    return Promise.resolve(Response.json({ intent_id: media, expires_at, part_size: null,
+      put_urls: [origin + "/bucket/quarantine/" + id + "?X-Amz-Signature=test"] }));
+  });
+  await session.restore();
+  const api = session.requests().photos(origin, () => Promise.resolve(new Response(null)));
+  mockPhotos.mockReturnValue({ api, pick: () => Promise.resolve(api.draft({ type: "image/jpeg", bytes: new ArrayBuffer(4) }, id, media)) });
+  mockQueue.list.mockResolvedValueOnce([]).mockResolvedValueOnce([saved]);
+  mockQueue.enqueue.mockResolvedValue("saved");
+  const view = await render(<Help session={session} locale={locale} close={jest.fn()} />);
+  await fireEvent.press(await view.findByText(t("sosPhotoPick")));
+  await view.findByText(t(status === "ACCEPTED" ? "uploadAccepted" : "uploadChecking"));
+  if (status === "ACCEPTED") await fireEvent.press(view.getByText(t("helpPhotoAttach")));
+  else expect(view.queryByText(t("helpPhotoAttach"))).toBeNull();
+  await fireEvent.press(view.getByText(t("MEDICAL")));
+  for (const [key, value] of [["latitude", "30"], ["longitude", "31"], ["sosAccuracy", "10"]] as const) {
+    await fireEvent.changeText(view.getByLabelText(t(key)), value);
+  }
+  await fireEvent.press(view.getByText(t("helpSend")));
+  await view.findByText(t("helpUnknown"));
+  expect(mockQueue.enqueue).toHaveBeenCalledWith("citizen." + id, "citizen.help", "", {
+    request_type: "MEDICAL", location: { lat: 30, lon: 31 }, location_accuracy_m: 10, people_count: null, description: null,
+    ...(status === "ACCEPTED" ? { media_ids: [media] } : {}),
+  });
 });

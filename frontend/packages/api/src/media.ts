@@ -69,7 +69,7 @@ function uploads(client: Gateway, scope: Scope, incident: string | undefined, or
           return checked(uploadAccepted.and(z.object({ intent_id: z.literal(id) })), result.data).intent_id;
         } finally { running = false; }
       },
-      accepted(row: Status, owner: string, current?: string, expected?: Photo["purpose"]) {
+      accepted(row: Status, owner?: string, current?: string, expected?: Photo["purpose"]) {
         if (id && row.intent_id === id && row.status === "ACCEPTED" && row.result_id &&
           owner === scope.actor && current === incident && expected === purpose) return uuid(row.result_id);
       },

@@ -1,42 +1,50 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState, Text, View } from "react-native";
-import type { Gateway, PhotoDraft, Scope, StaffMedia } from "@rescuevision/api";
+import type { CitizenSession, Gateway, PhotoDraft, Scope, StaffMedia } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
-import { photoService } from "../services";
+import { helpPhotoService, photoService } from "../services";
 import { message, Status } from "../status";
 
 type Locale = ReturnType<typeof language>;
-interface Props { client: Gateway; scope: Scope; incident: string; locale: Locale; attach: (id?: string) => void }
+type Props = { locale: Locale; attach: (id?: string) => void } & (
+  { client: Gateway; scope: Scope; incident: string } | { requests: ReturnType<CitizenSession["requests"]>; paused: boolean }
+);
 const states = {
   PENDING: "uploadPending", UPLOADED: "uploadReceived", VERIFYING: "uploadChecking",
   ACCEPTED: "uploadAccepted", REJECTED: "uploadRejected", EXPIRED: "uploadExpired",
 } as const;
 
-function Verification({ api, draft, id, retry, scope, incident, attach, locale }: Props & {
-  api: StaffMedia; draft: PhotoDraft; id: string; retry: () => void;
+function Verification(props: Props & {
+  api: Pick<StaffMedia, "useStatus">; draft: PhotoDraft; id: string; retry: () => void;
 }) {
+  const { api, draft, id, retry, attach, locale } = props;
   const [active, foreground] = useState(AppState.currentState !== "background");
   useEffect(() => {
     const subscription = AppState.addEventListener("change", state => { foreground(state === "active"); });
     return () => { subscription.remove(); };
   }, []);
-  const query = api.useStatus(id, active);
-  const row = query.isSuccess && !query.isFetching && active ? query.data : undefined;
-  const accepted = row && draft.accepted(row, scope.actor, incident, "SOS_PHOTO");
+  const enabled = active && !("requests" in props && props.paused);
+  const query = api.useStatus(id, enabled);
+  const row = query.isSuccess && !query.isFetching && enabled ? query.data : undefined;
+  const accepted = row && ("requests" in props ? draft.accepted(row) :
+    draft.accepted(row, props.scope.actor, props.incident, "SOS_PHOTO"));
   return <>
     <Status query={query} locale={locale} />
     {row && <Text className="text-fg">{locale.t(states[row.status])}</Text>}
     {row?.status === "REJECTED" && <Text accessibilityRole="alert" className="text-fg">{row.reject_code}</Text>}
     {row?.status === "PENDING" && <Action label={locale.t("retry")} onPress={retry} />}
-    {accepted && <Action label={locale.t("sosPhotoAttach")} onPress={() => { attach(accepted); }} />}
+    {accepted && <Action label={locale.t("requests" in props ? "helpPhotoAttach" : "sosPhotoAttach")} onPress={() => { attach(accepted); }} />}
   </>;
 }
 
 export function Photo(props: Props) {
-  const { locale, scope, incident, client } = props;
+  const { locale } = props;
   const { t } = locale;
-  const [service] = useState(() => photoService(client, scope, incident));
+  const [service] = useState(() => "requests" in props ? helpPhotoService(props.requests) :
+    photoService(props.client, props.scope, props.incident));
+  const paused = useRef(false);
+  useLayoutEffect(() => { paused.current = "requests" in props && props.paused; }, [props]);
   const [draft, save] = useState<PhotoDraft>();
   const [error, fail] = useState<string>();
   const [busy, lock] = useState(false);
@@ -54,7 +62,7 @@ export function Photo(props: Props) {
       const next = draft ?? await service.pick();
       if (!next || controller.signal.aborted) return;
       save(next);
-      await next.transfer(controller.signal);
+      if (!paused.current) await next.transfer(controller.signal);
     } catch (reason) {
       if (!controller.signal.aborted) fail(reason instanceof RangeError ? t("sosPhotoInvalid") : message(locale, reason));
     } finally {
@@ -67,7 +75,7 @@ export function Photo(props: Props) {
     {error && <Text accessibilityRole="alert" className="text-fg">{error}</Text>}
     {busy ? <Text className="text-fg">{t("loading")}</Text> : draft && id ?
       <Verification {...props} api={service.api} draft={draft} id={id} retry={retry} /> :
-      <Action variant="secondary" label={t(draft ? "retry" : "sosPhotoPick")} onPress={retry} />}
+      <Action variant="secondary" label={t(draft ? error ? "retry" : "helpPhotoResume" : "sosPhotoPick")} onPress={retry} />}
     {(draft !== undefined || busy) && <Action variant="secondary" label={t("sosPhotoRemove")} onPress={() => { props.attach(); }} />}
   </View>;
 }
