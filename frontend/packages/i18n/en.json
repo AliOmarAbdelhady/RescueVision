@@ -173,5 +173,8 @@
   "account": "Account",
   "noAccess": "This record is unavailable.",
   "LEAD": "Lead agency",
-  "SUPPORT": "Support agency"
+  "SUPPORT": "Support agency",
+  "connecting": "Connecting to incident updates…",
+  "live": "Live updates connected",
+  "denied": "Incident access ended."
 }

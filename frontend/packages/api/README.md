@@ -15,3 +15,12 @@ Treat an unknown response as a failure. A duplicate in flight is rejected
 locally. An expired key needs human reconciliation. The throttle retains
 Retry-After plus jitter and keeps SOS separate. No client-side pause counts
 as a receipt.
+
+## Live incident updates
+
+Mount useLiveIncident once per selected incident and actor. It owns the
+abort signal, resumes after JSON catch-up, and invalidates incident data
+before advancing the decimal cursor. A stream interruption shows stale
+state. A 401, 403 or 404 stops reconnects and drops scoped snapshots.
+Unsupported payloads never become application data. A client with no
+streaming body falls back to bounded JSON reconciliation.
