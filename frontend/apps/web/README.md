@@ -116,3 +116,10 @@ Team rosters use the name and role on the membership when visible and keep
 the responder ID for disambiguation. Agency team managers can browse active
 field responders without a team in their agency, or enter a known ID. The
 server rechecks eligibility when the manager confirms the assignment.
+
+Assistance cases start with open records. Switch to all cases or enter
+area bounds. The caseId search parameter requires an incident and loads the
+authorized detail directly. Open the paginated timeline on demand. AI origin,
+human verification, danger and outdated sightings are independent fields.
+Reopening a queue, case or timeline waits for a successful read on that
+mount before displaying cached locations, case fields or notes.
