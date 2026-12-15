@@ -70,7 +70,8 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
       const updated = await queue.refetch();
       if (!remove && updated.isSuccess && !updated.data) await after();
     } catch (error) {
-      report(t(error instanceof OutboxError && error.code === "outbox_full" ? "progressFull" : "progressStorage"));
+      report(t(error instanceof OutboxError && error.code === "mission_pending" ? "missionOutstanding" :
+        error instanceof OutboxError && error.code === "outbox_full" ? "progressFull" : "progressStorage"));
       await queue.refetch();
     } finally {
       current.current = undefined;
