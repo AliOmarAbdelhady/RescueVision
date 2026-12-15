@@ -14,3 +14,4 @@ class Feature:
 
 
 VISION = Feature("RescueVision backend maintainers", date(2027, 6, 30))
+EMBEDDINGS = Feature("RescueVision backend maintainers", date(2027, 6, 30))

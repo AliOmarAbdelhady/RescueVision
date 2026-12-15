@@ -683,3 +683,7 @@ RP-10 uses the account write budget and the shared queue limit. Until OD-06 chan
 ### Report decisions and sharing
 
 Only participating commanders of the authoring agency can change a draft under the current grants. RP-04 and RP-05 return 403 report_draft_owner_required to authors who need OD-03. Edits, submission, return, approval and publication invalidate the prior PDF. Return requires a review note. Sharing accepts up to 20 distinct active agencies after publication. Recipients can read the shared report without joining the incident.
+
+### Visual similarity
+
+RP-12 returns incident IDs and cosine similarity from the active embedding model. Supply an image or a building, never both. A scene query compares only scenes and a building crop compares only crops. Missing or excluded sources return 404. Only visible historical incidents qualify. The API and worker default RV_EMBEDDINGS_ENABLED to false and the switch expires on 30 June 2027. Disabled requests return 409 task_disabled. The EMBED job currently generates scene vectors from eligible frames, not building crops.

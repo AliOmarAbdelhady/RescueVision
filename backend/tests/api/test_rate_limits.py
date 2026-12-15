@@ -531,6 +531,7 @@ ROUTE_BUCKETS = {
     "POST /api/v1/incidents/{incident_id}/reports/{report_id}/return": "write",
     "POST /api/v1/incidents/{incident_id}/reports/{report_id}/publish": "write",
     "POST /api/v1/incidents/{incident_id}/reports/{report_id}/shares": "write",
+    "POST /api/v1/incidents/{incident_id}/similar-incidents": "read",
     "GET /api/v1/admin/audit-log": "admin",
 }
 

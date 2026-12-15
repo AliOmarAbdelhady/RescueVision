@@ -111,6 +111,7 @@ class Settings(BaseSettings):
     )
 
     vision_enabled: bool = False
+    embeddings_enabled: bool = False
     environment: Literal["development", "test", "production"] = "production"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Inside the container this is 0.0.0.0, set by the Compose file; Caddy is the only client.

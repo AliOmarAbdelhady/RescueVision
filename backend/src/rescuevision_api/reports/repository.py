@@ -196,3 +196,44 @@ async def share(session: AsyncSession, identifier: UUID, body: m.Share) -> None:
     )
     if result != len(body.agency_ids):
         raise NotFoundError("report_recipient_missing")
+
+
+async def similar(session: AsyncSession, incident: UUID, body: m.Similar) -> list[m.Match]:
+    source = (
+        await session.execute(
+            text("""
+      SELECT e.id FROM image_embeddings e JOIN ai_models m ON m.id=e.model_id
+      WHERE e.incident_id=:incident AND m.task='IMAGE_EMBEDDING' AND m.is_active
+      AND ((e.source_kind='SCENE_TILE' AND e.image_id=:image AND EXISTS (
+         SELECT FROM images f JOIN capture_sessions s ON s.id=f.session_id
+         WHERE f.id=e.image_id AND s.incident_id=e.incident_id AND NOT f.excluded))
+        OR (e.source_kind='BUILDING_CROP' AND e.building_id=:building AND EXISTS (
+         SELECT FROM buildings b WHERE b.id=e.building_id AND b.incident_id=e.incident_id)))
+      ORDER BY e.created_at DESC,e.id DESC LIMIT 1
+    """),
+            {"incident": incident, "image": body.image_id, "building": body.building_id},
+        )
+    ).scalar_one_or_none()
+    if source is None:
+        raise NotFoundError("embedding_missing")
+    rows = await session.execute(
+        text("""
+      WITH neighbors AS (
+        SELECT e.incident_id,e.embedding <=> q.embedding AS distance
+        FROM image_embeddings q JOIN image_embeddings e ON e.model_id=q.model_id
+        JOIN incidents i ON i.id=e.incident_id
+        WHERE q.id=:id AND e.incident_id<>q.incident_id AND i.is_historical
+          AND e.source_kind=q.source_kind
+          AND ((e.source_kind='SCENE_TILE' AND EXISTS (
+             SELECT FROM images f JOIN capture_sessions s ON s.id=f.session_id
+             WHERE f.id=e.image_id AND s.incident_id=e.incident_id AND NOT f.excluded))
+           OR (e.source_kind='BUILDING_CROP' AND EXISTS (
+             SELECT FROM buildings b WHERE b.id=e.building_id AND b.incident_id=e.incident_id)))
+      )
+      SELECT incident_id,1-min(distance) AS similarity FROM neighbors
+       WHERE distance BETWEEN 0 AND 2 GROUP BY incident_id
+       ORDER BY similarity DESC,incident_id LIMIT :size
+    """),
+        {"id": source, "size": body.limit},
+    )
+    return [m.Match.model_validate(r) for r in rows.mappings()]
