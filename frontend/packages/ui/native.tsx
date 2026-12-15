@@ -15,11 +15,11 @@ export function Action({ label, onPress, disabled, variant = "primary" }: Action
   );
 }
 
-export function Field({ label, value, onChange, maxLength, error, secret }: FieldProps) {
+export function Field({ label, value, onChange, maxLength, error, secret, readOnly }: FieldProps) {
   return (
     <View className="gap-2">
       <Text className="text-fg">{label}</Text>
-      <TextInput accessibilityLabel={label} accessibilityHint={error} maxLength={maxLength}
+      <TextInput readOnly={readOnly} accessibilityLabel={label} accessibilityHint={error} maxLength={maxLength}
         value={value} onChangeText={onChange} secureTextEntry={secret}
         className="min-block-11 rounded-md border border-fg-muted bg-surface px-3 text-fg" />
       {error && <Text accessibilityRole="alert" className="text-fg">{error}</Text>}

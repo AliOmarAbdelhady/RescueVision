@@ -1,35 +1,8 @@
 import { rmSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
+import { sqlite } from "./test-sqlite";
 import { expect, test, vi } from "vitest";
 import { gateway } from "./client";
-import { limits, outbox, OutboxError, type Database, type Sql, type Value } from "./outbox";
-
-// node:sqlite runs the same SQL the device runs through expo-sqlite.
-function sqlite(file = ":memory:") {
-  const raw = new DatabaseSync(file);
-  const sql: Sql = {
-    exec: source => {
-      raw.exec(source);
-      return Promise.resolve();
-    },
-    run: (source, params: readonly Value[]) => Promise.resolve(Number(raw.prepare(source).run(...params).changes)),
-    all: <T>(source: string, params: readonly Value[]) => Promise.resolve(raw.prepare(source).all(...params) as T[]),
-  };
-  const db: Database = {
-    ...sql,
-    async transaction(work) {
-      raw.exec("BEGIN IMMEDIATE");
-      try {
-        await work(sql);
-        raw.exec("COMMIT");
-      } catch (error) {
-        raw.exec("ROLLBACK");
-        throw error;
-      }
-    },
-  };
-  return { raw, db };
-}
+import { limits, outbox, OutboxError } from "./outbox";
 
 const actor = "01939a00-0000-7000-8000-000000000004";
 const incident = "01939a00-0000-7000-8000-0000000000f1";

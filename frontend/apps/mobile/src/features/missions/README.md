@@ -18,3 +18,8 @@ or expired decision. Sign-out waits for a write and warns about pending work.
 For team assignments, check only the selected team's paginated ID-28 roster.
 The current actor must be an active leader of that team to see the response
 controls. No roster is loaded per row. INC-21 rechecks authority on submission.
+
+Assignment responses use the SQLite queue. An unresolved answer restores
+the same choice and read-only decline note on reopen. Retry explicitly with
+the original idempotency key. A withdrawn assignment in a visible mission
+offers local review and removal only. Never replay an answer on mount.
