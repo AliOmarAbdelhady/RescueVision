@@ -1,7 +1,7 @@
 """Hazard reports and infrastructure assets in WGS 84."""
 
 from datetime import datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
@@ -194,3 +194,73 @@ class Transition(BaseModel):
     alert_id: UUID
     status: AlertStatus
     reopened: int = 0
+
+
+Operand = Literal["ASSET", "HAZARD", "ROAD"]
+Distance = Annotated[float, Field(ge=0, le=5000)]
+RuleText = Annotated[str, Field(min_length=1, max_length=500, pattern=r"\S")]
+Secondary = Annotated[
+    list[Annotated[str, Field(min_length=1, max_length=40)]], Field(min_length=1, max_length=10)
+]
+
+
+class RuleQuery(PageQuery):
+    is_active: bool | None = None
+    primary_hazard_type: HazardType | None = None
+
+
+class RuleInput(StrictInput):
+    code: Annotated[str, Field(min_length=1, max_length=64, pattern=r"^[A-Z][A-Z0-9_]*$")]
+    name: Name
+    description: RuleText
+    primary_hazard_type: HazardType
+    secondary_kind: Operand
+    secondary_types: Secondary
+    max_distance_m: Distance
+    danger_buffer_m: Distance
+    resulting_severity: Severity
+    closes_roads: bool
+    warning_template: RuleText
+
+    @model_validator(mode="after")
+    def valid(self) -> Self:
+        kinds = {
+            "ASSET": set(get_args(AssetType)),
+            "HAZARD": set(get_args(HazardType)),
+            "ROAD": {"ANY"},
+        }
+        selected = set(self.secondary_types)
+        if not selected <= kinds[self.secondary_kind] or len(selected) != len(self.secondary_types):
+            msg = "Choose distinct types matching the secondary operand"
+            raise ValueError(msg)
+        rest = self.warning_template.replace("{street}", "")
+        if "{" in rest or "}" in rest:
+            msg = "Only the street placeholder is supported"
+            raise ValueError(msg)
+        return self
+
+
+class Rule(RuleInput):
+    id: UUID
+    is_active: bool
+
+
+class RulePatch(StrictInput):
+    name: Name | None = None
+    description: RuleText | None = None
+    secondary_types: Secondary | None = None
+    max_distance_m: Distance | None = None
+    danger_buffer_m: Distance | None = None
+    resulting_severity: Severity | None = None
+    closes_roads: bool | None = None
+    warning_template: RuleText | None = None
+    is_active: bool | None = None
+
+    @model_validator(mode="after")
+    def changes(self) -> Self:
+        if not self.model_fields_set or any(
+            getattr(self, key) is None for key in self.model_fields_set
+        ):
+            msg = "Supply at least one non-null change"
+            raise ValueError(msg)
+        return self

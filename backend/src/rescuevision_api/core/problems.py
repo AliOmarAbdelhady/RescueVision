@@ -128,6 +128,8 @@ _ENTRIES: dict[str, Problem] = {
         (403,), "Hazard photos await owner approval under OD-12."
     ),
     "utility_owner_required": Problem((403,), "Utility updates await owner approval under OD-37."),
+    "hazard_rule_exists": Problem((409,), "This hazard rule code is in use."),
+    "hazard_rule_missing": Problem((404,), "The hazard rule was not found."),
     "alert_not_found": Problem((404,), "The alert was not found."),
     "alert_transition": Problem((409,), "The alert cannot enter that state."),
     "hazard_not_found": Problem((404,), "The hazard was not found."),
