@@ -211,6 +211,31 @@
       "schema_version": 1,
       "type": "alert.resolved"
     },
+    "assessment.reviewed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "building_id": {
+            "format": "uuid",
+            "title": "Building Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "building_id",
+          "assessment_id"
+        ],
+        "title": "AssessmentReviewed",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "assessment.reviewed"
+    },
     "asset.updated@1": {
       "schema": {
         "additionalProperties": false,
@@ -393,6 +418,31 @@
       },
       "schema_version": 1,
       "type": "citizen_request.updated"
+    },
+    "cost.estimated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "building_id": {
+            "format": "uuid",
+            "title": "Building Id",
+            "type": "string"
+          },
+          "estimate_id": {
+            "format": "uuid",
+            "title": "Estimate Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "building_id",
+          "estimate_id"
+        ],
+        "title": "CostEstimated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "cost.estimated"
     },
     "hazard.reported@1": {
       "schema": {

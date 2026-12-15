@@ -53,7 +53,7 @@ class Network(BaseModel):
     features: Annotated[list[Feature], Field(min_length=1, max_length=MAX_FEATURES)]
 
 
-def read_network(storage: Quarantine, key: str, digest: str) -> Network:
+def checked_geojson(storage: Quarantine, key: str, digest: str) -> bytes:
     try:
         response = storage.client.get_object(Bucket=storage.bucket, Key=key)
         stream = response["Body"]
@@ -65,13 +65,18 @@ def read_network(storage: Quarantine, key: str, digest: str) -> Network:
         raise StorageError from exc
     if len(data) > MAX_JSON_BYTES or hashlib.sha256(data).hexdigest() != digest:
         raise InvalidNetworkError
+    return data
+
+
+def read_network(storage: Quarantine, key: str, digest: str) -> Network:
+    data = checked_geojson(storage, key, digest)
     try:
         return Network.model_validate_json(data)
     except ValidationError as exc:
         raise InvalidNetworkError from exc
 
 
-async def load(conn: Connection, storage: Quarantine, job: Job) -> None:
+async def source_object(conn: Connection, job: Job) -> tuple[str, str]:
     async with conn.transaction():
         asset = await (
             await conn.execute(
@@ -88,6 +93,11 @@ async def load(conn: Connection, storage: Quarantine, job: Job) -> None:
         ).fetchone()
     if not asset:
         raise InvalidNetworkError
+    return asset[0], asset[1]
+
+
+async def load(conn: Connection, storage: Quarantine, job: Job) -> None:
+    asset = await source_object(conn, job)
     network = await asyncio.to_thread(read_network, storage, *asset)
     await install(conn, job, network)
 

@@ -116,6 +116,17 @@ _ENTRIES: dict[str, Problem] = {
         (429,), "You already have the most live streams allowed: close one first."
     ),
     "device_unavailable": Problem((409,), "This device cannot be registered."),
+    "building_missing": Problem((404,), "Building not found."),
+    "invalid_footprint": Problem((422,), "A valid footprint within the incident is required."),
+    "assessment_not_pending": Problem((409,), "No pending assessment matches this building."),
+    "assessment_proposal_owner_required": Problem(
+        (403,), "Field proposals await owner approval under OD-26."
+    ),
+    "estimate_unavailable": Problem(
+        (409,), "Check the confirmed grade, floors and matching price inputs."
+    ),
+    "profile_exists": Problem((409,), "A price profile already uses this name."),
+    "profile_missing": Problem((404,), "Cost profile not found."),
     "model_missing": Problem((404,), "The selected model was not found."),
     "model_version_exists": Problem((409,), "That model version is already registered."),
     "model_active": Problem((409,), "An active model cannot be edited."),

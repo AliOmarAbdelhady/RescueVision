@@ -20,7 +20,7 @@ from sqlalchemy import make_url
 from rescuevision_api.core.features import VISION
 from rescuevision_api.core.settings import Settings, load_settings
 from rescuevision_api.core.storage import Quarantine, create_s3_client
-from rescuevision_api.jobs import ai, damage, delivery, roads, uploads, vision
+from rescuevision_api.jobs import ai, damage, delivery, footprints, roads, uploads, vision
 
 type Connection = AsyncConnection[tuple[Any, ...]]
 type Pool = AsyncConnectionPool[Connection]
@@ -288,7 +288,24 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
                 except roads.StorageError as exc:
                     raise RetryableError from exc
 
-        app = configure(pool, {"IMPORT_ROADS": import_roads, "ANALYZE": analyze, **handlers})
+        async def import_buildings(job: Job) -> None:
+            async with pool.connection() as conn:
+                try:
+                    await footprints.load(conn, storage, job)
+                except roads.InvalidNetworkError:
+                    await finish(conn, job, "invalid_building_map")
+                except roads.StorageError as exc:
+                    raise RetryableError from exc
+
+        app = configure(
+            pool,
+            {
+                "IMPORT_BUILDINGS": import_buildings,
+                "IMPORT_ROADS": import_roads,
+                "ANALYZE": analyze,
+                **handlers,
+            },
+        )
         async with app.open_async(pool=pool), asyncio.TaskGroup() as group:
             stop = asyncio.Event()
             group.create_task(maintain(app, pool, stop))

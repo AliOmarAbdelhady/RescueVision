@@ -652,3 +652,18 @@ write rate limit in addition to the server-wide heavy queue limit. This first AN
 path accepts one DAMAGE_CLASSIFICATION task and a post-event session with a registered
 orthomosaic. A before/after model, STITCH and unpromoted tasks are unavailable.
 The 202 receipt names the status URL. A retry creates a new job linked to the failed row.
+
+### Building decisions and costs (8.6)
+
+BLD-01 to BLD-16 use the incident read and write budgets or the profile admin budget.
+Footprints must be valid polygons of 1 to 1,000,000 square metres inside the incident.
+The import path requires an accepted BASE_MAP_IMPORT intent and normalized GeoJSON
+features with string identifiers. The worker clips footprints to the incident and keeps
+single polygons. Before/after imagery returns the newest intersecting frame per phase.
+
+Only pending assessments can be reviewed. Corrections and rejections require a reason.
+An optional profile on review requests an estimate. An unavailable estimate leaves the
+review intact and returns a null estimate. Explicit computation returns 409 if the
+confirmed grade, floors, rates or ratio cannot yield a bounded cost. Snapshots preserve
+the rates, currency, source and floor assumption. BLD-09 returns the explicit OD-26
+refusal without creating a field proposal.

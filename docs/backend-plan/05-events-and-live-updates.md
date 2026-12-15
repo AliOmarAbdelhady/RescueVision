@@ -190,3 +190,6 @@ commander catches up from the previous cursor and sees each committed change onc
 An ANALYZE attempt publishes job.progress for completed windows. A successful installation
 adds layer.available for damage in the same transaction as the proposals. job.finished
 records a terminal outcome only for the current lease holder.
+
+Review and cost writes publish assessment.reviewed and cost.estimated with the affected
+resource identifiers only. Building import publishes layer.available after insertion.
