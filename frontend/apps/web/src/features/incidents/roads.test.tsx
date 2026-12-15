@@ -12,7 +12,7 @@ const { t } = locale;
 const incident = "01939a00-0000-7000-8000-0000000000f1";
 const actor = "01939a00-0000-7000-8000-0000000000a1";
 const viewer: Profile = { id: actor, email: "viewer@example.org", full_name: "Viewer", phone: null,
-  role_code: "COMMANDER", agency: null, permissions: ["incident.view"] };
+  role_code: "COMMANDER", agency: null, mfa_enabled: false, permissions: ["incident.view"] };
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
 const denied = () => Response.json({ code: "permission_denied", status: 403, message_key: "errors.permission_denied" },
   { status: 403, headers: { "content-type": "application/problem+json" } });

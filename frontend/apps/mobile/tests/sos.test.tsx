@@ -19,7 +19,7 @@ const actor = "01939a00-0000-7000-8000-000000000004";
 const incident = "01939a00-0000-7000-8000-0000000000f1";
 const profile: Profile = {
   id: actor, email: "r@example.org", full_name: "Responder", phone: null, role_code: "FIELD_RESPONDER",
-  agency: { id: "01939a00-0000-7000-8000-00000000000a", name: "Own" }, permissions: ["incident.view", "sos.raise"],
+  agency: { id: "01939a00-0000-7000-8000-00000000000a", name: "Own" }, mfa_enabled: false, permissions: ["incident.view", "sos.raise"],
 };
 const active = {
   id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
@@ -27,7 +27,7 @@ const active = {
   is_historical: false, participation_status: "ACTIVE",
 };
 const alert = {
-  id: incident, user_id: actor, location: { lat: 30, lon: 31 }, location_error_m: 12, message: null,
+  id: incident, user_id: actor, media_id: null, location: { lat: 30, lon: 31 }, location_error_m: 12, message: null,
   triggered_at: active.started_at, acknowledged_at: active.started_at, acknowledged_by: actor,
   resolved_at: null, resolution_note: null, status: "ACKNOWLEDGED",
 };

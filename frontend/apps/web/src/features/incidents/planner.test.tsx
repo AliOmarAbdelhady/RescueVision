@@ -13,7 +13,7 @@ const incident = "01939a00-0000-7000-8000-0000000000f1";
 const mission = "01939a00-0000-7000-8000-0000000000a1";
 const id = "01939a00-0000-7000-8000-0000000000b1";
 const user: Profile = { id, email: "planner@example.org", full_name: "Planner", phone: null,
-  role_code: "ANALYST", agency: { id, name: "Agency" }, permissions: ["incident.view", "route.plan"] };
+  role_code: "ANALYST", agency: { id, name: "Agency" }, mfa_enabled: false, permissions: ["incident.view", "route.plan"] };
 const option = { rank: 1, length_m: 19, est_travel_s: 3, segment_ids: [91, 92], unverified: [91],
   reversed_edges: [false, true], coordinates: [[31, 30], [31.1, 30.1]] };
 const second = { ...option, rank: 2, segment_ids: [91, 93] };

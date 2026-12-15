@@ -45,7 +45,7 @@ test("failed remote sign-out drops the local profile and warns the user", async 
   const user = userEvent.setup();
   const view = screen(request => Promise.resolve(request.method === "GET"
     ? Response.json({ id: "01939a00-0000-7000-8000-000000000002", email: "staff@example.org",
-        full_name: "Test", phone: null, permissions: [], role_code: "ANALYST", agency: null })
+        full_name: "Test", phone: null, mfa_enabled: false, permissions: [], role_code: "ANALYST", agency: null })
     : new Response(null, { status: 503 })));
   await user.click(await view.findByRole("button", { name: "تسجيل الخروج" }));
   expect(await view.findByText(/تعذر إنهاء الجلسة/)).toBeTruthy();

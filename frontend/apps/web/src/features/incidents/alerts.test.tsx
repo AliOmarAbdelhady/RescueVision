@@ -15,7 +15,7 @@ const actor = "01939a00-0000-7000-8000-0000000000a1";
 const id = "01939a00-0000-7000-8000-0000000000b1";
 const other = "01939a00-0000-7000-8000-0000000000b2";
 const commander: Profile = { id: actor, email: "viewer@example.org", full_name: "Viewer", phone: null,
-  role_code: "COMMANDER", agency: null, permissions: ["incident.view", "alert.resolve"] };
+  role_code: "COMMANDER", agency: null, mfa_enabled: false, permissions: ["incident.view", "alert.resolve"] };
 const alert = { id, title: "مياه قرب محول", rule_code: "POWER", triggered_at: "2026-12-15T09:00:00Z", severity: 5 };
 const detail = {
   ...alert, assets: [{ asset_id: actor, power_state: "UNKNOWN", treated_as_energized: true }],
