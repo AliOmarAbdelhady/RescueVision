@@ -332,3 +332,31 @@ test("a withdrawn assignment allows local reconciliation without resending the s
   await fireEvent.press(await view.findByText(t("answerRemove")));
   await waitFor(async () => { expect(await mockBox.pending(me)).toBe(0); });
 });
+
+test("mission pages evict older rows and return to the first cursor without changing the selected mission", async () => {
+  const calls: string[] = [];
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    if (!request.url.includes("/me/missions")) return Promise.resolve(Response.json(detail));
+    const cursor = new URL(request.url).searchParams.get("cursor") ?? "0.page";
+    calls.push(cursor);
+    const n = Number(cursor.split(".")[0]);
+    const row = { ...mission, id: missionId.slice(0, -1) + String(n), title: "mission-" + String(n) };
+    return Promise.resolve(Response.json({ items: [row], next_cursor: n < 4 ? String(n + 1) + ".page" : null }));
+  } });
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  await view.findByText("mission-0");
+  for (let n = 1; n <= 4; n++) {
+    await fireEvent.press(await view.findByText(t("more")));
+    await view.findByText("mission-" + String(n));
+  }
+  expect(view.queryAllByText(/^mission-/)).toHaveLength(2);
+  const query = cache.getQueryCache().getAll().find(entry => entry.queryKey[1] === "mine");
+  expect(query?.state.data).toMatchObject({ pageParams: ["3.page", "4.page"] });
+  await fireEvent.press(view.getByText("mission-3"));
+  await view.findByText(t("acceptAssignment"));
+  await fireEvent.press(view.getByText("العودة إلى الصفحة الأولى"));
+  await view.findByText("mission-0");
+  expect(view.queryByText("mission-3")).toBeNull();
+  expect(view.queryByText(t("acceptAssignment"))).toBeNull();
+  expect(calls.at(-1)).toBe("0.page");
+});
