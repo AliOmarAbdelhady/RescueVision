@@ -126,17 +126,22 @@ async def imagery(session: AsyncSession, identifier: UUID) -> list[m.Image]:
 
 
 async def assessments(
-    session: AsyncSession, identifier: UUID, q: PageQuery, after: Position | None
-) -> list[m.Assessment]:
+    session: AsyncSession, incident: UUID, identifier: UUID, q: PageQuery, after: Position | None
+) -> list[m.Assessment] | None:
     rows = await session.execute(
         text("""
-        SELECT * FROM building_assessments WHERE building_id=:id
-          AND (CAST(:after AS uuid) IS NULL OR (created_at,id)<(:stamp,:after))
-        ORDER BY created_at DESC,id DESC LIMIT :size
+        SELECT a.* FROM buildings b LEFT JOIN building_assessments a
+          ON a.building_id=b.id
+          AND (CAST(:after AS uuid) IS NULL OR (a.created_at,a.id)<(:stamp,:after))
+        WHERE b.id=:id AND b.incident_id=:incident
+        ORDER BY a.created_at DESC,a.id DESC LIMIT :size
     """),
-        {**bounds(q, after), "id": identifier},
+        {**bounds(q, after), "id": identifier, "incident": incident},
     )
-    return [m.Assessment.model_validate(row) for row in rows.mappings()]
+    visible = rows.mappings().all()
+    if not visible:
+        return None
+    return [m.Assessment.model_validate(row) for row in visible if row["id"] is not None]
 
 
 async def review(
@@ -176,17 +181,22 @@ async def review(
 
 
 async def costs(
-    session: AsyncSession, identifier: UUID, q: PageQuery, after: Position | None
-) -> list[m.Cost]:
+    session: AsyncSession, incident: UUID, identifier: UUID, q: PageQuery, after: Position | None
+) -> list[m.Cost] | None:
     rows = await session.execute(
         text("""
-        SELECT * FROM cost_estimates WHERE building_id=:id
-          AND (CAST(:after AS uuid) IS NULL OR (computed_at,id)<(:stamp,:after))
-        ORDER BY computed_at DESC,id DESC LIMIT :size
+        SELECT a.* FROM buildings b LEFT JOIN cost_estimates a
+          ON a.building_id=b.id
+          AND (CAST(:after AS uuid) IS NULL OR (a.computed_at,a.id)<(:stamp,:after))
+        WHERE b.id=:id AND b.incident_id=:incident
+        ORDER BY a.computed_at DESC,a.id DESC LIMIT :size
     """),
-        {**bounds(q, after), "id": identifier},
+        {**bounds(q, after), "id": identifier, "incident": incident},
     )
-    return [m.Cost.model_validate(row) for row in rows.mappings()]
+    visible = rows.mappings().all()
+    if not visible:
+        return None
+    return [m.Cost.model_validate(row) for row in visible if row["id"] is not None]
 
 
 async def compute(session: AsyncSession, identifier: UUID, body: m.Compute) -> m.Cost | None:

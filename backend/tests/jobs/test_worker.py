@@ -120,3 +120,43 @@ async def test_unknown_job_type_fails_explicitly(pool: worker.Pool, identifier: 
                     "SELECT status,error_code FROM processing_jobs WHERE id=%s", (identifier,)
                 )
             ).fetchone() == ("FAILED", "handler_unavailable")
+
+
+async def test_lease_events_are_scoped_to_the_requester(
+    factory: Factory, owner: AsyncEngine, pool: worker.Pool
+) -> None:
+    agency = await factory.agency()
+    incident = await factory.incident(lead_agency_id=agency)
+    analyst = await factory.user(agency_id=agency, role="ANALYST")
+    async with owner.begin() as conn:
+        identifier: UUID = (
+            await conn.execute(
+                text("""
+                INSERT INTO processing_jobs(incident_id,job_type,requested_by,correlation_id)
+                VALUES (:incident,'EMBED',:actor,gen_random_uuid()) RETURNING id
+                """),
+                {"incident": incident, "actor": analyst},
+            )
+        ).scalar_one()
+    async with pool.connection() as connection:
+        job = await worker.claim(connection, identifier)
+        assert job
+        assert await worker.heartbeat(connection, job)
+        assert await worker.finish(connection, job)
+        assert not await worker.heartbeat(connection, job)
+        assert not await worker.finish(connection, job)
+    async with owner.connect() as conn:
+        events = (
+            await conn.execute(
+                text("""
+                SELECT type,audience,payload FROM platform.incident_events
+                WHERE incident_id=:incident ORDER BY seq
+                """),
+                {"incident": incident},
+            )
+        ).all()
+    assert [entry.type for entry in events] == ["job.progress", "job.finished"]
+    for entry in events:
+        assert entry.audience == [{"users": [str(analyst)]}]
+        assert entry.payload["job_id"] == str(identifier)
+    assert events[1].payload["status"] == "SUCCEEDED"
