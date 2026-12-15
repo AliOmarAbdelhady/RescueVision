@@ -43,7 +43,7 @@ Each rule has a gate. "Review" means no tool can check it, so the PR reviewer mu
 
 ## Patterns
 
-**Errors.** One error format for every failure: RFC 9457 problem details with a stable `code`, the HTTP status, a safe message key the client translates, and the `correlation_id`. Never send stack traces or SQL errors to clients.
+**Errors.** One error format for every failure: RFC 9457 problem details with a stable `code`, the HTTP status, a safe message key the client translates, and the `correlation_id`. Never send stack traces or SQL errors to clients. The body's one type is `ProblemDetails` in `core/problem_docs.py`: `problem_body` must return it (mypy), and the OpenAPI document declares it as `application/problem+json` on every error response and as each operation's `default` response, so the generated clients see the shape the server sends. The API tests validate every answer, success or failure, against the contract (`tests/fixtures/conformance.py`).
 
 ```python
 # Wrong: the failure disappears.

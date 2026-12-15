@@ -17,9 +17,9 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from rescuevision_api.core.logging import get_logger
+from rescuevision_api.core.problem_docs import PROBLEM_JSON, FieldError, ProblemDetails
 from rescuevision_api.core.problems import PROBLEMS
 
-PROBLEM_JSON = "application/problem+json"
 CORRELATION_STATE_KEY = "correlation_id"
 UNCATALOGUED_PROBLEM = "uncatalogued_problem"
 _log = get_logger(__name__)
@@ -122,15 +122,15 @@ def problem_body(
     status: int,
     code: str,
     correlation_id: str | None,
-    errors: Sequence[Mapping[str, Any]] | None = None,
-) -> dict[str, Any]:
+    errors: Sequence[FieldError] | None = None,
+) -> ProblemDetails:
     # The catalogue test finds codes in the source; this catches at run time
     # any code or status it could not see. The answer still goes out, and the
     # test suite fails on this log line (tests/conftest.py).
     problem = PROBLEMS.get(code)
     if problem is None or status not in problem.statuses:
         _log.error(UNCATALOGUED_PROBLEM, code=code, status=status)
-    body: dict[str, Any] = {
+    body: ProblemDetails = {
         "type": f"urn:rescuevision:problem:{code}",
         "title": _phrase(status),
         "status": status,
@@ -148,11 +148,11 @@ def problem_response(
     code: str,
     correlation_id: str | None,
     *,
-    errors: Sequence[Mapping[str, Any]] | None = None,
+    errors: Sequence[FieldError] | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
     return JSONResponse(
-        problem_body(status, code, correlation_id, errors),
+        dict(problem_body(status, code, correlation_id, errors)),
         status_code=status,
         media_type=PROBLEM_JSON,
         headers={"Cache-Control": "no-store", **(headers or {})},
@@ -186,7 +186,7 @@ async def _validation_error(request: Request, exc: Exception) -> Response:
     if not isinstance(exc, RequestValidationError):  # registered for validation only
         raise exc
     # Field location and error type only: never echo the submitted value (X3).
-    errors = [
+    errors: list[FieldError] = [
         {"loc": [str(part) for part in e.get("loc", ())], "type": str(e.get("type", "invalid"))}
         for e in exc.errors()[:50]
     ]
