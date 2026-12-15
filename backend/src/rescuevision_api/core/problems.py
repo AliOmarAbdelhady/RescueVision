@@ -60,6 +60,20 @@ _ENTRIES: dict[str, Problem] = {
     "password_too_long": Problem((422,), "The password has more than 128 characters."),
     "password_too_common": Problem((422,), "The password is too common or too simple."),
     "busy": Problem((503,), "Too many sign-ins at once: try again shortly."),
+    # Idempotency keys (step 2.5).
+    "idempotency_key_required": Problem((422,), "This command needs an Idempotency-Key header."),
+    "idempotency_key_invalid": Problem(
+        (422,), "The Idempotency-Key must be 1 to 128 printable ASCII characters."
+    ),
+    "idempotency_key_reused": Problem(
+        (409,), "This Idempotency-Key was already used for a different request."
+    ),
+    "idempotency_key_expired": Problem(
+        (409,), "This Idempotency-Key is older than 7 days: send the command with a new key."
+    ),
+    "idempotency_request_in_progress": Problem(
+        (409,), "The first request with this Idempotency-Key is still running: retry later."
+    ),
     # Authorization and scope (step 2.3). Outsiders get 404 so ids do not leak.
     "permission_denied": Problem((403,), "Your role does not have this permission."),
     "incident_not_found": Problem((404,), "No such incident, or you do not take part in it."),
