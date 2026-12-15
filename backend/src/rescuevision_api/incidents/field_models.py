@@ -76,6 +76,7 @@ class Sample(Fix):
 
 
 class RaiseAlert(StrictInput):
+    media_id: UUID | None = None
     location: Point
     location_error_m: Accuracy
     message: Message | None = None
@@ -95,6 +96,7 @@ class Receipt(StorableAnswer):
 
 
 class Alert(BaseModel):
+    media_id: UUID | None
     id: UUID
     user_id: UUID
     location: Point

@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from rescuevision_api.core.errors import NotFoundError
 from rescuevision_api.core.inputs import BBox
 from rescuevision_api.core.pagination import Position
 from rescuevision_api.incidents import field_models as m
@@ -123,12 +124,18 @@ async def history(
 async def raise_alert(
     session: AsyncSession, incident: UUID, body: m.RaiseAlert, correlation: UUID
 ) -> UUID:
-    alert: UUID = (
+    alert: UUID | None = (
         await session.execute(
             text("""
-        INSERT INTO sos_alerts(incident_id,user_id,location,location_error_m,message)
-        VALUES (:incident,app.current_user_id(),ST_SetSRID(ST_MakePoint(:lon,:lat),4326),
-                :accuracy,:message) RETURNING id
+        INSERT INTO sos_alerts(incident_id,user_id,location,location_error_m,message,media_id)
+        SELECT :incident,app.current_user_id(),ST_SetSRID(ST_MakePoint(:lon,:lat),4326),
+                :accuracy,:message,:media
+        WHERE CAST(:media AS uuid) IS NULL OR EXISTS (
+           SELECT FROM platform.upload_intents u JOIN media_files f ON f.id=u.result_id
+           WHERE u.incident_id=:incident AND u.purpose='SOS_PHOTO' AND u.status='ACCEPTED'
+             AND f.id=:media AND u.owner_user_id=app.current_user_id()
+             AND f.uploaded_by_user=app.current_user_id())
+        RETURNING id
     """),
             {
                 "incident": incident,
@@ -136,9 +143,12 @@ async def raise_alert(
                 "lat": body.location.lat,
                 "accuracy": body.location_error_m,
                 "message": body.message,
+                "media": body.media_id,
             },
         )
-    ).scalar_one()
+    ).scalar_one_or_none()
+    if alert is None:
+        raise NotFoundError("media_missing")
     await session.execute(
         text("""
         INSERT INTO platform.outbox(kind,payload,correlation_id) VALUES ('PUSH',
@@ -192,7 +202,7 @@ async def alerts(
 ) -> list[m.Alert]:
     rows = await session.execute(
         text("""
-        SELECT id,user_id,status,message,location_error_m,triggered_at,acknowledged_at,
+        SELECT id,user_id,status,message,media_id,location_error_m,triggered_at,acknowledged_at,
                acknowledged_by,resolved_at,resolution_note,
                jsonb_build_object('lon',ST_X(location),'lat',ST_Y(location)) AS location
         FROM sos_alerts WHERE incident_id=:incident
