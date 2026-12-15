@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { RouteMap } from "../map/route-map";
+import { MapContent } from "../map/slot";
+import { useRef, useState } from "react";
 import { routes, type Routes } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui";
 import { fill, Results } from "../common";
@@ -24,11 +26,18 @@ export function RoutePath({ row, locale }: { row: Path; locale: Locale }) {
 
 function Detail({ api, locale, id, active }: Panel & { id: string; active: boolean }) {
   const query = api.useDetail(id);
+  const list = useRef<HTMLDivElement>(null);
   const row = query.data;
   return <Results locale={locale} query={query}>
     {query.isSuccess && query.isFetchedAfterMount && !query.isFetching && row && <>
       {active && row.status === "ACTIVE" && !row.invalidated_by_alert_id ?
-        <RoutePath row={row} locale={locale} /> : <strong role="alert">{locale.t("routeStop")}</strong>}
+        <>
+          <MapContent layer="routes">
+            <RouteMap locale={locale} id={row.id} coordinates={row.coordinates} unknown={row.unverified.length > 0}
+              inspect={() => { list.current?.focus(); }} />
+          </MapContent>
+          <div tabIndex={-1} ref={list}><RoutePath row={row} locale={locale} /></div>
+        </> : <strong role="alert">{locale.t("routeStop")}</strong>}
       {row.alert_title && <bdi className="wrap-anywhere">{row.alert_title}</bdi>}
       {row.invalidated_by_alert_id && <bdi className="wrap-anywhere">{row.invalidated_by_alert_id}</bdi>}
     </>}

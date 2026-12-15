@@ -79,6 +79,8 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
           paint: { "line-color": accent, "line-width": 3 } });
         instance.addLayer({ id: "road-closed", type: "line", source, filter: ["all", road, ["==", ["get", "closed"], true]],
           paint: { "line-color": ink, "line-width": 4, "line-dasharray": [2, 2] } });
+        instance.addLayer({ id: "mission-route", type: "line", source, filter: ["all", road, ["has", "route"]],
+          paint: { "line-color": accent, "line-width": 5 } });
         const polygon = ["==", ["geometry-type"], "Polygon"] as ["==", ["geometry-type"], string];
         const point = ["==", ["geometry-type"], "Point"] as ["==", ["geometry-type"], string];
         instance.addLayer({ id: layers[0], type: "fill", source, filter: polygon, paint: { "fill-color": accent, "fill-opacity": 0.2 } });
@@ -93,7 +95,7 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
       });
       instance.on("click", event => {
         if (!instance.getLayer(layers[2])) return;
-        const [hit] = instance.queryRenderedFeatures(event.point, { layers: [layers[0], layers[2], "road-line", "road-closed"] });
+        const [hit] = instance.queryRenderedFeatures(event.point, { layers: [layers[0], layers[2], "road-line", "road-closed", "mission-route"] });
         const id: unknown = hit?.properties.id;
         if (typeof id === "string") latest.current.select(id);
       });
