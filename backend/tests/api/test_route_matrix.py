@@ -94,6 +94,7 @@ class World:
     sos: UUID
     device: UUID
     capture: UUID
+    segment: int
     intent: UUID
 
 
@@ -730,6 +731,61 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/roads"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/roads"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/roads/{segment_id}"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/roads/{w.segment}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/roads/{segment_id}/observations"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/roads/{w.segment}/observations"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/roads/{segment_id}/observations"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/roads/{w.segment}/observations", {"condition": "CLEAR"}
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="hazard.report",
+        denied_role="COMMANDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/roads/import"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/roads/import",
+            {"source": "OSM", "intent_id": str(w.intent)},
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1091,6 +1147,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "segment_id": {str(world.segment)},
         "intent_id": {str(world.intent)},
         "session_id": {str(world.capture)},
         "device_id": {str(world.device)},
@@ -1166,6 +1223,42 @@ async def _upload_world(
             )
 
 
+async def _segment(owner: AsyncEngine, incident: UUID, operation: tuple[str, str]) -> int:
+    if "{segment_id}" not in operation[1]:
+        return 1
+    async with owner.begin() as conn:
+        return int(
+            (
+                await conn.execute(
+                    text("""
+           WITH nodes AS (
+              INSERT INTO road_nodes(incident_id,geom)
+              SELECT :id,ST_SetSRID(ST_MakePoint(31+i*0.001,30),4326)
+              FROM generate_series(0,1) i RETURNING id,geom
+           )
+           INSERT INTO road_segments(incident_id,source,target,geom,length_m,
+                                     base_travel_s,cost,reverse_cost)
+           SELECT :id,min(id),max(id),ST_MakeLine(geom ORDER BY id),100,10,10,10 FROM nodes
+           RETURNING id
+        """),
+                    {"id": incident},
+                )
+            ).scalar_one()
+        )
+
+
+async def _prepare_sos(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
+    if "{sos_id}" in operation[1]:
+        async with owner.begin() as conn:
+            await conn.execute(
+                text("""
+                INSERT INTO sos_alerts(id,incident_id,user_id,location)
+                VALUES (:id,:incident,:actor,ST_SetSRID(ST_MakePoint(31,30),4326))
+            """),
+                {"id": world.sos, "incident": world.incident, "actor": world.colleague},
+            )
+
+
 async def _run(
     operation: tuple[str, str],
     cases: RouteCases,
@@ -1195,6 +1288,7 @@ async def _run(
         sos=uuid4(),
         device=uuid4(),
         capture=uuid4(),
+        segment=await _segment(matrix_data.owner, incident, operation),
         intent=uuid4(),
         guest=guest,
         zone=zone,
@@ -1209,7 +1303,25 @@ async def _run(
     )
     call = cases.call(world)
     _check_call(operation, call, world)
-    if "upload-intents" in operation[1] and denial is None:
+    if operation[1].endswith("/roads/import") and denial is None:
+        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
+        headers = participant.headers
+        async with matrix_data.owner.begin() as conn:
+            await conn.execute(
+                text("""
+             INSERT INTO platform.upload_intents(id,incident_id,owner_user_id,purpose,
+                quarantine_key,declared_size,declared_mime,status,result_id)
+             VALUES (:id,:incident,:actor,'BASE_MAP_IMPORT',:key,20,'application/geo+json',
+                   'ACCEPTED',uuidv7())
+            """),
+                {
+                    "id": world.intent,
+                    "incident": incident,
+                    "actor": participant.user_id,
+                    "key": f"quarantine/{world.intent}",
+                },
+            )
+    elif "upload-intents" in operation[1] and denial is None:
         participant = await signed_in(client, factory, agency_id=home, role=cases.role)
         headers = participant.headers
         await _upload_world(matrix_data.owner, operation, world, participant.user_id)
@@ -1230,17 +1342,10 @@ async def _run(
         world = replace(world, colleague=responder.user_id)
     else:
         headers = await _headers_for(denial, cases, world, client, matrix_data)
-    if "{sos_id}" in operation[1]:
-        async with matrix_data.owner.begin() as conn:
-            await conn.execute(
-                text("""
-                INSERT INTO sos_alerts(id,incident_id,user_id,location)
-                VALUES (:id,:incident,:actor,ST_SetSRID(ST_MakePoint(31,30),4326))
-            """),
-                {"id": world.sos, "incident": world.incident, "actor": world.colleague},
-            )
+    await _prepare_sos(operation, world, matrix_data.owner)
     if operation[0] == "POST" and (
-        "upload-intents" in operation[1]
+        "/roads/" in operation[1]
+        or "upload-intents" in operation[1]
         or operation[1].endswith(("/positions", "/sos", "/devices"))
     ):
         headers["Idempotency-Key"] = str(uuid4())
@@ -1483,6 +1588,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         sos=UUID(int=14),
         device=UUID(int=15),
         capture=UUID(int=16),
+        segment=18,
         intent=UUID(int=17),
         mission=UUID(int=13),
         home_agency=UUID(int=1),

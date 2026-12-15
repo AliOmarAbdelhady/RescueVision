@@ -1207,6 +1207,36 @@
         "title": "Import",
         "type": "object"
       },
+      "ImportInput": {
+        "additionalProperties": false,
+        "properties": {
+          "intent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intent Id"
+          },
+          "source": {
+            "enum": [
+              "OSM",
+              "OVERTURE"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "ImportInput",
+        "type": "object"
+      },
       "IncidentCreate": {
         "additionalProperties": false,
         "properties": {
@@ -2139,6 +2169,144 @@
         "title": "Notification",
         "type": "object"
       },
+      "Observation": {
+        "properties": {
+          "citizen_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citizen Request Id"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CLEAR",
+                  "DAMAGED",
+                  "DEBRIS",
+                  "FLOODED",
+                  "BLOCKED",
+                  "UNKNOWN"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "HAZARD_CLOSED",
+                "type": "string"
+              }
+            ],
+            "title": "Condition"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "inference_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inference Run Id"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "reported_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported By"
+          },
+          "water_depth_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Cm"
+          }
+        },
+        "required": [
+          "id",
+          "condition",
+          "water_depth_cm",
+          "observed_at",
+          "reported_by",
+          "inference_run_id",
+          "citizen_request_id"
+        ],
+        "title": "Observation",
+        "type": "object"
+      },
+      "ObservationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "condition": {
+            "enum": [
+              "CLEAR",
+              "DAMAGED",
+              "DEBRIS",
+              "FLOODED",
+              "BLOCKED",
+              "UNKNOWN"
+            ],
+            "title": "Condition",
+            "type": "string"
+          },
+          "observed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed At"
+          },
+          "water_depth_cm": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Cm"
+          }
+        },
+        "required": [
+          "condition"
+        ],
+        "title": "ObservationInput",
+        "type": "object"
+      },
       "Page_AgencySummaryOut_": {
         "properties": {
           "items": {
@@ -2371,6 +2539,35 @@
         "title": "Page[Notification]",
         "type": "object"
       },
+      "Page_Observation_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Observation"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Observation]",
+        "type": "object"
+      },
       "Page_Sample_": {
         "properties": {
           "items": {
@@ -2398,6 +2595,35 @@
           "next_cursor"
         ],
         "title": "Page[Sample]",
+        "type": "object"
+      },
+      "Page_Segment_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Segment"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Segment]",
         "type": "object"
       },
       "Page_Summary_": {
@@ -2813,6 +3039,19 @@
         "title": "RefreshIn",
         "type": "object"
       },
+      "Reported": {
+        "properties": {
+          "observation_id": {
+            "title": "Observation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "observation_id"
+        ],
+        "title": "Reported",
+        "type": "object"
+      },
       "ResetConfirmIn": {
         "additionalProperties": false,
         "properties": {
@@ -3049,6 +3288,121 @@
           "user_id"
         ],
         "title": "Sample",
+        "type": "object"
+      },
+      "Segment": {
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CLEAR",
+                  "DAMAGED",
+                  "DEBRIS",
+                  "FLOODED",
+                  "BLOCKED",
+                  "UNKNOWN"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "HAZARD_CLOSED",
+                "type": "string"
+              }
+            ],
+            "title": "Condition"
+          },
+          "coordinates": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "length_m": {
+            "title": "Length M",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reverse_cost": {
+            "title": "Reverse Cost",
+            "type": "number"
+          },
+          "road_class": {
+            "enum": [
+              "PRIMARY",
+              "SECONDARY",
+              "RESIDENTIAL",
+              "SERVICE",
+              "PATH"
+            ],
+            "title": "Road Class",
+            "type": "string"
+          },
+          "water_depth_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Cm"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "road_class",
+          "condition",
+          "length_m",
+          "water_depth_cm",
+          "cost",
+          "reverse_cost",
+          "coordinates",
+          "distance_m"
+        ],
+        "title": "Segment",
         "type": "object"
       },
       "SessionOut": {
@@ -4775,6 +5129,149 @@
           "area",
           "agencies",
           "next_cursor"
+        ],
+        "title": "Detail",
+        "type": "object"
+      },
+      "rescuevision_api__roads__schemas__Accepted": {
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status_url": {
+            "title": "Status Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "status_url"
+        ],
+        "title": "Accepted",
+        "type": "object"
+      },
+      "rescuevision_api__roads__schemas__Detail": {
+        "properties": {
+          "closing_alerts": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Closing Alerts",
+            "type": "array"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CLEAR",
+                  "DAMAGED",
+                  "DEBRIS",
+                  "FLOODED",
+                  "BLOCKED",
+                  "UNKNOWN"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "HAZARD_CLOSED",
+                "type": "string"
+              }
+            ],
+            "title": "Condition"
+          },
+          "coordinates": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "number"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "length_m": {
+            "title": "Length M",
+            "type": "number"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "reverse_cost": {
+            "title": "Reverse Cost",
+            "type": "number"
+          },
+          "road_class": {
+            "enum": [
+              "PRIMARY",
+              "SECONDARY",
+              "RESIDENTIAL",
+              "SERVICE",
+              "PATH"
+            ],
+            "title": "Road Class",
+            "type": "string"
+          },
+          "water_depth_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Cm"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "road_class",
+          "condition",
+          "length_m",
+          "water_depth_cm",
+          "cost",
+          "reverse_cost",
+          "coordinates",
+          "distance_m",
+          "closing_alerts"
         ],
         "title": "Detail",
         "type": "object"
@@ -7514,6 +8011,475 @@
         "summary": "Latest Positions",
         "tags": [
           "field"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/roads": {
+      "get": {
+        "operationId": "list_roads_api_v1_incidents__incident_id__roads_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "near",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Near"
+            }
+          },
+          {
+            "in": "query",
+            "name": "radius_m",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Radius M",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "condition",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "CLEAR",
+                    "DAMAGED",
+                    "DEBRIS",
+                    "FLOODED",
+                    "BLOCKED",
+                    "UNKNOWN"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "HAZARD_CLOSED",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Condition"
+            }
+          },
+          {
+            "in": "query",
+            "name": "road_class",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PRIMARY",
+                    "SECONDARY",
+                    "RESIDENTIAL",
+                    "SERVICE",
+                    "PATH"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Road Class"
+            }
+          },
+          {
+            "in": "query",
+            "name": "closed_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Closed Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Segment_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Roads",
+        "tags": [
+          "roads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/roads/import": {
+      "post": {
+        "operationId": "import_roads_api_v1_incidents__incident_id__roads_import_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__roads__schemas__Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Roads",
+        "tags": [
+          "roads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/roads/{segment_id}": {
+      "get": {
+        "operationId": "road_detail_api_v1_incidents__incident_id__roads__segment_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "segment_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__roads__schemas__Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Road Detail",
+        "tags": [
+          "roads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/roads/{segment_id}/observations": {
+      "get": {
+        "operationId": "road_history_api_v1_incidents__incident_id__roads__segment_id__observations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "segment_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Observation_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Road History",
+        "tags": [
+          "roads"
+        ]
+      },
+      "post": {
+        "operationId": "report_road_api_v1_incidents__incident_id__roads__segment_id__observations_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "segment_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Segment Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObservationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Road",
+        "tags": [
+          "roads"
         ]
       }
     },

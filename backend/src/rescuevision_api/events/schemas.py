@@ -184,3 +184,19 @@ class SosAcknowledged(EventPayload):
 class SosResolved(EventPayload):
     event_type: ClassVar[str] = "sos.resolved"
     sos_id: UUID
+
+
+class RoadConditionChanged(EventPayload):
+    event_type: ClassVar[str] = "road.condition_changed"
+    segment_id: int
+
+
+class RouteInvalidated(EventPayload):
+    event_type: ClassVar[str] = "route.invalidated"
+    route_id: UUID
+
+
+class LayerAvailable(EventPayload):
+    event_type: ClassVar[str] = "layer.available"
+    job_id: UUID
+    layer: Literal["roads"]
