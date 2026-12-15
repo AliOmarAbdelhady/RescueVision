@@ -26,6 +26,7 @@ from tests.fixtures.database import (
     TEMPLATE_DB,
     IsolatedDatabase,
     PostgresServer,
+    RunningServer,
     new_database_name,
     server_session,
 )
@@ -77,9 +78,14 @@ def clock() -> FixedClock:
 
 
 @pytest.fixture(scope="session")
-def postgres_server() -> Iterator[PostgresServer]:
+def postgres_container() -> Iterator[RunningServer]:
     """One PostGIS container for the whole session (only for tests that ask for it)."""
     yield from server_session()
+
+
+@pytest.fixture(scope="session")
+def postgres_server(postgres_container: RunningServer) -> PostgresServer:
+    return postgres_container.server
 
 
 @pytest.fixture

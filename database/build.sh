@@ -25,13 +25,9 @@ for f in "$HERE"/schema/*.sql; do
   "${PSQL[@]}" -d "$DB_NAME" -f "$f"
 done
 
-for f in "$HERE"/migrations/*.sql; do
-  [[ -f "$f" ]] || continue
-  echo "→ migration $(basename "$f")"
-  # The throwaway builder applies the up section of each dbmate migration.
-  awk '/^-- migrate:down([[:space:]]|$)/ {exit} {print}' "$f" |
-    "${PSQL[@]}" -d "$DB_NAME" --single-transaction -f -
-done
+# Forward migrations, recorded in dbmate.schema_migrations so a later
+# `dbmate up` on this database applies only newer ones.
+bash "$HERE/tools/apply_migrations.sh" "$DB_NAME" "$HERE/migrations"
 
 echo "→ seed    01_reference_data.sql"
 "${PSQL[@]}" -d "$DB_NAME" -f "$HERE/seed/01_reference_data.sql"
