@@ -553,6 +553,31 @@
       "schema_version": 1,
       "type": "route.invalidated"
     },
+    "route.planned@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "mission_id": {
+            "format": "uuid",
+            "title": "Mission Id",
+            "type": "string"
+          },
+          "route_id": {
+            "format": "uuid",
+            "title": "Route Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mission_id",
+          "route_id"
+        ],
+        "title": "RoutePlanned",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "route.planned"
+    },
     "sos.acknowledged@1": {
       "schema": {
         "additionalProperties": false,

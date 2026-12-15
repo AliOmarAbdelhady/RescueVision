@@ -96,6 +96,7 @@ class World:
     sos: UUID
     device: UUID
     capture: UUID
+    route: UUID
     alert: UUID
     hazard: UUID
     asset: UUID
@@ -943,6 +944,73 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("POST", "/api/v1/incidents/{incident_id}/routes/plan"): RouteCases(
+        allowed=("own agency",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/routes/plan",
+            {
+                "origin": {"lon": 31.231, "lat": 30.045},
+                "destination": {"lon": 31.232, "lat": 30.045},
+                "vehicle_id": str(w.vehicle),
+            },
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="route.plan",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/routes"): RouteCases(
+        allowed=("own agency",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/routes",
+            {
+                "origin": {"lon": 31.231, "lat": 30.045},
+                "destination": {"lon": 31.232, "lat": 30.045},
+                "vehicle_id": str(w.vehicle),
+                "rank": 1,
+                "segment_ids": [w.segment],
+                "mission_id": str(w.mission),
+            },
+        ),
+        ok_status=201,
+        role="COMMANDER",
+        permission="route.plan",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/routes"): RouteCases(
+        allowed=("own agency",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/routes"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/routes/{route_id}"): RouteCases(
+        allowed=("own agency",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/routes/{w.route}"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/me/missions/{mission_id}/route"): RouteCases(
+        allowed=("own agency",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/me/missions/{w.mission}/route"),
+        ok_status=200,
+        role="FIELD_RESPONDER",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1308,6 +1376,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
         "hazard_id": {str(world.hazard)},
         "asset_id": {str(world.asset)},
@@ -1388,7 +1457,11 @@ async def _upload_world(
 
 
 async def _segment(owner: AsyncEngine, incident: UUID, operation: tuple[str, str]) -> int:
-    if "{segment_id}" not in operation[1]:
+    if (
+        "{segment_id}" not in operation[1]
+        and "/routes" not in operation[1]
+        and not operation[1].endswith("/route")
+    ):
         return 1
     async with owner.begin() as conn:
         return int(
@@ -1397,7 +1470,7 @@ async def _segment(owner: AsyncEngine, incident: UUID, operation: tuple[str, str
                     text("""
            WITH nodes AS (
               INSERT INTO road_nodes(incident_id,geom)
-              SELECT :id,ST_SetSRID(ST_MakePoint(31+i*0.001,30),4326)
+              SELECT :id,ST_SetSRID(ST_MakePoint(31.231+i*0.001,30.045),4326)
               FROM generate_series(0,1) i RETURNING id,geom
            )
            INSERT INTO road_segments(incident_id,source,target,geom,length_m,
@@ -1408,6 +1481,29 @@ async def _segment(owner: AsyncEngine, incident: UUID, operation: tuple[str, str
                     {"id": incident},
                 )
             ).scalar_one()
+        )
+
+
+async def _prepare_route(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
+    mine = operation[1].endswith("/route")
+    if not mine and "{route_id}" not in operation[1]:
+        return
+    async with owner.begin() as conn:
+        if mine:
+            await conn.execute(
+                text("""
+              INSERT INTO mission_assignments(mission_id,user_id) VALUES (:mission,:user)
+            """),
+                {"mission": world.mission, "user": world.colleague},
+            )
+        await conn.execute(
+            text("""
+           INSERT INTO routes(id,mission_id,incident_id,vehicle_type,origin,destination,geom,
+                              length_m,est_travel_s)
+           SELECT :id,:mission,incident_id,'AMBULANCE',ST_StartPoint(geom),ST_EndPoint(geom),
+                  geom,length_m,base_travel_s FROM road_segments WHERE id=:edge
+        """),
+            {"id": world.route, "mission": world.mission if mine else None, "edge": world.segment},
         )
 
 
@@ -1476,7 +1572,7 @@ async def _run(
     zone = await factory.zone(incident) if "{zone_id}" in operation[1] else uuid4()
     mission = (
         await factory.mission(incident_id=incident, agency_id=home)
-        if "{mission_id}" in operation[1]
+        if "{mission_id}" in operation[1] or operation[1].endswith("/routes")
         else uuid4()
     )
     world = World(
@@ -1485,6 +1581,7 @@ async def _run(
         sos=uuid4(),
         device=uuid4(),
         capture=uuid4(),
+        route=uuid4(),
         alert=uuid4(),
         hazard=uuid4(),
         asset=uuid4(),
@@ -1536,12 +1633,15 @@ async def _run(
             """),
                 {"id": world.device, "actor": actor.user_id},
             )
-    elif denial is None and operation[1].endswith("/assignments/{assignment_id}/respond"):
+    elif denial is None and operation[1].endswith(
+        ("/assignments/{assignment_id}/respond", "/route")
+    ):
         responder = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
         headers = responder.headers
         world = replace(world, colleague=responder.user_id)
     else:
         headers = await _headers_for(denial, cases, world, client, matrix_data)
+    await _prepare_route(operation, world, matrix_data.owner)
     await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
     if operation[0] == "POST" and (
@@ -1790,6 +1890,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         sos=UUID(int=14),
         device=UUID(int=15),
         capture=UUID(int=16),
+        route=UUID(int=22),
         alert=UUID(int=21),
         hazard=UUID(int=19),
         asset=UUID(int=20),

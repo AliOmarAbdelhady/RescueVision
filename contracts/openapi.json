@@ -2653,6 +2653,71 @@
         "title": "ObservationInput",
         "type": "object"
       },
+      "Option": {
+        "properties": {
+          "coordinates": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "est_travel_s": {
+            "title": "Est Travel S",
+            "type": "number"
+          },
+          "length_m": {
+            "title": "Length M",
+            "type": "number"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "reversed_edges": {
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Reversed Edges",
+            "type": "array"
+          },
+          "segment_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Segment Ids",
+            "type": "array"
+          },
+          "unverified": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unverified",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rank",
+          "segment_ids",
+          "reversed_edges",
+          "unverified",
+          "length_m",
+          "est_travel_s",
+          "coordinates"
+        ],
+        "title": "Option",
+        "type": "object"
+      },
       "Page_AgencySummaryOut_": {
         "properties": {
           "items": {
@@ -3001,35 +3066,6 @@
         "title": "Page[Segment]",
         "type": "object"
       },
-      "Page_Summary_": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Summary"
-            },
-            "title": "Items",
-            "type": "array"
-          },
-          "next_cursor": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Pass as ?cursor= for the next page; null on the last.",
-            "title": "Next Cursor"
-          }
-        },
-        "required": [
-          "items",
-          "next_cursor"
-        ],
-        "title": "Page[Summary]",
-        "type": "object"
-      },
       "Page_Team_": {
         "properties": {
           "items": {
@@ -3328,6 +3364,30 @@
         ],
         "type": "string"
       },
+      "Plan": {
+        "properties": {
+          "blocking_segments": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Blocking Segments",
+            "type": "array"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/Option"
+            },
+            "title": "Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "options",
+          "blocking_segments"
+        ],
+        "title": "Plan",
+        "type": "object"
+      },
       "Polygon": {
         "additionalProperties": false,
         "properties": {
@@ -3540,6 +3600,86 @@
           "location_error_m"
         ],
         "title": "Report",
+        "type": "object"
+      },
+      "Request": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "default": "ASTAR",
+            "enum": [
+              "ASTAR",
+              "DIJKSTRA"
+            ],
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination_case_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Case Id"
+          },
+          "destination_facility_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Facility Id"
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mission Id"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
+          }
+        },
+        "required": [
+          "origin"
+        ],
+        "title": "Request",
         "type": "object"
       },
       "ResetConfirmIn": {
@@ -3758,6 +3898,105 @@
           "user_id"
         ],
         "title": "Sample",
+        "type": "object"
+      },
+      "Save": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm": {
+            "default": "ASTAR",
+            "enum": [
+              "ASTAR",
+              "DIJKSTRA"
+            ],
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "destination": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "destination_case_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Case Id"
+          },
+          "destination_facility_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Destination Facility Id"
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mission Id"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "rank": {
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Rank",
+            "type": "integer"
+          },
+          "segment_ids": {
+            "items": {
+              "exclusiveMinimum": 0.0,
+              "maximum": 9.223372036854776e+18,
+              "type": "integer"
+            },
+            "maxItems": 5000,
+            "minItems": 1,
+            "title": "Segment Ids",
+            "type": "array"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
+          }
+        },
+        "required": [
+          "origin",
+          "rank",
+          "segment_ids"
+        ],
+        "title": "Save",
         "type": "object"
       },
       "Segment": {
@@ -4059,107 +4298,6 @@
           "status"
         ],
         "title": "StatusChange",
-        "type": "object"
-      },
-      "Summary": {
-        "properties": {
-          "closed_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Closed At"
-          },
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "disaster_type": {
-            "enum": [
-              "EARTHQUAKE",
-              "FLOOD",
-              "FIRE",
-              "STORM",
-              "TSUNAMI",
-              "LANDSLIDE",
-              "EXPLOSION",
-              "OTHER"
-            ],
-            "title": "Disaster Type",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "is_historical": {
-            "title": "Is Historical",
-            "type": "boolean"
-          },
-          "lead_agency_id": {
-            "format": "uuid",
-            "title": "Lead Agency Id",
-            "type": "string"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "participation_status": {
-            "anyOf": [
-              {
-                "enum": [
-                  "ACTIVE",
-                  "INVITED",
-                  "WITHDRAWN"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Participation Status"
-          },
-          "severity": {
-            "title": "Severity",
-            "type": "integer"
-          },
-          "started_at": {
-            "format": "date-time",
-            "title": "Started At",
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "ACTIVE",
-              "CONTAINED",
-              "CLOSED"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "name",
-          "disaster_type",
-          "status",
-          "severity",
-          "lead_agency_id",
-          "is_historical",
-          "started_at",
-          "closed_at",
-          "participation_status"
-        ],
-        "title": "Summary",
         "type": "object"
       },
       "SuspendedOut": {
@@ -5205,6 +5343,64 @@
         "title": "Page[Alert]",
         "type": "object"
       },
+      "rescuevision_api__core__pagination__Page_Summary___1": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/rescuevision_api__incidents__schemas__Summary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Summary]",
+        "type": "object"
+      },
+      "rescuevision_api__core__pagination__Page_Summary___2": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/rescuevision_api__routing__schemas__Summary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Summary]",
+        "type": "object"
+      },
       "rescuevision_api__core__upload_models__Accepted": {
         "properties": {
           "intent_id": {
@@ -6210,6 +6406,107 @@
         "title": "Detail",
         "type": "object"
       },
+      "rescuevision_api__incidents__schemas__Summary": {
+        "properties": {
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "disaster_type": {
+            "enum": [
+              "EARTHQUAKE",
+              "FLOOD",
+              "FIRE",
+              "STORM",
+              "TSUNAMI",
+              "LANDSLIDE",
+              "EXPLOSION",
+              "OTHER"
+            ],
+            "title": "Disaster Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_historical": {
+            "title": "Is Historical",
+            "type": "boolean"
+          },
+          "lead_agency_id": {
+            "format": "uuid",
+            "title": "Lead Agency Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "participation_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ACTIVE",
+                  "INVITED",
+                  "WITHDRAWN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participation Status"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "CONTAINED",
+              "CLOSED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "disaster_type",
+          "status",
+          "severity",
+          "lead_agency_id",
+          "is_historical",
+          "started_at",
+          "closed_at",
+          "participation_status"
+        ],
+        "title": "Summary",
+        "type": "object"
+      },
       "rescuevision_api__incidents__schemas__Zone": {
         "properties": {
           "geom": {
@@ -6413,6 +6710,222 @@
           "observation_id"
         ],
         "title": "Reported",
+        "type": "object"
+      },
+      "rescuevision_api__routing__schemas__Detail": {
+        "properties": {
+          "alert_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Alert Title"
+          },
+          "algorithm": {
+            "enum": [
+              "ASTAR",
+              "DIJKSTRA"
+            ],
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "coordinates": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "est_travel_s": {
+            "title": "Est Travel S",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invalidated_by_alert_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalidated By Alert Id"
+          },
+          "length_m": {
+            "title": "Length M",
+            "type": "number"
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mission Id"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "segment_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Segment Ids",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INVALIDATED",
+              "SUPERSEDED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unverified": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unverified",
+            "type": "array"
+          },
+          "vehicle_type": {
+            "title": "Vehicle Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mission_id",
+          "status",
+          "algorithm",
+          "rank",
+          "length_m",
+          "est_travel_s",
+          "vehicle_type",
+          "computed_at",
+          "invalidated_by_alert_id",
+          "coordinates",
+          "segment_ids",
+          "unverified",
+          "alert_title"
+        ],
+        "title": "Detail",
+        "type": "object"
+      },
+      "rescuevision_api__routing__schemas__Summary": {
+        "properties": {
+          "algorithm": {
+            "enum": [
+              "ASTAR",
+              "DIJKSTRA"
+            ],
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "computed_at": {
+            "format": "date-time",
+            "title": "Computed At",
+            "type": "string"
+          },
+          "est_travel_s": {
+            "title": "Est Travel S",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invalidated_by_alert_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invalidated By Alert Id"
+          },
+          "length_m": {
+            "title": "Length M",
+            "type": "number"
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mission Id"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INVALIDATED",
+              "SUPERSEDED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "vehicle_type": {
+            "title": "Vehicle Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mission_id",
+          "status",
+          "algorithm",
+          "rank",
+          "length_m",
+          "est_travel_s",
+          "vehicle_type",
+          "computed_at",
+          "invalidated_by_alert_id"
+        ],
+        "title": "Summary",
         "type": "object"
       }
     }
@@ -7198,7 +7711,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Page_Summary_"
+                  "$ref": "#/components/schemas/rescuevision_api__core__pagination__Page_Summary___1"
                 }
               }
             },
@@ -7237,7 +7750,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Summary"
+                  "$ref": "#/components/schemas/rescuevision_api__incidents__schemas__Summary"
                 }
               }
             },
@@ -7361,7 +7874,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Summary"
+                  "$ref": "#/components/schemas/rescuevision_api__incidents__schemas__Summary"
                 }
               }
             },
@@ -10580,6 +11093,291 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/routes": {
+      "get": {
+        "operationId": "list_routes_api_v1_incidents__incident_id__routes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mission_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mission Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ACTIVE",
+                    "INVALIDATED",
+                    "SUPERSEDED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "invalidated_by_alert_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Invalidated By Alert Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__core__pagination__Page_Summary___2"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Routes",
+        "tags": [
+          "routing"
+        ]
+      },
+      "post": {
+        "operationId": "save_route_api_v1_incidents__incident_id__routes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Save"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__routing__schemas__Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Route",
+        "tags": [
+          "routing"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/routes/plan": {
+      "post": {
+        "operationId": "plan_route_api_v1_incidents__incident_id__routes_plan_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Route",
+        "tags": [
+          "routing"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/routes/{route_id}": {
+      "get": {
+        "operationId": "get_route_api_v1_incidents__incident_id__routes__route_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "route_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Route Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__routing__schemas__Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Route",
+        "tags": [
+          "routing"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/sos": {
       "get": {
         "operationId": "list_sos_api_v1_incidents__incident_id__sos_get",
@@ -10889,7 +11687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Summary"
+                  "$ref": "#/components/schemas/rescuevision_api__incidents__schemas__Summary"
                 }
               }
             },
@@ -11483,6 +12281,49 @@
         "summary": "My Missions",
         "tags": [
           "missions"
+        ]
+      }
+    },
+    "/api/v1/me/missions/{mission_id}/route": {
+      "get": {
+        "operationId": "assigned_route_api_v1_me_missions__mission_id__route_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mission_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mission Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__routing__schemas__Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assigned Route",
+        "tags": [
+          "routing"
         ]
       }
     },
