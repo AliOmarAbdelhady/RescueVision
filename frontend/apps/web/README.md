@@ -121,3 +121,5 @@ Assistance cases start with open records. Switch to all cases or enter
 area bounds. The caseId search parameter requires an incident and loads the
 authorized detail directly. Open the paginated timeline on demand. AI origin,
 human verification, danger and outdated sightings are independent fields.
+Reopening a queue, case or timeline waits for a successful read on that
+mount before displaying cached locations, case fields or notes.

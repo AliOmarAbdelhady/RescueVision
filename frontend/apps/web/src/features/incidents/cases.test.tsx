@@ -23,7 +23,7 @@ const row: AssistanceCase = {
   inside_danger_zone: true, last_seen_at: null, is_outdated: true,
 };
 const page = (items: unknown[], next_cursor: string | null = null) => Response.json({ items, next_cursor });
-function setup(reply: (url: URL) => Response, caseId?: string, user = viewer) {
+function setup(reply: (url: URL) => Response | Promise<Response>, caseId?: string, user = viewer, cache = new QueryClient()) {
   const hits: URL[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     const url = new URL(request.url);
@@ -35,7 +35,7 @@ function setup(reply: (url: URL) => Response, caseId?: string, user = viewer) {
     return <CasePanel client={client} incident={incident} scope={{ channel: "web", actor: id }} user={user}
       locale={locale} navigation={{ selection, select }} />;
   }
-  const view = render(<QueryClientProvider client={new QueryClient()}><Screen /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={cache}><Screen /></QueryClientProvider>);
   return { view, hits, actions: userEvent.setup() };
 }
 afterEach(cleanup);
@@ -105,4 +105,44 @@ test("an authored note matching a system string remains literal", async () => {
   }]) : Response.json(row), id);
   await actions.click(await view.findByText(t("caseTimeline")));
   expect(await view.findByText("case.details_updated")).toBeTruthy();
+});
+
+function deferred() {
+  let resolve: (result: Response) => void = () => { throw new Error("Uninitialized response"); };
+  const promise = new Promise<Response>(finish => { resolve = finish; });
+  return { promise, resolve };
+}
+
+test.each([403, 404])("a cached deep link cannot display details while a fresh %s is pending", async status => {
+  const cache = new QueryClient();
+  const previous = setup(() => Response.json(row), id, viewer, cache);
+  await previous.view.findByText(row.code);
+  previous.view.unmount();
+  const pending = deferred();
+  const { view } = setup(() => pending.promise, id, viewer, cache);
+  expect(view.queryByText(row.code)).toBeNull();
+  expect(view.queryByText(t("caseTimeline"))).toBeNull();
+  pending.resolve(new Response(null, { status }));
+  await view.findByRole("alert");
+  expect(view.queryByText(row.code)).toBeNull();
+});
+
+test("reopening a cached timeline requires new authorization before showing notes", async () => {
+  const pending = deferred();
+  let previous = true;
+  const { view, actions } = setup(url => {
+    if (!url.pathname.endsWith("/events")) return Response.json(row);
+    if (!previous) return pending.promise;
+    previous = false;
+    return page([{ id: 1, event_type: "NOTE", note: "سري", location: null, created_at: row.created_at,
+      actor_id: id, media_id: null, from_status: null, to_status: null, triage: null }]);
+  }, id);
+  await actions.click(await view.findByText(t("caseTimeline")));
+  await view.findByText("سري");
+  await actions.click(view.getByText(t("caseTimelineHide")));
+  await actions.click(view.getByText(t("caseTimeline")));
+  expect(view.queryByText("سري")).toBeNull();
+  pending.resolve(new Response(null, { status: 403 }));
+  await view.findByRole("alert");
+  expect(view.queryByText("سري")).toBeNull();
 });
