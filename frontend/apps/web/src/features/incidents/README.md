@@ -8,3 +8,10 @@ participating agencies. Profile, list and detail retain independent query
 keys. A denied refresh replaces the previous detail with recovery controls.
 
 Run `pnpm --filter web test` from frontend for filter and scope-loss tests.
+
+A preset with the routes layer can draw the inspected active route from RT-04.
+The map and ordered road list share one authority check and disappear together
+on disconnection, invalidation or mission route replacement. The line has no
+per-segment geometry mapping. A warning identifies routes with unverified roads,
+and the ordered list identifies each such segment. Lines over 10,000 points
+and devices without WebGL use the list alone.
