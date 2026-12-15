@@ -116,6 +116,11 @@ _ENTRIES: dict[str, Problem] = {
         (429,), "You already have the most live streams allowed: close one first."
     ),
     "device_unavailable": Problem((409,), "This device cannot be registered."),
+    "capture_missing": Problem((404,), "The capture session was not found."),
+    "image_missing": Problem((404,), "The image was not found."),
+    "image_update_owner_required": Problem(
+        (403,), "Image changes await owner approval under OD-25."
+    ),
     "upload_not_found": Problem((404,), "No matching upload or open capture session."),
     "upload_parts_invalid": Problem((422,), "Supply the complete ordered list of parts."),
     "upload_incomplete": Problem((409,), "The object is missing or incomplete."),
