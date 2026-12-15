@@ -681,5 +681,10 @@
   "hazardBounds": "Limit hazards and assets to an area",
   "removeBounds": "Clear area filter",
   "showAssetMap": "Map infrastructure assets",
-  "showHazardMap": "Map hazard reports"
+  "showHazardMap": "Map hazard reports",
+  "alertBounds": "Find open alerts in an area",
+  "alertAreaResults": "Area results (read only)",
+  "alertAreaNote": "The lists above cover the whole incident. Use them to respond.",
+  "alertAreaActive": "Active in this area",
+  "alertAreaSeen": "Acknowledged in this area"
 }

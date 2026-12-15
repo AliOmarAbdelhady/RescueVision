@@ -1,3 +1,4 @@
+import { viewport } from "./positions";
 import { z } from "zod";
 import type { Gateway } from "./client";
 import { alertTransition, compoundAlert, compoundDetail, resolution } from "./generated/directory.gen";
@@ -19,8 +20,8 @@ export function alerts(client: Gateway, scope: Scope, incident: string) {
   const { useRows, useOne } = scoped([{ ...scope, incident }, "alerts"]);
   return {
     useChanges: () => useScopeChanges(scope),
-    useAlerts: (status: Status) => useRows(status, compoundAlert.and(z.object({ status: z.literal(status) })), (query, signal) =>
-      client.GET("/api/v1/incidents/{incident_id}/alerts", { params: { path, query: { ...query, status } }, signal })),
+    useAlerts: (status: Status, bbox?: string) => useRows(bbox ? status + ":" + bbox : status, compoundAlert.and(z.object({ status: z.literal(status) })), (query, signal) =>
+      client.GET("/api/v1/incidents/{incident_id}/alerts", { params: { path, query: { ...query, status, bbox: viewport.optional().parse(bbox) } }, signal })),
     useDetail: (id: string) => useOne("detail", id, detail, (alert, signal) =>
       client.GET("/api/v1/incidents/{incident_id}/alerts/{alert_id}", { ...at(alert), signal })),
     async acknowledge(id: string) {

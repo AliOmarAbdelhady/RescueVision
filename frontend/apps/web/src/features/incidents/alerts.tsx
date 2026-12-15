@@ -1,3 +1,4 @@
+import { Area } from "./area";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { ApiError, alerts, type Alerts, type components } from "@rescuevision/api";
@@ -73,14 +74,15 @@ function Detail(props: Group & { id: string }) {
   </Results>;
 }
 
-function Section(props: Group) {
+function Section(props: Group & { bbox?: string }) {
   const { api, locale, status } = props;
   const { t } = locale;
-  const query = api.useAlerts(status);
+  const query = api.useAlerts(status, props.bbox);
+  const title = props.bbox ? t(status === "ACTIVE" ? "alertAreaActive" : "alertAreaSeen") : t(sections[status]);
   const [selected, select] = useState<string>();
   const rows = query.data?.pages.flatMap(page => page.items);
-  return <section className="grid gap-2" aria-label={t(sections[status])}>
-    <h4>{t(sections[status])}</h4>
+  return <section className="grid gap-2" aria-label={title}>
+    <h4>{title}</h4>
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
         <strong>{t("severity")} {row.severity.toLocaleString(locale.locale)}</strong>
@@ -96,6 +98,7 @@ export function AlertBanner({ client, scope, user, locale, incident, writable }:
   const { t } = locale;
   const [api] = useState(() => alerts(client, scope, incident));
   const [message, notify] = useState("");
+  const [bbox, apply] = useState<string>();
   const [history, show] = useState(false);
   if (!user.permissions.includes("incident.view")) return null;
   const props = { api, locale, notify, writable: writable && user.permissions.includes("alert.resolve") };
@@ -104,6 +107,15 @@ export function AlertBanner({ client, scope, user, locale, incident, writable }:
     {message && <p className="wrap-anywhere" role="status"><bdi>{message}</bdi></p>}
     <Section {...props} status="ACTIVE" />
     <Section {...props} status="ACKNOWLEDGED" />
+    <Area label={t("alertBounds")} locale={locale} apply={apply} />
+    {bbox && <section key={bbox} aria-label={t("alertAreaResults")} className="grid gap-2">
+      <h4>{t("alertAreaResults")}</h4>
+      <p>{t("alertAreaNote")}</p>
+      <bdi className="wrap-anywhere">{bbox}</bdi>
+      <Action label={t("removeBounds")} variant="secondary" onPress={() => { apply(undefined); }} />
+      <Section {...props} writable={false} bbox={bbox} status="ACTIVE" />
+      <Section {...props} writable={false} bbox={bbox} status="ACKNOWLEDGED" />
+    </section>}
     <Action label={t(history ? "alertHideHistory" : "alertHistory")} variant="secondary" onPress={() => { show(!history); }} />
     {history && <>
       <Section {...props} status="RESOLVED" />
