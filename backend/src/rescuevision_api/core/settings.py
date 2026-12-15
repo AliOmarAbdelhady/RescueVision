@@ -9,9 +9,10 @@ directory is looked up when settings are loaded, not at import.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import AfterValidator, Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -46,6 +47,24 @@ def _strong_key(value: SecretStr) -> SecretStr:
     _not_placeholder(value)
     if len(value.get_secret_value()) < MIN_KEY_LENGTH:
         msg = f"must be at least {MIN_KEY_LENGTH} characters"
+        raise ValueError(msg)
+    return value
+
+
+# A trusted proxy network wider than this would believe X-Forwarded-For from
+# far more than the proxy itself (0.0.0.0/0 would believe everyone).
+MIN_PROXY_PREFIX: Final = {4: 16, 6: 64}
+
+
+def _network(value: str) -> str:
+    try:
+        # strict: "10.0.0.1/16" (host bits set) is a mistake, not 10.0.0.0/16.
+        network = ipaddress.ip_network(value)
+    except ValueError as err:
+        msg = f"not an IP address or network: {value!r}"
+        raise ValueError(msg) from err
+    if network.prefixlen < MIN_PROXY_PREFIX[network.version]:
+        msg = f"trusted proxy network {value!r} is too wide"
         raise ValueError(msg)
     return value
 
@@ -122,6 +141,11 @@ class Settings(BaseSettings):
     db_worker_statement_timeout_ms: int = Field(default=300_000, ge=1_000, le=3_600_000)
     db_idle_in_transaction_timeout_ms: int = Field(default=60_000, ge=1_000, le=600_000)
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=16_777_216)
+    # The reverse proxy (Caddy) addresses or networks whose X-Forwarded-For is
+    # believed for rate limits; nobody else's is. Empty: use the TCP peer only.
+    trusted_proxies: tuple[Annotated[str, AfterValidator(_network)], ...] = Field(
+        default=(), max_length=16
+    )
 
 
 def load_settings(secrets_dir: Path | None = None) -> Settings:

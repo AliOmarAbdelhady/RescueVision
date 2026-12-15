@@ -25,10 +25,17 @@ from rescuevision_api.core.auth import (
 )
 from rescuevision_api.core.inputs import StrictInput
 from rescuevision_api.core.passwords import MAX_LENGTH as PASSWORD_MAX
+from rescuevision_api.core.ratelimit import (
+    RESET_ADDRESS,
+    RESET_ADDRESS_RULE,
+    LimitedRoute,
+    limited,
+    limiter_state,
+)
 from rescuevision_api.core.tokens import MAX_TOKEN_LENGTH
 from rescuevision_api.identity import service
 
-router = APIRouter(tags=["identity"])
+router = APIRouter(tags=["identity"], route_class=LimitedRoute)
 
 Services = Annotated[AuthServices, Depends(auth_services)]
 CurrentUser = Annotated[Principal, Depends(current_principal)]
@@ -181,7 +188,12 @@ def _me(principal: Principal) -> MeOut:
     )
 
 
-@router.post("/auth/login", response_model=SessionOut, response_model_exclude_none=True)
+@router.post(
+    "/auth/login",
+    response_model=SessionOut,
+    response_model_exclude_none=True,
+    dependencies=limited("auth_login"),
+)
 async def login(
     body: LoginIn, request: Request, response: Response, services: Services
 ) -> SessionOut:
@@ -200,12 +212,17 @@ async def login(
     return _session_out(issued)
 
 
-@router.post("/auth/refresh", response_model=SessionOut, response_model_exclude_none=True)
+@router.post(
+    "/auth/refresh",
+    response_model=SessionOut,
+    response_model_exclude_none=True,
+    dependencies=limited("auth_refresh"),
+)
 async def refresh(body: RefreshIn, services: Services) -> SessionOut:
     return _session_out(await service.refresh(services, refresh_token=body.refresh_token))
 
 
-@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/auth/logout", status_code=status.HTTP_204_NO_CONTENT, dependencies=limited("write"))
 async def logout(
     principal: CurrentUser, services: Services, body: LogoutIn | None = None
 ) -> Response:
@@ -218,33 +235,55 @@ async def logout(
     return response
 
 
-@router.post("/auth/invitations/accept", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/auth/invitations/accept",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=limited("auth_token"),
+)
 async def accept_invitation(body: AcceptInvitationIn, services: Services) -> None:
     await service.accept_invitation(services, token=body.token, password=body.password)
 
 
-@router.post("/auth/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
-async def request_password_reset(body: ResetRequestIn, services: Services) -> Response:
+@router.post(
+    "/auth/password-reset/request",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=limited("reset_request"),
+)
+async def request_password_reset(
+    body: ResetRequestIn, request: Request, services: Services
+) -> Response:
     # The same answer at the same speed whether or not the account exists: the
-    # lookup and the e-mail run as an app-owned job, off this connection.
-    services.background.spawn(
+    # lookup and the e-mail run as an app-owned job, off this connection. One
+    # e-mail per address per two minutes, counted for every address alike, so
+    # nobody can flood an inbox or learn from the limit which accounts exist.
+    address = services.tokens.hash(f"reset:{body.email.casefold()}")
+    cooldown = [(RESET_ADDRESS_RULE, address, RESET_ADDRESS)]
+    limiter = limiter_state(request).limiter
+    # The cooldown is spent only when the job is accepted, so a job dropped
+    # under load does not silence the next request (no await in between).
+    if limiter.peek(cooldown) is None and services.background.spawn(
         "password_reset_request",
         lambda: service.request_password_reset(services, email=body.email),
-    )
+    ):
+        limiter.check(cooldown)
     return Response(status_code=status.HTTP_202_ACCEPTED)
 
 
-@router.post("/auth/password-reset/confirm", status_code=status.HTTP_204_NO_CONTENT)
+@router.post(
+    "/auth/password-reset/confirm",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=limited("auth_token"),
+)
 async def confirm_password_reset(body: ResetConfirmIn, services: Services) -> None:
     await service.confirm_password_reset(services, token=body.token, password=body.new_password)
 
 
-@router.get("/me", response_model=MeOut)
+@router.get("/me", response_model=MeOut, dependencies=limited("read"))
 async def me(principal: CurrentUser) -> MeOut:
     return _me(principal)
 
 
-@router.patch("/me", response_model=MeUpdateOut)
+@router.patch("/me", response_model=MeUpdateOut, dependencies=limited("write"))
 async def update_me(
     body: MeUpdateIn, principal: CurrentUser, services: Services, response: Response
 ) -> MeUpdateOut:
