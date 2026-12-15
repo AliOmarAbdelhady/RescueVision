@@ -51,3 +51,7 @@ Choose one JPEG, PNG or WebP up to 15 MiB. If the picker returns during
 reauthorization, continue the upload after the account is verified. Only
 an explicitly included ACCEPTED result enters the saved request. Sending
 before acceptance leaves the photo out. Draft bytes are memory-only.
+
+The enrollment regression holds the profile refresh open. Both protected
+lists must remain unmounted until it resolves. The test then waits for
+the empty inbox and mission results and checks the corresponding requests.
