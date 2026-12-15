@@ -42,7 +42,7 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 
 **0.2 Decide the items that block early steps:** OD-08, OD-13, OD-15, OD-21, OD-34. Record each answer in this folder or, for lasting decisions, in `DECISIONS.md` (owner).
 
-Status: 0.1 and 0.2 are done. See [Decided](00-owner-decisions.md#decided). The stack covers the roadmap through 8.7. Support withdrawal is lead-only pending OD-11. ID-02 moved to step 10.1 under OD-41. Existing citizens can submit requests. Registration awaits OD-09.
+Status: 0.1 and 0.2 are done. See [Decided](00-owner-decisions.md#decided). The stack covers the roadmap through 8.8. Support withdrawal is lead-only pending OD-11. ID-02 moved to step 10.1 under OD-41. Existing citizens can submit requests. Registration awaits OD-09.
 
 **0.3 Schedule the rest.** Every other OD has a "Blocks" step. The owner answers it before that step starts, so no step stalls halfway.
 
@@ -248,3 +248,7 @@ Each step depends on phases 1 to 9 being merged (10.1 needs only phase 2).
 - **10.3 Failure drills:** kill the worker and the API during each flow; AI services down; database restart; restore drill hooks for the deploy area (O4).
 - **10.4 Security and privacy review:** OWASP ASVS 5 and API Top 10 checklist with evidence (T6, NFR-SC-07); Schemathesis fuzzing of the whole OpenAPI; log sentinel tests on every module; retention and deletion jobs with clock-advance tests (D6, NFR-PV-04, OD-35).
 - **10.5 Documentation:** move what lasts into `BACKEND.md` (through the owner for locked docs), update the report's Chapter 4 evidence, delete this folder.
+
+### Flow 1 verification
+
+Run `uv run pytest tests/api/test_flow_one.py` from the backend with Docker available. The test uses Caddy, the ASGI app, PostgreSQL, SeaweedFS, the job queue and an in-process inference fixture. It exercises the review workflow and service unavailability. Model accuracy requires separate evaluation.

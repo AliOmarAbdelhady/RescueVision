@@ -9,6 +9,8 @@ from contextlib import asynccontextmanager
 import httpx
 import pytest
 import uvicorn
+from rescuevision_api.core.settings import Settings
+from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.main import Replacements
 from testcontainers.core.container import DockerContainer
 
@@ -59,7 +61,26 @@ async def _proxy(port: int, cpu: int) -> AsyncIterator[httpx.AsyncClient]:
 async def edge_client(
     database: IsolatedDatabase, fakes: Replacements, request: pytest.FixtureRequest
 ) -> AsyncIterator[httpx.AsyncClient]:
-    app = build_app(database.settings(), {"database": ok_probe, "storage": ok_probe}, fakes=fakes)
+    async with _serve(database.settings(), fakes, int(request.param)) as client:
+        yield client
+
+
+@pytest.fixture
+async def imagery_client(
+    database: IsolatedDatabase, fakes: Replacements, store: Quarantine
+) -> AsyncIterator[httpx.AsyncClient]:
+    settings = database.settings(
+        s3_endpoint_url=store.client.meta.endpoint_url, readiness_timeout_s=5.0
+    )
+    async with _serve(settings, fakes, 1_000_000_000) as client:
+        yield client
+
+
+@asynccontextmanager
+async def _serve(
+    settings: Settings, fakes: Replacements, cpu: int
+) -> AsyncIterator[httpx.AsyncClient]:
+    app = build_app(settings, {"database": ok_probe, "storage": ok_probe}, fakes=fakes)
     server = uvicorn.Server(uvicorn.Config(app, log_config=None, access_log=False))
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
@@ -72,7 +93,7 @@ async def edge_client(
                     await asyncio.sleep(0.05)
             assert server.started
             await asyncio.wait_for(app.state.event_listener.connected.wait(), 10)
-            async with _proxy(listener.getsockname()[1], int(request.param)) as client:
+            async with _proxy(listener.getsockname()[1], cpu) as client:
                 yield client
         finally:
             server.should_exit = True
