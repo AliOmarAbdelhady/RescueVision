@@ -1,0 +1,130 @@
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { gateway, type Profile, type StaffSession } from "@rescuevision/api";
+import { language } from "@rescuevision/i18n";
+import { Staff } from "../src/features/auth/staff";
+
+const mockQueue = {
+  list: jest.fn(), drain: jest.fn(), enqueue: jest.fn(), pending: jest.fn(), purge: jest.fn(),
+};
+const mockFix = jest.fn<ReturnType<typeof import("../src/services/location").foregroundFix>, []>();
+jest.mock("../src/features/services", () => ({
+  deviceQueue: () => Promise.resolve(mockQueue),
+  foregroundFix: () => mockFix(),
+}));
+
+const locale = language("ar");
+const { t } = locale;
+const actor = "01939a00-0000-7000-8000-000000000004";
+const incident = "01939a00-0000-7000-8000-0000000000f1";
+const profile: Profile = {
+  id: actor, email: "r@example.org", full_name: "Responder", phone: null, role_code: "FIELD_RESPONDER",
+  agency: { id: "01939a00-0000-7000-8000-00000000000a", name: "Own" }, permissions: ["incident.view", "sos.raise"],
+};
+const active = {
+  id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
+  lead_agency_id: incident, started_at: "2026-12-14T09:21:07Z", closed_at: null,
+  is_historical: false, participation_status: "ACTIVE",
+};
+const alert = {
+  id: incident, user_id: actor, location: { lat: 30, lon: 31 }, location_error_m: 12, message: null,
+  triggered_at: active.started_at, acknowledged_at: active.started_at, acknowledged_by: actor,
+  resolved_at: null, resolution_note: null, status: "ACKNOWLEDGED",
+};
+const pending = { id: incident, incident, actor, queued_at: 1000, lane: "sos", state: "unconfirmed", next_at: Date.now() + 60000 };
+
+async function setup(allowed = true) {
+  const logout = jest.fn(() => Promise.resolve());
+  const user = allowed ? profile : { ...profile, permissions: [] };
+  const requests: string[] = [];
+  const session: StaffSession = {
+    login: () => Promise.resolve(user), logout, restore: () => Promise.resolve(user), refreshProfile: () => Promise.resolve(user),
+    client: gateway({ baseUrl: "https://api.example", send: request => {
+      const path = new URL(request.url).pathname;
+      requests.push(path);
+      const items = path.endsWith("/incidents") ? [active] : path.endsWith("/sos") ? [alert] : [];
+      return Promise.resolve(Response.json({ items, next_cursor: null }));
+    } }),
+  };
+  const view = await render(<Staff session={session} locale={locale} />);
+  await view.findByText(user.full_name);
+  await view.findByText(t("noRecords"));
+  return { view, logout, requests };
+}
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockQueue.list.mockResolvedValue([]);
+  mockQueue.drain.mockResolvedValue("idle");
+  mockQueue.enqueue.mockResolvedValue(incident);
+  mockQueue.pending.mockResolvedValue(0);
+  mockQueue.purge.mockResolvedValue(1);
+  mockFix.mockResolvedValue(null);
+});
+afterEach(cleanup);
+
+test("the manual Arabic fallback validates before enqueue and receipt is separate from responder status", async () => {
+  const { view } = await setup();
+  await fireEvent.press(await view.findByText(active.name));
+  await fireEvent.press(view.getByText(t("sosLocate")));
+  await view.findByText(t("sosManual"));
+  await fireEvent.press(view.getByText(t("sosSend")));
+  expect(await view.findByText(t("invalidField"))).toBeTruthy();
+  expect(mockQueue.enqueue).not.toHaveBeenCalled();
+  await fireEvent.changeText(view.getByLabelText(t("latitude")), "٣٠٫٥");
+  await fireEvent.changeText(view.getByLabelText(t("longitude")), "٣١");
+  await fireEvent.changeText(view.getByLabelText(t("sosAccuracy")), "١٢");
+  mockQueue.list.mockResolvedValueOnce([pending]).mockResolvedValue([{ ...pending, state: "confirmed" }]);
+  await fireEvent.press(view.getByText(t("sosSend")));
+  await view.findByText(t("sosSaved"));
+  expect(mockQueue.enqueue).toHaveBeenCalledWith(actor, "sos.raise", incident,
+    { location: { lat: 30.5, lon: 31 }, location_error_m: 12, message: null });
+  expect(view.getByText(new RegExp(t("sosConfirmed")))).toBeTruthy();
+  expect(view.getByText(new RegExp(t("ACKNOWLEDGED")))).toBeTruthy();
+});
+
+test("a restart resumes this actor's SOS lane and sign-out waits for explicit deletion", async () => {
+  mockQueue.pending.mockResolvedValue(1);
+  mockQueue.list.mockResolvedValue([pending]);
+  const { view, logout } = await setup();
+  await view.findByText(new RegExp(t("sosUnconfirmed")));
+  expect(mockQueue.drain).toHaveBeenCalledWith(expect.anything(), actor, "sos", 1);
+  await fireEvent.press(view.getByText(t("logout")));
+  await view.findByText(t("sosPurgeWarning"));
+  await fireEvent.press(view.getByText(t("cancel")));
+  expect(mockQueue.purge).not.toHaveBeenCalled();
+  expect(logout).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByText(t("logout")));
+  await fireEvent.press(await view.findByText(t("sosPurge")));
+  await waitFor(() => { expect(logout).toHaveBeenCalledTimes(1); });
+  expect(mockQueue.purge).toHaveBeenCalledWith(actor);
+  expect(mockQueue.purge.mock.invocationCallOrder[0]).toBeLessThan(logout.mock.invocationCallOrder[0] ?? 0);
+});
+
+test("without sos.raise neither the panel nor replay is started", async () => {
+  const { view, requests } = await setup(false);
+  expect(view.queryByText(t("sosAlerts"))).toBeNull();
+  expect(mockQueue.drain).not.toHaveBeenCalled();
+  expect(requests.some(path => path.endsWith("/incidents"))).toBe(false);
+});
+
+test("a refused SOS shows the catalogued reason and removal needs confirmation", async () => {
+  mockQueue.list.mockResolvedValue([{ ...pending, state: "review", last_error: "permission_denied" }]);
+  const { view } = await setup();
+  expect(await view.findByText(t("errors.permission_denied"))).toBeTruthy();
+  await fireEvent.press(view.getByText(t("sosDismiss")));
+  expect(view.getByText(t("continueAction"))).toBeTruthy();
+  await fireEvent.press(view.getByText(t("cancel")));
+  expect(view.getByText(t("sosDismiss"))).toBeTruthy();
+});
+
+test("a foreground fix is requested only on demand and supplies the measured accuracy", async () => {
+  mockFix.mockResolvedValue({ lat: 30, lon: 31, accuracy: 7, timestamp: 1000 });
+  const { view } = await setup();
+  await fireEvent.press(await view.findByText(active.name));
+  expect(mockFix).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByText(t("sosLocate")));
+  expect(await view.findByDisplayValue("7")).toBeTruthy();
+  await fireEvent.press(view.getByText(t("sosSend")));
+  await view.findByText(t("sosSaved"));
+  expect(mockQueue.enqueue).toHaveBeenCalledWith(actor, "sos.raise", incident,
+    { location: { lat: 30, lon: 31 }, location_error_m: 7, message: null });
+});

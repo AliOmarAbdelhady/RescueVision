@@ -18,3 +18,16 @@ native-module swap to exactly one file.
 schema migration. The queue rules (validation, seven-day expiry, FIFO lanes
 with SOS on its own lane, replay with the original key and body, review
 states) live in `outbox()` in `@rescuevision/api`, tested against real SQLite.
+
+The signed-in field screen shares one migrated device queue per process.
+A foreground action can request one location fix. Manual coordinates and
+accuracy are available if permission or the sensor is unavailable. No
+background location is requested. Rebuild the Expo development client after
+installing the location and crypto modules.
+
+The SOS sender claims one due item at a time on foreground entry or retry.
+A send that outlives the lease is aborted and remains unconfirmed with its
+original key. Local receipt status and the paginated INC-27 response are
+separate. Explicit sign-out checks for pending work, requires confirmation
+before dropping it and purges only the current actor. A revoked session
+pauses replay. The previous actor's queue is never passed to the next user.

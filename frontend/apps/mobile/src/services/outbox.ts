@@ -1,3 +1,4 @@
+import { randomUUID } from "expo-crypto";
 import * as SQLite from "expo-sqlite";
 import { outbox, type Database, type Sql, type Value } from "@rescuevision/api";
 
@@ -16,7 +17,18 @@ export async function openOutbox(name = "rescuevision-outbox.db") {
     ...adapt(db),
     transaction: work => db.withExclusiveTransactionAsync(txn => work(adapt(txn))),
   };
-  const box = outbox(database);
+  const box = outbox(database, { random: randomUUID });
   await box.migrate();
   return box;
+}
+
+// Migrate only once per process. Reopening while a request is in flight
+// would reclaim the live sending lease as if the app had restarted.
+let opening: ReturnType<typeof openOutbox> | undefined;
+export function deviceQueue() {
+  opening ??= openOutbox().catch((error: unknown) => {
+    opening = undefined;
+    throw error;
+  });
+  return opening;
 }
