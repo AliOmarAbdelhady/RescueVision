@@ -1,10 +1,12 @@
+import { missions } from "./missions";
+import { useScopeChanges } from "./lifecycle";
 import { z } from "zod";
 import type { Gateway } from "./client";
-import { assistanceCase, caseEvent } from "./generated/directory.gen";
+import { assistanceCase, caseAssign, caseEvent, caseReceipt, caseVerify } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
 import type { Scope } from "./pages";
 import { viewport } from "./positions";
-import { scoped, uuid } from "./rows";
+import { checked, scoped, uuid } from "./rows";
 
 export type AssistanceCase = components["schemas"]["Case"];
 const location = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
@@ -15,7 +17,20 @@ export function cases(client: Gateway, scope: Scope, incident: string) {
   const item = (id: string) => ({ ...path, case_id: uuid(id) });
   const row = assistanceCase.and(z.object({ incident_id: z.literal(incident), location, people_count: z.int().positive() }));
   const { useOne, useRows } = scoped([{ ...scope, incident }, "cases"]);
+  const receipt = (id: string) => caseReceipt.and(z.object({ case_id: z.literal(id), event_id: z.null().optional() }));
   return {
+    useChanges: () => useScopeChanges(scope),
+    useMissions: missions(client, scope, incident).useMissions,
+    async verify(id: string, note: string | null) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/cases/{case_id}/verify",
+        { params: { path: item(id) }, body: checked(caseVerify, { note }) });
+      return checked(receipt(id), data);
+    },
+    async assign(id: string, mission_id: string) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/cases/{case_id}/assign",
+        { params: { path: item(id) }, body: checked(caseAssign, { mission_id }) });
+      return checked(receipt(id), data);
+    },
     useCases: (open_only: boolean, bbox?: string) => useRows((open_only ? "open:" : "all:") + (bbox ?? ""), row,
       (query, signal) => client.GET("/api/v1/incidents/{incident_id}/cases",
         { params: { path, query: { ...query, open_only, bbox: viewport.optional().parse(bbox) } }, signal })),
