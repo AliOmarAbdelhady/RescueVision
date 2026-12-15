@@ -20,7 +20,7 @@ export function ZoneMap({ client, user, locale, incident }: Props) {
   const selected = selection.zone;
   function select(zone: string) {
     fail(false);
-    navigate({ to: "/", search: { ...selection, zone } }).catch(() => { fail(true); });
+    navigate({ to: "/", resetScroll: false, search: { ...selection, zone } }).catch(() => { fail(true); });
   }
   const [drawn] = useState(webgl);
   const query = api.useZones();
