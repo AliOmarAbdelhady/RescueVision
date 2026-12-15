@@ -307,5 +307,10 @@
   "CANCELLED": "ملغاة",
   "PENDING": "بانتظار الرد",
   "ACCEPTED": "مقبول",
-  "DECLINED": "مرفوض"
+  "DECLINED": "مرفوض",
+  "assign": "تكليف فريق أو مستجيب",
+  "releaseAssignment": "إنهاء هذا التكليف",
+  "released": "أُنهي التكليف",
+  "vehicle": "المركبة",
+  "teamOrResponder": "اختر فريقًا أو مستجيبًا، وليس كليهما."
 }

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiError, lifecycle, missions, zones, type Missions as Api } from "@rescuevision/api";
 import { Action, Command, Invalid, type Input } from "@rescuevision/ui";
 import { fill, Results, text, useCommand, value } from "../common";
+import { Assignments } from "./assignments";
 import { pick, type Detail, type Locale, type Props } from "./manage";
 
 type Mission = Awaited<ReturnType<Api["create"]>>;
@@ -40,7 +41,8 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail }) {
   const { t } = locale;
   const [changes] = useState(() => lifecycle(props.client, props.scope));
   const command = useCommand({ api: changes, locale });
-  const key = useRef<string>(undefined);
+  // One key per intended change: the same body reuses it on retry, a different body gets a new one (B5).
+  const key = useRef<{ body: string; value: string }>(undefined);
   const query = api.useMission(id);
   const found = query.data;
   const writable = !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE";
@@ -49,15 +51,10 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail }) {
     ...(writable && user.permissions.includes("mission.update_status") && progress[found.status] ? [progress[found.status]] : []),
     ...(owner && open.includes(found.status) ? ["CANCELLED" as const] : []),
   ].filter(state => state !== undefined);
-  const who = (value: string | null) => value ?? t("unset");
   return <Results locale={locale} query={query}>
     {found && <>
       <p>{t("priority")} {found.priority.toLocaleString(locale.locale)}</p>
-      <h4 className="font-semibold">{t("assignments")}</h4>
-      <ul>{found.assignments.map(row => <li key={row.id}>
-        <bdi className="wrap-anywhere">{fill(t("assignee"), { user: who(row.user_id), team: who(row.team_id), vehicle: who(row.vehicle_id) })}</bdi>
-        {" · "}{t(row.response)}
-      </li>)}</ul>
+      <Assignments {...props} mission={found} rows={found.assignments} manage={owner} />
       {owner && open.includes(found.status) && <Command {...command} label={t("editMission")} inputs={[text("title", t("missionTitle"), found.title, 160), priority(locale, String(found.priority))]}
           run={async values => {
             await api.edit(id, { title: value(values, "title"), priority: Number(values.priority) });
@@ -70,9 +67,11 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail }) {
           if (status === "CANCELLED" && found.status === "IN_PROGRESS" && !reason) {
             throw new Invalid({ note: t("errors.cancellation_note_required") });
           }
-          key.current ??= crypto.randomUUID();
+          const body = { status, note: reason || null };
+          const intent = JSON.stringify(body);
+          if (key.current?.body !== intent) key.current = { body: intent, value: crypto.randomUUID() };
           try {
-            await api.status(id, { status, note: reason || null }, key.current);
+            await api.status(id, body, key.current.value);
           } catch (error) {
             if (error instanceof ApiError && fresh.includes(error.code)) key.current = undefined;
             throw error;

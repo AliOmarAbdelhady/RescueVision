@@ -307,5 +307,10 @@
   "CANCELLED": "Cancelled",
   "PENDING": "Awaiting response",
   "ACCEPTED": "Accepted",
-  "DECLINED": "Declined"
+  "DECLINED": "Declined",
+  "assign": "Assign team or responder",
+  "releaseAssignment": "Release this assignment",
+  "released": "Released",
+  "vehicle": "Vehicle",
+  "teamOrResponder": "Choose a team or a responder, not both."
 }

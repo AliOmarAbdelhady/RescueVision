@@ -51,3 +51,5 @@ missions(client, scope, incident) covers INC-13 and INC-15 to INC-19 under
 the incident scope. A status change takes an Idempotency-Key that the screen
 keeps for one intended change, reuses on retry, and replaces only after
 success or a reused or expired key.
+Assignment and release (INC-20, INC-22) belong to the owning agency's
+assigner. Responses (INC-21) carry their own Idempotency-Key.
