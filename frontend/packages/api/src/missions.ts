@@ -1,21 +1,55 @@
+import { useInfiniteQuery, type InfiniteData } from "@tanstack/react-query";
+import { ApiError } from "./problem";
 import type { Gateway } from "./client";
 import { assignment, history, mission, missionDetail, receipt } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
-import type { Scope } from "./pages";
+import { bounds, useCursorReset, type Scope } from "./pages";
 import { checked, scoped, uuid } from "./rows";
 
 type Model = components["schemas"];
 
+type Detail = Model["rescuevision_api__incidents__mission_models__Detail"];
+function combine<T extends Pick<Detail, "assignments" | "status" | "agency_id" | "active_route_id">>({ pages }: InfiniteData<T>) {
+  const first = pages[0];
+  if (!first) throw new ApiError(0);
+  const assignments = pages.flatMap(page => page.assignments);
+  const ids = new Set(assignments.map(row => row.id));
+  if (ids.size !== assignments.length || pages.some(page => page.status !== first.status ||
+      page.active_route_id !== first.active_route_id || page.agency_id !== first.agency_id)) {
+    throw new ApiError(0);
+  }
+  return { ...first, assignments };
+}
+
 // INC-13 and INC-15 to INC-19, keyed under the incident scope so live mission events refresh them.
 export function missions(client: Gateway, scope: Scope, incident: string) {
-  const { useRows, useOne } = scoped([{ ...scope, incident }, "missions"]);
+  const { useRows } = scoped([{ ...scope, incident }, "missions"]);
   const at = (mission_id: string) => ({ path: { incident_id: uuid(incident), mission_id: uuid(mission_id) } });
   return {
     useMissions: () => useRows("all", mission, (query, signal) => client.GET("/api/v1/incidents/{incident_id}/missions",
       { params: { path: { incident_id: uuid(incident) }, query }, signal })),
-    // The first detail page carries up to 25 assignments; slice 13 pages through the rest.
-    useMission: (id: string) => useOne("detail", id, missionDetail, (mission_id, signal) =>
-      client.GET("/api/v1/incidents/{incident_id}/missions/{mission_id}", { params: at(mission_id), signal })),
+    useMission(id: string) {
+      const queryKey = [{ ...scope, incident }, "missions", "detail", id];
+      const result = useInfiniteQuery({
+        queryKey, retry: false, initialPageParam: undefined as string | undefined,
+        queryFn: async ({ pageParam, signal }) => {
+          const query = bounds.parse({ cursor: pageParam });
+          const { data } = await client.GET("/api/v1/incidents/{incident_id}/missions/{mission_id}",
+            { params: { ...at(id), query }, signal });
+          const page = checked(missionDetail, data);
+          if (page.id !== id || page.incident_id !== incident || page.assignments.length > query.limit ||
+            page.assignments.some(row => row.mission_id !== id)) throw new ApiError(0);
+          if (page.next_cursor !== null) {
+            if (!page.next_cursor || page.next_cursor === pageParam) throw new ApiError(0);
+            bounds.parse({ cursor: page.next_cursor });
+          }
+          return page;
+        },
+        getNextPageParam: last => last.next_cursor, select: data => combine(data),
+      });
+      useCursorReset(queryKey, result.isFetchNextPageError, result.error);
+      return result;
+    },
     useHistory: (id: string) => useRows("history/" + id, history, (query, signal) =>
       client.GET("/api/v1/incidents/{incident_id}/missions/{mission_id}/history", { params: { ...at(id), query }, signal })),
     create: async (body: Model["Create"]) => checked(mission, (await client.POST("/api/v1/incidents/{incident_id}/missions",
