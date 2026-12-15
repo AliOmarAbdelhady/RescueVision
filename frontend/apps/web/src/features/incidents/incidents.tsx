@@ -1,3 +1,4 @@
+import { HazardPanel } from "./hazards";
 import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ApiError, useLiveIncident, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
@@ -105,6 +106,9 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />
       <RecoveryBoundary locale={locale}>
         <PositionPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+      </RecoveryBoundary>
+      <RecoveryBoundary locale={locale}>
+        <HazardPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         <RoadPanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}

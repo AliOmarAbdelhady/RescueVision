@@ -20,3 +20,4 @@ export { positions, viewport, type LatestPosition, type Positions, type Position
 export type { Registration } from "./devices";
 export { roads, type Roads, type Segment } from "./roads";
 export { imports, storageOrigin, type Imports } from "./imports";
+export { hazards, type Hazards } from "./hazards";
