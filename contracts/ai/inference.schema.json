@@ -1,0 +1,81 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "crs": {
+      "pattern": "^EPSG:[1-9][0-9]{2,5}$",
+      "title": "Crs",
+      "type": "string"
+    },
+    "deadline": {
+      "format": "date-time",
+      "title": "Deadline",
+      "type": "string"
+    },
+    "gsd_m": {
+      "exclusiveMinimum": 0,
+      "maximum": 10000,
+      "title": "Gsd M",
+      "type": "number"
+    },
+    "input_key": {
+      "maxLength": 512,
+      "pattern": "^incidents/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9._-]*$",
+      "title": "Input Key",
+      "type": "string"
+    },
+    "input_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Input Sha256",
+      "type": "string"
+    },
+    "job_id": {
+      "format": "uuid",
+      "title": "Job Id",
+      "type": "string"
+    },
+    "model": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Model",
+      "type": "string"
+    },
+    "model_digest": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Model Digest",
+      "type": "string"
+    },
+    "model_version": {
+      "maxLength": 100,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Model Version",
+      "type": "string"
+    },
+    "tile_id": {
+      "format": "uuid",
+      "title": "Tile Id",
+      "type": "string"
+    },
+    "units": {
+      "const": "m",
+      "title": "Units",
+      "type": "string"
+    }
+  },
+  "required": [
+    "job_id",
+    "tile_id",
+    "input_key",
+    "input_sha256",
+    "crs",
+    "units",
+    "gsd_m",
+    "model",
+    "model_version",
+    "model_digest",
+    "deadline"
+  ],
+  "title": "Inference",
+  "type": "object"
+}
