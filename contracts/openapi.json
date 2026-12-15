@@ -17008,7 +17008,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -17414,7 +17419,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -19090,7 +19100,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -20114,7 +20129,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -20580,7 +20600,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -21039,7 +21064,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -21138,7 +21168,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -21976,7 +22011,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -24053,7 +24093,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
@@ -26267,7 +26312,12 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/BBox"
+                  "description": "One comma-separated viewport in min_lon,min_lat,max_lon,max_lat order.",
+                  "examples": [
+                    "31.23,30.04,31.24,30.05"
+                  ],
+                  "maxLength": 100,
+                  "type": "string"
                 },
                 {
                   "type": "null"
