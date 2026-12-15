@@ -202,17 +202,17 @@ test("positions never ride the SOS lane or another incident and retry the unchan
   const { box, client, seen, tick } = setup((request, count) => request.url.endsWith("/sos") ? receipt()
     : Response.json({ accepted: count === 2 ? 0 : 1 }, { status: 201 }));
   await box.migrate();
-  await box.enqueue(actor, "positions.submit", incident, { positions: [fix] });
+  const id = await box.enqueue(actor, "positions.submit", incident, { positions: [fix] });
   await box.enqueue(actor, "sos.raise", incident, savedV1);
   await box.drain(client, actor, "sos");
   const signal = new AbortController().signal;
-  await box.sharePosition(client, actor, sosId, signal);
-  await box.sharePosition(client, sosId, incident, signal);
-  await box.sharePosition(client, actor, incident, AbortSignal.abort());
+  await box.sharePosition(client, actor, sosId, id, signal);
+  await box.sharePosition(client, sosId, incident, id, signal);
+  await box.sharePosition(client, actor, incident, id, AbortSignal.abort());
   expect(seen).toHaveLength(1);
-  expect(await box.sharePosition(client, actor, incident, signal)).toBe("waiting");
+  expect(await box.sharePosition(client, actor, incident, id, signal)).toBe("waiting");
   tick(2000);
-  expect(await box.sharePosition(client, actor, incident, signal)).toBe("idle");
+  expect(await box.sharePosition(client, actor, incident, id, signal)).toBe("idle");
   expect(await seen[1]?.text()).toBe(await seen[2]?.text());
   expect(seen[1]?.headers.get("Idempotency-Key")).toBe(seen[2]?.headers.get("Idempotency-Key"));
   expect(await box.pending(actor)).toBe(0);
@@ -224,10 +224,24 @@ test("foreground exit interrupts the request and leaves an unconfirmed fix for h
   }));
   const controller = new AbortController();
   await box.migrate();
-  await box.enqueue(actor, "positions.submit", incident, { positions: [fix] });
-  const pending = box.sharePosition(client, actor, incident, controller.signal);
+  const id = await box.enqueue(actor, "positions.submit", incident, { positions: [fix] });
+  const pending = box.sharePosition(client, actor, incident, id, controller.signal);
   await vi.waitFor(() => { expect(seen).toHaveLength(1); });
   controller.abort();
   expect(await pending).toBe("waiting");
   expect((await box.list(actor))[0]?.state).toBe("unconfirmed");
+});
+
+test("a position retry cannot substitute another ID, and review removal checks actor and incident", async () => {
+  const { box, client, seen } = setup(() => problem("permission_denied", 403));
+  await box.migrate();
+  const id = await box.enqueue(actor, "positions.submit", incident, { positions: [fix] });
+  const signal = new AbortController().signal;
+  expect(await box.sharePosition(client, actor, incident, "other", signal)).toBe("waiting");
+  expect(seen).toHaveLength(0);
+  expect(await box.removePosition(actor, incident, id)).toBe(0);
+  await box.sharePosition(client, actor, incident, id, signal);
+  expect(await box.removePosition(actor, sosId, id)).toBe(0);
+  expect(await box.removePosition(sosId, incident, id)).toBe(0);
+  expect(await box.removePosition(actor, incident, id)).toBe(1);
 });

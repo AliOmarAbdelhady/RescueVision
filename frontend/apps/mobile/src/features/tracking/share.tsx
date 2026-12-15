@@ -15,16 +15,25 @@ interface Props {
 
 type Fix = NonNullable<Awaited<ReturnType<typeof foregroundFix>>>;
 const maxAge = 300_000;
+function fresh(fix: Fix, at = Date.now()) {
+  return fix.timestamp <= at && at - fix.timestamp <= maxAge;
+}
 
 export function SharePosition({ client, actor, incident, locale, saving }: Props) {
   const { t } = locale;
   const [fix, show] = useState<Fix>();
   const [now, tick] = useState(Date.now);
-  const [saved, update] = useState<Command>();
+  const [rows, update] = useState<Command[]>([]);
+  const [reviewCount, expand] = useState(5);
+  const [deleting, confirm] = useState<string>();
+  const positions = rows.filter(row => row.operation === "positions.submit" && row.incident === incident);
+  const reviews = positions.filter(row => row.state === "review" || row.state === "expired");
+  const waiting = positions.find(row => ["queued", "unconfirmed", "sending"].includes(row.state));
+  const saved = waiting ?? positions.find(row => row.state === "confirmed");
   const [busy, lock] = useState(true);
   const [issue, report] = useState<"positionDenied" | "positionStorage" | "positionStale" | "positionSession">();
   const current = useRef<AbortController | undefined>(undefined);
-  const pending = saved !== undefined && ["queued", "unconfirmed", "sending"].includes(saved.state);
+  const pending = waiting !== undefined;
   const age = fix ? now - fix.timestamp : 0;
 
   useEffect(() => {
@@ -32,7 +41,7 @@ export function SharePosition({ client, actor, incident, locale, saving }: Props
     current.current = controller;
     deviceQueue().then(box => box.list(actor)).then(rows => {
       if (!controller.signal.aborted) {
-        update(rows.find(row => row.operation === "positions.submit" && row.incident === incident));
+        update(rows);
         lock(false);
       }
     }).catch(() => { if (!controller.signal.aborted) report("positionStorage"); });
@@ -67,7 +76,7 @@ export function SharePosition({ client, actor, incident, locale, saving }: Props
           report("positionDenied");
           return;
         }
-        tick(Date.now());
+        if (!fresh(reading)) { report("positionStale"); return; }
         show(reading);
         return;
       }
@@ -78,28 +87,40 @@ export function SharePosition({ client, actor, incident, locale, saving }: Props
         return;
       }
       if (signal.aborted) return;
-      if (!pending) {
-        if (!fix || fix.timestamp > Date.now() || Date.now() - fix.timestamp > maxAge) {
+      let id: string;
+      if (waiting) id = waiting.id;
+      else {
+        if (!fix || !fresh(fix)) {
           report("positionStale");
           return;
         }
         saving(true);
         try {
-          await box.enqueue(actor, "positions.submit", incident, { positions: [{
+          id = await box.enqueue(actor, "positions.submit", incident, { positions: [{
             geom: { lat: fix.lat, lon: fix.lon }, accuracy_m: fix.accuracy, recorded_at: new Date(fix.timestamp).toISOString(),
           }] });
         } finally { saving(false); }
         show(undefined);
       }
-      const result = await box.sharePosition(client, actor, incident, signal);
+      const result = await box.sharePosition(client, actor, incident, id, signal);
       if (result === "paused" && !controller.signal.aborted) report("positionSession");
       const rows = await box.list(actor);
-      update(rows.find(row => row.operation === "positions.submit" && row.incident === incident));
+      update(rows);
     } catch {
       if (!signal.aborted) report(capture ? "positionDenied" : "positionStorage");
     } finally {
       if (current.current === controller) lock(false);
     }
+  }
+
+  async function remove(id: string) {
+    lock(true);
+    try {
+      const box = await deviceQueue();
+      await box.removePosition(actor, incident, id);
+      update(await box.list(actor));
+      confirm(undefined);
+    } finally { lock(false); }
   }
 
   const measure = fix && t("positionMeasure")
@@ -116,6 +137,17 @@ export function SharePosition({ client, actor, incident, locale, saving }: Props
         saved.state === "confirmed" ? "positionAccepted" : "positionReview")}
     </Text>}
     {failure && <Text accessibilityRole="alert" className="text-fg">{t(failure)}</Text>}
+    {reviews.slice(0, reviewCount).map(row => <View key={row.id} className="gap-2">
+      <Text className="text-fg">{new Date(row.queued_at).toLocaleString(locale.locale)} · {t("positionReview")}</Text>
+      <Text className="text-fg">{t(savedProblem(row.last_error) ?? "errors.unknown")}</Text>
+      {deleting === row.id ? <>
+        <Action label={t("continueAction")} disabled={busy} onPress={() => {
+          remove(row.id).catch(() => { report("positionStorage"); });
+        }} />
+        <Action label={t("cancel")} variant="secondary" onPress={() => { confirm(undefined); }} />
+      </> : <Action label={t("sosDismiss")} variant="secondary" disabled={busy} onPress={() => { confirm(row.id); }} />}
+    </View>)}
+    {reviews.length > reviewCount && <Action variant="secondary" label={t("more")} onPress={() => { expand(value => value + 5); }} />}
     {!pending && <Action label={t("positionMeasureNow")} disabled={busy} variant="secondary"
       onPress={() => { run(true).catch(() => { report("positionDenied"); }); }} />}
     {(pending || fix !== undefined) && <Action label={t(pending ? "positionRetry" : "positionSend")} disabled={busy}
