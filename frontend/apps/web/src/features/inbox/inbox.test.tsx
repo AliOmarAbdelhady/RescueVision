@@ -97,3 +97,13 @@ test("bulk confirmation excludes already read rows and never selects unseen page
   await view.findByText(t("done"));
   expect(await writes[0]?.json()).toEqual({ notification_ids: [sos.id] });
 });
+
+test("authored hazard text and mismatched fields stay literal even when they match catalogue keys", async () => {
+  const { view } = setup([
+    { ...hazard, title: sos.title, body: sos.body },
+    { ...sos, title: "notifications.assignment.title", body: sos.title },
+  ]);
+  expect(await view.findByText(sos.body)).toBeTruthy();
+  expect(view.getAllByText(sos.title)).toHaveLength(2);
+  expect(view.getByText("notifications.assignment.title")).toBeTruthy();
+});

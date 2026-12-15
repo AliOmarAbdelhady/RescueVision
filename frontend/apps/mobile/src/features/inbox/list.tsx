@@ -56,8 +56,8 @@ export function MobileInbox({ client, user, locale }: Props) {
     {query.isSuccess && !rows.length && <Text className="text-fg">{t("inboxEmpty")}</Text>}
     {rows.map(row => <View key={row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
       <Text className="text-fg-muted">{t(row.kind)} · {t("severity")} {row.severity.toLocaleString(locale.locale)}</Text>
-      <Text className="text-fg">{notificationText(t, row.title)}</Text>
-      <Text className="text-fg">{notificationText(t, row.body)}</Text>
+      <Text className="text-fg">{notificationText(t, row, "title")}</Text>
+      <Text className="text-fg">{notificationText(t, row, "body")}</Text>
       <Text className="text-fg-muted">{new Date(row.created_at).toLocaleString(locale.locale)}
         {row.read_at === null && <> · {t("unread")}</>}</Text>
       {row.read_at === null && <Action label={t("markRead")} disabled={busy || query.isFetching} onPress={() => { read(row.id); }} />}

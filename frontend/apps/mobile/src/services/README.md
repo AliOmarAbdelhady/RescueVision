@@ -57,3 +57,4 @@ notification receipt and taps refetch it. No push field is used for navigation.
 Open an incident only from a validated inbox row and fetch its current details
 before showing them. A denied refresh hides previously loaded results. Marking
 a notification read sends only its ID and has no effect on incident response.
+Authored hazard text is always literal. Only exact catalogue matches for both notification kind and field are translated.
