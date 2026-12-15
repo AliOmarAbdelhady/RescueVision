@@ -128,3 +128,25 @@ test("changing the intended status or note after a failure sends with a new key"
   expect(second).toBeTruthy();
   expect(second).not.toBe(first);
 });
+
+test.each(["ASSIGNED", "IN_PROGRESS"])("assignment pages require consistent mission status (%s)", async status => {
+  const client = gateway({ baseUrl: "https://console.example", send: request => {
+    const url = new URL(request.url);
+    const first = detail("ASSIGNED");
+    if (url.pathname.endsWith("/missions")) return Promise.resolve(page([first]));
+    if (!url.pathname.endsWith(missionId)) return Promise.resolve(page([]));
+    return Promise.resolve(Response.json(url.searchParams.get("cursor") === "next.page" ?
+      detail(status) : { ...first, assignments: [], next_cursor: "next.page" }));
+  } });
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <MissionsPanel client={client} scope={{ channel: "web", actor: commander.id, agency: own }} user={commander} locale={locale} item={item} />
+  </QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.click(await view.findByText("بحث"));
+  await user.click(await view.findByRole("button", { name: t("more") }));
+  if (status === "ASSIGNED") expect(await view.findByText(t("ACCEPTED"))).toBeTruthy();
+  else {
+    await view.findByText(t("errors.unknown"));
+    expect(view.queryByText(t("releaseAssignment"))).toBeNull();
+  }
+});
