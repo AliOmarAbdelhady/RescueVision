@@ -1,3 +1,4 @@
+import { Administration } from "../features/admin/administration";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { browserGateway } from "@rescuevision/api";
 import { Incidents } from "../features/incidents/incidents";
@@ -30,6 +31,7 @@ export function Home() {
           <Account client={client} locale={locale}>
             {user => <RecoveryBoundary key={user.id} locale={locale}>
               <Incidents client={client} user={user} locale={locale} />
+              <Administration client={client} user={user} locale={locale} />
             </RecoveryBoundary>}
           </Account>
         </div>

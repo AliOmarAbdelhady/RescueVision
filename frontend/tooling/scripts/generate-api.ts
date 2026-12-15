@@ -20,9 +20,23 @@ async function generate() {
   const { payloads, ...frames } = events;
   const validators = Object.entries(payloads).map(([key, payload]) =>
     "  " + JSON.stringify(key) + ": z.fromJSONSchema(" + JSON.stringify(payload.schema) + "),");
-  const summaries = openapi.components.schemas.rescuevision_api__incidents__schemas__Summary;
+  const schemas = openapi.components.schemas;
+  const summaries = schemas.rescuevision_api__incidents__schemas__Summary;
+  const models = {
+    agency: schemas.rescuevision_api__identity__router__admin__AgencyOut,
+    agencySummary: schemas.AgencySummaryOut,
+    audit: schemas.AuditEntryOut,
+    person: schemas.UserOut,
+    role: schemas.RoleOut,
+  };
+  const directory = ['import { z } from "zod";', ...Object.entries(models).map(([name, schema]) =>
+    "export const " + name + " = z.fromJSONSchema(" + JSON.stringify(schema) + ");"), ""].join("\n");
   return {
-    api: { "summary.gen.ts": 'import { z } from "zod";\nexport const summary = z.fromJSONSchema(' + JSON.stringify(summaries) + ");\n", "openapi.ts": "// Contract SHA256 " + hash + "\n" + types },
+    api: {
+      "summary.gen.ts": 'import { z } from "zod";\nexport const summary = z.fromJSONSchema(' + JSON.stringify(summaries) + ");\n",
+      "directory.gen.ts": directory,
+      "openapi.ts": "// Contract SHA256 " + hash + "\n" + types,
+    },
     contracts: {
       "problems.gen.ts": "export const problems = " + JSON.stringify(catalogue, null, 2)
         + " as const;\nexport type ProblemCode = keyof typeof problems;\n",
