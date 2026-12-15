@@ -27,6 +27,7 @@ from rescuevision_api.core.logging import configure_logging, get_logger
 from rescuevision_api.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
 from rescuevision_api.core.pagination import CURSORS_STATE_KEY, CursorCodec
 from rescuevision_api.core.passwords import PasswordHasher
+from rescuevision_api.core.problem_docs import ProblemDocumentedAPI
 from rescuevision_api.core.ratelimit import (
     LIMITER_STATE_KEY,
     LimiterState,
@@ -190,7 +191,7 @@ def build_routes(
     """The app's metadata, error handlers and routes, without settings or
     middleware. ``create_app`` and the OpenAPI export (rule C1) both start
     here, so the committed contract is the served one."""
-    app = FastAPI(
+    app = ProblemDocumentedAPI(
         title=API_TITLE,
         version=API_VERSION,
         openapi_url=None if production else f"{API_PREFIX}/openapi.json",
