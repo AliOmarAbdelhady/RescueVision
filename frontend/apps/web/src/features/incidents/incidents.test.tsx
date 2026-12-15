@@ -67,3 +67,14 @@ test("a hidden incident replaces previously visible detail after refresh", async
   expect(await view.findByRole("alert")).toBeTruthy();
   expect(view.queryByText("Visible")).toBeNull();
 });
+
+test("incident links keep only valid scoped mission and road state", () => {
+  const mission = "01939a00-0000-7000-8000-000000000003";
+  expect(incidentSearch({ incident: id, mission, closed: true, segment: 91, bbox: "0,1,2,3", note: "private" }))
+    .toEqual({ incident: id, mission, closed: true, segment: 91 });
+  expect(incidentSearch({ mission, segment: 91, status: "ACTIVE", closed: true })).toEqual({ status: "ACTIVE" });
+  expect(incidentSearch({ incident: "invalid", mission, segment: 91, closed: true })).toEqual({});
+  for (const segment of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, "01", "+1", "2x", [1], true]) {
+    expect(incidentSearch({ incident: id, segment, mission: "invalid", closed: "yes" })).toEqual({ incident: id });
+  }
+});

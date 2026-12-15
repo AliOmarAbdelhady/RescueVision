@@ -1,3 +1,4 @@
+import type { Navigation } from "./search";
 import { RoadImport } from "./road-import";
 import { Observation } from "./observation";
 import { MapContent } from "../map/slot";
@@ -31,12 +32,12 @@ function History({ api, locale, id }: Selection) {
   </section>;
 }
 
-function Detail({ api, locale, id, reporter }: Selection & { reporter?: Props["user"] }) {
+function Detail({ api, locale, id, reporter, closed }: Selection & { reporter?: Props["user"]; closed: boolean }) {
   const query = api.useDetail(id);
-  const row = query.data;
+  const row = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
   const { t } = locale;
   return <Results locale={locale} query={query}>
-    {row && <>
+    {row && (closed && !(row.cost < 0 && row.reverse_cost < 0) ? <p role="alert">{t("noAccess")}</p> : <>
       <strong>{t(row.condition)}</strong>
       <p>{t(row.road_class)} · {fill(t("roadLength"), { length: row.length_m.toLocaleString(locale.locale) })}</p>
       <Depth locale={locale} depth={row.water_depth_cm} />
@@ -47,19 +48,17 @@ function Detail({ api, locale, id, reporter }: Selection & { reporter?: Props["u
       {query.isSuccess && reporter && <Observation api={api} id={id} user={reporter} locale={locale}
         closed={row.condition === "HAZARD_CLOSED"} />}
       {query.isSuccess && <History id={id} api={api} locale={locale} />}
-    </>}
+    </>)}
   </Results>;
 }
 
-function Segments({ api, locale, bbox, reporter }: Panel & { bbox: string; reporter?: Props["user"] }) {
+function Segments({ api, locale, bbox, closed, selected, select }: Panel & {
+  bbox: string; closed: boolean; selected?: number; select: (id?: number) => void;
+}) {
   const { t } = locale;
-  const [closed, filter] = useState(false);
-  const [selected, select] = useState<number>();
   const query = api.useSegments(bbox, closed);
   const rows = useMemo(() => query.data?.pages.flatMap(page => page.items), [query.data]);
   return <>
-    <Action variant="secondary" label={t(closed ? "roadAll" : "roadClosed")}
-      onPress={() => { select(undefined); filter(!closed); }} />
     <Results locale={locale} query={query} empty={!rows?.length}>
       {query.isSuccess && rows && <MapContent layer="roads">
         <RoadMap locale={locale} rows={rows} selected={selected} select={select} updated={query.dataUpdatedAt} />
@@ -68,24 +67,39 @@ function Segments({ api, locale, bbox, reporter }: Panel & { bbox: string; repor
         <Action variant="secondary" label={fill(t("roadId"), { id: String(row.id) })}
           onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         {row.name && <bdi className="wrap-anywhere">{row.name}</bdi>}
-        {selected === row.id && query.isSuccess ? <Detail reporter={reporter} api={api} locale={locale} id={row.id} /> : <strong>{t(row.condition)}</strong>}
+        {selected !== row.id && <strong>{t(row.condition)}</strong>}
       </article>)}
     </Results>
   </>;
 }
 
-export function RoadPanel({ client, scope, incident, locale, user, writable }: Props & { incident: string; writable: boolean }) {
+export function RoadPanel({ client, scope, incident, locale, user, writable, navigation }: Props & { incident: string; writable: boolean; navigation?: Navigation }) {
   const [api] = useState(() => roads(client, scope, incident));
   const [bbox, apply] = useState<string>();
+  const [local, setLocal] = useState<{ segment?: number; closed?: boolean }>({});
+  const { segment, closed = false } = navigation?.selection ?? local;
+  function choose(segment?: number, filter = closed) {
+    const next = { segment, closed: filter || undefined };
+    if (navigation) navigation.select({ ...navigation.selection, ...next });
+    else setLocal(next);
+  }
   if (!user.permissions.includes("incident.view")) return null;
   return <section className="grid gap-2" aria-label={locale.t("roads")}>
     <h3 className="text-xl">{locale.t("roads")}</h3>
     {writable && user.permissions.includes("analysis.run") && <RoadImport client={client} scope={scope}
       locale={locale} incident={incident} origin={import.meta.env.VITE_STORAGE_ORIGIN as unknown} />}
-    <Area locale={locale} label={locale.t("roadArea")} apply={apply} />
+    <Area locale={locale} label={locale.t("roadArea")} apply={box => { apply(box); if (segment) choose(); }} />
+    <Action variant="secondary" label={locale.t(closed ? "roadAll" : "roadClosed")}
+      onPress={() => { choose(undefined, !closed); }} />
     {bbox && <>
       <bdi>{bbox}</bdi>
-      <Segments reporter={writable && user.permissions.includes("hazard.report") ? user : undefined} key={bbox} bbox={bbox} api={api} locale={locale} />
+      <Segments closed={closed} selected={segment} select={choose} key={bbox} bbox={bbox} api={api} locale={locale} />
+    </>}
+    {segment !== undefined && <>
+      <Action variant="secondary" label={locale.t("back")} onPress={() => { choose(); }} />
+      <bdi>{fill(locale.t("roadId"), { id: String(segment) })}</bdi>
+      <Detail key={segment} id={segment} closed={closed} api={api} locale={locale}
+        reporter={writable && user.permissions.includes("hazard.report") ? user : undefined} />
     </>}
   </section>;
 }

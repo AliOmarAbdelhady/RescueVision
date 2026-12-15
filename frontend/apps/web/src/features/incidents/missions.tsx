@@ -1,3 +1,4 @@
+import type { Navigation } from "./search";
 import { Planner } from "./planner";
 import { MissionRoutes } from "./routes";
 import { useState } from "react";
@@ -44,7 +45,7 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail; connec
   const command = useCommand({ api: changes, locale });
   const [attempt] = useState(() => intent());
   const query = api.useMission(id);
-  const found = query.isSuccess ? query.data : undefined;
+  const found = query.isSuccess && query.isFetchedAfterMount && query.data.incident_id === item.id ? query.data : undefined;
   const writable = !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE";
   const owner = writable && found !== undefined && user.agency?.id === found.agency_id && user.permissions.includes("mission.create");
   const next = found && [
@@ -81,14 +82,20 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail; connec
   </Results>;
 }
 
-export function MissionsPanel(props: Props & { item: Detail; connected?: boolean }) {
+export function MissionsPanel(props: Props & { item: Detail; connected?: boolean; navigation?: Navigation }) {
   const { client, scope, user, locale, item } = props;
   const { t } = locale;
   const [api] = useState(() => missions(client, scope, item.id));
   const [places] = useState(() => zones(client, scope, item.id));
   const [changes] = useState(() => lifecycle(client, scope));
   const command = useCommand({ api: changes, locale });
-  const [selected, select] = useState<string>();
+  const [local, setLocal] = useState<string>();
+  const { navigation } = props;
+  const selected = navigation ? navigation.selection.mission : local;
+  function select(mission?: string) {
+    if (navigation) navigation.select({ ...navigation.selection, mission });
+    else setLocal(mission);
+  }
   const query = api.useMissions();
   const targets = places.useZones().data?.pages.flatMap(page => page.items) ?? [];
   const rows = query.data?.pages.flatMap(page => page.items);
@@ -110,8 +117,13 @@ export function MissionsPanel(props: Props & { item: Detail; connected?: boolean
         <bdi className="font-mono">{row.code}</bdi>
         <Action variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         <p className="text-sm text-fg-muted">{t(row.mission_type)} · {t(row.status)}</p>
-        {selected === row.id && <MissionView {...props} api={api} id={row.id} />}
+        {selected === row.id && query.isSuccess && query.isFetchedAfterMount && <MissionView {...props} api={api} id={row.id} />}
       </article>)}
     </Results>
+    {selected && query.isSuccess && query.isFetchedAfterMount && !rows?.some(row => row.id === selected) &&
+      user.permissions.includes("incident.view") && <>
+        <Action label={t("back")} variant="secondary" onPress={() => { select(); }} />
+        <MissionView key={selected} {...props} api={api} id={selected} />
+      </>}
   </section>;
 }

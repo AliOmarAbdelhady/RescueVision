@@ -150,3 +150,22 @@ test.each(["ASSIGNED", "IN_PROGRESS"])("assignment pages require consistent miss
     expect(view.queryByText(t("releaseAssignment"))).toBeNull();
   }
 });
+
+test("a mission link outside the loaded page is resolved only inside the incident and stops on denial", async () => {
+  const paths: string[] = [];
+  const client = gateway({ baseUrl: "https://console.example", send: request => {
+    const path = new URL(request.url).pathname;
+    paths.push(path);
+    return Promise.resolve(path.endsWith(missionId) ? Response.json({
+      status: 404, code: "mission_not_found", message_key: "errors.mission_not_found",
+    }, { status: 404, headers: { "content-type": "application/problem+json" } }) : page([]));
+  } });
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <MissionsPanel user={commander} client={client} scope={{ channel: "web", actor: commander.id }} locale={locale}
+      item={item} navigation={{ selection: { incident: id, mission: missionId }, select: () => undefined }} />
+  </QueryClientProvider>);
+  await view.findByText(t("errors.mission_not_found"));
+  expect(paths).toContain("/api/v1/incidents/" + id + "/missions/" + missionId);
+  expect(paths.some(path => path.endsWith("/history"))).toBe(false);
+  expect(view.queryByText(t("editMission"))).toBeNull();
+});

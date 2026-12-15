@@ -64,7 +64,7 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
     {query.isSuccess && <ul className="grid gap-3">
       {items?.map(item => <li key={item.id} className="grid gap-2 rounded-lg bg-surface-raised p-4">
         <bdi className="wrap-anywhere font-mono">{item.code}</bdi>
-        <Action variant="secondary" label={item.name} onPress={() => { select({ ...selection, incident: item.id }); }} />
+        <Action variant="secondary" label={item.name} onPress={() => { select({ status: selection.status, incident: item.id }); }} />
         <p>{t(item.disaster_type)} · {t(item.status)}</p>
         {item.is_historical && <p>{t("historical")}</p>}
       </li>)}
@@ -112,7 +112,7 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
         <Zones client={client} scope={scope} user={user} locale={locale} item={item} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
-        <MissionsPanel connected={live === "live"} client={client} scope={scope} user={user} locale={locale} item={item} />
+        <MissionsPanel navigation={{ selection, select }} connected={live === "live"} client={client} scope={scope} user={user} locale={locale} item={item} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />
@@ -125,7 +125,7 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
           client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
-        <RoadPanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
+        <RoadPanel navigation={{ selection, select }} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
           client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
     </>}
@@ -140,7 +140,7 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
   const scope: Scope = { channel: "web", actor: user.id, agency: user.agency?.id };
   function select(next: Selection) {
     fail(false);
-    navigate({ to: "/", search: next }).catch(() => { fail(true); });
+    navigate({ to: "/", search: next, resetScroll: selection.incident !== next.incident }).catch(() => { fail(true); });
   }
   const props = { client, locale, selection, scope, select, user };
   return <section className="grid min-inline-0 gap-4">
