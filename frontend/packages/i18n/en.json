@@ -436,5 +436,21 @@
   "roadReport": "Record a road observation",
   "roadCondition": "Observed road condition",
   "roadDepth": "Water depth in cm (required for flooded roads)",
-  "roadRecorded": "Observation recorded. Check the refreshed road condition."
+  "roadRecorded": "Observation recorded. Check the refreshed road condition.",
+  "roadImport": "Import road network",
+  "roadFile": "Road GeoJSON file (up to 32 MiB)",
+  "roadFileHelp": "Use one LineString per segment with speed_kmh between 1 and 160.",
+  "roadUpload": "Upload for verification",
+  "roadSource": "Road data source",
+  "OSM": "OpenStreetMap",
+  "OVERTURE": "Overture",
+  "roadQueued": "Import queued. Job ID {id}. Completion is unconfirmed.",
+  "uploadOrigin": "Storage is unavailable. Contact your administrator.",
+  "uploadPending": "Waiting for upload completion",
+  "uploadReceived": "Uploaded. Waiting for verification.",
+  "uploadChecking": "Verifying file",
+  "uploadAccepted": "File accepted",
+  "uploadRejected": "File rejected",
+  "uploadExpired": "Upload expired. Select a file again.",
+  "chooseNewUpload": "Start a new upload"
 }

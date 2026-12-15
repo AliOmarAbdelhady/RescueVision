@@ -24,3 +24,15 @@ export function Field({ label, value, onChange, maxLength, error, secret }: Fiel
     </div>
   );
 }
+
+export function FileField({ label, accept, disabled, choose }: {
+  label: string; accept: string; disabled: boolean; choose: (file?: File) => void;
+}) {
+  const id = useId();
+  return <div className="grid min-inline-0 gap-2">
+    <label htmlFor={id}>{label}</label>
+    <input id={id} type="file" accept={accept} disabled={disabled}
+      className="min-inline-0 min-block-11 rounded-md border border-fg-muted bg-surface p-2 text-fg focus-visible:outline-2 focus-visible:outline-accent"
+      onChange={event => { choose(event.currentTarget.files?.[0]); }} />
+  </div>;
+}

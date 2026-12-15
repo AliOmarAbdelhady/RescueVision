@@ -1,7 +1,7 @@
 import { Boundary, freshness, type BoundaryProps } from "./shared";
 import { Action } from "./controls";
 
-export { Action, Field } from "./controls";
+export { Action, Field, FileField } from "./controls";
 
 export function RecoveryBoundary(props: BoundaryProps) {
   const { locale, updatedAt } = props;
