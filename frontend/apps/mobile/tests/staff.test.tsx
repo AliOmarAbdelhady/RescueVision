@@ -1,0 +1,20 @@
+import { fireEvent, render } from "@testing-library/react-native";
+import { language } from "@rescuevision/i18n";
+import { ApiError, type StaffSession } from "@rescuevision/api";
+import { Staff } from "../src/features/auth/staff";
+
+test("an Arabic staff login keeps the form on rejection", async () => {
+  const session: StaffSession = {
+    restore: () => Promise.resolve(null),
+    refreshProfile: () => Promise.resolve(null),
+    logout: () => Promise.resolve(),
+    login: jest.fn(() => Promise.reject(new ApiError(401, "invalid_credentials"))),
+  };
+  const view = await render(<Staff session={session} locale={language("ar")} />);
+  await fireEvent.changeText(await view.findByLabelText("البريد الإلكتروني للعمل"), "a@example.org");
+  await fireEvent.changeText(view.getByLabelText("كلمة المرور"), "demo password");
+  await fireEvent.press(view.getByRole("button", { name: "تسجيل الدخول" }));
+  expect(await view.findByText("البريد الإلكتروني أو كلمة المرور غير صحيحة")).toBeTruthy();
+  expect(view.getByDisplayValue("a@example.org")).toBeTruthy();
+  expect(session.login).toHaveBeenCalledTimes(1);
+});
