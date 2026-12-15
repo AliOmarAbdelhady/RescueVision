@@ -2,6 +2,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
 import type { Map as Surface, GeoJSONSource } from "maplibre-gl";
 import type { language } from "@rescuevision/i18n";
+import { palette } from "./palette";
 import type { Collection } from "./features";
 
 type Locale = ReturnType<typeof language>;
@@ -19,16 +20,6 @@ export function webgl() {
   } catch {
     return false;
   }
-}
-
-// Resolve a theme token to an rgb() string MapLibre can read. No colour is written here (W1).
-function token(host: HTMLElement, name: string) {
-  const probe = document.createElement("span");
-  probe.style.color = "var(" + name + ")";
-  host.append(probe);
-  const value = getComputedStyle(probe).color;
-  probe.remove();
-  return value;
 }
 
 function bounds(data: Collection): [number, number, number, number] | undefined {
@@ -50,6 +41,7 @@ function bounds(data: Collection): [number, number, number, number] | undefined 
 export default function Canvas({ data, selected, select, locale, label }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<Surface>(undefined);
+  const [theme, choose] = useState<string>();
   const [failed, fail] = useState(false);
   const latest = useRef({ data, selected, select });
   useEffect(() => {
@@ -59,13 +51,21 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
   useEffect(() => {
     const element = host.current;
     if (!element) return;
+    const update = () => { choose(element.closest<HTMLElement>("[data-theme]")?.dataset.theme); };
+    const observer = new MutationObserver(update);
+    observer.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["data-theme"] });
+    update();
+    return () => { observer.disconnect(); };
+  }, []);
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
     let live = true;
     Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map, setWorkerUrl }]) => {
       if (!live) return;
       setWorkerUrl(new URL(workerUrl, document.baseURI).href);
-      const surface = token(element, "--rs-surface");
-      const accent = token(element, "--rs-accent");
-      const ink = token(element, "--rs-fg");
+      const { surface, accent, ink } = palette(theme);
       const instance = new Map({ container: element, locale: { "Map.Title": label }, attributionControl: false, style: { version: 8, sources: {},
         layers: [{ id: "background", type: "background", paint: { "background-color": surface } }] } });
       map.current = instance;
@@ -97,7 +97,7 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
       map.current?.remove();
       map.current = undefined;
     };
-  }, [label]);
+  }, [label, theme]);
 
   useEffect(() => {
     const instance = map.current;
