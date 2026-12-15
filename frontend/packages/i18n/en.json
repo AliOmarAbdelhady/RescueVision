@@ -525,5 +525,18 @@
   "alertSegments": "Affected road segments",
   "alertDistance": "Distance {distance} m",
   "alertTreatedLive": "Treated as energized",
-  "alertSources": "Source hazards"
+  "alertSources": "Source hazards",
+  "missionRoutes": "Mission routes",
+  "hideRoutes": "Hide mission routes",
+  "routeRank": "Route rank {rank}",
+  "routeEstimate": "{length} m · Estimated travel time {seconds} s",
+  "routeSegments": "Segments in travel order",
+  "routeUnknown": "Unverified segment",
+  "routeStop": "Do not follow this route. Request a new plan.",
+  "routeInspect": "Inspect route",
+  "INVALIDATED": "Invalidated",
+  "SUPERSEDED": "Replaced by another route",
+  "ASTAR": "A*",
+  "DIJKSTRA": "Dijkstra",
+  "routeUnavailable": "Route guidance requires an open mission and a live incident connection."
 }
