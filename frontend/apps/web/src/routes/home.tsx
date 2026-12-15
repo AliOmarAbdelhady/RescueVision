@@ -2,6 +2,7 @@ import { Administration } from "../features/admin/administration";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { browserGateway } from "@rescuevision/api";
 import { Incidents } from "../features/incidents/incidents";
+import { InboxPanel } from "../features/inbox/inbox";
 import { Account } from "../features/account/account";
 import { useState } from "react";
 import { language } from "@rescuevision/i18n";
@@ -30,6 +31,7 @@ export function Home() {
           <p className="text-sm font-semibold text-fg-muted">{locale.t("consoleName")}</p>
           <Account client={client} locale={locale}>
             {user => <RecoveryBoundary key={user.id} locale={locale}>
+              <InboxPanel client={client} user={user} locale={locale} />
               <Incidents client={client} user={user} locale={locale} />
               <Administration client={client} user={user} locale={locale} />
             </RecoveryBoundary>}

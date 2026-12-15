@@ -83,3 +83,12 @@ sos(client, scope, incident) lists an incident's SOS alerts newest first
 (INC-27) and acknowledges or resolves one (INC-28, INC-29). Those two writes
 carry no Idempotency-Key: a repeat is refused as sos_transition and is never
 applied twice.
+
+## Notifications
+
+inbox(client, scope) reads the signed-in user's notifications (INC-30), all
+or unread only, and marks them read (INC-31) by displayed unread ID only. Bulk
+confirmation is available for up to 100 unread rows. Larger selections keep
+individual actions. Keys carry the actor. Titles
+and bodies that are catalogue keys (notifications.<kind>.title and .body)
+are translated by the screen; hazard-rule text is shown as written.
