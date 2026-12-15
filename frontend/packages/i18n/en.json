@@ -578,5 +578,10 @@
   "progressLocked": "Progress changes are unavailable for this mission.",
   "progressHold": "Mission status changed. Set the saved update aside for review.",
   "checkTeamLeader": "Check my leadership for team {team}",
-  "onlyLeaderAnswers": "Only a current leader can respond for this team."
+  "onlyLeaderAnswers": "Only a current leader can respond for this team.",
+  "missionOutstanding": "Resolve the saved mission decision before submitting another.",
+  "answerStorage": "Unable to read or save the assignment response.",
+  "answerReview": "Check the assignment before removing the saved answer. Delivery may be unknown.",
+  "answerRemove": "Remove reviewed answer",
+  "answerHold": "Set saved answer aside for review"
 }

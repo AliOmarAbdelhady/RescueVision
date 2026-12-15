@@ -9,6 +9,7 @@ export interface ActionProps {
   variant?: "primary" | "secondary";
 }
 export interface FieldProps {
+  readOnly?: boolean;
   label: string;
   value: string;
   onChange: (value: string) => void;
