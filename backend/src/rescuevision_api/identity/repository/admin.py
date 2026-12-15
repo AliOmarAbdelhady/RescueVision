@@ -25,6 +25,7 @@ from sqlalchemy import (
     Table,
     Text,
     Uuid,
+    exists,
     func,
     insert,
     select,
@@ -94,6 +95,15 @@ users = Table(
     Column("last_login_at", DateTime(timezone=True)),
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("deleted_at", DateTime(timezone=True)),
+)
+
+# Only what the users list filters on; repository/teams.py owns the table.
+_team_members = Table(
+    "team_members",
+    _meta,
+    Column("id", Uuid, primary_key=True, nullable=False),
+    Column("user_id", Uuid, nullable=False),
+    Column("left_at", DateTime(timezone=True)),
 )
 
 audit_log = Table(
@@ -394,6 +404,7 @@ class UserFilter:
     agency_id: UUID | None
     role_code: str | None
     status: str | None
+    on_team: bool | None = None
 
 
 async def list_users(
@@ -406,6 +417,12 @@ async def list_users(
         statement = statement.where(users.c.role_code == where.role_code)
     if where.status is not None:
         statement = statement.where(users.c.status == where.status)
+    if where.on_team is not None:
+        # Memberships the caller may see (RLS ``team_members_read``).
+        active = exists().where(
+            _team_members.c.user_id == users.c.id, _team_members.c.left_at.is_(None)
+        )
+        statement = statement.where(active if where.on_team else ~active)
     rows = (await session.execute(keyset.apply(statement, after, limit))).all()
     return [_user(row) for row in rows]
 

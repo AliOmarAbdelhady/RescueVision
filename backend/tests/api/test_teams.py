@@ -218,3 +218,54 @@ async def test_responder_lock_checks_the_requested_agency_independently_of_rls(
     async with Database(engines).as_user(admin) as session:
         assert not await lock_responder(session, responder, other)
         assert await lock_responder(session, responder, own)
+
+
+async def test_members_carry_the_name_and_role_the_caller_may_see(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    agency = await factory.agency()
+    admin = await signed_in(db_client, factory, agency_id=agency, role="AGENCY_ADMIN")
+    team = await factory.team(agency_id=agency)
+    responder = await factory.user(agency_id=agency)
+    name = (await db_client.get(f"/api/v1/users/{responder}", headers=admin.headers)).json()[
+        "full_name"
+    ]
+    members = f"/api/v1/teams/{team}/members"
+    expected = {"user_id": str(responder), "full_name": name, "role_code": "FIELD_RESPONDER"}
+    added = await db_client.post(members, json={"user_id": str(responder)}, headers=admin.headers)
+    assert added.status_code == 201, added.text
+    assert expected.items() <= added.json().items()
+    listed = (await db_client.get(members, headers=admin.headers)).json()["items"]
+    assert [expected.items() <= item.items() for item in listed] == [True]
+    target = f"{members}/{responder}"
+    led = await db_client.patch(target, json={"is_leader": True}, headers=admin.headers)
+    assert expected.items() <= led.json().items()
+    removed = await db_client.post(target + "/remove", headers=admin.headers)
+    assert expected.items() <= removed.json().items()
+
+
+async def test_users_can_be_filtered_by_active_team_membership(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    agency = await factory.agency()
+    admin = await signed_in(db_client, factory, agency_id=agency, role="AGENCY_ADMIN")
+    on_team = await factory.user(agency_id=agency)
+    free = await factory.user(agency_id=agency)
+    former = await factory.user(agency_id=agency)
+    await factory.team(agency_id=agency, members=(on_team,))
+    team = await factory.team(agency_id=agency, members=(former,))
+    removed = await db_client.post(
+        f"/api/v1/teams/{team}/members/{former}/remove", headers=admin.headers
+    )
+    assert removed.status_code == 200, removed.text
+
+    async def ids(on: str) -> set[str]:
+        params = {"role_code": "FIELD_RESPONDER", "on_team": on}
+        page = await db_client.get("/api/v1/users", params=params, headers=admin.headers)
+        assert page.status_code == 200, page.text
+        return {item["id"] for item in page.json()["items"]}
+
+    assert await ids("true") == {str(on_team)}
+    assert await ids("false") == {str(free), str(former)}
+    refused = await db_client.get("/api/v1/users", params={"on_team": "maybe"}, headers=admin.headers)
+    assert refused.status_code == 422

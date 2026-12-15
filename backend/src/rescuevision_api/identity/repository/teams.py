@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, Literal, cast, get_args
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import (
     Boolean,
     Column,
@@ -13,6 +13,7 @@ from sqlalchemy import (
     FetchedValue,
     Integer,
     MetaData,
+    Select,
     Table,
     Text,
     Uuid,
@@ -63,6 +64,12 @@ class Member(BaseModel):
     is_leader: bool
     joined_at: datetime
     left_at: datetime | None
+    full_name: str | None = Field(
+        description="The member's name; null when the caller may not see that user."
+    )
+    role_code: str | None = Field(
+        description="The member's role; null when the caller may not see that user."
+    )
 
 
 _meta = MetaData()
@@ -138,6 +145,14 @@ def _table(kind: type[BaseModel]) -> Table:
     return members
 
 
+def _named(source: Any) -> Select[Any]:
+    """Membership rows with the member's name and role. The outer join keeps a
+    member whose user the caller may not see (RLS ``users_read``), with nulls."""
+    return select(*source.c, users.c.full_name, users.c.role_code).select_from(
+        source.outerjoin(users, users.c.id == source.c.user_id)
+    )
+
+
 async def listed[T: BaseModel](
     session: AsyncSession,
     kind: type[T],
@@ -146,7 +161,8 @@ async def listed[T: BaseModel](
     limit: int,
 ) -> list[T]:
     table = _table(kind)
-    stmt = select(*_columns(table)).select_from(table).filter_by(**filters)
+    base = _named(table) if table is members else select(*_columns(table)).select_from(table)
+    stmt = base.where(*(table.c[name] == value for name, value in filters.items()))
     order = Keyset(table.c.id, table.c.id)
     result = await session.execute(order.apply(stmt, after, limit))
     return [_model(kind, row) for row in result.mappings()]
@@ -172,7 +188,9 @@ async def save[T: BaseModel](
             "home_base": func.ST_SetSRID(func.ST_MakePoint(point["lon"], point["lat"]), 4326),
         }
     stmt: Any
-    if row_id is None:
+    if row_id is None and table is members:
+        stmt = _named(insert(table).values(**values).returning(*table.c).cte("added"))
+    elif row_id is None:
         stmt = insert(table).values(**values).returning(*_columns(table))
     elif values:
         stmt = (
@@ -220,6 +238,7 @@ async def change_member(
         )
         .values(**values)
         .returning(*members.c)
+        .cte("changed")
     )
-    row = (await session.execute(stmt)).mappings().one_or_none()
+    row = (await session.execute(_named(stmt))).mappings().one_or_none()
     return None if row is None else Member.model_validate(row)
