@@ -100,3 +100,17 @@ pages in the mobile cache. Older rows leave the window as more pages load.
 Return to the first page to revisit earlier results. An invalid continuation
 resets the affected list. Foreground and notification taps return a shifted
 inbox to the newest page. Signing out discards the actor's query cache.
+
+### Optional SOS photo
+
+Configure EXPO_PUBLIC_STORAGE_ORIGIN with the exact HTTPS origin of object
+storage. The system file picker accepts a single JPEG, PNG or WebP of up to
+15 MiB. The Expo adapter reads the bounded file in memory, deletes the iOS
+temporary copy and leaves the original untouched. No photo bytes or signed
+URLs enter SQLite. Rebuild the development client with expo-file-system.
+
+Upload runs independently of the SOS send control. Explicitly include an
+accepted photo before sending. A pending transfer never blocks sending
+without a photo. Changing incidents, signing out or saving an SOS drops
+the draft. The queue replays the frozen body including any selected media
+ID. A refusal stays visible for review. There is no post-send attachment.

@@ -52,7 +52,7 @@ function SelectedSos({ client, scope, locale, queue, incident, receipt }: Pick<P
   if (live === "denied") return <Text accessibilityRole="alert" className="text-fg">{locale.t("denied")}</Text>;
   return <>
     <Text className="text-fg">{locale.t(live)}</Text>
-    <SosForm actor={scope.actor} incident={incident} queue={queue} locale={locale} />
+    <SosForm client={client} scope={scope} incident={incident} queue={queue} locale={locale} />
     <RecoveryBoundary locale={locale}>
       <Alerts key={receipt ?? incident} incident={incident} scope={scope} client={client} locale={locale} />
     </RecoveryBoundary>

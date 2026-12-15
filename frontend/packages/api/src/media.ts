@@ -25,9 +25,12 @@ export function staffMedia(client: Gateway, scope: Scope, incident: string, orig
   }
 
   // Only a locally issued intent can contribute its result to this draft.
-  function draft(purpose: Photo["purpose"], file: Blob, create: string, complete: string) {
+  function draft(purpose: Photo["purpose"], file: Blob | { bytes: ArrayBuffer; type: string }, create: string, complete: string) {
     if (!storageOrigin(origin) || create === complete) throw new ApiError(0);
-    const body = { incident_id, purpose, declared_mime: mime.parse(file.type), size_bytes: size.parse(file.size), multipart: false };
+    const raw = "size" in file ? file : file.bytes;
+    const size_bytes = size.parse("size" in raw ? raw.size : raw.byteLength);
+    const payload = "size" in raw ? raw : raw.slice(0);
+    const body = { incident_id, purpose, declared_mime: mime.parse(file.type), size_bytes, multipart: false };
     const issued = key(create);
     const completed = key(complete);
     let id: string | undefined;
@@ -52,7 +55,7 @@ export function staffMedia(client: Gateway, scope: Scope, incident: string, orig
           if (Date.parse(grant.expires_at) <= Date.now()) throw new ApiError(409, "upload_closed");
           const [target] = grant.put_urls;
           if (!target || grant.part_size !== null || grant.put_urls.length !== 1) throw new ApiError(0);
-          await put(origin, target, file, signal, body.declared_mime, send);
+          await put(origin, target, payload, signal, body.declared_mime, send);
           signal.throwIfAborted();
           const result = await client.POST("/api/v1/media/upload-intents/{intent_id}/complete", {
             params: { path: path(id), header: completed }, body: {}, signal,

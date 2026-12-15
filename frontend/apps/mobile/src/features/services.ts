@@ -2,3 +2,4 @@
 export { foregroundFix, mayShare } from "../services/location";
 export { deviceQueue } from "../services/outbox";
 export { requestDevice, watchInbox } from "../services/notifications";
+export { photoService } from "../services/photos";

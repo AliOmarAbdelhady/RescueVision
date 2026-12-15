@@ -3,7 +3,9 @@ import { Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import type { language } from "@rescuevision/i18n";
-import { Action, Field } from "@rescuevision/ui/native";
+import { Photo } from "./photo";
+import type { Gateway, Scope } from "@rescuevision/api";
+import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
 import { foregroundFix } from "../services";
 import type { Queue } from "./queue";
 
@@ -18,9 +20,16 @@ const payload = z.object({
   sosMessage: z.string().trim().max(500),
 });
 const fields = ["latitude", "longitude", "sosAccuracy", "sosMessage"] as const;
-interface Props { actor: string; incident: string; queue: Queue; locale: Locale }
+interface Props { client: Gateway; scope: Scope; incident: string; queue: Queue; locale: Locale }
 
-export function SosForm({ actor, incident, queue, locale }: Props) {
+export function SosForm({ client, scope, incident, queue, locale }: Props) {
+  const actor = scope.actor;
+  const [media, setMedia] = useState<string>();
+  const [version, resetPhoto] = useState(0);
+  function attach(id?: string) {
+    setMedia(id);
+    resetPhoto(n => n + 1);
+  }
   const { t } = locale;
   const [finding, wait] = useState(false);
   const [failed, fail] = useState(false);
@@ -33,9 +42,9 @@ export function SosForm({ actor, incident, queue, locale }: Props) {
       if (!parsed.success) { report("invalidField"); return; }
       const { latitude: lat, longitude: lon, sosAccuracy, sosMessage } = parsed.data;
       const saved = await queue.run(box => box.enqueue(actor, "sos.raise", incident, {
-        location: { lat, lon }, location_error_m: sosAccuracy, message: sosMessage || null,
+        location: { lat, lon }, location_error_m: sosAccuracy, message: sosMessage || null, ...(media ? { media_id: media } : {}),
       }));
-      if (saved) { form.reset(); record(undefined); report("sosSaved"); }
+      if (saved) { attach(); form.reset(); record(undefined); report("sosSaved"); }
     },
   });
 
@@ -69,5 +78,11 @@ export function SosForm({ actor, incident, queue, locale }: Props) {
     {problem && <Text className="text-fg" accessibilityRole="alert">{t(problem)}</Text>}
     <Action label={t("sosSend")} disabled={queue.busy || queue.warning}
       onPress={() => { form.handleSubmit().catch(() => { report("sosStorage"); }); }} />
+    {media ? <>
+      <Text className="text-fg">{t("sosPhotoIncluded")}</Text>
+      <Action variant="secondary" label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
+    </> : <RecoveryBoundary locale={locale}>
+      <Photo key={version} client={client} scope={scope} locale={locale} incident={incident} attach={attach} />
+    </RecoveryBoundary>}
   </View>;
 }
