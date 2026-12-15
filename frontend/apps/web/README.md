@@ -37,3 +37,12 @@ screen is open. Switching accounts or leaving the incident discards local
 file references and aborts active transfers. No signed URL is saved.
 After verification select the source and confirm import separately. The job
 receipt indicates queuing only. Check job progress once the route is published.
+
+### Incident hazards
+
+Participating analysts can report a point or a rectangle. Enter measured
+uncertainty in metres and optional flood depth in centimetres. OD-01 blocks
+responder evaluation and OD-12 blocks photo binding. There is no automatic
+photo fallback. A human reviewer must open a report, select a transition and
+confirm it. Confirmation of an expired suspicion is blocked. A hazard status
+change never represents an alert resolution or a road reopening.

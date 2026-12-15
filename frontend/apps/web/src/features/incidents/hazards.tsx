@@ -1,10 +1,11 @@
+import { Report, Review } from "./hazard-actions";
 import { useState } from "react";
 import { hazards, type Hazards } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import type { Locale, Props } from "./manage";
 
-interface Panel { locale: Locale; api: Hazards }
+interface Panel { locale: Locale; api: Hazards; writer?: Props["user"] }
 type Geometry = { type: "Point"; coordinates: number[] } | { type: "LineString"; coordinates: number[][] }
   | { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
 
@@ -17,7 +18,7 @@ function Location({ geom, locale }: { geom: Geometry; locale: Locale }) {
     <p>{fill(locale.t(geom.type === "Point" ? "zonePoint" : "geometryStart"), { lon: format(lon), lat: format(lat) })}</p>;
 }
 
-function Detail({ api, locale, id }: Panel & { id: string }) {
+function Detail({ api, locale, id, writer }: Panel & { id: string }) {
   const query = api.useDetail(id);
   const { t } = locale;
   const row = query.data;
@@ -26,6 +27,7 @@ function Detail({ api, locale, id }: Panel & { id: string }) {
       <p>{t(row.status)} · {t(row.origin)}</p>
       <p>{fill(t("hazardObserved"), { time: new Date(row.observed_at).toLocaleString(locale.locale) })}</p>
       {row.expires_at && <p>{fill(t("hazardExpiry"), { time: new Date(row.expires_at).toLocaleString(locale.locale) })}</p>}
+      {writer && query.isSuccess && <Review key={row.status} user={writer} api={api} locale={locale} row={row} />}
       <h4>{t("hazardAlerts")}</h4>
       {!row.alert_ids.length && <p>{t("noRecords")}</p>}
       <ul>{row.alert_ids.map(alert => <li key={alert} className="wrap-anywhere"><bdi>{alert}</bdi></li>)}</ul>
@@ -33,7 +35,7 @@ function Detail({ api, locale, id }: Panel & { id: string }) {
   </Results>;
 }
 
-function Reports({ api, locale }: Panel) {
+function Reports({ api, locale, writer }: Panel) {
   const query = api.useHazards();
   const [selected, select] = useState<string>();
   const { t } = locale;
@@ -46,7 +48,7 @@ function Reports({ api, locale }: Panel) {
           onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         <p>{t("severity")} {row.severity.toLocaleString(locale.locale)}</p>
         <Location geom={row.geom} locale={locale} />
-        {query.isSuccess && row.id === selected ? <Detail api={api} locale={locale} id={row.id} /> :
+        {query.isSuccess && row.id === selected ? <Detail writer={writer} api={api} locale={locale} id={row.id} /> :
           <p>{t(row.status)} · {t(row.origin)}</p>}
       </article>)}
     </Results>
@@ -72,14 +74,15 @@ function Assets({ api, locale }: Panel) {
   </section>;
 }
 
-export function HazardPanel({ client, user, scope, locale, incident }: Props & { incident: string }) {
+export function HazardPanel({ client, user, scope, locale, incident, writable }: Props & { incident: string; writable: boolean }) {
   const [api] = useState(() => hazards(client, scope, incident));
   const [open, toggle] = useState(false);
   if (!user.permissions.includes("incident.view")) return null;
   return <section className="grid gap-3" aria-label={locale.t("hazardArea")}>
     <Action variant="secondary" label={locale.t(open ? "hideHazards" : "hazardArea")} onPress={() => { toggle(!open); }} />
     {open && <>
-      <Reports api={api} locale={locale} />
+      {writable && <Report api={api} locale={locale} user={user} />}
+      <Reports writer={writable ? user : undefined} api={api} locale={locale} />
       <Assets api={api} locale={locale} />
     </>}
   </section>;

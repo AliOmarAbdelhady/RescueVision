@@ -19,7 +19,7 @@ export function pick(t: Locale["t"], key: string, label: string, codes: readonly
   return { key, label, initial, limit: 16, schema: z.enum(codes as [string, ...string[]]),
     choices: codes.map(code => ({ value: code, label: t(code) })) };
 }
-function severity(locale: Locale, initial = ""): Input {
+export function severity(locale: Locale, initial = ""): Input {
   return { key: "severity", label: locale.t("severity"), initial, limit: 1, schema: z.enum(["1", "2", "3", "4", "5"]),
     choices: [1, 2, 3, 4, 5].map(level => ({ value: String(level), label: level.toLocaleString(locale.locale) })) };
 }
@@ -112,3 +112,18 @@ export function Manage(props: Props & { item: Detail; agencies: Participant[] })
       : row.agency_id === user.agency?.id && <p key={row.agency_id} className="text-sm text-fg-muted">{t("errors.incident_lead_required")}</p>)}
   </section>;
 }
+
+export function point(t: Locale["t"], values: Record<string, string>): [number, number] {
+  const lat = Number(ascii(values.lat));
+  const lon = Number(ascii(values.lon));
+  const wrong: Record<string, string> = {};
+  if (!(lat >= -90 && lat <= 90)) wrong.lat = t("errors.invalid_geometry");
+  if (!(lon >= -180 && lon <= 180)) wrong.lon = t("errors.invalid_geometry");
+  if (Object.keys(wrong).length) throw new Invalid(wrong);
+  return [lon, lat];
+}
+
+export const pointFields = (t: Locale["t"]): Input[] => [
+  { key: "lat", label: t("latitude"), limit: 12, schema: degrees },
+  { key: "lon", label: t("longitude"), limit: 12, schema: degrees },
+];

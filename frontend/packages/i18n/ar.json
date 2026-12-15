@@ -481,8 +481,15 @@
   "CONFIRMED": "مؤكد",
   "MITIGATED": "تم الحد من الخطر",
   "EXPIRED": "منتهي الصلاحية",
-  "AI_DETECTED": "رصد بالذكاء الاصطناعي",
+  "AI_DETECTED": "مقترح من الذكاء الاصطناعي",
   "RESPONDER_REPORTED": "بلاغ من مستجيب",
   "CITIZEN_REPORTED": "بلاغ من مواطن",
-  "hideHazards": "إخفاء الأخطار والأصول"
+  "hideHazards": "إخفاء الأخطار والأصول",
+  "hazardPoint": "الإبلاغ عن خطر في نقطة",
+  "hazardPolygon": "الإبلاغ عن خطر داخل مستطيل",
+  "hazardKind": "نوع الخطر",
+  "hazardAccuracy": "هامش خطأ الموقع بالأمتار",
+  "hazardWater": "عمق المياه بالسنتيمتر (اختياري للفيضانات)",
+  "hazardChange": "مراجعة حالة الخطر",
+  "hazardNote": "ملاحظة المراجعة (اختيارية، حتى ٥٠٠ حرف)"
 }
