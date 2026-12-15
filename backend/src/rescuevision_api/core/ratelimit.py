@@ -123,6 +123,7 @@ BUCKETS: Final = {
         Bucket("utility_feed", per_ip=Rate(60, MINUTE)),
         Bucket("otp_send", per_ip=Rate(10, HOUR)),
         Bucket("otp_verify", per_ip=Rate(60, MINUTE)),
+        Bucket("citizen_upload", per_ip=Rate(60, MINUTE)),
         Bucket("citizen_read", per_ip=Rate(300, MINUTE)),
         Bucket("citizen_write", per_ip=Rate(60, MINUTE)),
         Bucket("auth_login", per_ip=Rate(10, MINUTE)),

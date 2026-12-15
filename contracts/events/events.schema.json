@@ -289,6 +289,92 @@
       "schema_version": 1,
       "type": "assignment.responded"
     },
+    "case.created@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "format": "uuid",
+            "title": "Case Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "CaseCreated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "case.created"
+    },
+    "case.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "format": "uuid",
+            "title": "Case Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "CaseUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "case.updated"
+    },
+    "citizen_request.received@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "citizen_request_id": {
+            "format": "uuid",
+            "title": "Citizen Request Id",
+            "type": "string"
+          },
+          "request_type": {
+            "title": "Request Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "citizen_request_id",
+          "request_type"
+        ],
+        "title": "CitizenRequestReceived",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "citizen_request.received"
+    },
+    "citizen_request.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "citizen_request_id": {
+            "format": "uuid",
+            "title": "Citizen Request Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "citizen_request_id",
+          "status"
+        ],
+        "title": "CitizenRequestUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "citizen_request.updated"
+    },
     "hazard.reported@1": {
       "schema": {
         "additionalProperties": false,

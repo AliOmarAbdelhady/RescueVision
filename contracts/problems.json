@@ -182,11 +182,39 @@
       403
     ]
   },
+  "citizen_conversion_owner_required": {
+    "meaning": "Hazard and road conversion await owner approval under OD-31.",
+    "message_key": "errors.citizen_conversion_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_link_invalid": {
+    "meaning": "The selected case or original request cannot be linked.",
+    "message_key": "errors.citizen_link_invalid",
+    "statuses": [
+      409
+    ]
+  },
   "citizen_registration_owner_required": {
     "meaning": "New citizen registration awaits owner approval under OD-09.",
     "message_key": "errors.citizen_registration_owner_required",
     "statuses": [
       403
+    ]
+  },
+  "citizen_request_decided": {
+    "meaning": "This request already has an outcome.",
+    "message_key": "errors.citizen_request_decided",
+    "statuses": [
+      409
+    ]
+  },
+  "citizen_request_missing": {
+    "meaning": "The help request was not found.",
+    "message_key": "errors.citizen_request_missing",
+    "statuses": [
+      404
     ]
   },
   "conflict": {
@@ -436,6 +464,13 @@
     "message_key": "errors.job_not_failed",
     "statuses": [
       409
+    ]
+  },
+  "media_missing": {
+    "meaning": "The media file was not found.",
+    "message_key": "errors.media_missing",
+    "statuses": [
+      404
     ]
   },
   "membership_inactive": {
@@ -730,6 +765,13 @@
     "message_key": "errors.unavailable",
     "statuses": [
       503
+    ]
+  },
+  "unmatched_owner_required": {
+    "meaning": "Unmatched request handling awaits owner approval under OD-04.",
+    "message_key": "errors.unmatched_owner_required",
+    "statuses": [
+      403
     ]
   },
   "unsupported_media_type": {

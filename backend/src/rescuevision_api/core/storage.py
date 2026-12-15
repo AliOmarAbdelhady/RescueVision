@@ -18,7 +18,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from rescuevision_api.core.errors import ConflictError, InvalidInputError
 from rescuevision_api.core.settings import Settings
-from rescuevision_api.core.upload_models import PART_SIZE, Complete, Intent, Upload
+from rescuevision_api.core.upload_models import PART_SIZE, CitizenIntent, Complete, Upload
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -71,13 +71,21 @@ class Quarantine:
         self.client = client
         self.bucket = bucket
 
+    def download(self, key: str, lifetime: int) -> str:
+        return self.client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": self.bucket, "Key": key},
+            ExpiresIn=lifetime,
+            HttpMethod="GET",
+        )
+
     async def begin(self, key: str, mime: str) -> str:
         response = await asyncio.to_thread(
             self.client.create_multipart_upload, Bucket=self.bucket, Key=key, ContentType=mime
         )
         return response["UploadId"]
 
-    def sign(self, row: Intent) -> Upload:
+    def sign(self, row: CitizenIntent) -> Upload:
         urls = []
         part_size = PART_SIZE if row.s3_upload_id else None
         for part, offset in enumerate(
@@ -104,7 +112,7 @@ class Quarantine:
             intent_id=row.intent_id, expires_at=row.expires_at, put_urls=urls, part_size=part_size
         )
 
-    async def complete(self, row: Intent, body: Complete) -> None:
+    async def complete(self, row: CitizenIntent, body: Complete) -> None:
         if row.s3_upload_id:
             parts = body.multipart_etags or []
             if [p.part_number for p in parts] != list(

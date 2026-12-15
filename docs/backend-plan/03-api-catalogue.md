@@ -600,3 +600,17 @@ The OTP exchange returns a bearer token and expiry for an existing unblocked
 account. After successful phone proof, a new number receives 403
 citizen_registration_owner_required pending OD-09. The citizen profile
 returns language and verification time only. It accepts only a language edit.
+
+### Citizen intake implementation (6.3)
+
+CIT-06 to CIT-10 and CIT-24 use the citizen connection. The server matches by location.
+An unmatched submission remains visible to its author. The status read includes the rejection
+reason. Delivery of a separate rejection notification is pending a citizen messaging provider.
+
+CIT-13 signs an RLS-visible accepted object for 60 seconds and sets Cache-Control to private,
+no-store. CIT-14 to CIT-18 use staff sessions and case.verify. A reviewer may choose NEW_CASE
+(CONVERTED), LINK_CASE (VERIFIED, only an open case with no existing link), reject with
+a reason, or mark an earlier original in the same incident. Duplicate candidates cover the
+ten most recent earlier requests of the same type within 50 metres. HAZARD and ROAD_OBSERVATION
+return 403 citizen_conversion_owner_required pending OD-31. CIT-19 and CIT-20 return
+403 unmatched_owner_required to a platform administrator pending OD-04.

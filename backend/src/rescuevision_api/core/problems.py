@@ -138,6 +138,18 @@ _ENTRIES: dict[str, Problem] = {
     "citizen_registration_owner_required": Problem(
         (403,), "New citizen registration awaits owner approval under OD-09."
     ),
+    "media_missing": Problem((404,), "The media file was not found."),
+    "citizen_request_missing": Problem((404,), "The help request was not found."),
+    "citizen_request_decided": Problem((409,), "This request already has an outcome."),
+    "citizen_link_invalid": Problem(
+        (409,), "The selected case or original request cannot be linked."
+    ),
+    "citizen_conversion_owner_required": Problem(
+        (403,), "Hazard and road conversion await owner approval under OD-31."
+    ),
+    "unmatched_owner_required": Problem(
+        (403,), "Unmatched request handling awaits owner approval under OD-04."
+    ),
     "citizen_blocked": Problem((403,), "This account cannot submit requests."),
     "otp_unavailable": Problem((503,), "The SMS provider is unavailable."),
     "alert_not_found": Problem((404,), "The alert was not found."),
