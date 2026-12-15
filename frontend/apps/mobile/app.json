@@ -13,7 +13,13 @@
       "expo-router",
       "expo-dev-client",
       "expo-localization",
-      "expo-secure-store"
+      "expo-secure-store",
+      ["expo-location", {
+        "locationAlwaysAndWhenInUsePermission": false,
+        "locationAlwaysPermission": false,
+        "motionUsagePermission": false,
+        "locationFullAccuracyPermission": false
+      }]
     ],
     "extra": {
       "supportsRTL": true
