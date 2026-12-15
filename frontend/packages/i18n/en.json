@@ -484,5 +484,12 @@
   "AI_DETECTED": "Detected by AI",
   "RESPONDER_REPORTED": "Reported by a responder",
   "CITIZEN_REPORTED": "Reported by a citizen",
-  "hideHazards": "Hide hazards and assets"
+  "hideHazards": "Hide hazards and assets",
+  "hazardPoint": "Report a hazard at a point",
+  "hazardPolygon": "Report a hazard in a rectangle",
+  "hazardKind": "Hazard type",
+  "hazardAccuracy": "Location uncertainty in metres",
+  "hazardWater": "Water depth in cm (optional for floods)",
+  "hazardChange": "Review hazard status",
+  "hazardNote": "Review note (optional, up to 500 characters)"
 }

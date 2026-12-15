@@ -22,18 +22,18 @@ const page = (items: unknown[], next_cursor: string | null = null) => Response.j
 const denied = () => Response.json({ code: "permission_denied", status: 403, message_key: "errors.permission_denied" },
   { status: 403, headers: { "content-type": "application/problem+json" } });
 
-function setup(reply: (url: URL) => Response, user = viewer) {
+function setup(reply: (url: URL, request: Request) => Response, user = viewer, lang = locale, writable = true) {
   const hits: URL[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     const url = new URL(request.url);
     hits.push(url);
-    return Promise.resolve(reply(url));
+    return Promise.resolve(reply(url, request));
   } });
   const view = render(<QueryClientProvider client={new QueryClient()}>
-    <HazardPanel user={user} scope={{ channel: "web", actor }} client={client} incident={incident} locale={locale} />
+    <HazardPanel writable={writable} user={user} scope={{ channel: "web", actor }} client={client} incident={incident} locale={lang} />
   </QueryClientProvider>);
   const actions = userEvent.setup();
-  const open = () => actions.click(view.getByRole("button", { name: t("hazardArea") }));
+  const open = () => actions.click(view.getByRole("button", { name: lang.t("hazardArea") }));
   return { view, actions, hits, open };
 }
 afterEach(cleanup);
@@ -79,4 +79,73 @@ test("malformed geographic data fails the affected page and no permission preven
   const hidden = setup(denied, { ...viewer, permissions: [] });
   expect(hidden.view.queryByText(t("hazardArea"))).toBeNull();
   expect(hidden.hits).toHaveLength(0);
+});
+
+const analyst = { ...viewer, role_code: "ANALYST", permissions: ["incident.view", "hazard.report", "analysis.run", "case.verify"] };
+test.each(["ar", "en"])("OD-01 and OD-12 remain explicit without a photo submission path in %s", async tag => {
+  const lang = language(tag);
+  const responder = setup(() => page([]), { ...viewer, role_code: "FIELD_RESPONDER", permissions: ["incident.view", "hazard.report"] }, lang);
+  await responder.open();
+  expect(responder.view.getByText(lang.t("errors.hazard_engine_owner_required"))).toBeTruthy();
+  expect(responder.view.queryByText(lang.t("hazardPoint"))).toBeNull();
+  responder.view.unmount();
+  const permitted = setup(() => page([]), analyst, lang);
+  await permitted.open();
+  expect(permitted.view.getByText(lang.t("errors.hazard_media_owner_required"))).toBeTruthy();
+  expect(permitted.view.getByText(lang.t("hazardPoint"))).toBeTruthy();
+});
+
+test("an analyst submits an explicit point after checking coordinate and accuracy bounds", async () => {
+  const writes: Request[] = [];
+  const { view, actions, open } = setup((url, request) => {
+    if (request.method === "GET") return page([]);
+    expect(url.pathname).toBe("/api/v1/incidents/" + incident + "/hazards");
+    writes.push(request);
+    return Response.json({ hazard_id: actor }, { status: 201 });
+  }, analyst);
+  await open();
+  await actions.click(view.getByText(t("hazardPoint")));
+  await actions.selectOptions(view.getByRole("combobox", { name: t("hazardKind") }), "FLOOD_WATER");
+  await actions.selectOptions(view.getByRole("combobox", { name: t("severity") }), "4");
+  await actions.type(view.getByLabelText(t("latitude")), "٣٠");
+  await actions.type(view.getByLabelText(t("longitude")), "٣١");
+  await actions.type(view.getByLabelText(t("hazardWater")), "٢٠");
+  const accuracy = view.getByLabelText(t("hazardAccuracy"));
+  await actions.type(accuracy, "0");
+  await actions.click(view.getByText(t("continueAction")));
+  expect(writes).toHaveLength(0);
+  await actions.clear(accuracy);
+  await actions.type(accuracy, "0.01");
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("done"));
+  expect(writes[0]?.headers.get("Idempotency-Key")).toBeTruthy();
+  expect(await writes[0]?.json()).toEqual({ hazard_type: "FLOOD_WATER", severity: 4, geom, location_error_m: 0.01,
+    attributes: { water_depth_cm: 20 } });
+});
+
+test("an AI suspicion remains unchanged until a person selects and confirms the transition", async () => {
+  const writes: Request[] = [];
+  const { view, actions, open } = setup((url, request) => {
+    if (request.method === "POST") {
+      writes.push(request);
+      return Response.json({ hazard_id: actor });
+    }
+    if (url.pathname.endsWith("/" + actor)) return Response.json({ ...hazard, alert_ids: [] });
+    return page(url.pathname.endsWith("/hazards") ? [hazard] : []);
+  }, analyst);
+  await open();
+  await actions.click(await view.findByText(t("FLOOD_WATER")));
+  await actions.click(await view.findByText(t("hazardChange")));
+  await actions.selectOptions(view.getByRole("combobox"), "CONFIRMED");
+  expect(writes).toHaveLength(0);
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("done"));
+  expect(writes[0]?.url).toContain("/hazards/" + actor + "/status");
+  expect(await writes[0]?.json()).toEqual({ status: "CONFIRMED", note: null });
+});
+
+test("historical incidents hide report controls even with the analyst role", async () => {
+  const { view, open } = setup(() => page([]), analyst, locale, false);
+  await open();
+  expect(view.queryByText(t("hazardPoint"))).toBeNull();
 });
