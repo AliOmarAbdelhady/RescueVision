@@ -91,6 +91,20 @@
       422
     ]
   },
+  "alert_not_found": {
+    "meaning": "The alert was not found.",
+    "message_key": "errors.alert_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "alert_transition": {
+    "meaning": "The alert cannot enter that state.",
+    "message_key": "errors.alert_transition",
+    "statuses": [
+      409
+    ]
+  },
   "already_on_team": {
     "meaning": "The responder already belongs to an active team.",
     "message_key": "errors.already_on_team",

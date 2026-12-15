@@ -120,3 +120,44 @@ async def test_historical_and_outside_area_are_refused(
             headers=_key(scene.analyst),
         )
         assert outside.status_code == 422, outside.text
+
+
+@pytest.mark.parametrize("false_alarm", [True, False])
+async def test_alert_detail_and_terminal_transitions(
+    db_client: httpx.AsyncClient, scene: Incident, owner: AsyncEngine, *, false_alarm: bool
+) -> None:
+    async with owner.begin() as conn:
+        alert = await conn.scalar(
+            text("""
+           INSERT INTO compound_alerts(incident_id,rule_id,title,danger_zone,severity)
+           SELECT :id,id,'Risk',ST_Multi(ST_MakeEnvelope(31.231,30.041,31.235,30.045,4326)),5
+           FROM hazard_rules WHERE code='ELECTRIFIED_WATER' RETURNING id
+        """),
+            {"id": scene.id},
+        )
+    path = f"{scene.root}/alerts/{alert}"
+    db_client.headers.update(scene.commander.headers)
+    first = await db_client.post(path + "/acknowledge")
+    assert first.status_code == 200, first.text
+    assert first.json()["status"] == "ACKNOWLEDGED"
+    assert (await db_client.post(path + "/acknowledge")).status_code == 409
+    body = {"resolution_note": "Field inspection", "false_alarm": false_alarm}
+    resolved = await db_client.post(path + "/resolve", json=body)
+    assert resolved.status_code == 200, resolved.text
+    assert resolved.json()["status"] == ("FALSE_ALARM" if false_alarm else "RESOLVED")
+    assert resolved.json()["reopened"] == 0
+    assert (await db_client.post(path + "/resolve", json=body)).status_code == 409
+    detail = await db_client.get(path)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["status"] == ("FALSE_ALARM" if false_alarm else "RESOLVED")
+    assert detail.json()["resolution_note"] == "Field inspection"
+    active = await db_client.get(scene.root + "/alerts?status=ACTIVE")
+    assert active.json()["items"] == []
+    async with owner.connect() as conn:
+        events = await conn.scalars(
+            text("""
+          SELECT type FROM platform.incident_events WHERE incident_id=:id ORDER BY seq
+        """),
+            {"id": scene.id},
+        )
+        assert events.all() == ["alert.acknowledged", "alert.resolved"]
