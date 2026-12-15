@@ -116,6 +116,10 @@ _ENTRIES: dict[str, Problem] = {
         (429,), "You already have the most live streams allowed: close one first."
     ),
     "device_unavailable": Problem((409,), "This device cannot be registered."),
+    "upload_not_found": Problem((404,), "No matching upload or open capture session."),
+    "upload_parts_invalid": Problem((422,), "Supply the complete ordered list of parts."),
+    "upload_incomplete": Problem((409,), "The object is missing or incomplete."),
+    "upload_closed": Problem((409,), "This upload has expired or already completed."),
     "device_not_found": Problem((404,), "No registered device with this ID."),
     "queue_full": Problem((503,), "The heavy job queue is full."),
     "job_not_failed": Problem((409,), "Only a failed job can be retried."),

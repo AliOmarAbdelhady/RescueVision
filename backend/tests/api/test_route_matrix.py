@@ -93,6 +93,8 @@ class World:
     assignment: UUID
     sos: UUID
     device: UUID
+    capture: UUID
+    intent: UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -612,6 +614,122 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         call=lambda w: Call("/api/v1/me/notifications/read", {"notification_ids": [str(w.member)]}),
         ok_status=200,
     ),
+    ("POST", "/api/v1/media/upload-intents"): RouteCases(
+        allowed=("own upload",),
+        denied=("invalid session or ownership",),
+        call=lambda w: Call(
+            "/api/v1/media/upload-intents",
+            {
+                "incident_id": str(w.incident),
+                "purpose": "SOS_PHOTO",
+                "declared_mime": "image/jpeg",
+                "size_bytes": 4,
+            },
+        ),
+        ok_status=201,
+    ),
+    ("GET", "/api/v1/media/upload-intents/{intent_id}"): RouteCases(
+        allowed=("own upload",),
+        denied=("invalid session or ownership",),
+        call=lambda w: Call(f"/api/v1/media/upload-intents/{w.intent}"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/media/upload-intents/{intent_id}/complete"): RouteCases(
+        allowed=("own upload",),
+        denied=("invalid session or ownership",),
+        call=lambda w: Call(f"/api/v1/media/upload-intents/{w.intent}/complete", {}),
+        ok_status=202,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents",
+    ): RouteCases(
+        allowed=("own upload",),
+        denied=("invalid session or ownership",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/capture-sessions/{w.capture}/upload-intents",
+            {
+                "media_kind": "PHOTO",
+                "spectral_band": "RGB",
+                "declared_mime": "image/jpeg",
+                "size_bytes": 4,
+            },
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "GET",
+        "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents/{intent_id}",
+    ): RouteCases(
+        allowed=("own upload",),
+        denied=("invalid session or ownership",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/capture-sessions/{w.capture}/upload-intents/{w.intent}"
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents/{intent_id}/complete",
+    ): RouteCases(
+        allowed=("own upload",),
+        denied=("invalid session or ownership",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/capture-sessions/{w.capture}/upload-intents/{w.intent}/complete",
+            {},
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/import-upload-intents"): RouteCases(
+        allowed=("own upload",),
+        denied=("invalid session or ownership",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/import-upload-intents",
+            {"purpose": "RASTER_PRODUCT", "declared_mime": "image/tiff", "size_bytes": 4},
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}"): RouteCases(
+        allowed=("own upload",),
+        denied=("invalid session or ownership",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/import-upload-intents/{w.intent}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}/complete",
+    ): RouteCases(
+        allowed=("own upload",),
+        denied=("invalid session or ownership",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/import-upload-intents/{w.intent}/complete", {}
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -973,6 +1091,8 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "intent_id": {str(world.intent)},
+        "session_id": {str(world.capture)},
         "device_id": {str(world.device)},
         "sos_id": {str(world.sos)},
         "mission_id": {str(world.mission)},
@@ -1007,6 +1127,45 @@ async def _prepare_assignment(owner: AsyncEngine, world: World) -> None:
         )
 
 
+async def _upload_world(
+    owner: AsyncEngine, operation: tuple[str, str], world: World, actor: UUID
+) -> None:
+    capture = "{session_id}" in operation[1]
+    purpose = (
+        "CAPTURE_IMAGE"
+        if capture
+        else "RASTER_PRODUCT"
+        if "import-upload" in operation[1]
+        else "SOS_PHOTO"
+    )
+    async with owner.begin() as conn:
+        if capture:
+            await conn.execute(
+                text("""
+                INSERT INTO capture_sessions(id,incident_id,source_type,phase)
+                VALUES (:id,:incident,'DRONE','POST_EVENT')
+            """),
+                {"id": world.capture, "incident": world.incident},
+            )
+        if "{intent_id}" in operation[1]:
+            await conn.execute(
+                text("""
+                INSERT INTO platform.upload_intents(id,incident_id,owner_user_id,purpose,
+                      quarantine_key,declared_size,declared_mime,session_id)
+                VALUES (:id,:incident,:actor,:purpose,:key,4,:mime,:capture)
+            """),
+                {
+                    "id": world.intent,
+                    "incident": world.incident,
+                    "actor": actor,
+                    "purpose": purpose,
+                    "key": f"quarantine/{world.intent}",
+                    "capture": world.capture if capture else None,
+                    "mime": "image/tiff" if purpose == "RASTER_PRODUCT" else "image/jpeg",
+                },
+            )
+
+
 async def _run(
     operation: tuple[str, str],
     cases: RouteCases,
@@ -1035,6 +1194,8 @@ async def _run(
         assignment=uuid4(),
         sos=uuid4(),
         device=uuid4(),
+        capture=uuid4(),
+        intent=uuid4(),
         guest=guest,
         zone=zone,
         member=member,
@@ -1048,7 +1209,11 @@ async def _run(
     )
     call = cases.call(world)
     _check_call(operation, call, world)
-    if denial is None and "{device_id}" in operation[1]:
+    if "upload-intents" in operation[1] and denial is None:
+        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
+        headers = participant.headers
+        await _upload_world(matrix_data.owner, operation, world, participant.user_id)
+    elif denial is None and "{device_id}" in operation[1]:
         actor = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
         headers = actor.headers
         async with matrix_data.owner.begin() as conn:
@@ -1074,7 +1239,10 @@ async def _run(
             """),
                 {"id": world.sos, "incident": world.incident, "actor": world.colleague},
             )
-    if operation[0] == "POST" and operation[1].endswith(("/positions", "/sos", "/devices")):
+    if operation[0] == "POST" and (
+        "upload-intents" in operation[1]
+        or operation[1].endswith(("/positions", "/sos", "/devices"))
+    ):
         headers["Idempotency-Key"] = str(uuid4())
     if "{assignment_id}" in operation[1]:
         await _prepare_assignment(matrix_data.owner, world)
@@ -1085,13 +1253,22 @@ async def _run(
     )
 
 
+def _object_head(_client: object, operation: str, _params: object) -> dict[str, int]:
+    assert operation == "HeadObject"
+    return {"ContentLength": 4}
+
+
 @pytest.mark.parametrize(("operation", "denial"), _cases())
 async def test_matrix_case(
     operation: tuple[str, str],
     denial: Denial | None,
     db_client: httpx.AsyncClient,
     matrix_data: MatrixData,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    if "upload-intents" in operation[1] and operation[1].endswith("/complete"):
+        # Only stub the object-store boundary. Real SeaweedFS is covered separately.
+        monkeypatch.setattr("botocore.client.BaseClient._make_api_call", _object_head)
     cases = MATRIX[operation]
     response = await _run(operation, cases, denial, db_client, matrix_data)
     expected = cases.ok_status if denial is None else EXPECTED[denial]
@@ -1305,6 +1482,8 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         assignment=UUID(int=12),
         sos=UUID(int=14),
         device=UUID(int=15),
+        capture=UUID(int=16),
+        intent=UUID(int=17),
         mission=UUID(int=13),
         home_agency=UUID(int=1),
         incident=UUID(int=2),

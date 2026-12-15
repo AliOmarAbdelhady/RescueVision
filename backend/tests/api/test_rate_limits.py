@@ -403,6 +403,17 @@ ROUTE_BUCKETS = {
     "DELETE /api/v1/me/devices/{device_id}": "write",
     "GET /api/v1/me/notifications": "read",
     "POST /api/v1/me/notifications/read": "write",
+    "POST /api/v1/media/upload-intents": "upload",
+    "GET /api/v1/media/upload-intents/{intent_id}": "read",
+    "POST /api/v1/media/upload-intents/{intent_id}/complete": "upload",
+    "POST /api/v1/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents": "upload",
+    "GET /api/v1/incidents/{incident_id}/capture-sessions/{session_id}"
+    "/upload-intents/{intent_id}": "read",
+    "POST /api/v1/incidents/{incident_id}/capture-sessions/{session_id}"
+    "/upload-intents/{intent_id}/complete": "upload",
+    "POST /api/v1/incidents/{incident_id}/import-upload-intents": "upload",
+    "GET /api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}": "read",
+    "POST /api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}/complete": "upload",
     "GET /api/v1/admin/audit-log": "admin",
 }
 

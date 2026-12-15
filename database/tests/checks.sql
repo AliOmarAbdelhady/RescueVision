@@ -2042,3 +2042,21 @@ BEGIN
     RAISE EXCEPTION 'MIG-22: worker cannot record delivery';
   END IF;
 END $$;
+
+-- MIG-07. No unauthenticated access and no ownerless intent.
+BEGIN;
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO platform.upload_intents(purpose,quarantine_key,declared_mime,declared_size)
+    VALUES ('SOS_PHOTO','quarantine/'||uuidv7(),'image/jpeg',1);
+    RAISE EXCEPTION 'MIG-07: missing owner allowed';
+  EXCEPTION WHEN check_violation THEN
+    RAISE NOTICE 'MIG-07: owner required';
+  END;
+  IF has_table_privilege('rescuevision_citizen','platform.deleted_objects','SELECT')
+    OR has_column_privilege('rescuevision_app','platform.upload_intents','result_id','UPDATE') THEN
+    RAISE EXCEPTION 'MIG-07: wrong worker-only privileges';
+  END IF;
+END $$;
+ROLLBACK;
