@@ -1,8 +1,13 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { browserGateway } from "@rescuevision/api";
+import { Account } from "../features/account/account";
 import { useState } from "react";
 import { language } from "@rescuevision/i18n";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
 
 export function Home() {
+  const [cache] = useState(() => new QueryClient());
+  const [client] = useState(browserGateway);
   const [locale, setLocale] = useState(() => language(navigator.language));
   function switchLanguage() {
     const next = language(locale.dir === "rtl" ? "en" : "ar");
@@ -12,13 +17,19 @@ export function Home() {
     setLocale(next);
   }
   return (
-    <main className="grid min-block-dvh place-items-center bg-surface p-6 text-fg">
+    <QueryClientProvider client={cache}>
+    <main className="min-block-dvh bg-surface px-4 py-6 text-fg">
       <RecoveryBoundary locale={locale}>
-        <div className="grid min-inline-0 gap-6">
+        <header className="mx-auto flex max-inline-5xl flex-wrap items-center justify-between gap-4 border-be border-fg-muted pbe-6">
           <h1 className="wrap-anywhere font-display text-3xl">{locale.t("appName")}</h1>
           <Action variant="secondary" label={locale.t("language")} onPress={switchLanguage} />
+        </header>
+        <div className="mx-auto my-8 grid min-inline-0 max-inline-md gap-4">
+          <p className="text-sm font-semibold text-fg-muted">{locale.t("consoleName")}</p>
+          <Account client={client} locale={locale} />
         </div>
       </RecoveryBoundary>
     </main>
+    </QueryClientProvider>
   );
 }
