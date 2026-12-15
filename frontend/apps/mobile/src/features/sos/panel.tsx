@@ -4,11 +4,12 @@ import { ApiError, limits, savedProblem, sos, useIncidents, type Gateway, type P
 import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { Status, report } from "../status";
+import { SharePosition } from "../tracking/share";
 import { SosForm } from "./form";
 import type { Queue } from "./queue";
 
 type Locale = ReturnType<typeof language>;
-interface Props { client: Gateway; user: Profile; locale: Locale; queue: Queue }
+interface Props { client: Gateway; user: Profile; locale: Locale; queue: Queue; saving: (busy: boolean) => void }
 const states = {
   queued: "sosQueued", sending: "sosSending", unconfirmed: "sosUnconfirmed",
   confirmed: "sosConfirmed", review: "sosReview", expired: "sosExpired",
@@ -42,8 +43,10 @@ function Alerts({ client, scope, locale, incident }: Pick<Props, "client" | "loc
   </View>;
 }
 
-export function SosPanel({ client, user, locale, queue }: Props) {
+export function SosPanel({ client, user, locale, queue, saving }: Props) {
   const { t } = locale;
+  const alerts = user.permissions.includes("sos.raise");
+  const positions = user.permissions.includes("position.share");
   const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
   const query = useIncidents(client, scope, { participation_status: "ACTIVE" });
   const [selected, select] = useState<string>();
@@ -57,6 +60,7 @@ export function SosPanel({ client, user, locale, queue }: Props) {
   const pending = saved?.filter(row => row.state !== "confirmed" && row.state !== "expired");
   const known = new Map(!denied ? rows?.map(row => [row.id, row.name]) : []);
   return <View className="gap-3 rounded-lg bg-surface-raised p-3">
+    {alerts && <>
     <Text accessibilityRole="header" className="text-xl font-semibold text-fg">{t("sosAlerts")}</Text>
     {!saved && !queue.error && <Text className="text-fg">{t("loading")}</Text>}
     {pending && pending.length >= limits.sos - 1 && <Text accessibilityRole="alert" className="text-fg">{t("sosCapacity")}</Text>}
@@ -80,14 +84,18 @@ export function SosPanel({ client, user, locale, queue }: Props) {
     </View>)}
     {saved && saved.length > visible && <Action label={t("more")} variant="secondary"
       onPress={() => { expand(count => count + 5); }} />}
-    <Text className="text-fg">{t("sosChoose")}</Text>
+    </>}
+    <Text className="text-fg">{t(positions ? "positionChoose" : "sosChoose")}</Text>
     <Status query={query} locale={locale} />
     {query.isSuccess && !rows?.length && <Text className="text-fg">{t("noIncidents")}</Text>}
     {!denied && rows?.map(row => <Action key={row.id} label={row.name} variant={incident && incident.id === row.id ? "primary" : "secondary"}
       onPress={() => { select(row.id); }} />)}
     {!query.error && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
-    {incident && <>
+    {incident && positions && query.isSuccess && <RecoveryBoundary locale={locale}>
+      <SharePosition key={incident.id} actor={user.id} incident={incident.id} client={client} locale={locale} saving={saving} />
+    </RecoveryBoundary>}
+    {incident && alerts && <>
       <SosForm actor={user.id} key={incident.id} incident={incident.id} queue={queue} locale={locale} />
       <RecoveryBoundary locale={locale}>
         <Alerts key={lastReceipt?.id ?? incident.id} incident={incident.id} scope={scope} client={client} locale={locale} />

@@ -1,11 +1,15 @@
-# feature: tracking (mobile) — live location
+# Foreground position sharing
 
-Background location broadcast to the ops dashboard. Scope:
+A staff member with position.share selects an active incident, requests a
+single device fix and checks its age and reported accuracy before sending.
+The screen rejects new measurements older than five minutes. The server
+authorizes incident participation on every submission.
 
-- `expo-location` background task (via `services/LocationService`)
-- batching + throttling positions (battery vs freshness tradeoff)
-- publishes `position` events over `@rescuevision/api/realtime`
-- tracking session lifecycle (start/pause/stop, visible indicator)
-- accuracy filtering (drop bad GPS fixes before they hit the wire)
+INC-23 uses a one-fix batch in the field lane. Unconfirmed deliveries retain
+their original timestamp, body and idempotency key. A retry requires the
+same actor, incident, foreground permission and another explicit action.
+The SOS lane remains independent. Leaving the screen or foreground aborts
+an in-flight send. There is no background task or continuous watcher.
 
-Pairs with `apps/web/src/features/live-ops` which consumes the same events.
+The incident panel uses INC-24 and INC-25 separately. The published preset
+does not include a positions map layer.
