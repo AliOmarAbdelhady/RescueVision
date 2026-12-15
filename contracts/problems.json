@@ -70,11 +70,25 @@
       422
     ]
   },
+  "agency_team_manager_required": {
+    "meaning": "Only managers of the owning agency can change teams or vehicles.",
+    "message_key": "errors.agency_team_manager_required",
+    "statuses": [
+      403
+    ]
+  },
   "agency_unknown": {
     "meaning": "The agency does not exist.",
     "message_key": "errors.agency_unknown",
     "statuses": [
       422
+    ]
+  },
+  "already_on_team": {
+    "meaning": "The responder already belongs to an active team.",
+    "message_key": "errors.already_on_team",
+    "statuses": [
+      409
     ]
   },
   "bad_request": {
@@ -89,6 +103,13 @@
     "message_key": "errors.busy",
     "statuses": [
       503
+    ]
+  },
+  "call_sign_taken": {
+    "meaning": "This agency already has a vehicle with this call sign.",
+    "message_key": "errors.call_sign_taken",
+    "statuses": [
+      409
     ]
   },
   "cannot_change_own_role": {
@@ -242,6 +263,13 @@
       401
     ]
   },
+  "membership_inactive": {
+    "meaning": "The responder has no active membership in this team.",
+    "message_key": "errors.membership_inactive",
+    "statuses": [
+      409
+    ]
+  },
   "method_not_allowed": {
     "meaning": "This method is not allowed here.",
     "message_key": "errors.method_not_allowed",
@@ -340,6 +368,13 @@
       429
     ]
   },
+  "responder_not_found": {
+    "meaning": "No active responder in your agency with this ID.",
+    "message_key": "errors.responder_not_found",
+    "statuses": [
+      404
+    ]
+  },
   "role_not_assignable": {
     "meaning": "Only the platform admin gives the platform admin role.",
     "message_key": "errors.role_not_assignable",
@@ -366,6 +401,20 @@
     "message_key": "errors.streams_full",
     "statuses": [
       503
+    ]
+  },
+  "team_name_taken": {
+    "meaning": "This agency already has a team with this name.",
+    "message_key": "errors.team_name_taken",
+    "statuses": [
+      409
+    ]
+  },
+  "team_not_found": {
+    "meaning": "No visible team with this ID.",
+    "message_key": "errors.team_not_found",
+    "statuses": [
+      404
     ]
   },
   "too_many_streams": {
@@ -429,6 +478,13 @@
     "message_key": "errors.user_not_suspended",
     "statuses": [
       409
+    ]
+  },
+  "vehicle_not_found": {
+    "meaning": "No visible vehicle with this ID.",
+    "message_key": "errors.vehicle_not_found",
+    "statuses": [
+      404
     ]
   }
 }

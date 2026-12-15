@@ -67,6 +67,12 @@ Owns `agencies`, `roles`, `permissions`, `role_permissions`, `users`, `user_sess
 | ID-34 | `PATCH /api/v1/vehicles/{vehicle_id}` | Edit vehicle attributes, team link, or availability status | `require("team.manage")`; own agency | UC-16, FR-AC-08 | `call_sign?`, `vehicle_type?`, `team_id?`, `plate_number?`, `max_water_depth_cm?` (0..500), `status?` | 200, 401, 403, 404, 409, 422 | No | — | — | `admin` | OD-10 |
 | ID-35 | `GET /api/v1/admin/audit-log` | Query immutable accountability trail across audited tables | `require("agency.manage")`; Platform Admin | NFR-SC-05, NFR-SC-06 | `?cursor=&limit=&entity_table=&entity_id=&actor_user_id=&action=&since=&until=` | 200, 401, 403, 422 | No | — | — | `admin` | — |
 
+### Teams and vehicles (step 3.2)
+
+Team, member and vehicle lists use signed cursors scoped to the caller, filters and path. Staff can see partners through RLS. Only an agency manager with `team.manage` can write within their own agency. A platform administrator receives 403 on these writes until OD-10 is decided. A team may include only active field responders of its agency. Concurrent attempts to add the same person serialize on their user row. A 409 `already_on_team` includes the visible team's name in the percent-encoded `Current-Team` response header. Removal records `left_at`. Use `active_only=false` to read former members.
+
+A team home base takes `lat` and `lon` in WGS 84. A vehicle may have no team or one in the same agency. Depth is an integer from zero through 500 cm or null for unknown. A zero value is preserved.
+
 ### Staff administration (step 3.1)
 
 The user list and detail responses expose e-mail, phone and `last_login_at` only to the person, their agency manager or a platform admin. Other readers see nulls and `contact_hidden=true`. An agency manager may change their agency’s name, phone, parent and jurisdiction. Only a platform admin may change its type or active flag.
