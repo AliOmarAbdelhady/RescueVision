@@ -150,3 +150,15 @@ one layer.available event naming the job and the roads layer.
 MIG-17 limits duplicate image checks to a single capture session. Media uploads use the
 uploader's own media for duplicate detection. Upload decisions cannot disclose that a
 different incident or citizen holds a copy.
+
+The C3 worker contract is generated from jobs.ai.Inference and Reply. The golden fixture
+in contracts/ai/damage.json exercises the test-only service adapter. Each request uses a
+private service hostname, port 8000 and /infer. Redirects and compressed replies are
+refused. Responses are limited to 2 MiB and 1,024 predictions. Bounding boxes use
+normalized left, top, right, bottom coordinates. Damage probabilities are ordered
+NO_DAMAGE, MINOR, MAJOR, DESTROYED. No score is inferred from the chosen grade.
+
+A call has a 60-second maximum and the shorter supplied absolute deadline. Three
+failed calls open that service's circuit for 30 seconds before one probe is admitted.
+The worker must separately handle a typed failure. A model mismatch or invalid response
+does not produce a proposal.
