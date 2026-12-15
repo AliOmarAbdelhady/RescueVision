@@ -970,6 +970,9 @@ DECLARE
     'platform.verify_citizen_otp(uuid,text,bytea,text)',
     'platform.resolve_citizen_session(uuid,text)'];
   granted constant text[] := citizen_grants || ARRAY[
+    'platform.mfa_enabled(uuid)', 'platform.mfa_setup(uuid,bytea)',
+    'platform.mfa_enable(uuid,bigint,text[])', 'platform.mfa_open(uuid,text)',
+    'platform.mfa_advance(uuid,text,bigint,text)',
     'platform.write_security_audit(text,uuid,jsonb)', 'platform.login_state(uuid)',
     'platform.record_login_result(uuid,boolean)', 'platform.create_session(uuid,text,text,text,text)',
     'platform.resolve_session(uuid,text)', 'platform.rotate_session(uuid,text,text,text)',
@@ -2392,6 +2395,17 @@ BEGIN
       AND attname='post_raster_id' AND NOT attnotnull AND NOT attisdropped
   ) THEN
     RAISE EXCEPTION 'MIG-10: legacy raster requirement still blocks image sessions';
+  END IF;
+END $$;
+
+-- MIG-25. Neither an anonymous caller nor an unknown challenge can enable a factor.
+DO $$
+BEGIN
+  IF platform.mfa_setup(uuidv7(),NULL) IS NOT NULL
+    OR platform.mfa_enable(uuidv7(),NULL,NULL)
+    OR EXISTS (SELECT FROM platform.mfa_open(uuidv7(),repeat('a',64)))
+    OR platform.mfa_advance(uuidv7(),repeat('a',64),1,NULL) THEN
+    RAISE EXCEPTION 'MIG-25 accepted an unknown session or challenge';
   END IF;
 END $$;
 

@@ -7,6 +7,7 @@ from functools import cache
 from uuid import UUID
 
 import httpx
+import pyotp
 from rescuevision_api.core.passwords import PasswordHasher
 
 from tests.fixtures.factories import Factory, RoleCode
@@ -52,4 +53,19 @@ async def signed_in(
         msg = f"sign-in for the test user failed: {response.status_code} {response.text}"
         raise AssertionError(msg)
     token = response.json()["access_token"]
-    return SignedIn(user_id, email, {"Authorization": f"Bearer {token}"})
+    headers = {"Authorization": f"Bearer {token}"}
+    if role in {"PLATFORM_ADMIN", "AGENCY_ADMIN", "COMMANDER"}:
+        code = await enrollment_code(client, headers)
+        confirmed = await client.post(
+            "/api/v1/me/mfa/confirm", headers=headers, json={"code": code}
+        )
+        assert confirmed.status_code == 200, confirmed.text
+    return SignedIn(user_id, email, headers)
+
+
+async def enrollment_code(client: httpx.AsyncClient, headers: dict[str, str]) -> str:
+    setup = await client.post("/api/v1/me/mfa/enroll", headers=headers)
+    assert setup.status_code == 200, setup.text
+    otp = pyotp.parse_uri(setup.json()["provisioning_uri"])
+    assert isinstance(otp, pyotp.TOTP)
+    return otp.now()

@@ -307,3 +307,7 @@ The indexed foreign key and both source checks are validated before the final mi
 MIG-09 adds notes and report commentary. The validation migration intentionally fails
 if existing corrected assessments lack a real review reason. Reconcile such records
 before validating. No reason is inferred. Application rollback retains the new fields.
+
+### MIG-25 Staff MFA
+
+Adds a pending session and expiry to platform.user_security. Five SECURITY DEFINER functions with fixed search paths and staff API grants serialize enrollment, session issuance and proof consumption. Enrollment lasts five minutes, binds to the requesting session and ends other sessions on confirmation. A challenge is consumed even on an incorrect proof. The second verification statement requires the same transaction, consumes a recovery digest once or advances the stored TOTP step. The staff API never reads platform.user_security directly.

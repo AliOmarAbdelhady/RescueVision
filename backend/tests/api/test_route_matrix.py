@@ -58,7 +58,7 @@ from tests.fixtures.factories import Factory, RoleCode
 from tests.fixtures.incidents import CREATE, ZONE
 from tests.fixtures.intake import reports
 from tests.fixtures.rules import RULE
-from tests.fixtures.staff import signed_in
+from tests.fixtures.staff import enrollment_code, signed_in
 
 pytestmark = pytest.mark.authz
 
@@ -75,6 +75,7 @@ PUBLIC: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/api/v1/docs"),
         # Sign-in and the e-mailed single-use tokens (step 2.2): the credential is the body.
         ("POST", "/api/v1/auth/login"),
+        ("POST", "/api/v1/auth/mfa/verify"),
         ("POST", "/api/v1/auth/refresh"),
         ("POST", "/api/v1/auth/invitations/accept"),
         ("POST", "/api/v1/auth/password-reset/request"),
@@ -178,6 +179,18 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied=("cookie write from another origin", "revoked session"),
         call=lambda _w: Call("/api/v1/auth/logout", {}),
         ok_status=204,
+    ),
+    ("POST", "/api/v1/me/mfa/enroll"): RouteCases(
+        allowed=("unenrolled staff",),
+        denied=("invalid session",),
+        call=lambda _w: Call("/api/v1/me/mfa/enroll"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/me/mfa/confirm"): RouteCases(
+        allowed=("pending enrollment",),
+        denied=("invalid session",),
+        call=lambda _w: Call("/api/v1/me/mfa/confirm", {"code": "000000"}),
+        ok_status=200,
     ),
     ("GET", "/api/v1/me"): RouteCases(
         allowed=("any active staff user",),
@@ -2832,6 +2845,8 @@ async def _run(
     call = cases.call(world)
     _check_call(operation, call, world)
     headers, world = await _credentials(Trial(operation, cases, denial), client, matrix_data, world)
+    if operation[1].endswith("/mfa/confirm") and denial is None:
+        call = Call(call.path, {"code": await enrollment_code(client, headers)})
     await _report_world(matrix_data.owner, world, operation)
     await _buildings(matrix_data.owner, world, operation)
     await _job_world(matrix_data.owner, world, operation)

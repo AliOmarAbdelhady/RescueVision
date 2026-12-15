@@ -78,7 +78,7 @@ ClientKind = Literal["WEB", "MOBILE"]
 _RESOLVE = text("SELECT * FROM platform.resolve_session(:session, :access_hash)")
 _PROFILE = text(
     "SELECT u.id, u.agency_id, a.name AS agency_name, u.role_code, u.full_name,"
-    " u.email::text AS email, u.phone,"
+    " u.email::text AS email, u.phone,platform.mfa_enabled(u.id) AS mfa_enabled,"
     " ARRAY(SELECT rp.permission_code FROM role_permissions rp"
     "       WHERE rp.role_code = u.role_code ORDER BY rp.permission_code) AS permissions"
     " FROM users u LEFT JOIN agencies a ON a.id = u.agency_id"
@@ -117,6 +117,7 @@ class Principal:
     email: str
     phone: str | None
     permissions: frozenset[str]
+    mfa_enabled: bool = False
 
     def can(self, permission: Permission) -> bool:
         return permission in self.permissions
@@ -179,7 +180,20 @@ async def current_principal(request: Request) -> Principal:
         profile = (await session.execute(_PROFILE, {"user_id": user_id})).one_or_none()
     if profile is None:
         raise UnauthenticatedError
+    if (
+        not profile.mfa_enabled
+        and profile.role_code in {"PLATFORM_ADMIN", "AGENCY_ADMIN", "COMMANDER"}
+        and (request.method, request.url.path)
+        not in {
+            ("GET", "/api/v1/me"),
+            ("POST", "/api/v1/me/mfa/enroll"),
+            ("POST", "/api/v1/me/mfa/confirm"),
+            ("POST", "/api/v1/auth/logout"),
+        }
+    ):
+        raise ForbiddenError("mfa_enrollment_required")
     return Principal(
+        mfa_enabled=profile.mfa_enabled,
         user_id=user_id,
         session_id=presented.row_id,
         client_kind=kind,

@@ -634,6 +634,27 @@
       405
     ]
   },
+  "mfa_code_invalid": {
+    "meaning": "The authenticator code is not current.",
+    "message_key": "errors.mfa_code_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "mfa_enrollment_required": {
+    "meaning": "Complete authenticator enrollment first.",
+    "message_key": "errors.mfa_enrollment_required",
+    "statuses": [
+      403
+    ]
+  },
+  "mfa_setup_unavailable": {
+    "meaning": "Enrollment is unavailable or expired.",
+    "message_key": "errors.mfa_setup_unavailable",
+    "statuses": [
+      409
+    ]
+  },
   "mission_cancel_forbidden": {
     "meaning": "Only an owning commander may cancel this mission.",
     "message_key": "errors.mission_cancel_forbidden",
