@@ -1,10 +1,16 @@
 import { render } from "@testing-library/react-native";
 import Home from "../app/index";
 
+let mockLanguageTag = "ar-EG";
 jest.mock("expo-localization", () => ({
-  useLocales: () => [{ languageTag: "ar-EG" }],
+  useLocales: () => [{ languageTag: mockLanguageTag }],
 }));
 
-test("the native header uses the device language", () => {
-  expect(render(<Home />).getByRole("header", { name: "رؤية الإنقاذ" })).toBeTruthy();
+test.each([
+  ["ar-EG", "رؤية الإنقاذ"],
+  ["en-US", "RescueVision"],
+])("the native header uses %s", async (tag, name) => {
+  mockLanguageTag = tag;
+  const view = await render(<Home />);
+  expect(view.getByRole("header", { name })).toBeTruthy();
 });
