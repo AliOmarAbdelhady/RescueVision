@@ -1,3 +1,5 @@
+import { citizenMedia } from "./media";
+import type { ObjectFetch } from "./objects";
 import type { Outbox } from "./outbox";
 import { useEffect } from "react";
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
@@ -13,6 +15,7 @@ export function citizenRequests(client: Gateway, generation: number, proof: () =
   const list = [...base, "list"];
   const { useRows, useOne } = scoped(base, 0, true);
   return {
+    photos: (origin: string, send: ObjectFetch) => citizenMedia(client, proof, origin, send),
     async saved(box: Outbox) {
       const rows = await box.list("citizen." + proof());
       proof();

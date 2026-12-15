@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { gateway } from "./client";
-import { staffMedia } from "./media";
+import { staffMedia, citizenMedia } from "./media";
 
 const id = "01939a00-0000-7000-8000-0000000000f1";
 const actor = "01939a00-0000-7000-8000-0000000000a1";
@@ -85,4 +85,29 @@ test("cross-incident, cross-origin, wrong object and expired grants send no obje
   vi.setSystemTime(Date.now() + 61000);
   await expect(work).rejects.toThrow();
   expect(get).not.toHaveBeenCalled();
+});
+
+test("citizen media uses only CIT-06/07/24, no incident or staff purpose, and the same proof for acceptance", async () => {
+  const requests: Request[] = [];
+  const responses = [grant, { intent_id: id, status_url: "/status" }, accepted];
+  const client = gateway({ baseUrl: "https://api.example", bearer: () => "citizen", send: request => {
+    requests.push(request);
+    return Promise.resolve(Response.json(responses.shift()));
+  } });
+  let proof = actor;
+  const send = vi.fn().mockResolvedValue(new Response(null));
+  const api = citizenMedia(client, () => proof, origin, send);
+  const draft = api.draft(blob, actor, incident);
+  const signal = new AbortController().signal;
+  await draft.transfer(signal);
+  const row = await api.status(id, signal);
+  expect(requests.map(request => new URL(request.url).pathname)).toEqual(["", "/" + id + "/complete", "/" + id]
+    .map(suffix => "/api/v1/citizen/media/upload-intents" + suffix));
+  expect(requests.map(request => request.headers.get("Idempotency-Key"))).toEqual([actor, incident, null]);
+  expect(await requests[0]?.json()).toEqual({ declared_mime: "image/jpeg", multipart: false, size_bytes: 5 });
+  expect(send).toHaveBeenCalledWith(new URL(signed), expect.objectContaining({ credentials: "omit", headers: { "Content-Type": "image/jpeg" } }));
+  expect(draft.accepted({ ...row, status: "VERIFYING" })).toBeUndefined();
+  expect(draft.accepted(row)).toBe(id);
+  proof = incident;
+  expect(draft.accepted(row)).toBeUndefined();
 });
