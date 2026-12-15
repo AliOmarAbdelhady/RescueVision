@@ -290,7 +290,7 @@
             "type": "string"
           },
           "location": {
-            "$ref": "#/components/schemas/Point"
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
           },
           "location_error_m": {
             "anyOf": [
@@ -385,6 +385,166 @@
           "accept"
         ],
         "title": "Answer",
+        "type": "object"
+      },
+      "Asset": {
+        "properties": {
+          "asset_type": {
+            "enum": [
+              "POWER_LINE",
+              "TRANSFORMER",
+              "SUBSTATION",
+              "GAS_PIPELINE",
+              "FUEL_STATION"
+            ],
+            "title": "Asset Type",
+            "type": "string"
+          },
+          "geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Point"
+              },
+              {
+                "$ref": "#/components/schemas/Line"
+              },
+              {
+                "$ref": "#/components/schemas/Polygon"
+              }
+            ],
+            "title": "Geom"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "power_state": {
+            "enum": [
+              "UNKNOWN",
+              "ENERGIZED",
+              "DE_ENERGIZED"
+            ],
+            "title": "Power State",
+            "type": "string"
+          },
+          "state_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Updated At"
+          },
+          "voltage_kv": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage Kv"
+          }
+        },
+        "required": [
+          "id",
+          "asset_type",
+          "geom",
+          "voltage_kv",
+          "operator",
+          "power_state",
+          "state_updated_at"
+        ],
+        "title": "Asset",
+        "type": "object"
+      },
+      "AssetCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_type": {
+            "enum": [
+              "POWER_LINE",
+              "TRANSFORMER",
+              "SUBSTATION",
+              "GAS_PIPELINE",
+              "FUEL_STATION"
+            ],
+            "title": "Asset Type",
+            "type": "string"
+          },
+          "geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Point"
+              },
+              {
+                "$ref": "#/components/schemas/Line"
+              },
+              {
+                "$ref": "#/components/schemas/Polygon"
+              }
+            ],
+            "title": "Geom"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "maxLength": 480,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "power_state": {
+            "default": "UNKNOWN",
+            "enum": [
+              "UNKNOWN",
+              "ENERGIZED",
+              "DE_ENERGIZED"
+            ],
+            "title": "Power State",
+            "type": "string"
+          },
+          "voltage_kv": {
+            "anyOf": [
+              {
+                "maximum": 1500.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage Kv"
+          }
+        },
+        "required": [
+          "asset_type",
+          "geom"
+        ],
+        "title": "AssetCreate",
         "type": "object"
       },
       "Assign": {
@@ -531,6 +691,26 @@
         "title": "Assignment",
         "type": "object"
       },
+      "Attributes": {
+        "additionalProperties": false,
+        "properties": {
+          "water_depth_cm": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Cm"
+          }
+        },
+        "title": "Attributes",
+        "type": "object"
+      },
       "AuditEntryOut": {
         "properties": {
           "action": {
@@ -609,6 +789,44 @@
           "after"
         ],
         "title": "AuditEntryOut",
+        "type": "object"
+      },
+      "BBox": {
+        "additionalProperties": false,
+        "description": "A map viewport: ordered corners, not empty, at most ``MAX_BBOX_AREA_KM2``,\nand no side longer than ``MAX_BBOX_SIDE_KM`` or ``MAX_BBOX_SIDE_DEGREES``.\nA box never crosses the antimeridian (``min_lon < max_lon``).",
+        "properties": {
+          "max_lat": {
+            "ge": -90,
+            "le": 90,
+            "title": "Max Lat",
+            "type": "number"
+          },
+          "max_lon": {
+            "ge": -180,
+            "le": 180,
+            "title": "Max Lon",
+            "type": "number"
+          },
+          "min_lat": {
+            "ge": -90,
+            "le": 90,
+            "title": "Min Lat",
+            "type": "number"
+          },
+          "min_lon": {
+            "ge": -180,
+            "le": 180,
+            "title": "Min Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "min_lon",
+          "min_lat",
+          "max_lon",
+          "max_lat"
+        ],
+        "title": "BBox",
         "type": "object"
       },
       "Batch": {
@@ -733,6 +951,38 @@
           "resync_required"
         ],
         "title": "CatchUpOut",
+        "type": "object"
+      },
+      "Change": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "enum": [
+              "CONFIRMED",
+              "MITIGATED",
+              "EXPIRED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Change",
         "type": "object"
       },
       "Complete": {
@@ -862,65 +1112,6 @@
         "title": "DeviceReceipt",
         "type": "object"
       },
-      "Edit": {
-        "additionalProperties": false,
-        "properties": {
-          "priority": {
-            "anyOf": [
-              {
-                "maximum": 4.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Priority"
-          },
-          "target_geom": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ZonePoint"
-              },
-              {
-                "$ref": "#/components/schemas/ZonePolygon"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Geom"
-          },
-          "target_zone_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Zone Id"
-          },
-          "title": {
-            "anyOf": [
-              {
-                "maxLength": 160,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          }
-        },
-        "title": "Edit",
-        "type": "object"
-      },
       "EditMember": {
         "additionalProperties": false,
         "properties": {
@@ -1014,7 +1205,7 @@
             "title": "Battery Pct"
           },
           "geom": {
-            "$ref": "#/components/schemas/Point"
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
           },
           "heading_deg": {
             "anyOf": [
@@ -1079,6 +1270,110 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Hazard": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Point"
+              },
+              {
+                "$ref": "#/components/schemas/Polygon"
+              },
+              {
+                "$ref": "#/components/schemas/MultiPolygonIn"
+              }
+            ],
+            "title": "Geom"
+          },
+          "hazard_type": {
+            "enum": [
+              "FLOOD_WATER",
+              "FIRE",
+              "SMOKE",
+              "DOWNED_POWER_LINE",
+              "GAS_LEAK",
+              "COLLAPSE_RISK",
+              "DEBRIS",
+              "SINKHOLE",
+              "CHEMICAL_SPILL"
+            ],
+            "title": "Hazard Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location_error_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Error M"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "AI_DETECTED",
+              "RESPONDER_REPORTED",
+              "CITIZEN_REPORTED"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "severity": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Severity",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "SUSPECTED",
+              "CONFIRMED",
+              "MITIGATED",
+              "EXPIRED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hazard_type",
+          "geom",
+          "origin",
+          "severity",
+          "status",
+          "location_error_m",
+          "observed_at",
+          "expires_at"
+        ],
+        "title": "Hazard",
         "type": "object"
       },
       "History": {
@@ -1458,7 +1753,7 @@
             "type": "integer"
           },
           "geom": {
-            "$ref": "#/components/schemas/Point"
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
           },
           "is_stale": {
             "title": "Is Stale",
@@ -1552,6 +1847,45 @@
           "filters"
         ],
         "title": "Layout",
+        "type": "object"
+      },
+      "Line": {
+        "additionalProperties": false,
+        "properties": {
+          "coordinates": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "ge": -180,
+                  "le": 180,
+                  "type": "number"
+                },
+                {
+                  "ge": -90,
+                  "le": 90,
+                  "type": "number"
+                }
+              ],
+              "type": "array"
+            },
+            "maxItems": 2048,
+            "minItems": 2,
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "type": {
+            "const": "LineString",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "Line",
         "type": "object"
       },
       "LoginIn": {
@@ -2365,6 +2699,35 @@
         "title": "Page[Alert]",
         "type": "object"
       },
+      "Page_Asset_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Asset]",
+        "type": "object"
+      },
       "Page_AuditEntryOut_": {
         "properties": {
           "items": {
@@ -2392,6 +2755,35 @@
           "next_cursor"
         ],
         "title": "Page[AuditEntryOut]",
+        "type": "object"
+      },
+      "Page_Hazard_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Hazard"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Hazard]",
         "type": "object"
       },
       "Page_History_": {
@@ -2924,27 +3316,48 @@
         ],
         "type": "string"
       },
-      "Point": {
+      "Polygon": {
         "additionalProperties": false,
         "properties": {
-          "lat": {
-            "ge": -90,
-            "le": 90,
-            "title": "Lat",
-            "type": "number"
+          "coordinates": {
+            "items": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "ge": -180,
+                    "le": 180,
+                    "type": "number"
+                  },
+                  {
+                    "ge": -90,
+                    "le": 90,
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "maxItems": 10000,
+              "minItems": 4,
+              "type": "array"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Coordinates",
+            "type": "array"
           },
-          "lon": {
-            "ge": -180,
-            "le": 180,
-            "title": "Lon",
-            "type": "number"
+          "type": {
+            "const": "Polygon",
+            "title": "Type",
+            "type": "string"
           }
         },
         "required": [
-          "lat",
-          "lon"
+          "type",
+          "coordinates"
         ],
-        "title": "Point",
+        "title": "Polygon",
         "type": "object"
       },
       "Preset": {
@@ -2969,7 +3382,7 @@
         "additionalProperties": false,
         "properties": {
           "location": {
-            "$ref": "#/components/schemas/Point"
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
           },
           "location_error_m": {
             "maximum": 10000.0,
@@ -3039,17 +3452,82 @@
         "title": "RefreshIn",
         "type": "object"
       },
-      "Reported": {
+      "Report": {
+        "additionalProperties": false,
         "properties": {
-          "observation_id": {
-            "title": "Observation Id",
+          "attributes": {
+            "$ref": "#/components/schemas/Attributes"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Point"
+              },
+              {
+                "$ref": "#/components/schemas/Polygon"
+              }
+            ],
+            "title": "Geom"
+          },
+          "hazard_type": {
+            "enum": [
+              "FLOOD_WATER",
+              "FIRE",
+              "SMOKE",
+              "DOWNED_POWER_LINE",
+              "GAS_LEAK",
+              "COLLAPSE_RISK",
+              "DEBRIS",
+              "SINKHOLE",
+              "CHEMICAL_SPILL"
+            ],
+            "title": "Hazard Type",
+            "type": "string"
+          },
+          "location_error_m": {
+            "maximum": 10000.0,
+            "minimum": 0.01,
+            "title": "Location Error M",
+            "type": "number"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "severity": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Severity",
             "type": "integer"
           }
         },
         "required": [
-          "observation_id"
+          "hazard_type",
+          "geom",
+          "severity",
+          "location_error_m"
         ],
-        "title": "Reported",
+        "title": "Report",
         "type": "object"
       },
       "ResetConfirmIn": {
@@ -3225,7 +3703,7 @@
             "title": "Battery Pct"
           },
           "geom": {
-            "$ref": "#/components/schemas/Point"
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
           },
           "heading_deg": {
             "anyOf": [
@@ -3469,6 +3947,38 @@
         "title": "SessionOut",
         "type": "object"
       },
+      "SetPower": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "power_state": {
+            "enum": [
+              "UNKNOWN",
+              "ENERGIZED",
+              "DE_ENERGIZED"
+            ],
+            "title": "Power State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "power_state"
+        ],
+        "title": "SetPower",
+        "type": "object"
+      },
       "Status": {
         "properties": {
           "expires_at": {
@@ -3692,7 +4202,7 @@
           "home_base": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Point"
+                "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
               },
               {
                 "type": "null"
@@ -3748,7 +4258,7 @@
           "home_base": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Point"
+                "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
               },
               {
                 "type": "null"
@@ -3787,7 +4297,7 @@
           "home_base": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Point"
+                "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
               },
               {
                 "type": "null"
@@ -4641,6 +5151,29 @@
         "title": "ZonePolygon",
         "type": "object"
       },
+      "rescuevision_api__core__inputs__Point": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "ge": -90,
+            "le": 90,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "ge": -180,
+            "le": 180,
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "Point",
+        "type": "object"
+      },
       "rescuevision_api__core__upload_models__Accepted": {
         "properties": {
           "intent_id": {
@@ -4658,6 +5191,217 @@
           "status_url"
         ],
         "title": "Accepted",
+        "type": "object"
+      },
+      "rescuevision_api__hazards__schemas__Detail": {
+        "properties": {
+          "alert_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Alert Ids",
+            "type": "array"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Point"
+              },
+              {
+                "$ref": "#/components/schemas/Polygon"
+              },
+              {
+                "$ref": "#/components/schemas/MultiPolygonIn"
+              }
+            ],
+            "title": "Geom"
+          },
+          "hazard_type": {
+            "enum": [
+              "FLOOD_WATER",
+              "FIRE",
+              "SMOKE",
+              "DOWNED_POWER_LINE",
+              "GAS_LEAK",
+              "COLLAPSE_RISK",
+              "DEBRIS",
+              "SINKHOLE",
+              "CHEMICAL_SPILL"
+            ],
+            "title": "Hazard Type",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location_error_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Error M"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "origin": {
+            "enum": [
+              "AI_DETECTED",
+              "RESPONDER_REPORTED",
+              "CITIZEN_REPORTED"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "severity": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Severity",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "SUSPECTED",
+              "CONFIRMED",
+              "MITIGATED",
+              "EXPIRED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "hazard_type",
+          "geom",
+          "origin",
+          "severity",
+          "status",
+          "location_error_m",
+          "observed_at",
+          "expires_at",
+          "alert_ids"
+        ],
+        "title": "Detail",
+        "type": "object"
+      },
+      "rescuevision_api__hazards__schemas__Edit": {
+        "additionalProperties": false,
+        "properties": {
+          "geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Point"
+              },
+              {
+                "$ref": "#/components/schemas/Line"
+              },
+              {
+                "$ref": "#/components/schemas/Polygon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geom"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "maxLength": 480,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "voltage_kv": {
+            "anyOf": [
+              {
+                "maximum": 1500.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voltage Kv"
+          }
+        },
+        "title": "Edit",
+        "type": "object"
+      },
+      "rescuevision_api__hazards__schemas__Point": {
+        "additionalProperties": false,
+        "properties": {
+          "coordinates": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "ge": -180,
+                "le": 180,
+                "type": "number"
+              },
+              {
+                "ge": -90,
+                "le": 90,
+                "type": "number"
+              }
+            ],
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "type": {
+            "const": "Point",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "Point",
+        "type": "object"
+      },
+      "rescuevision_api__hazards__schemas__Reported": {
+        "properties": {
+          "hazard_id": {
+            "format": "uuid",
+            "title": "Hazard Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hazard_id"
+        ],
+        "title": "Reported",
         "type": "object"
       },
       "rescuevision_api__identity__router__AgencyOut": {
@@ -4953,6 +5697,65 @@
           "active_route_id"
         ],
         "title": "Detail",
+        "type": "object"
+      },
+      "rescuevision_api__incidents__mission_models__Edit": {
+        "additionalProperties": false,
+        "properties": {
+          "priority": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Priority"
+          },
+          "target_geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ZonePoint"
+              },
+              {
+                "$ref": "#/components/schemas/ZonePolygon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Geom"
+          },
+          "target_zone_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Zone Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "title": "Edit",
         "type": "object"
       },
       "rescuevision_api__incidents__mission_models__Receipt": {
@@ -5274,6 +6077,19 @@
           "closing_alerts"
         ],
         "title": "Detail",
+        "type": "object"
+      },
+      "rescuevision_api__roads__schemas__Reported": {
+        "properties": {
+          "observation_id": {
+            "title": "Observation Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "observation_id"
+        ],
+        "title": "Reported",
         "type": "object"
       }
     }
@@ -6699,6 +7515,362 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/hazards": {
+      "get": {
+        "operationId": "list_hazards_api_v1_incidents__incident_id__hazards_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hazard_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "FLOOD_WATER",
+                    "FIRE",
+                    "SMOKE",
+                    "DOWNED_POWER_LINE",
+                    "GAS_LEAK",
+                    "COLLAPSE_RISK",
+                    "DEBRIS",
+                    "SINKHOLE",
+                    "CHEMICAL_SPILL"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hazard Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "SUSPECTED",
+                    "CONFIRMED",
+                    "MITIGATED",
+                    "EXPIRED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "AI_DETECTED",
+                    "RESPONDER_REPORTED",
+                    "CITIZEN_REPORTED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origin"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_severity",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 5,
+              "minimum": 1,
+              "title": "Min Severity",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Hazard_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Hazards",
+        "tags": [
+          "hazards"
+        ]
+      },
+      "post": {
+        "operationId": "report_hazard_api_v1_incidents__incident_id__hazards_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Reported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Hazard",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/hazards/{hazard_id}": {
+      "get": {
+        "operationId": "hazard_detail_api_v1_incidents__incident_id__hazards__hazard_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "hazard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hazard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Hazard Detail",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/hazards/{hazard_id}/status": {
+      "post": {
+        "operationId": "change_hazard_api_v1_incidents__incident_id__hazards__hazard_id__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "hazard_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Hazard Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Reported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Hazard",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/import-upload-intents": {
       "post": {
         "operationId": "create_imports_upload_api_v1_incidents__incident_id__import_upload_intents_post",
@@ -6901,6 +8073,316 @@
         "summary": "Complete Imports Upload",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/infrastructure-assets": {
+      "get": {
+        "operationId": "list_assets_api_v1_incidents__incident_id__infrastructure_assets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asset_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "POWER_LINE",
+                    "TRANSFORMER",
+                    "SUBSTATION",
+                    "GAS_PIPELINE",
+                    "FUEL_STATION"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "power_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "UNKNOWN",
+                    "ENERGIZED",
+                    "DE_ENERGIZED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Power State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Asset_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Assets",
+        "tags": [
+          "hazards"
+        ]
+      },
+      "post": {
+        "operationId": "create_asset_api_v1_incidents__incident_id__infrastructure_assets_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Asset",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/infrastructure-assets/{asset_id}": {
+      "patch": {
+        "operationId": "edit_asset_api_v1_incidents__incident_id__infrastructure_assets__asset_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Edit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Asset",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/infrastructure-assets/{asset_id}/power-state": {
+      "post": {
+        "operationId": "set_power_api_v1_incidents__incident_id__infrastructure_assets__asset_id__power_state_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPower"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Asset"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Power",
+        "tags": [
+          "hazards"
         ]
       }
     },
@@ -7284,7 +8766,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Edit"
+                "$ref": "#/components/schemas/rescuevision_api__incidents__mission_models__Edit"
               }
             }
           },
@@ -8460,7 +9942,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Reported"
+                  "$ref": "#/components/schemas/rescuevision_api__roads__schemas__Reported"
                 }
               }
             },
@@ -9090,6 +10572,25 @@
         "summary": "Edit Zone",
         "tags": [
           "incidents"
+        ]
+      }
+    },
+    "/api/v1/integrations/utility/power-states": {
+      "post": {
+        "operationId": "utility_unavailable_api_v1_integrations_utility_power_states_post",
+        "responses": {
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Utility Unavailable",
+        "tags": [
+          "hazards"
         ]
       }
     },
