@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState } from "react";
+import { Text, View } from "react-native";
+import { useQuery } from "@tanstack/react-query";
+import { z } from "zod";
+import { missions, OutboxError, savedProblem, useIncident, useScopeChanges, type Gateway, type Scope } from "@rescuevision/api";
+import type { language } from "@rescuevision/i18n";
+import { Action } from "@rescuevision/ui/native";
+import { deviceQueue } from "../services";
+import { Status } from "../status";
+
+interface Props {
+  client: Gateway; locale: ReturnType<typeof language>; scope: Scope; mission: string;
+  incident: string; status: string; refreshing: boolean; saving?: (busy: boolean) => void;
+}
+
+function target(body: string) {
+  try {
+    return z.object({ status: z.enum(["IN_PROGRESS", "COMPLETED"]) }).parse(JSON.parse(body)).status;
+  } catch {
+    return undefined;
+  }
+}
+
+function Controls({ client, scope, mission, incident, locale, status, refreshing, saving }: Props) {
+  const { t } = locale;
+  const entry = (from: string, to: string) => t("historyEntry").replace("{from}", from).replace("{to}", to);
+  const { actor } = scope;
+  const after = useScopeChanges(scope);
+  const access = useIncident(client, scope, incident);
+  const history = missions(client, scope, incident).useHistory(mission);
+  const queue = useQuery({
+    queryKey: [scope, "progress", incident, mission], gcTime: 0, retry: false,
+    queryFn: async () => await (await deviceQueue()).progress(actor, incident, mission) ?? null,
+  });
+  const [busy, lock] = useState(false);
+  const [problem, report] = useState("");
+  const [confirm, choose] = useState<"IN_PROGRESS" | "COMPLETED">();
+  const current = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => { current.current?.abort(); }, []);
+  const row = queue.data;
+  const item = access.data?.pages[0];
+  const writable = item && access.isSuccess && !access.isFetching && !refreshing && !item.is_historical &&
+    item.participation_status === "ACTIVE" && item.status !== "CLOSED";
+  const next = status === "ASSIGNED" ? "IN_PROGRESS" : status === "IN_PROGRESS" ? "COMPLETED" : undefined;
+  const ready = writable && queue.isSuccess && !queue.isFetching && !busy;
+  const review = row && (row.state === "review" || row.state === "expired");
+  const code = row && savedProblem(row.last_error);
+  const pending = row && target(row.body);
+
+  const superseded = row && pending && pending !== next && !refreshing && access.isSuccess && !access.isFetching &&
+    (row.state === "queued" || row.state === "unconfirmed");
+
+  async function run(remove = false) {
+    if (current.current) return;
+    const controller = new AbortController();
+    current.current = controller;
+    lock(true);
+    saving?.(true);
+    report("");
+    try {
+      const box = await deviceQueue();
+      if (controller.signal.aborted) return;
+      if (remove && superseded) await box.reviewProgress(actor, incident, mission, row.id);
+      else if (remove && review) await box.removeProgress(actor, incident, mission, row.id);
+      else if (ready && next && (row ? pending === next : confirm === next)) {
+        const id = row?.id ?? await box.enqueue(actor, "mission.status", incident, { status: next, note: null }, mission);
+        choose(undefined);
+        await box.sendProgress(client, actor, incident, mission, id, controller.signal);
+      }
+      const updated = await queue.refetch();
+      if (!remove && updated.isSuccess && !updated.data) await after();
+    } catch (error) {
+      report(t(error instanceof OutboxError && error.code === "outbox_full" ? "progressFull" : "progressStorage"));
+      await queue.refetch();
+    } finally {
+      current.current = undefined;
+      saving?.(false);
+      lock(false);
+    }
+  }
+  function submit(remove = false) {
+    run(remove).catch(() => { report(t("progressStorage")); });
+  }
+
+  return <View className="gap-2">
+    <Status locale={locale} query={access} />
+    <Text accessibilityRole="header" className="text-fg">{t("history")}</Text>
+    <Status locale={locale} query={history} />
+    {history.isSuccess && !history.data.pages[0]?.items.length && <Text className="text-fg">{t("noRecords")}</Text>}
+    {history.isSuccess && history.data.pages.flatMap(page => page.items).map(change => {
+      const label = entry(t(change.from_status ?? "unset"), t(change.to_status));
+      return <Text key={change.id} className="text-fg">{label} · {new Date(change.changed_at).toLocaleString(locale.locale)}</Text>;
+    })}
+    {history.isSuccess && history.hasNextPage && <Action variant="secondary" disabled={history.isFetching} label={t("more")}
+      onPress={() => { history.fetchNextPage().catch(() => { report(t("errors.unknown")); }); }} />}
+    {queue.isPending && <Text className="text-fg">{t("loading")}</Text>}
+    {queue.isError && <Status locale={locale} query={queue} />}
+    {problem !== "" && <Text accessibilityRole="alert" className="text-fg">{problem}</Text>}
+    {(!writable || !next) && <Text className="text-fg">{t("progressLocked")}</Text>}
+    {row && <>
+      {pending && <Text className="text-fg">{t(pending)}</Text>}
+      <Text accessibilityRole="alert" className="text-fg">{t(row.state === "queued" ? "sosQueued" :
+        row.state === "sending" ? "sosSending" : row.state === "expired" ? "sosExpired" : review ? "sosReview" : "sosUnconfirmed")}</Text>
+      {code && <Text className="text-fg">{t(code)}</Text>}
+      {superseded && <Action disabled={busy} label={t("progressHold")} onPress={() => { submit(true); }} />}
+      {review ? <>
+        <Text className="text-fg">{t("progressReview")}</Text>
+        <Action disabled={busy} label={t("progressRemove")} onPress={() => { submit(true); }} />
+      </> : next && pending === next && <Action disabled={!ready} label={t("progressRetry")} onPress={() => { submit(); }} />}
+    </>}
+    {queue.isSuccess && row === null && next && writable && (confirm === next ? <>
+      <Text className="text-fg">{t(next)}</Text>
+      {next === "IN_PROGRESS" && <Text className="text-fg">{t("startWarning")}</Text>}
+      <Action disabled={!ready} label={t("continueAction")} onPress={() => { submit(); }} />
+      <Action disabled={busy} variant="secondary" label={t("cancel")} onPress={() => { choose(undefined); }} />
+    </> : <Action disabled={!ready} label={t(next === "IN_PROGRESS" ? "missionStart" : "missionFinish")} onPress={() => { choose(next); }} />)}
+  </View>;
+}
+
+export function Progress(props: Props) {
+  const [shown, toggle] = useState(false);
+  return <View className="gap-2">
+    <Action variant="secondary" label={props.locale.t(shown ? "hideProgress" : "missionProgress")} onPress={() => { toggle(!shown); }} />
+    {shown && <Controls {...props} />}
+  </View>;
+}

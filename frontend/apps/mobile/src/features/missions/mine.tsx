@@ -1,3 +1,4 @@
+import { Progress } from "./progress";
 import { AssignedRoute } from "./route";
 import { message, report, Status } from "../status";
 import { useEffect, useState } from "react";
@@ -9,7 +10,7 @@ import { Action, Field } from "@rescuevision/ui/native";
 
 type Locale = ReturnType<typeof language>;
 type Mission = Awaited<ReturnType<ReturnType<typeof missions>["create"]>>;
-interface Props { client: Gateway; user: Profile; locale: Locale }
+interface Props { saving?: (busy: boolean) => void; client: Gateway; user: Profile; locale: Locale }
 const reason = z.union([z.literal(""), z.string().trim().min(1).max(300)]);
 
 // Acceptance or decline is its own decision, separate from mission progress (02-screens w6/m1).
@@ -46,12 +47,12 @@ function Answer({ api, scope, locale, mission, assignment }: { api: Mine; scope:
   </View>;
 }
 
-function Assigned({ client, user, locale, api, scope, mission, refreshing }: Props & { refreshing: boolean; api: Mine; scope: Scope; mission: Mission }) {
+function Assigned({ saving, client, user, locale, api, scope, mission, refreshing }: Props & { refreshing: boolean; api: Mine; scope: Scope; mission: Mission }) {
   const { t } = locale;
   const [detail] = useState(() => missions(client, scope, mission.incident_id));
   const query = detail.useMission(mission.id);
   const found = query.isSuccess && query.data.incident_id === mission.incident_id ? query.data : undefined;
-  const pending = found?.assignments.filter(row => row.response === "PENDING" && row.released_at === null &&
+  const pending = found?.assignments.filter(row => found.status === "ASSIGNED" && row.response === "PENDING" && row.released_at === null &&
     (row.user_id === user.id || row.team_id !== null)) ?? [];
   return <View className="gap-2">
     <Status locale={locale} query={query} />
@@ -60,6 +61,9 @@ function Assigned({ client, user, locale, api, scope, mission, refreshing }: Pro
       <AssignedRoute client={client} scope={scope} locale={locale} incident={mission.incident_id} mission={mission.id}
         current={!refreshing && !query.isFetching && ["PLANNED", "ASSIGNED", "IN_PROGRESS"].includes(found.status)
           ? found.active_route_id : null} />}
+    {found && user.permissions.includes("incident.view") && user.permissions.includes("mission.update_status") &&
+      <Progress client={client} scope={scope} locale={locale} mission={found.id} incident={mission.incident_id}
+        status={found.status} refreshing={refreshing || query.isFetching} saving={saving} />}
     {pending.map(row => <Answer key={row.id} api={api} scope={scope} locale={locale} mission={mission} assignment={row.id} />)}
   </View>;
 }

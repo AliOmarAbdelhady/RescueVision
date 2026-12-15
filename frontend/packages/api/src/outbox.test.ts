@@ -305,3 +305,15 @@ test("progress excludes cancellation and refuses to rekey expired decisions", as
   await expect(box.enqueue(actor, "mission.status", incident, progress, sosId)).rejects.toThrow("mission_pending");
   expect(seen).toHaveLength(0);
 });
+
+test("setting a superseded update aside requires the same actor, mission and command", async () => {
+  const { box, client, seen } = setup(receipt);
+  await box.migrate();
+  const id = await box.enqueue(actor, "mission.status", incident, progress, sosId);
+  expect(await box.reviewProgress(incident, incident, sosId, id)).toBe(0);
+  expect(await box.reviewProgress(actor, incident, actor, id)).toBe(0);
+  expect(await box.reviewProgress(actor, incident, sosId, id)).toBe(1);
+  await box.sendProgress(client, actor, incident, sosId, id, new AbortController().signal);
+  expect(seen).toHaveLength(0);
+  expect(await box.removeProgress(actor, incident, sosId, id)).toBe(1);
+});
