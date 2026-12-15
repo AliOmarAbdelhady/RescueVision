@@ -56,7 +56,7 @@ function Assigned({ saving, client, user, locale, api, scope, mission, refreshin
     (row.user_id === user.id || row.team_id !== null)) ?? [];
   return <View className="gap-2">
     <Status locale={locale} query={query} />
-    {found && !pending.length && <Text className="text-fg">{t("noPendingAssignment")}</Text>}
+    {found && !query.hasNextPage && !pending.length && <Text className="text-fg">{t("noPendingAssignment")}</Text>}
     {found && user.permissions.includes("incident.view") &&
       <AssignedRoute client={client} scope={scope} locale={locale} incident={mission.incident_id} mission={mission.id}
         current={!refreshing && !query.isFetching && ["PLANNED", "ASSIGNED", "IN_PROGRESS"].includes(found.status)
@@ -64,6 +64,8 @@ function Assigned({ saving, client, user, locale, api, scope, mission, refreshin
     {found && user.permissions.includes("incident.view") && user.permissions.includes("mission.update_status") &&
       <Progress client={client} scope={scope} locale={locale} mission={found.id} incident={mission.incident_id}
         status={found.status} refreshing={refreshing || query.isFetching} saving={saving} />}
+    {found && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
+      onPress={() => { query.fetchNextPage().catch(report); }} />}
     {pending.map(row => <Answer key={row.id} api={api} scope={scope} locale={locale} mission={mission} assignment={row.id} />)}
   </View>;
 }

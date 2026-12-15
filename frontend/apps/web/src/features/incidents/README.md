@@ -15,3 +15,7 @@ on disconnection, invalidation or mission route replacement. The line has no
 per-segment geometry mapping. A warning identifies routes with unverified roads,
 and the ordered list identifies each such segment. Lines over 10,000 points
 and devices without WebGL use the list alone.
+
+INC-16 follows the server assignment cursor on request in both clients.
+A partial page cannot establish absence. Reject foreign assignments, duplicate
+IDs or changes in mission authority between pages and request a refresh.
