@@ -150,6 +150,9 @@ _ENTRIES: dict[str, Problem] = {
     "unmatched_owner_required": Problem(
         (403,), "Unmatched request handling awaits owner approval under OD-04."
     ),
+    "citizen_moderation_owner_required": Problem(
+        (403,), "Citizen history and blocking await owner approval under OD-05."
+    ),
     "citizen_blocked": Problem((403,), "This account cannot submit requests."),
     "otp_unavailable": Problem((503,), "The SMS provider is unavailable."),
     "alert_not_found": Problem((404,), "The alert was not found."),

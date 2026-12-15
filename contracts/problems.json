@@ -196,6 +196,13 @@
       409
     ]
   },
+  "citizen_moderation_owner_required": {
+    "meaning": "Citizen history and blocking await owner approval under OD-05.",
+    "message_key": "errors.citizen_moderation_owner_required",
+    "statuses": [
+      403
+    ]
+  },
   "citizen_registration_owner_required": {
     "meaning": "New citizen registration awaits owner approval under OD-09.",
     "message_key": "errors.citizen_registration_owner_required",

@@ -199,3 +199,21 @@ async def triage_request(request_id: UUID, body: m.Triage, service: Staff) -> No
 async def download_media(media_id: UUID, response: Response, service: Staff) -> m.Download:
     response.headers["Cache-Control"] = "private, no-store"
     return await service.download(media_id)
+
+
+MODERATION = "/admin/citizens/{citizen_id}"
+
+
+@staff.get(MODERATION + "/requests", dependencies=limited("admin"), status_code=403)
+async def citizen_history(citizen_id: UUID, service: Staff) -> None:
+    service.moderation()
+
+
+@staff.post(MODERATION + "/block", dependencies=limited("admin"), status_code=403)
+async def block_citizen(citizen_id: UUID, body: m.Reject, service: Staff) -> None:
+    service.moderation()
+
+
+@staff.post(MODERATION + "/unblock", dependencies=limited("admin"), status_code=403)
+async def unblock_citizen(citizen_id: UUID, body: m.Unblock, service: Staff) -> None:
+    service.moderation()

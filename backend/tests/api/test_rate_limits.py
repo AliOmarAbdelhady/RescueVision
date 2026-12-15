@@ -464,6 +464,9 @@ ROUTE_BUCKETS = {
     "GET /api/v1/admin/citizen-requests/unmatched": "admin",
     "POST /api/v1/admin/citizen-requests/{request_id}/triage": "admin",
     "GET /api/v1/media/{media_id}/download-url": "read",
+    "GET /api/v1/admin/citizens/{citizen_id}/requests": "admin",
+    "POST /api/v1/admin/citizens/{citizen_id}/block": "admin",
+    "POST /api/v1/admin/citizens/{citizen_id}/unblock": "admin",
     "GET /api/v1/admin/audit-log": "admin",
 }
 

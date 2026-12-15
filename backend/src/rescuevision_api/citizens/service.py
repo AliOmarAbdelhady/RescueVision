@@ -322,3 +322,9 @@ class Intake:
                 ),
             )
             return result
+
+    def moderation(self) -> None:
+        """Do not disclose the existence of a citizen pending OD-05."""
+        if not self.actor.is_platform_admin:
+            raise ForbiddenError("permission_denied")
+        raise ForbiddenError("citizen_moderation_owner_required")
