@@ -20,6 +20,7 @@ from rescuevision_api.core.email import EmailSender, LogOnlyEmailSender
 from rescuevision_api.core.errors import install_error_handlers
 from rescuevision_api.core.logging import configure_logging, get_logger
 from rescuevision_api.core.middleware import BodySizeLimitMiddleware, RequestContextMiddleware
+from rescuevision_api.core.pagination import CURSORS_STATE_KEY, CursorCodec
 from rescuevision_api.core.passwords import PasswordHasher
 from rescuevision_api.core.settings import Settings, SettingsError, load_settings
 from rescuevision_api.core.storage import create_s3_client, ping_bucket
@@ -61,6 +62,7 @@ def create_app(
         timeout = settings.readiness_timeout_s
         app.state.engines = engines
         app.state.db = Database(engines)
+        setattr(app.state, CURSORS_STATE_KEY, CursorCodec(settings.cursor_signing_key))
         services = AuthServices(
             db=app.state.db,
             tokens=TokenHasher(settings.session_token_pepper),

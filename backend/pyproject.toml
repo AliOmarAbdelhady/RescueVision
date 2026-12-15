@@ -34,6 +34,7 @@ dev = [
 [project.scripts]
 rescuevision-api = "rescuevision_api.main:run"
 rescuevision-openapi = "rescuevision_api.openapi:main"
+rescuevision-problems = "rescuevision_api.core.problems:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -68,6 +69,7 @@ xfail_strict = true
 filterwarnings = ["error"]
 markers = [
   "authz: route authorization matrix (rule B4); run alone with make check-auth",
+  "uncatalogued: the test sends a problem outside the catalogue on purpose; it must be logged",
 ]
 addopts = [
   "--strict-markers",

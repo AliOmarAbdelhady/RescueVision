@@ -1,0 +1,116 @@
+"""The problem catalogue: every ``code`` the API can answer with (X2, step 2.4).
+
+Each problem body carries a stable ``code`` and ``message_key = errors.<code>``,
+which the web and mobile apps translate (English and Arabic, W3). This module
+lists every code with the statuses it comes with and what it means, and is
+committed as ``contracts/problems.json`` so the clients can check that each
+key is translated. A test scans the source and fails when a raised code is
+missing here or a listed code is no longer raised.
+
+    uv run rescuevision-problems ../contracts/problems.json           # write
+    uv run rescuevision-problems --check ../contracts/problems.json   # drift gate
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from types import MappingProxyType
+from typing import Final
+
+
+@dataclass(frozen=True, slots=True)
+class Problem:
+    statuses: tuple[int, ...]
+    meaning: str
+
+
+_ENTRIES: dict[str, Problem] = {
+    # Generic, one per error class and HTTP status.
+    "bad_request": Problem((400,), "The request is malformed."),
+    "unauthenticated": Problem((401,), "No valid session: sign in again."),
+    "forbidden": Problem((403,), "The request is not allowed."),
+    "not_found": Problem((404,), "Nothing here, or nothing you may see."),
+    "method_not_allowed": Problem((405,), "This method is not allowed here."),
+    "conflict": Problem((409,), "The request conflicts with the current state."),
+    "payload_too_large": Problem((413,), "The request body is too large."),
+    "unsupported_media_type": Problem((415,), "The request body has the wrong media type."),
+    "invalid_input": Problem((422,), "A field is missing, unknown or out of bounds."),
+    "rate_limited": Problem((429,), "Too many requests: wait for Retry-After."),
+    "internal_error": Problem((500,), "Something went wrong on our side."),
+    "unavailable": Problem((503,), "The service is busy or a dependency is down."),
+    "not_ready": Problem((503,), "The API is up but a dependency is not ready (readiness probe)."),
+    "http_error": Problem((400, 404, 405, 406, 409), "Another HTTP error."),
+    # Sign-in and sessions (step 2.2).
+    "invalid_credentials": Problem((401,), "The e-mail or password is wrong."),
+    "invalid_token": Problem((401,), "The link or token is invalid, used or expired."),
+    "account_locked": Problem(
+        (401, 403), "Too many failed sign-ins: the account is locked for a while."
+    ),
+    "account_inactive": Problem((403,), "The account is not active."),
+    "origin_not_allowed": Problem((403,), "A browser write that did not come from the console."),
+    "current_password_required": Problem((422,), "Changing the password needs the current one."),
+    "current_password_wrong": Problem((403,), "The current password is wrong."),
+    "new_password_required": Problem((422,), "A current password was sent without a new one."),
+    "password_too_short": Problem((422,), "The password has fewer than 12 characters."),
+    "password_too_long": Problem((422,), "The password has more than 128 characters."),
+    "password_too_common": Problem((422,), "The password is too common or too simple."),
+    "busy": Problem((503,), "Too many sign-ins at once: try again shortly."),
+    # Authorization and scope (step 2.3). Outsiders get 404 so ids do not leak.
+    "permission_denied": Problem((403,), "Your role does not have this permission."),
+    "incident_not_found": Problem((404,), "No such incident, or you do not take part in it."),
+    "incident_read_only": Problem(
+        (403,), "You can see this incident but not act in it (historical, or platform admin)."
+    ),
+    "mission_not_found": Problem((404,), "No such mission, or it is not assigned to you."),
+    "not_authoring_agency": Problem(
+        (403,), "Only the agency that wrote this record may change it."
+    ),
+    # Lists (step 2.4).
+    "invalid_cursor": Problem(
+        (422,), "The page cursor was altered, or belongs to another list or filter."
+    ),
+}
+
+PROBLEMS: Final[Mapping[str, Problem]] = MappingProxyType(_ENTRIES)
+
+
+def document() -> dict[str, dict[str, object]]:
+    return {
+        code: {
+            "statuses": list(problem.statuses),
+            "message_key": f"errors.{code}",
+            "meaning": problem.meaning,
+        }
+        for code, problem in sorted(PROBLEMS.items())
+    }
+
+
+def render() -> str:
+    return json.dumps(document(), indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="rescuevision-problems",
+        description="Write the problem catalogue, or check the committed one matches the code.",
+    )
+    parser.add_argument("path", type=Path, help="normally ../contracts/problems.json")
+    parser.add_argument("--check", action="store_true", help="exit 1 if the file differs")
+    args = parser.parse_args(argv)
+    path: Path = args.path
+    expected = render()
+    if not args.check:
+        path.write_text(expected, encoding="utf-8")
+        return 0
+    if not path.exists():
+        sys.stderr.write(f"{path} is missing; write it with rescuevision-problems {path}\n")
+        return 1
+    if path.read_text(encoding="utf-8") != expected:
+        sys.stderr.write(f"{path} differs from the code; regenerate it\n")
+        return 1
+    return 0
