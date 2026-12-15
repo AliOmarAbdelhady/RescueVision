@@ -1,3 +1,5 @@
+import { eventExamples } from "@rescuevision/contracts/src/test-events";
+
 import { readFileSync } from "node:fs";
 import { afterEach, expect, test, vi } from "vitest";
 import { gateway } from "./client";
@@ -65,4 +67,14 @@ test("interruption catches up before resume and denial stops reconnects", async 
   expect(refresh).toHaveBeenCalledWith(true);
   expect(requests[1]?.url).toContain("since=1842&limit=25");
   expect(requests[2]?.headers.get("last-event-id")).toBe("1900");
+});
+
+test.each(eventExamples)("live and catch-up accept the same $type event and reject unknown versions", async event => {
+  const stream = (body: typeof event) => "event: " + body.type + "\nid: " + String(body.id) + "\ndata: " + JSON.stringify(body) + "\n\n";
+  const page = (body: typeof event) => JSON.stringify({ events: [body], next_since: body.id, resync_required: false });
+  expect(await collect(stream(event))).toMatchObject([{ kind: "event", type: event.type, id: String(event.id) }]);
+  expect(catchUpPage(page(event), incident, "1842").events).toMatchObject([{ type: event.type, payload: event.payload }]);
+  const future = { ...event, schema_version: 2 };
+  await expect(collect(stream(future))).rejects.toThrow();
+  expect(() => catchUpPage(page(future), incident, "1842")).toThrow();
 });
