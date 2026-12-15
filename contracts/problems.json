@@ -357,6 +357,13 @@
       409
     ]
   },
+  "export_too_large": {
+    "meaning": "Select a smaller area for export.",
+    "message_key": "errors.export_too_large",
+    "statuses": [
+      413
+    ]
+  },
   "facility_capacity_invalid": {
     "meaning": "Available capacity exceeds total capacity.",
     "message_key": "errors.facility_capacity_invalid",
@@ -786,6 +793,13 @@
     "message_key": "errors.queue_full",
     "statuses": [
       503
+    ]
+  },
+  "raster_source_invalid": {
+    "meaning": "Check the accepted file, digest, session and bounds.",
+    "message_key": "errors.raster_source_invalid",
+    "statuses": [
+      409
     ]
   },
   "rate_limited": {

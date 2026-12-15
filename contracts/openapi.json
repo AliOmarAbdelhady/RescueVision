@@ -2576,6 +2576,62 @@
         "title": "Evidence",
         "type": "object"
       },
+      "ExportFeature": {
+        "properties": {
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometry"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/ExportProperties"
+          },
+          "type": {
+            "const": "Feature",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "geometry",
+          "properties"
+        ],
+        "title": "ExportFeature",
+        "type": "object"
+      },
+      "ExportProperties": {
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          }
+        },
+        "required": [
+          "category"
+        ],
+        "title": "ExportProperties",
+        "type": "object"
+      },
       "Facility": {
         "properties": {
           "agency_id": {
@@ -2660,6 +2716,29 @@
         "title": "Facility",
         "type": "object"
       },
+      "FeatureCollection": {
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/ExportFeature"
+            },
+            "maxItems": 5000,
+            "title": "Features",
+            "type": "array"
+          },
+          "type": {
+            "const": "FeatureCollection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ],
+        "title": "FeatureCollection",
+        "type": "object"
+      },
       "Fix": {
         "additionalProperties": false,
         "properties": {
@@ -2735,6 +2814,50 @@
           "accuracy_m"
         ],
         "title": "Fix",
+        "type": "object"
+      },
+      "Footprint": {
+        "additionalProperties": false,
+        "properties": {
+          "coordinates": {
+            "items": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "ge": -180,
+                    "le": 180,
+                    "type": "number"
+                  },
+                  {
+                    "ge": -90,
+                    "le": 90,
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "maxItems": 10000,
+              "minItems": 4,
+              "type": "array"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Coordinates",
+            "type": "array"
+          },
+          "type": {
+            "const": "Polygon",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "title": "Footprint",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -3829,6 +3952,37 @@
         "title": "Latest",
         "type": "object"
       },
+      "LayerInfo": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "layer": {
+            "title": "Layer",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "layer",
+          "count",
+          "updated_at"
+        ],
+        "title": "LayerInfo",
+        "type": "object"
+      },
       "Layout": {
         "properties": {
           "accent": {
@@ -4044,6 +4198,27 @@
           }
         },
         "title": "LogoutIn",
+        "type": "object"
+      },
+      "MapInfo": {
+        "properties": {
+          "ai_unavailable": {
+            "title": "Ai Unavailable",
+            "type": "boolean"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/LayerInfo"
+            },
+            "title": "Layers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "layers",
+          "ai_unavailable"
+        ],
+        "title": "MapInfo",
         "type": "object"
       },
       "MarkRead": {
@@ -5768,6 +5943,35 @@
         "title": "Page[Profile]",
         "type": "object"
       },
+      "Page_Raster_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Raster"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Raster]",
+        "type": "object"
+      },
       "Page_Request_": {
         "properties": {
           "items": {
@@ -6394,6 +6598,55 @@
         "title": "Preset",
         "type": "object"
       },
+      "ProductIn": {
+        "additionalProperties": false,
+        "properties": {
+          "bounds": {
+            "$ref": "#/components/schemas/Footprint"
+          },
+          "expected_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Expected Sha256",
+            "type": "string"
+          },
+          "intent_id": {
+            "format": "uuid",
+            "title": "Intent Id",
+            "type": "string"
+          },
+          "product_type": {
+            "enum": [
+              "ORTHOMOSAIC",
+              "DSM",
+              "DTM",
+              "MESH_3D_TILES"
+            ],
+            "title": "Product Type",
+            "type": "string"
+          },
+          "resolution_m": {
+            "anyOf": [
+              {
+                "maximum": 99999.0,
+                "minimum": 0.001,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution M"
+          }
+        },
+        "required": [
+          "product_type",
+          "intent_id",
+          "expected_sha256",
+          "bounds"
+        ],
+        "title": "ProductIn",
+        "type": "object"
+      },
       "ProfileDetail": {
         "properties": {
           "currency": {
@@ -6575,6 +6828,74 @@
           "location_error_m"
         ],
         "title": "RaiseAlert",
+        "type": "object"
+      },
+      "Raster": {
+        "properties": {
+          "bounds": {
+            "$ref": "#/components/schemas/Footprint"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Url"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "product_type": {
+            "enum": [
+              "ORTHOMOSAIC",
+              "DSM",
+              "DTM",
+              "POINT_CLOUD",
+              "MESH_3D_TILES",
+              "DAMAGE_MASK",
+              "CHANGE_MASK",
+              "FLOOD_MASK"
+            ],
+            "title": "Product Type",
+            "type": "string"
+          },
+          "resolution_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution M"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "product_type",
+          "resolution_m",
+          "bounds",
+          "created_at"
+        ],
+        "title": "Raster",
         "type": "object"
       },
       "ReactivatedOut": {
@@ -10598,7 +10919,8 @@
           "declared_mime": {
             "enum": [
               "image/tiff",
-              "application/geo+json"
+              "application/geo+json",
+              "application/zip"
             ],
             "title": "Declared Mime",
             "type": "string"
@@ -16937,6 +17259,87 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/rasters/register": {
+      "post": {
+        "operationId": "register_raster_api_v1_incidents__incident_id__capture_sessions__session_id__rasters_register_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Session Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__imagery__schemas__Accepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Raster",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/capture-sessions/{session_id}/upload-intents": {
       "post": {
         "operationId": "create_capture_upload_api_v1_incidents__incident_id__capture_sessions__session_id__upload_intents_post",
@@ -18931,6 +19334,83 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/exports/geojson": {
+      "get": {
+        "operationId": "export_geojson_api_v1_incidents__incident_id__exports_geojson_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layer",
+            "required": true,
+            "schema": {
+              "enum": [
+                "buildings",
+                "roads",
+                "hazards",
+                "alerts",
+                "zones",
+                "cases",
+                "tracks"
+              ],
+              "title": "Layer",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureCollection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Geojson",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/hazards": {
       "get": {
         "operationId": "list_hazards_api_v1_incidents__incident_id__hazards_get",
@@ -20359,6 +20839,49 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/layers": {
+      "get": {
+        "operationId": "map_layers_api_v1_incidents__incident_id__layers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Map Layers",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/missions": {
       "get": {
         "operationId": "list_missions_api_v1_incidents__incident_id__missions_get",
@@ -21413,6 +21936,158 @@
         "summary": "Latest Positions",
         "tags": [
           "field"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/rasters": {
+      "get": {
+        "operationId": "list_rasters_api_v1_incidents__incident_id__rasters_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ORTHOMOSAIC",
+                    "DSM",
+                    "DTM",
+                    "POINT_CLOUD",
+                    "MESH_3D_TILES",
+                    "DAMAGE_MASK",
+                    "CHANGE_MASK",
+                    "FLOOD_MASK"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "phase",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PRE_EVENT",
+                    "POST_EVENT"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Phase"
+            }
+          },
+          {
+            "in": "query",
+            "name": "session_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Session Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Raster_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Rasters",
+        "tags": [
+          "uploads"
         ]
       }
     },

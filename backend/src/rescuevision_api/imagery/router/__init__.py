@@ -26,6 +26,7 @@ from rescuevision_api.core.pagination import (
 from rescuevision_api.core.ratelimit import LimitedRoute, limited
 from rescuevision_api.imagery import schemas as c
 from rescuevision_api.imagery.service import Analysis, Inventory, Scope, Uploads
+from rescuevision_api.imagery.service.maps import Maps
 
 router = APIRouter(tags=["uploads"], route_class=LimitedRoute)
 MEDIA = "/media/upload-intents"
@@ -297,3 +298,45 @@ async def get_job(job_id: UUID, service: AnalysisService) -> c.JobDetail:
 @router.post(JOBS + "/{job_id}/retry", dependencies=RUN, status_code=202)
 async def retry_job(job_id: UUID, key: Key, service: AnalysisService) -> c.Accepted:
     return await service.queue(key, job_id)
+
+
+@router.get("/incidents/{incident_id}/rasters", dependencies=VIEW)
+async def list_rasters(
+    query: Annotated[c.Products, Query()], service: AnalysisService, response: Response
+) -> Page[c.Raster]:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await Maps(service).products(query)
+
+
+@router.post(
+    SESSION + "/rasters/register",
+    dependencies=[*limited("upload"), Depends(require("analysis.run"))],
+    status_code=202,
+)
+async def register_raster(
+    session_id: UUID, body: c.ProductIn, key: Key, service: AnalysisService
+) -> c.Accepted:
+    return await Maps(service).register(session_id, body, key)
+
+
+@router.get("/incidents/{incident_id}/layers", dependencies=VIEW)
+async def map_layers(service: AnalysisService) -> c.MapInfo:
+    return await Maps(service).layers()
+
+
+class GeoJSONResponse(JSONResponse):
+    media_type = "application/geo+json"
+
+
+@router.get(
+    "/incidents/{incident_id}/exports/geojson",
+    dependencies=VIEW,
+    response_class=GeoJSONResponse,
+    response_model=c.FeatureCollection,
+)
+async def export_geojson(query: Annotated[c.Export, Query()], service: AnalysisService) -> Response:
+    return Response(
+        await Maps(service).export(query),
+        media_type=GeoJSONResponse.media_type,
+        headers={"Cache-Control": "private, no-store"},
+    )

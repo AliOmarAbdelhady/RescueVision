@@ -7,7 +7,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from rescuevision_api.core.idempotency import StorableAnswer
-from rescuevision_api.core.inputs import Point, StrictInput
+from rescuevision_api.core.inputs import BBoxParam, MultiPolygonIn, Point, PolygonRings, StrictInput
 from rescuevision_api.core.pagination import PageQuery
 
 Source = Literal["DRONE", "SATELLITE", "SIMULATION", "FIELD_PHONE"]
@@ -215,3 +215,83 @@ class JobReceipt(StorableAnswer):
 class Accepted(BaseModel):
     job_id: UUID
     status_url: str
+
+
+Product = Literal[
+    "ORTHOMOSAIC",
+    "DSM",
+    "DTM",
+    "POINT_CLOUD",
+    "MESH_3D_TILES",
+    "DAMAGE_MASK",
+    "CHANGE_MASK",
+    "FLOOD_MASK",
+]
+Layer = Literal["buildings", "roads", "hazards", "alerts", "zones", "cases", "tracks"]
+
+
+class Footprint(StrictInput):
+    type: Literal["Polygon"]
+    coordinates: PolygonRings
+
+    @model_validator(mode="after")
+    def bounded(self) -> Self:
+        MultiPolygonIn(type="MultiPolygon", coordinates=[self.coordinates])
+        return self
+
+
+class ProductIn(StrictInput):
+    product_type: Literal["ORTHOMOSAIC", "DSM", "DTM", "MESH_3D_TILES"]
+    intent_id: UUID
+    expected_sha256: Digest
+    resolution_m: Annotated[float, Field(ge=0.001, le=99999)] | None = None
+    bounds: Footprint
+
+
+class Products(PageQuery):
+    product_type: Product | None = None
+    phase: Phase | None = None
+    session_id: UUID | None = None
+    bbox: BBoxParam | None = None
+
+
+class Raster(BaseModel):
+    id: UUID
+    session_id: UUID
+    product_type: Product
+    resolution_m: float | None
+    bounds: Footprint
+    created_at: datetime
+    download_url: str | None = Field(default=None, repr=False)
+
+
+class LayerInfo(BaseModel):
+    layer: str
+    count: int
+    updated_at: datetime | None
+
+
+class MapInfo(BaseModel):
+    layers: list[LayerInfo]
+    ai_unavailable: bool
+
+
+class Export(StrictInput):
+    layer: Layer
+    bbox: BBoxParam | None = None
+
+
+class ExportProperties(BaseModel):
+    category: str | None
+
+
+class ExportFeature(BaseModel):
+    type: Literal["Feature"]
+    id: str
+    geometry: dict[str, object] | None
+    properties: ExportProperties
+
+
+class FeatureCollection(BaseModel):
+    type: Literal["FeatureCollection"]
+    features: Annotated[list[ExportFeature], Field(max_length=5000)]

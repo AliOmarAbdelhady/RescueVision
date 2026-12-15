@@ -200,6 +200,10 @@ _ENTRIES: dict[str, Problem] = {
     "road_hazard_closed": Problem((409,), "An active hazard controls this segment."),
     "road_import_missing": Problem((409,), "An accepted base map is required."),
     "queue_full": Problem((503,), "The heavy job queue is full."),
+    "raster_source_invalid": Problem(
+        (409,), "Check the accepted file, digest, session and bounds."
+    ),
+    "export_too_large": Problem((413,), "Select a smaller area for export."),
     "job_missing": Problem((404,), "The processing job was not found."),
     "job_type_disabled": Problem((409,), "This job type is unavailable."),
     "task_disabled": Problem((409,), "The requested model or task is unavailable."),
