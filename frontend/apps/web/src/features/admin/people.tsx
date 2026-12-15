@@ -71,7 +71,17 @@ function Detail(props: AdminProps & { id: string }) {
   </Results>;
 }
 
-function Invitation(props: AdminProps) {
+type Agency = components["schemas"]["AgencySummaryOut"];
+
+function PlatformInvitation(props: AdminProps) {
+  const query = props.api.useAgencies();
+  const rows = query.data?.pages.flatMap(page => page.items).filter(row => row.is_active) ?? [];
+  return <Results locale={props.locale} query={query}>
+    {query.isSuccess && <Invitation {...props} agencies={rows} loading={query.isFetching} />}
+  </Results>;
+}
+
+function Invitation(props: AdminProps & { agencies?: Agency[]; loading?: boolean }) {
   const { api, user, locale } = props;
   const { t } = locale;
   const roles = api.useRoles();
@@ -80,7 +90,8 @@ function Invitation(props: AdminProps) {
   if (!platform && !user.agency) return null;
   const choices = platform ? roles.data ?? [] : assignable(props, roles.data, user.agency?.id ?? null);
   const agency: Input = {
-    key: "agency_id", label: t("agencyId"), limit: 36, schema: z.union([z.uuid(), z.literal("")]),
+    key: "agency_id", label: t("agencyChoice"), limit: 36, schema: z.union([z.uuid(), z.literal("")]),
+    choices: props.agencies?.map(row => ({ value: row.id, label: row.name })),
   };
   return <Results locale={locale} query={roles} empty={!choices.length}>
     <Command {...command} label={t("invite")} inputs={[
@@ -93,6 +104,9 @@ function Invitation(props: AdminProps) {
       if (!role) throw new Invalid({ role_code: t("invalidField") });
       // A platform admin names the agency (blank: none); anyone else invites into their own agency.
       const agency_id = platform ? (values.agency_id === "" ? null : z.uuid().parse(values.agency_id)) : undefined;
+      if (platform && agency_id && (props.loading || !props.agencies?.some(row => row.id === agency_id))) {
+        throw new Invalid({ agency_id: t("invalidField") });
+      }
       if (platform && (role.scope === "AGENCY") !== (agency_id !== null)) {
         throw new Invalid({ agency_id: t("errors.role_scope_mismatch") });
       }
@@ -112,7 +126,7 @@ export function People(props: AdminProps) {
   const query = api.usePeople();
   const rows = query.data?.pages.flatMap(page => page.items);
   return <>
-    <Invitation {...props} />
+    {props.user.role_code === "PLATFORM_ADMIN" ? <PlatformInvitation {...props} /> : <Invitation {...props} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <div key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
         <Action label={row.full_name} variant="secondary" onPress={() => { select(row.id === selected ? undefined : row.id); }} />
