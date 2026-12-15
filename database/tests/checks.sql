@@ -2178,3 +2178,62 @@ BEGIN
   END LOOP;
 END $$;
 ROLLBACK;
+
+-- MIG-23: only staff can use the incident routing entry point.
+DO $$
+DECLARE signature text:='app.plan_routes(uuid,bigint,bigint,uuid,public.route_algorithm)';
+BEGIN
+  IF to_regclass('public.road_nodes_geography_idx') IS NULL THEN
+    RAISE EXCEPTION 'MIG-23: missing geography index';
+  END IF;
+  IF NOT has_function_privilege('rescuevision_app',signature,'EXECUTE')
+     OR has_function_privilege('rescuevision_citizen',signature,'EXECUTE')
+     OR has_function_privilege('rescuevision_readonly',signature,'EXECUTE')
+     OR (SELECT prosecdef FROM pg_proc WHERE oid=signature::regprocedure) THEN
+    RAISE EXCEPTION 'MIG-23: invalid routing grants or rights';
+  END IF;
+  IF EXISTS (
+    SELECT FROM pg_proc p JOIN pg_depend d ON d.objid=p.oid
+    JOIN pg_extension e ON e.oid=d.refobjid AND e.extname='pgrouting'
+    WHERE d.classid='pg_proc'::regclass AND d.deptype='e' AND p.prokind='f'
+      AND 'text'::regtype=ANY(p.proargtypes)
+      AND (has_function_privilege('rescuevision_citizen',p.oid,'EXECUTE')
+        OR has_function_privilege('rescuevision_readonly',p.oid,'EXECUTE'))
+  ) THEN RAISE EXCEPTION 'MIG-23: SQL-taking route entry point still public'; END IF;
+END $$;
+
+BEGIN;
+DO $$
+DECLARE agency uuid; actor uuid; inc uuid; vehicle uuid; src bigint; dst bigint; edge bigint;
+BEGIN
+  INSERT INTO agencies(name,agency_type) VALUES ('MIG23 agency','EMS') RETURNING id INTO agency;
+  INSERT INTO users(agency_id,role_code,full_name,email,password_hash,status)
+    VALUES (agency,'COMMANDER','MIG23','commander@mig23.test','!','ACTIVE') RETURNING id INTO actor;
+  INSERT INTO incidents(code,name,disaster_type,severity,lead_agency_id,area)
+    VALUES ('MIG23','Routing','FLOOD',2,agency,ST_Multi(ST_MakeEnvelope(31,30,32,31,4326)))
+    RETURNING id INTO inc;
+  INSERT INTO incident_agencies(incident_id,agency_id,participation,status) VALUES(inc,agency,'LEAD','ACTIVE');
+  INSERT INTO vehicles(agency_id,call_sign,vehicle_type,max_water_depth_cm)
+    VALUES(agency,'Route check','AMBULANCE',30) RETURNING id INTO vehicle;
+  INSERT INTO road_nodes(incident_id,geom) VALUES(inc,ST_SetSRID(ST_Point(31,30),4326)) RETURNING id INTO src;
+  INSERT INTO road_nodes(incident_id,geom) VALUES(inc,ST_SetSRID(ST_Point(31.001,30),4326)) RETURNING id INTO dst;
+  INSERT INTO road_segments(incident_id,source,target,geom,oneway,length_m,base_travel_s,
+                            condition,water_depth_cm,cost,reverse_cost)
+    VALUES(inc,src,dst,ST_GeomFromText('LINESTRING(31 30,31.001 30)',4326),true,100,12,
+           'FLOODED',30,-1,-1) RETURNING id INTO edge;
+  PERFORM set_config('app.user_id','',true);
+  SET LOCAL ROLE rescuevision_app;
+  PERFORM app.set_session_user(actor);
+  IF (SELECT count(*) FROM app.plan_routes(inc,src,dst,vehicle,'ASTAR')
+        WHERE segment_id=edge AND travel_s=12 AND node_id=src)<>1 THEN
+    RAISE EXCEPTION 'MIG-23: vehicle cannot pass at its exact limit';
+  END IF;
+  IF EXISTS (SELECT FROM app.plan_routes(inc,dst,src,vehicle,'DIJKSTRA')) THEN
+    RAISE EXCEPTION 'MIG-23: reversed a one-way road';
+  END IF;
+  UPDATE road_segments SET water_depth_cm=31 WHERE id=edge;
+  IF EXISTS (SELECT FROM app.plan_routes(inc,src,dst,vehicle,'DIJKSTRA')) THEN
+    RAISE EXCEPTION 'MIG-23: road deeper than vehicle limit';
+  END IF;
+END $$;
+ROLLBACK;

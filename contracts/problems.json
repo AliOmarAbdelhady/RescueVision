@@ -592,6 +592,34 @@
       422
     ]
   },
+  "route_changed": {
+    "meaning": "The proposed route is no longer available.",
+    "message_key": "errors.route_changed",
+    "statuses": [
+      409
+    ]
+  },
+  "route_context_missing": {
+    "meaning": "No eligible vehicle, mission or nearby road node.",
+    "message_key": "errors.route_context_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "route_not_found": {
+    "meaning": "The route was not found.",
+    "message_key": "errors.route_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "routing_busy": {
+    "meaning": "Route planning exceeded its time budget.",
+    "message_key": "errors.routing_busy",
+    "statuses": [
+      503
+    ]
+  },
   "sos_transition": {
     "meaning": "This SOS cannot make that transition.",
     "message_key": "errors.sos_transition",

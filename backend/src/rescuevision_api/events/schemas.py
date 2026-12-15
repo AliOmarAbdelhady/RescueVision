@@ -242,3 +242,9 @@ class RoadsReopened(EventPayload):
     event_type: ClassVar[str] = "roads.reopened"
     alert_id: UUID
     count: int
+
+
+class RoutePlanned(EventPayload):
+    event_type: ClassVar[str] = "route.planned"
+    mission_id: UUID
+    route_id: UUID

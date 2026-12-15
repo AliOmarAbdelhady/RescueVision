@@ -42,7 +42,7 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 
 **0.2 Decide the items that block early steps:** OD-08, OD-13, OD-15, OD-21, OD-34. Record each answer in this folder or, for lasting decisions, in `DECISIONS.md` (owner).
 
-Status: 0.1 and 0.2 are done. See [Decided](00-owner-decisions.md#decided). The stack covers the roadmap through 5.4. Support withdrawal is lead-only pending OD-11. ID-02 moved to step 10.1 under OD-41.
+Status: 0.1 and 0.2 are done. See [Decided](00-owner-decisions.md#decided). The stack covers the roadmap through 5.5. Support withdrawal is lead-only pending OD-11. ID-02 moved to step 10.1 under OD-41.
 
 **0.3 Schedule the rest.** Every other OD has a "Blocks" step. The owner answers it before that step starts, so no step stalls halfway.
 

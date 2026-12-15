@@ -250,3 +250,17 @@ HAZARD_ALERT notifications grouped by alert_id and user_id. Resolve legacy
 duplicates with the owner before rollout. The index protects against repeated
 warnings even when inbox policies hide the recipient's notification from the
 caller. New warnings are eligible for immediate delivery.
+
+### MIG-23 Vehicle routing
+
+The invoker function app.plan_routes receives typed node and vehicle IDs,
+checks membership and vehicle ownership, and constructs the pgRouting edge
+query in PostgreSQL. SQL-taking extension functions lose public, citizen
+and read-only execution. The application unit of work still rejects direct
+pgRouting calls. Recheck the extension grants after a pgRouting upgrade.
+
+For a short trip, the function first finds three candidate paths in a local
+window. Their highest cost bounds the search. It uses the window only when
+no node reachable within that cost touches an omitted segment. Any path
+leaving the window must first reach such a node. If the proof fails or
+fewer than three paths exist, both algorithms use the full incident graph.
