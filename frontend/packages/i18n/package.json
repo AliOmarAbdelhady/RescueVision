@@ -1,0 +1,11 @@
+{
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "lint": "cd ../.. && eslint --max-warnings 0 packages/i18n",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "name": "@rescuevision/i18n",
+  "main": "index.ts"
+}
