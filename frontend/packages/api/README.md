@@ -27,7 +27,10 @@ as a receipt.
 Mount useLiveIncident once per selected incident and actor. It owns the
 abort signal, resumes after JSON catch-up, and invalidates incident data
 before advancing the decimal cursor. A stream interruption shows stale
-state. A 401, 403 or 404 stops reconnects and drops scoped snapshots.
+state. Only a 401, 403 or 404 from the event transport or active incident
+detail stops reconnects and drops scoped snapshots. Child failures stay
+on the affected queries. The stream remains open and shows stale until
+the next successful event or heartbeat reconciliation.
 Unsupported payloads never become application data. A client with no
 streaming body falls back to bounded JSON reconciliation.
 
