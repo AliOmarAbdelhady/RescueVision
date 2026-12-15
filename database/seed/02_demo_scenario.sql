@@ -104,10 +104,10 @@ BEGIN
     (m_rescue, u_police, u_gov_cmd, 'ACCEPTED');   -- an individual added to a team mission
 
   ---------------------------------------------------------------- D3 imagery & AI
-  SELECT id INTO m_dmg FROM ai_models WHERE task = 'DAMAGE_CLASSIFICATION' AND is_active;
-  SELECT id INTO m_det FROM ai_models WHERE task = 'PERSON_DETECTION' AND is_active;
-  SELECT id INTO m_trk FROM ai_models WHERE task = 'PERSON_TRACKING' AND is_active;
-  SELECT id INTO m_haz FROM ai_models WHERE task = 'HAZARD_SEGMENTATION' AND is_active;
+  SELECT id INTO m_dmg FROM ai_models WHERE task = 'DAMAGE_CLASSIFICATION' AND version = '1.0.0' ORDER BY id LIMIT 1;
+  SELECT id INTO m_det FROM ai_models WHERE task = 'PERSON_DETECTION' AND version = '1.0.0' ORDER BY id LIMIT 1;
+  SELECT id INTO m_trk FROM ai_models WHERE task = 'PERSON_TRACKING' AND version = '1.0.0' ORDER BY id LIMIT 1;
+  SELECT id INTO m_haz FROM ai_models WHERE task = 'HAZARD_SEGMENTATION' AND version = '1.0.0' ORDER BY id LIMIT 1;
 
   INSERT INTO capture_sessions (incident_id, source_type, phase, provider, coverage, uploaded_by, status)
   VALUES (inc, 'SATELLITE', 'PRE_EVENT', 'Maxar Open Data (sample)',

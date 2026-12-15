@@ -261,3 +261,8 @@ The case service checks active agency participation on writes, assignment includ
 declines for field updates, and same-incident building and mission references. Facility
 updates require team.manage. Timeline photo links require the current staff member's
 accepted CASE_PHOTO intent for this incident. The OD-33 database guard is still pending.
+
+Model listing uses the read budget. Model writes use the admin budget and require both
+model.manage and PLATFORM_ADMIN. The registry validates evidence shape. The AI service
+must still verify the digest of the loaded file, and human review of evaluation quality
+remains required by A3.
