@@ -51,8 +51,7 @@ These are screen gaps against merged operations. None of them needs a backend ch
 
 | Slice | Gap | Next step |
 |---|---|---|
-| 09 (#59) | ID-18 agency edit covers name and active state only. Jurisdiction (MultiPolygon), parent agency and phone are not editable yet. | Add phone and parent with the agency picker, and jurisdiction with the map slice (16). |
-| 09 (#59) | A platform admin enters an invitation's agency as a UUID. | Replace it with a choice fed by the paginated ID-16 list. |
+| 09 (#59) | ID-18 now edits the name, phone and parent, plus platform-only activation. Platform invitations use active ID-16 agency choices. | Add a bounded jurisdiction (MultiPolygon) editor and map preview. |
 | 10 | A team member row shows the responder's user ID, because `Member` carries no name. A per-row ID-20 lookup would be N+1 (B9). Adding a responder also takes a UUID. | Ask backend for a name on `Member`, or pick from a paginated responder list. |
 | 14b | Explicit sign-out warns about pending work and purges the actor’s queue. The device outbox is still plain SQLite in the app sandbox. Cold start needs a successful profile and incident read before a new SOS can be queued. | Verify a native build and design a bounded offline incident cache with reauthorization. Encrypt with SQLCipher (`useSQLCipher` and a SecureStore key) once a device build can verify it. |
 | 16b | The web incident map has no basemap: zones are drawn on a token-coloured background (lead decision, no third-party tiles). The preset can switch between zones and roads. | Self-hosted PMTiles basemap from SeaweedFS through Caddy as a deploy item; hazards, routes, cases and SOS layers with their slices. |
