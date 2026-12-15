@@ -1935,6 +1935,18 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("POST", "/api/v1/incidents/{incident_id}/similar-incidents"): RouteCases(
+        allowed=("member reaches disabled feature",),
+        denied=("no incident visibility",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/similar-incidents", {"image_id": str(w.image)}
+        ),
+        ok_status=409,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),

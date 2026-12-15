@@ -211,6 +211,7 @@ _ENTRIES: dict[str, Problem] = {
     "report_draft_owner_required": Problem(
         (403,), "Draft changes for this role await owner decision OD-03."
     ),
+    "embedding_missing": Problem((404,), "An eligible embedding was not found."),
     "report_missing": Problem((404,), "The report was not found."),
     "report_pdf_missing": Problem((404,), "The report PDF is unavailable."),
     "report_scope_missing": Problem((404,), "The zone or mission was not found."),

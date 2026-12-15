@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from rescuevision_api.core.auth import Principal, current_principal, require
 from rescuevision_api.core.errors import CORRELATION_STATE_KEY
+from rescuevision_api.core.features import EMBEDDINGS
 from rescuevision_api.core.idempotency import idempotency_key
 from rescuevision_api.core.pagination import CursorCodec, Page, cursor_codec
 from rescuevision_api.core.ratelimit import LimitedRoute, limited
@@ -31,6 +32,9 @@ def _reports(
         UUID(getattr(request.state, CORRELATION_STATE_KEY)),
         codec,
         request.app.state.quarantine,
+        EMBEDDINGS.enabled(
+            request.app.state.embeddings_enabled, request.app.state.clock.now().date()
+        ),
     )
 
 
@@ -105,3 +109,8 @@ async def publish_report(incident_id: UUID, report_id: UUID, ops: Ops) -> m.Repo
 @router.post(ITEM + "/shares", dependencies=SHARE, status_code=201)
 async def share_report(incident_id: UUID, report_id: UUID, ops: Ops, body: m.Share) -> m.Report:
     return await ops.change(incident_id, report_id, "share", body)
+
+
+@router.post("/incidents/{incident_id}/similar-incidents", dependencies=VIEW)
+async def similar_incidents(incident_id: UUID, body: m.Similar, ops: Ops) -> list[m.Match]:
+    return await ops.similar(incident_id, body)

@@ -33,6 +33,14 @@ class Reports:
     correlation: UUID
     codec: CursorCodec
     storage: Quarantine
+    embeddings: bool
+
+    async def similar(self, incident: UUID, body: m.Similar) -> list[m.Match]:
+        async with self.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, incident)
+            if not self.embeddings:
+                raise ConflictError("task_disabled")
+            return await repo.similar(session, incident, body)
 
     async def _visible(self, session: AsyncSession, incident: UUID) -> None:
         try:
