@@ -31,3 +31,9 @@ original key. Local receipt status and the paginated INC-27 response are
 separate. Explicit sign-out checks for pending work, requires confirmation
 before dropping it and purges only the current actor. A revoked session
 pauses replay. The previous actor's queue is never passed to the next user.
+
+After a successful profile read, SecureStore also holds the verified actor
+UUID with that credential pair. If startup cannot reach the profile endpoint,
+the UUID permits only the pending-count and explicit sign-out purge for that
+actor. It never enables navigation, viewing saved work or replay. Older pairs
+without an actor need a successful profile read before that cleanup is available.

@@ -40,7 +40,7 @@ test("simultaneous expired reads share a single atomic rotation", async () => {
   const results = await Promise.all([session.refreshProfile(), session.refreshProfile()]);
   expect(results).toEqual([user, user]);
   expect(rotations).toBe(1);
-  expect(await store.read()).toBe(JSON.stringify(fresh));
+  expect(await store.read()).toBe(JSON.stringify({ ...fresh, queue_actor: user.id }));
 });
 
 test("rejected rotation clears storage without looping", async () => {
@@ -71,5 +71,17 @@ test("switching accounts removes the old pair and never stores a challenge", asy
   const store = memory();
   const session = staffSession(base, store, () => Promise.resolve(Response.json({ challenge_token: "test" })));
   await expect(session.login({ email: user.email, password: "example" })).rejects.toThrow();
+  expect(await store.read()).toBeNull();
+});
+
+test("offline restore identifies only the last verified actor for queue removal", async () => {
+  const store = memory();
+  const first = staffSession(base, store, () => Promise.resolve(Response.json(user)));
+  expect(await first.restore()).toEqual(user);
+  const offline = staffSession(base, store, () => Promise.reject(new Error("offline")));
+  await expect(offline.restore()).rejects.toThrow("offline");
+  expect(offline.queueActor()).toBe(user.id);
+  await expect(offline.logout()).rejects.toThrow("offline");
+  expect(offline.queueActor()).toBeUndefined();
   expect(await store.read()).toBeNull();
 });
