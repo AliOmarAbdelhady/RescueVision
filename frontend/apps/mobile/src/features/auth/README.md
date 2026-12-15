@@ -13,3 +13,10 @@ sign-out failure is reported even after local credential removal.
 Run `pnpm --filter @rescuevision/api test` and `pnpm --filter mobile test`
 from frontend. Exercise foreground, relaunch, rotation and account switching
 on an installed client before deployment.
+
+Open Citizen services from the signed-out staff form. The /citizen route has
+its own session and device-only SecureStore key. It reads no staff profile,
+queue, notification tap or route parameters. Phone and SMS code stay out of
+storage. Returning to the foreground rechecks the citizen account. Sign out
+before returning to staff sign-in. A production SMS adapter and OD-09 new
+account approval remain external dependencies.
