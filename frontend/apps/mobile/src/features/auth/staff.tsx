@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppState, Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
-import { ApiError, type Profile, type StaffSession } from "@rescuevision/api";
+import { Proof, Setup } from "./mfa";
+import { needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
 import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
@@ -87,13 +88,33 @@ export function Staff({ session, locale }: Props) {
     return () => { active = false; };
   }, [session, version]);
 
+  const [challenge, setChallenge] = useState<Challenge>();
+  const [restart, retry] = useState(false);
+  const [hidden, hide] = useState(AppState.currentState === "background");
+  const [setup, restrict] = useState<{ actor: string; required: boolean }>();
+  const restricted = user && (needsEnrollment(user) || user.id === setup?.actor);
+  useEffect(() => () => { challenge?.cancel(); }, [challenge]);
+  useLayoutEffect(() => {
+    if (!owner) return;
+    return onEnrollmentRequired(session.client, () => { restrict({ actor: owner, required: true }); });
+  }, [owner, session]);
   useEffect(() => {
-    if (!user || busy) return;
     const subscription = AppState.addEventListener("change", state => {
-      if (state === "active") reload(value => value + 1);
+      hide(state !== "active");
+      if (state === "active" && user && !busy && !restricted) reload(value => value + 1);
     });
     return () => { subscription.remove(); };
-  }, [user, busy]);
+  }, [user, busy, restricted]);
+
+  function complete(profile: Profile | null) {
+    generation.current++;
+    restrict(undefined);
+    setChallenge(undefined);
+    report(undefined);
+    warn(false);
+    remember(profile?.id);
+    show(profile);
+  }
 
   const form = useForm({
     defaultValues: { email: "", password: "" },
@@ -101,12 +122,12 @@ export function Staff({ session, locale }: Props) {
       if (busy) return;
       setBusy(true);
       try {
-        const profile = await session.login(value);
+        const result = await session.begin(value);
         form.reset();
+        retry(false);
         report(undefined);
-        warn(false);
-        remember(profile.id);
-        show(profile);
+        if (result.kind === "challenge") setChallenge(result);
+        else complete(result.user);
       } catch (error) {
         report(error instanceof ApiError ? error : new ApiError(0));
       } finally {
@@ -116,6 +137,7 @@ export function Staff({ session, locale }: Props) {
   });
   function logout() {
     generation.current++;
+    restrict(undefined);
     setBusy(true);
     session.logout().then(() => { warn(false); }).catch(() => { warn(true); }).finally(() => {
       report(undefined);
@@ -128,7 +150,16 @@ export function Staff({ session, locale }: Props) {
   return <View className="gap-4 py-6">
     {problem && <Text accessibilityRole="alert" className="text-fg">{t(problem.key)}</Text>}
     {remoteFailure && <Text accessibilityRole="alert" className="text-fg">{t("staffLogoutFailed")}</Text>}
-    {user === null ? <>
+    {restart && <Text accessibilityRole="alert" className="text-fg">{t("mfaRestart")}</Text>}
+    {challenge ? !hidden && <Proof locale={locale} cancel={() => { setChallenge(undefined); }}
+      verify={async (kind, code) => {
+        try { complete(await challenge.verify(kind, code)); }
+        catch (error) {
+          setChallenge(undefined);
+          retry(true);
+          report(error instanceof ApiError ? error : new ApiError(0));
+        }
+      }} /> : user === null ? <>
       {fieldNames.map(name => (
         <form.Field key={name} name={name} validators={{
           onSubmit: ({ value }) => validators[name].safeParse(value).success ? undefined : t("invalidField"),
@@ -143,10 +174,19 @@ export function Staff({ session, locale }: Props) {
     </> : <>
       {user && !problem && <Text className="text-fg">{user.full_name}</Text>}
       {user && problem && <Text className="text-fg">{t("stale")}</Text>}
+      {user && restricted && !busy ? <>
+        {(needsEnrollment(user) || setup?.required) &&
+          <Text accessibilityRole="alert" className="text-fg">{t("errors.mfa_enrollment_required")}</Text>}
+        <Setup key={user.id} actor={user.id} locale={locale} session={session} finish={complete} hidden={hidden}
+          cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} />
+      </> : <>
+      {user && !user.mfa_enabled && !busy && <Action variant="secondary" label={t("mfaStart")}
+        onPress={() => { restrict({ actor: user.id, required: false }); }} />}
       <Action variant="secondary" disabled={busy} label={t(problem ? "retry" : "refresh")}
         onPress={() => { reload(value => value + 1); }} />
+      </>}
       {owner && <Signed busy={busy} logout={logout} key={owner} actor={owner} stopRestore={() => { generation.current++; }}
-        session={session} locale={locale} user={user} />}
+        session={session} locale={locale} user={restricted ? undefined : user} />}
     </>}
   </View>;
 }

@@ -71,3 +71,14 @@ command. The actor, incident, mission and assignment must match at replay.
 Unresolved decisions block later responses and progress on the same mission. A matching receipt clears
 the stored body atomically. An interrupted attempt retains the original key.
 Only a deliberate action may replay an answer. Recheck team leadership first.
+
+### Staff verification
+
+ID-01 challenges remain in the mounted staff view. A failed ID-02 proof
+requires a fresh login. SecureStore receives only a server-issued session
+pair. The actor-scoped queue still checks pending work on sign-out during
+enrollment. Protected panels and queue draining stay off while setup is
+required. Switching to the authenticator hides the setup key, proof and
+recovery codes. Returning continues the same in-memory flow. Process restart
+restores only the session and rechecks the profile. After saving the codes,
+ID-08 must confirm the same actor and enabled MFA before field work resumes.
