@@ -1083,6 +1083,90 @@
         "title": "Create",
         "type": "object"
       },
+      "Detection": {
+        "properties": {
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "detected_at": {
+            "format": "date-time",
+            "title": "Detected At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image_id": {
+            "format": "uuid",
+            "title": "Image Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "location_error_m": {
+            "title": "Location Error M",
+            "type": "number"
+          },
+          "posture": {
+            "enum": [
+              "STANDING",
+              "SITTING",
+              "LYING",
+              "UNKNOWN"
+            ],
+            "title": "Posture",
+            "type": "string"
+          },
+          "review_status": {
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "REJECTED"
+            ],
+            "title": "Review Status",
+            "type": "string"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          },
+          "visibility": {
+            "enum": [
+              "FULL",
+              "PARTIAL",
+              "HEAD_ONLY",
+              "LIMBS_ONLY"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "image_id",
+          "track_id",
+          "confidence",
+          "location",
+          "location_error_m",
+          "detected_at",
+          "visibility",
+          "posture",
+          "review_status"
+        ],
+        "title": "Detection",
+        "type": "object"
+      },
       "DeviceInput": {
         "additionalProperties": false,
         "properties": {
@@ -2805,6 +2889,35 @@
         "title": "Page[AuditEntryOut]",
         "type": "object"
       },
+      "Page_Detection_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Detection"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Detection]",
+        "type": "object"
+      },
       "Page_Hazard_": {
         "properties": {
           "items": {
@@ -3122,6 +3235,35 @@
           "next_cursor"
         ],
         "title": "Page[Team]",
+        "type": "object"
+      },
+      "Page_Track_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Track"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Track]",
         "type": "object"
       },
       "Page_UserOut_": {
@@ -3780,6 +3922,37 @@
           "response"
         ],
         "title": "Response",
+        "type": "object"
+      },
+      "Review": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "CONFIRMED",
+              "REJECTED"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "decision"
+        ],
+        "title": "Review",
         "type": "object"
       },
       "RoleOut": {
@@ -4861,6 +5034,189 @@
         "title": "TeamEdit",
         "type": "object"
       },
+      "Track": {
+        "properties": {
+          "age_seconds": {
+            "title": "Age Seconds",
+            "type": "integer"
+          },
+          "detection_count": {
+            "title": "Detection Count",
+            "type": "integer"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_outdated": {
+            "title": "Is Outdated",
+            "type": "boolean"
+          },
+          "last_position": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "last_position_error_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Position Error M"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "max_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Confidence"
+          },
+          "movement_state": {
+            "enum": [
+              "MOVING",
+              "STATIONARY",
+              "UNKNOWN"
+            ],
+            "title": "Movement State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "first_seen_at",
+          "last_seen_at",
+          "last_position",
+          "last_position_error_m",
+          "age_seconds",
+          "is_outdated",
+          "movement_state",
+          "detection_count",
+          "max_confidence"
+        ],
+        "title": "Track",
+        "type": "object"
+      },
+      "TrackDetail": {
+        "properties": {
+          "age_seconds": {
+            "title": "Age Seconds",
+            "type": "integer"
+          },
+          "detection_count": {
+            "title": "Detection Count",
+            "type": "integer"
+          },
+          "detection_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Detection Ids",
+            "type": "array"
+          },
+          "first_seen_at": {
+            "format": "date-time",
+            "title": "First Seen At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_outdated": {
+            "title": "Is Outdated",
+            "type": "boolean"
+          },
+          "last_position": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "last_position_error_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Position Error M"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "title": "Last Seen At",
+            "type": "string"
+          },
+          "max_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Confidence"
+          },
+          "movement_state": {
+            "enum": [
+              "MOVING",
+              "STATIONARY",
+              "UNKNOWN"
+            ],
+            "title": "Movement State",
+            "type": "string"
+          },
+          "nearby_request_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Nearby Request Ids",
+            "type": "array"
+          },
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+            },
+            "title": "Path",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "first_seen_at",
+          "last_seen_at",
+          "last_position",
+          "last_position_error_m",
+          "age_seconds",
+          "is_outdated",
+          "movement_state",
+          "detection_count",
+          "max_confidence",
+          "detection_ids",
+          "path",
+          "nearby_request_ids"
+        ],
+        "title": "TrackDetail",
+        "type": "object"
+      },
       "Transition-Input": {
         "additionalProperties": false,
         "properties": {
@@ -5635,6 +5991,170 @@
           "coordinates"
         ],
         "title": "ZonePolygon",
+        "type": "object"
+      },
+      "rescuevision_api__cases__schemas__Detail": {
+        "properties": {
+          "bbox_h": {
+            "title": "Bbox H",
+            "type": "integer"
+          },
+          "bbox_w": {
+            "title": "Bbox W",
+            "type": "integer"
+          },
+          "bbox_x": {
+            "title": "Bbox X",
+            "type": "integer"
+          },
+          "bbox_y": {
+            "title": "Bbox Y",
+            "type": "integer"
+          },
+          "confidence": {
+            "title": "Confidence",
+            "type": "number"
+          },
+          "detected_at": {
+            "format": "date-time",
+            "title": "Detected At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "image_id": {
+            "format": "uuid",
+            "title": "Image Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "location_error_m": {
+            "title": "Location Error M",
+            "type": "number"
+          },
+          "model_name": {
+            "title": "Model Name",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "occlusion_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occlusion Ratio"
+          },
+          "posture": {
+            "enum": [
+              "STANDING",
+              "SITTING",
+              "LYING",
+              "UNKNOWN"
+            ],
+            "title": "Posture",
+            "type": "string"
+          },
+          "review_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Review Note"
+          },
+          "review_status": {
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "REJECTED"
+            ],
+            "title": "Review Status",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed At"
+          },
+          "reviewed_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewed By"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          },
+          "visibility": {
+            "enum": [
+              "FULL",
+              "PARTIAL",
+              "HEAD_ONLY",
+              "LIMBS_ONLY"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "image_id",
+          "track_id",
+          "confidence",
+          "location",
+          "location_error_m",
+          "detected_at",
+          "visibility",
+          "posture",
+          "review_status",
+          "bbox_x",
+          "bbox_y",
+          "bbox_w",
+          "bbox_h",
+          "occlusion_ratio",
+          "model_name",
+          "model_version",
+          "reviewed_at",
+          "reviewed_by",
+          "review_note"
+        ],
+        "title": "Detail",
         "type": "object"
       },
       "rescuevision_api__core__inputs__Point": {
@@ -9105,6 +9625,322 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/detections": {
+      "get": {
+        "operationId": "list_detections_api_v1_incidents__incident_id__detections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "visibility",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "FULL",
+                    "PARTIAL",
+                    "HEAD_ONLY",
+                    "LIMBS_ONLY"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Visibility"
+            }
+          },
+          {
+            "in": "query",
+            "name": "posture",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "STANDING",
+                    "SITTING",
+                    "LYING",
+                    "UNKNOWN"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Posture"
+            }
+          },
+          {
+            "in": "query",
+            "name": "min_confidence",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1,
+              "minimum": 0,
+              "title": "Min Confidence",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "review_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDING",
+                    "CONFIRMED",
+                    "REJECTED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Review Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "track_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Track Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "image_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Image Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Detection_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Detections",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/detections/{detection_id}": {
+      "get": {
+        "operationId": "get_detection_api_v1_incidents__incident_id__detections__detection_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "detection_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Detection Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Detail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Detection",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/detections/{detection_id}/review": {
+      "post": {
+        "operationId": "review_detection_api_v1_incidents__incident_id__detections__detection_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "detection_id",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "maximum": 9223372036854775807,
+              "title": "Detection Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Review"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Review Detection",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/events": {
       "get": {
         "operationId": "incident_events_api_v1_incidents__incident_id__events_get",
@@ -12282,6 +13118,193 @@
         "summary": "Transition",
         "tags": [
           "incidents"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/tracks": {
+      "get": {
+        "operationId": "list_tracks_api_v1_incidents__incident_id__tracks_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "movement_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "MOVING",
+                    "STATIONARY",
+                    "UNKNOWN"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Movement State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "last_seen",
+              "enum": [
+                "priority",
+                "last_seen"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outdated_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Outdated Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Track_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Tracks",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/tracks/{track_id}": {
+      "get": {
+        "operationId": "get_track_api_v1_incidents__incident_id__tracks__track_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrackDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Track",
+        "tags": [
+          "cases"
         ]
       }
     },
