@@ -242,3 +242,24 @@ test("opening and closing a route shares the SOS stream until switching to a rev
     cache.clear();
   }
 });
+
+test("the signed list bounds inbox rows while keeping the pending SOS and return control", async () => {
+  mockQueue.list.mockResolvedValue([pending]);
+  const { view } = await setup(true, request => {
+    const url = new URL(request.url);
+    if (!url.pathname.endsWith("/notifications")) return undefined;
+    const n = Number((url.searchParams.get("cursor") ?? "0.page").split(".")[0]);
+    const row = { incident_id: incident, severity: 5, read_at: null, alert_id: null, mission_id: null, case_id: null,
+      route_id: null, id: incident.slice(0, -1) + String(n), kind: "SOS", title: "notifications.sos.title",
+      body: "dispatch-" + String(n), created_at: active.started_at, sos_id: null };
+    return Response.json({ items: [row], next_cursor: n < 4 ? String(n + 1) + ".page" : null });
+  });
+  for (let n = 0; n < 4; n++) {
+    await view.findByText("dispatch-" + String(n));
+    await fireEvent.press(view.getByText(t("more")));
+  }
+  await view.findByText("dispatch-4");
+  expect(view.queryAllByText(/^dispatch-/)).toHaveLength(2);
+  expect(view.getByText(t("backToSos"))).toBeTruthy();
+  expect(view.getByText(new RegExp(t("sosUnconfirmed")))).toBeTruthy();
+});

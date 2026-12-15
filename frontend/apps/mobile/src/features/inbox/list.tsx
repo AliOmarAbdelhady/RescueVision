@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { inbox, useIncident, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import { notificationText, type language } from "@rescuevision/i18n";
@@ -18,7 +18,7 @@ function LinkedIncident({ client, locale, scope, id }: Omit<Props, "user"> & { s
   </View>;
 }
 
-export function MobileInbox({ client, user, locale }: Props) {
+export function useInboxRows({ client, user, locale }: Props) {
   const { t } = locale;
   const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
   const [api] = useState(() => inbox(client, scope));
@@ -29,10 +29,13 @@ export function MobileInbox({ client, user, locale }: Props) {
   const [failure, fail] = useState<string>();
   const query = api.useNotifications(unread);
   const { refetch } = query;
+  const latest = useRef(query);
+  useEffect(() => { latest.current = query; }, [query]);
   useEffect(() => {
     function refresh() {
       select(undefined);
-      refetch().catch(report);
+      if (latest.current.shifted) latest.current.restart().catch(report);
+      else refetch().catch(report);
     }
     const stop = watchInbox(refresh);
     const subscription = AppState.addEventListener("change", state => {
@@ -47,14 +50,16 @@ export function MobileInbox({ client, user, locale }: Props) {
     api.read([id]).then(() => after()).catch((error: unknown) => { fail(message(locale, error)); })
       .finally(() => { wait(false); });
   }
-  return <View className="gap-3">
+  return [<View key="inbox-header" className="gap-3">
     <Text accessibilityRole="header" className="text-2xl text-fg">{t("notifications")}</Text>
     <Action variant="secondary" label={t(unread ? "allNotifications" : "unreadOnly")}
       onPress={() => { select(undefined); fail(undefined); filter(!unread); }} />
     <Status locale={locale} query={query} />
     {failure && <Text accessibilityRole="alert" className="text-fg">{failure}</Text>}
     {query.isSuccess && !rows.length && <Text className="text-fg">{t("inboxEmpty")}</Text>}
-    {rows.map(row => <View key={row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
+    {query.shifted && <Action variant="secondary" label={t("firstPage")} disabled={query.isFetching}
+      onPress={() => { select(undefined); query.restart().catch(report); }} />}
+  </View>, ...rows.map(row => <View key={"inbox-" + row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
       <Text className="text-fg-muted">{t(row.kind)} · {t("severity")} {row.severity.toLocaleString(locale.locale)}</Text>
       <Text className="text-fg">{notificationText(t, row, "title")}</Text>
       <Text className="text-fg">{notificationText(t, row, "body")}</Text>
@@ -67,8 +72,12 @@ export function MobileInbox({ client, user, locale }: Props) {
         {selected === row.id && !query.isFetching &&
           <LinkedIncident client={client} locale={locale} scope={scope} id={row.incident_id} />}
       </>}
-    </View>)}
+    </View>), <View key="inbox-footer">
     {query.isSuccess && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
-  </View>;
+  </View>];
+}
+
+export function MobileInbox(props: Props) {
+  return <View className="gap-3">{useInboxRows(props)}</View>;
 }

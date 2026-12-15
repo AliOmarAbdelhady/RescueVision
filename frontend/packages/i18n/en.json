@@ -661,5 +661,7 @@
   "mfaManual": "Enter this key in your authenticator app and verify within five minutes.",
   "mfaSave": "Save these single-use recovery codes somewhere safe. They appear only once.",
   "mfaSaved": "I saved the codes",
-  "mfaRefresh": "Check enrollment status"
+  "mfaRefresh": "Check enrollment status",
+  "firstPage": "Return to the first page",
+  "backToSos": "Back to SOS and pending work"
 }
