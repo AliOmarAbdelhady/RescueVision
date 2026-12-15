@@ -235,3 +235,8 @@ active user at dispatch. The development adapter logs only identifiers and
 channel. Production without configured providers records a delivery error.
 One-time codes and invitation or password-reset links stay out of the
 outbox. Delivery of those secrets remains on the direct post-commit path.
+
+Hazard writes require an active participant and a current incident. Engine
+effects run under the staff database identity. The API refuses callers whose
+database permissions cannot complete them. OD-01, OD-12 and OD-37 remain
+unavailable, including utility requests with a signature header.

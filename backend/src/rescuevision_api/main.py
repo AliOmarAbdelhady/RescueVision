@@ -40,6 +40,7 @@ from rescuevision_api.events.stream import (
     StreamConfig,
     StreamSlots,
 )
+from rescuevision_api.hazards.router import router as hazard_router
 from rescuevision_api.identity.router import router as identity_router
 from rescuevision_api.identity.router.admin import router as admin_router
 from rescuevision_api.identity.router.devices import router as devices_router
@@ -191,6 +192,7 @@ def build_routes(
     app.include_router(team_router, prefix=API_PREFIX)
     app.include_router(incident_router, prefix=API_PREFIX)
     app.include_router(mission_router, prefix=API_PREFIX)
+    app.include_router(hazard_router, prefix=API_PREFIX)
     app.include_router(roads_router, prefix=API_PREFIX)
     app.include_router(field_router, prefix=API_PREFIX)
     app.include_router(events_router, prefix=API_PREFIX)

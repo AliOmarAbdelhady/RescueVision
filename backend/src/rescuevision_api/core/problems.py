@@ -121,6 +121,16 @@ _ENTRIES: dict[str, Problem] = {
     "upload_incomplete": Problem((409,), "The object is missing or incomplete."),
     "upload_closed": Problem((409,), "This upload has expired or already completed."),
     "device_not_found": Problem((404,), "No registered device with this ID."),
+    "hazard_engine_owner_required": Problem(
+        (403,), "Responder hazard evaluation awaits owner approval under OD-01."
+    ),
+    "hazard_media_owner_required": Problem(
+        (403,), "Hazard photos await owner approval under OD-12."
+    ),
+    "utility_owner_required": Problem((403,), "Utility updates await owner approval under OD-37."),
+    "hazard_not_found": Problem((404,), "The hazard was not found."),
+    "asset_not_found": Problem((404,), "The asset was not found."),
+    "hazard_transition": Problem((409,), "The hazard cannot enter that state."),
     "road_effects_owner_required": Problem(
         (403,), "Responder road changes await an owner decision under OD-30."
     ),

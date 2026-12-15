@@ -547,3 +547,16 @@ RD-05 takes a caller-owned accepted BASE_MAP_IMPORT intent for this incident,
 defaulting to the most recent one. The write bucket and server-wide heavy job
 limit both apply. A missing source returns 409. The worker accepts normalized
 OSM or Overture GeoJSON for an empty incident graph.
+
+### HZ-01 through HZ-09 under current policies
+
+The hazard and asset APIs accept GeoJSON inside the incident area. Hazard
+reports require a location error of at least 0.01 metres. The first supported
+attribute is water_depth_cm. OD-01 keeps responder evaluation behind a 403
+hazard_engine_owner_required. A participating analyst can report and evaluate
+in one transaction. OD-12 keeps photo attachments behind a 403
+hazard_media_owner_required. Neither refusal leaves a partial hazard.
+
+The utility integration always returns 403 utility_owner_required until OD-37
+authorizes operator access and replay persistence. A separate IP bucket
+limits attempts to 60 per minute. No operator is accepted or trusted yet.

@@ -59,6 +59,8 @@ pytestmark = pytest.mark.authz
 # Reachable without a session, by design.
 PUBLIC: frozenset[tuple[str, str]] = frozenset(
     {
+        # Refused before body parsing until the signed utility feed is approved (OD-37).
+        ("POST", "/api/v1/integrations/utility/power-states"),
         ("GET", "/healthz"),
         ("GET", "/readyz"),
         ("GET", "/api/v1/openapi.json"),
@@ -94,6 +96,8 @@ class World:
     sos: UUID
     device: UUID
     capture: UUID
+    hazard: UUID
+    asset: UUID
     segment: int
     intent: UUID
 
@@ -127,6 +131,7 @@ class RouteCases:
     # The role that is allowed; None means any active staff user.
     role: RoleCode = "FIELD_RESPONDER"
     permission: Permission | None = None
+    alternate: Permission | None = None
     incident_scoped: bool = False
     # A role that lacks ``permission``; required when ``permission`` is set.
     denied_role: RoleCode | None = None
@@ -786,6 +791,114 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/hazards"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/hazards"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/hazards"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/hazards",
+            {
+                "geom": {"type": "Point", "coordinates": [31.235, 30.045]},
+                "hazard_type": "FIRE",
+                "severity": 3,
+                "location_error_m": 2,
+            },
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="hazard.report",
+        denied_role="COMMANDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/hazards/{hazard_id}"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/hazards/{w.hazard}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/hazards/{hazard_id}/status"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/hazards/{w.hazard}/status", {"status": "CONFIRMED"}
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="case.verify",
+        alternate="alert.resolve",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/infrastructure-assets"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/infrastructure-assets"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/infrastructure-assets"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/infrastructure-assets",
+            {
+                "geom": {"type": "Point", "coordinates": [31.235, 30.045]},
+                "asset_type": "POWER_LINE",
+            },
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="analysis.run",
+        alternate="alert.resolve",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("PATCH", "/api/v1/incidents/{incident_id}/infrastructure-assets/{asset_id}"): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/infrastructure-assets/{w.asset}", {"voltage_kv": 120}
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="analysis.run",
+        alternate="alert.resolve",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/infrastructure-assets/{asset_id}/power-state",
+    ): RouteCases(
+        allowed=("incident analyst",),
+        denied=("outside incident or missing permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/infrastructure-assets/{w.asset}/power-state",
+            {"power_state": "ENERGIZED"},
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="analysis.run",
+        alternate="alert.resolve",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -951,6 +1064,8 @@ def _required_permissions(app: FastAPI) -> dict[tuple[str, str], set[str]]:
             dependant = stack.pop()
             if isinstance(dependant.call, RequirePermission):
                 permissions.add(dependant.call.permission)
+                if dependant.call.alternate:
+                    permissions.add(dependant.call.alternate)
             stack.extend(dependant.dependencies)
         for method in context.methods or ():
             found[(method, context.path)] = permissions
@@ -962,6 +1077,8 @@ def _matrix_mismatches(app: FastAPI, matrix: dict[tuple[str, str], RouteCases]) 
     required = _required_permissions(app)
     for op, cases in matrix.items():
         declared = {cases.permission} if cases.permission is not None else set()
+        if cases.alternate:
+            declared.add(cases.alternate)
         if required.get(op, set()) != declared:
             problems.append(f"{op}: route requires {required.get(op)}, matrix says {declared}")
         if "{incident_id}" in op[1] and not cases.incident_scoped:
@@ -1147,6 +1264,8 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "hazard_id": {str(world.hazard)},
+        "asset_id": {str(world.asset)},
         "segment_id": {str(world.segment)},
         "intent_id": {str(world.intent)},
         "session_id": {str(world.capture)},
@@ -1247,6 +1366,28 @@ async def _segment(owner: AsyncEngine, incident: UUID, operation: tuple[str, str
         )
 
 
+async def _prepare_hazards(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
+    if "{hazard_id}" in operation[1]:
+        async with owner.begin() as conn:
+            await conn.execute(
+                text("""
+              INSERT INTO hazards(id,incident_id,hazard_type,severity,origin,reported_by,geom)
+              VALUES (:id,:incident,'FIRE',3,'RESPONDER_REPORTED',:user,
+                ST_SetSRID(ST_Point(31.235,30.045),4326))
+            """),
+                {"id": world.hazard, "incident": world.incident, "user": world.colleague},
+            )
+    if "{asset_id}" in operation[1]:
+        async with owner.begin() as conn:
+            await conn.execute(
+                text("""
+              INSERT INTO infrastructure_assets(id,incident_id,asset_type,geom)
+              VALUES (:id,:incident,'POWER_LINE',ST_SetSRID(ST_Point(31.235,30.045),4326))
+            """),
+                {"id": world.asset, "incident": world.incident},
+            )
+
+
 async def _prepare_sos(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
     if "{sos_id}" in operation[1]:
         async with owner.begin() as conn:
@@ -1288,6 +1429,8 @@ async def _run(
         sos=uuid4(),
         device=uuid4(),
         capture=uuid4(),
+        hazard=uuid4(),
+        asset=uuid4(),
         segment=await _segment(matrix_data.owner, incident, operation),
         intent=uuid4(),
         guest=guest,
@@ -1342,9 +1485,11 @@ async def _run(
         world = replace(world, colleague=responder.user_id)
     else:
         headers = await _headers_for(denial, cases, world, client, matrix_data)
+    await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
     if operation[0] == "POST" and (
-        "/roads/" in operation[1]
+        operation[1].endswith("/hazards")
+        or "/roads/" in operation[1]
         or "upload-intents" in operation[1]
         or operation[1].endswith(("/positions", "/sos", "/devices"))
     ):
@@ -1588,6 +1733,8 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         sos=UUID(int=14),
         device=UUID(int=15),
         capture=UUID(int=16),
+        hazard=UUID(int=19),
+        asset=UUID(int=20),
         segment=18,
         intent=UUID(int=17),
         mission=UUID(int=13),

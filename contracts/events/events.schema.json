@@ -149,6 +149,44 @@
     "type": "object"
   },
   "payloads": {
+    "alert.raised@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id"
+        ],
+        "title": "AlertRaised",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "alert.raised"
+    },
+    "asset.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id"
+        ],
+        "title": "AssetUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "asset.updated"
+    },
     "assignment.created@1": {
       "schema": {
         "additionalProperties": false,
@@ -207,6 +245,44 @@
       },
       "schema_version": 1,
       "type": "assignment.responded"
+    },
+    "hazard.reported@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "hazard_id": {
+            "format": "uuid",
+            "title": "Hazard Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hazard_id"
+        ],
+        "title": "HazardReported",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "hazard.reported"
+    },
+    "hazard.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "hazard_id": {
+            "format": "uuid",
+            "title": "Hazard Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hazard_id"
+        ],
+        "title": "HazardUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "hazard.updated"
     },
     "incident.updated@1": {
       "schema": {
@@ -371,6 +447,25 @@
       },
       "schema_version": 1,
       "type": "road.condition_changed"
+    },
+    "roads.closed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id"
+        ],
+        "title": "RoadsClosed",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "roads.closed"
     },
     "route.invalidated@1": {
       "schema": {
