@@ -355,5 +355,8 @@
   "widgetLater": "This view is not available in this version of the console yet.",
   "widgetMobile": "This view is in the RescueVision field app.",
   "presetInvalid": "Your dashboard layout could not be shown. The standard console is shown instead.",
-  "noWidgets": "Your dashboard has no views for your permissions."
+  "noWidgets": "Your dashboard has no views for your permissions.",
+  "mapUnavailable": "The map cannot be drawn on this device. The list below has the same places.",
+  "chooseIncidentForMap": "Choose an incident to see its map.",
+  "noMapLayers": "Your view has no map layers that this version can draw yet."
 }
