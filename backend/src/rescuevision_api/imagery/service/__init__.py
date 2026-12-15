@@ -279,6 +279,7 @@ class Analysis:
     inventory: Inventory
     incident: UUID
     correlation: UUID
+    embeddings: bool
     vision: bool
 
     async def listing(self, q: c.JobQuery) -> Page[c.Job]:
@@ -304,6 +305,23 @@ class Analysis:
             if not row:
                 raise NotFoundError("job_missing")
             return row
+
+    async def _embed(self, session: AsyncSession, body: c.Analyze) -> UUID:
+        if not self.embeddings or body.tasks != ["IMAGE_EMBEDDING"] or body.pre_session_id:
+            raise ConflictError("task_disabled")
+        model, count = await repo.embedding_input(session, self.incident, body.session_id)
+        if not model or not 1 <= count <= 512:
+            raise ConflictError("analysis_input_missing")
+        return await jobs.submit(
+            session,
+            jobs.Submission(
+                self.incident,
+                self.correlation,
+                "EMBED",
+                {"model_id": str(model), "tasks": ["IMAGE_EMBEDDING"]},
+                body.session_id,
+            ),
+        )
 
     async def _submit(self, session: AsyncSession, body: c.Analyze) -> UUID:
         if (
@@ -332,6 +350,8 @@ class Analysis:
                     body.session_id,
                 ),
             )
+        if body.job_type == "EMBED":
+            return await self._embed(session, body)
         if body.job_type == "STITCH":
             raise ConflictError("job_type_disabled")
         if (
@@ -380,7 +400,10 @@ class Analysis:
                     row = await repo.job(session, self.incident, command)
                     if not row:
                         raise NotFoundError("job_missing")
+                    if row.job_type == "EMBED" and not self.embeddings:
+                        raise ConflictError("task_disabled")
                     if row.job_type not in {
+                        "EMBED",
                         "ANALYZE",
                         "IMPORT_ROADS",
                         "IMPORT_BUILDINGS",

@@ -350,6 +350,13 @@
       409
     ]
   },
+  "embedding_missing": {
+    "meaning": "An eligible embedding was not found.",
+    "message_key": "errors.embedding_missing",
+    "statuses": [
+      404
+    ]
+  },
   "estimate_unavailable": {
     "meaning": "Check the confirmed grade, floors and matching price inputs.",
     "message_key": "errors.estimate_unavailable",

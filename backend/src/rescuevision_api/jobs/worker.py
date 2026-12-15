@@ -18,13 +18,14 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import make_url
 
-from rescuevision_api.core.features import VISION
+from rescuevision_api.core.features import EMBEDDINGS, VISION
 from rescuevision_api.core.settings import Settings, load_settings
 from rescuevision_api.core.storage import Quarantine, create_s3_client
 from rescuevision_api.jobs import (
     ai,
     damage,
     delivery,
+    embedding,
     footprints,
     pdf,
     products,
@@ -275,6 +276,15 @@ async def serve(handlers: Mapping[str, Handler]) -> None:
         s3.close()
 
 
+def _embedding_handler(pool: Pool, client: ai.Client, settings: Settings) -> Handler:
+    async def run(job: Job) -> None:
+        if not EMBEDDINGS.enabled(settings.embeddings_enabled, datetime.now(UTC).date()):
+            raise damage.InvalidAnalysisError
+        await embedding.embed(pool, client, job)
+
+    return run
+
+
 def _pdf_handler(pool: Pool, storage: Quarantine) -> Handler:
     async def report(job: Job) -> None:
         async with pool.connection() as conn:
@@ -337,6 +347,7 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
         app = configure(
             pool,
             {
+                "EMBED": _embedding_handler(pool, client, settings),
                 "REPORT": _pdf_handler(pool, storage),
                 "REGISTER_RASTER": _raster_handler(pool, storage),
                 "IMPORT_BUILDINGS": import_buildings,

@@ -4299,6 +4299,25 @@
         "title": "Marked",
         "type": "object"
       },
+      "Match": {
+        "properties": {
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "similarity": {
+            "title": "Similarity",
+            "type": "number"
+          }
+        },
+        "required": [
+          "incident_id",
+          "similarity"
+        ],
+        "title": "Match",
+        "type": "object"
+      },
       "MeOut": {
         "properties": {
           "agency": {
@@ -8486,6 +8505,44 @@
           "agency_ids"
         ],
         "title": "Share",
+        "type": "object"
+      },
+      "Similar": {
+        "additionalProperties": false,
+        "properties": {
+          "building_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
+          },
+          "image_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Id"
+          },
+          "limit": {
+            "default": 5,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "Similar",
         "type": "object"
       },
       "Status": {
@@ -24027,6 +24084,63 @@
         "summary": "Get Route",
         "tags": [
           "routing"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/similar-incidents": {
+      "post": {
+        "operationId": "similar_incidents_api_v1_incidents__incident_id__similar_incidents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Similar"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Match"
+                  },
+                  "title": "Response Similar Incidents Api V1 Incidents  Incident Id  Similar Incidents Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Similar Incidents",
+        "tags": [
+          "reports"
         ]
       }
     },

@@ -118,3 +118,21 @@ class Share(StrictInput):
 
 Action = Literal["edit", "submit", "return", "approve", "publish", "share"]
 Payload = Edit | Return | Approval | Share | None
+
+
+class Similar(StrictInput):
+    image_id: UUID | None = None
+    building_id: UUID | None = None
+    limit: Annotated[int, Field(ge=1, le=20)] = 5
+
+    @model_validator(mode="after")
+    def distinct(self) -> Self:
+        if (self.image_id is None) == (self.building_id is None):
+            msg = "select exactly one source"
+            raise ValueError(msg)
+        return self
+
+
+class Match(BaseModel):
+    incident_id: UUID
+    similarity: float

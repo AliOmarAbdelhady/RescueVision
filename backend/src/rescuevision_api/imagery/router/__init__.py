@@ -16,7 +16,7 @@ from rescuevision_api.core.auth import (
     require,
 )
 from rescuevision_api.core.errors import CORRELATION_STATE_KEY
-from rescuevision_api.core.features import VISION
+from rescuevision_api.core.features import EMBEDDINGS, VISION
 from rescuevision_api.core.idempotency import Answer, idempotency_key
 from rescuevision_api.core.pagination import (
     CursorCodec,
@@ -273,6 +273,9 @@ def _analysis(incident_id: UUID, request: Request, catalog: Catalog) -> Analysis
         catalog,
         incident_id,
         UUID(getattr(request.state, CORRELATION_STATE_KEY)),
+        EMBEDDINGS.enabled(
+            request.app.state.embeddings_enabled, request.app.state.clock.now().date()
+        ),
         VISION.enabled(request.app.state.vision_enabled, request.app.state.clock.now().date()),
     )
 
