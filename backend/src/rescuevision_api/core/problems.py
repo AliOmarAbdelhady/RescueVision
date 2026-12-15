@@ -133,6 +133,10 @@ _ENTRIES: dict[str, Problem] = {
     "hazard_not_found": Problem((404,), "The hazard was not found."),
     "asset_not_found": Problem((404,), "The asset was not found."),
     "hazard_transition": Problem((409,), "The hazard cannot enter that state."),
+    "route_not_found": Problem((404,), "The route was not found."),
+    "route_context_missing": Problem((404,), "No eligible vehicle, mission or nearby road node."),
+    "route_changed": Problem((409,), "The proposed route is no longer available."),
+    "routing_busy": Problem((503,), "Route planning exceeded its time budget."),
     "road_effects_owner_required": Problem(
         (403,), "Responder road changes await an owner decision under OD-30."
     ),

@@ -568,3 +568,13 @@ treated as energized, minimum source separation in metres when available,
 and segments closed by this alert. An acknowledgment only accepts ACTIVE.
 Resolution accepts ACTIVE or ACKNOWLEDGED and records the caller, outcome
 and note. The response counts segments reopened after overlap checks.
+
+### RT-01 through RT-05
+
+Origin and destination must lie in the incident and snap to a node within
+500 metres. Specify a vehicle or an own-agency mission with one unambiguous
+assigned vehicle. A missing depth limit permits no water. Blocked and
+hazard-closed edges are never used. Route confirmation recomputes the chosen
+rank while holding locks on the supplied edges. If it no longer matches,
+the write returns 409. The assigned-route read excludes declined and
+released responders. An empty plan includes up to 100 incident blockers.
