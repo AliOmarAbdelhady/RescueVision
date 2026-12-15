@@ -727,5 +727,8 @@
   "helpDiscard": "Remove this saved copy",
   "helpReceipt": "Request received. This does not confirm that help is on the way.",
   "helpRetry": "Retry this saved request",
-  "helpAgain": "Start another request"
+  "helpAgain": "Start another request",
+  "helpPhotoAttach": "Include this verified photo with my request",
+  "helpPhotoIncluded": "Photo selected for this request.",
+  "helpPhotoResume": "Continue photo upload"
 }

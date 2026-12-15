@@ -44,3 +44,10 @@ submission only. Photos are a separate step.
 A system location prompt can make the app inactive. Hide and disable the
 in-memory form until the same proof passes foreground revalidation. A new
 proof, denial or session expiry discards the draft.
+
+The optional citizen photo uses CIT-06, CIT-07 and CIT-24 with the same
+origin checks, native file picker and status polling as staff uploads.
+Choose one JPEG, PNG or WebP up to 15 MiB. If the picker returns during
+reauthorization, continue the upload after the account is verified. Only
+an explicitly included ACCEPTED result enters the saved request. Sending
+before acceptance leaves the photo out. Draft bytes are memory-only.
