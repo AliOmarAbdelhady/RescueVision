@@ -170,3 +170,11 @@ attached. CIT-13 requests a new authorized grant on each read. Only the
 requested incident media path and configured origin may receive the object
 request. Drop the returned blob on scope change and abort on unmount.
 The signed URL stays out of Query, storage, navigation and diagnostics.
+
+The citizen client owns a separate credential store and an anonymous phone
+proof gateway. Requesting a code returns a verification function bound to that
+request. A replacement request or sign-out invalidates earlier proofs. Only
+the citizen bearer and expiry go to secure storage. Restore and verification
+both require a fresh profile before opening citizen screens. Logout clears
+local credentials even when remote revocation fails. A proof has no stable
+actor ID, so its cache and pending work must never cross into another proof.
