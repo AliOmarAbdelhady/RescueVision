@@ -32,6 +32,8 @@ async function generate() {
   const schemas = openapi.components.schemas;
   const summaries = schemas.rescuevision_api__incidents__schemas__Summary;
   const models = {
+    citizenHelp: schemas.Help,
+    citizenHelpReceipt: schemas.HelpReceipt,
     citizenSend: schemas.Send,
     citizenChallenge: schemas.Challenge,
     citizenVerify: schemas.CitizenVerify,

@@ -369,3 +369,47 @@ test("an SOS photo survives lost-receipt replay and a foreign photo is never sil
   expect((await box.list(actor)).find(row => row.id === id)).toMatchObject({ state: "review", last_error: "media_missing" });
   expect(seen).toHaveLength(3);
 });
+
+const helpV1 = { request_type: "INJURED", location: savedV1.location, location_accuracy_m: 12.5,
+  description: "مساعدة", people_count: 2, media_ids: [sosId] };
+
+test("citizen help is isolated by proof and retries the exact body and key after restart", async () => {
+  const { box, client, seen, tick } = setup((_, attempt) => attempt === 1 ? new Response(null, { status: 502 })
+    : Response.json({ request_id: sosId }, { status: 201 }));
+  await box.migrate();
+  const scope = "citizen." + actor;
+  await expect(box.enqueue(actor, "citizen.help", "", helpV1)).rejects.toMatchObject({ code: "outbox_unknown_operation" });
+  await expect(box.enqueue(scope, "sos.raise", incident, savedV1)).rejects.toMatchObject({ code: "outbox_unknown_operation" });
+  const id = await box.enqueue(scope, "citizen.help", "", helpV1);
+  await expect(box.enqueue(scope, "citizen.help", "", helpV1)).rejects.toMatchObject({ code: "outbox_full" });
+  const { signal } = new AbortController();
+  await box.sendHelp(client, incident, id, signal);
+  expect(await box.purge("citizen." + incident)).toBe(0);
+  expect(await box.pending(actor)).toBe(0);
+  expect(seen).toHaveLength(0);
+  await box.sendHelp(client, actor, id, signal);
+  expect((await box.list(scope))[0]).toMatchObject({ state: "unconfirmed", incident: "" });
+  await box.migrate();
+  tick(2000);
+  await box.sendHelp(client, actor, id, signal);
+  expect(seen).toHaveLength(2);
+  for (const request of seen) {
+    expect(new URL(request.url).pathname).toBe("/api/v1/citizen/requests");
+    expect(request.headers.get("Idempotency-Key")).toBe(seen[0]?.headers.get("Idempotency-Key"));
+    expect(await request.text()).toBe(JSON.stringify(helpV1));
+  }
+  expect((await box.list(scope))[0]).toMatchObject({ state: "confirmed", body: "", receipt: JSON.stringify({ request_id: sosId }) });
+});
+
+test("invalid coordinates, count and excess media stay local, denial keeps the saved request for review", async () => {
+  const { box, seen, client } = setup(() => problem("citizen_blocked", 403));
+  const scope = "citizen." + actor;
+  await box.migrate();
+  for (const edit of [{ location: { lat: 91, lon: 12 } }, { people_count: 501 }, { media_ids: Array.from({ length: 6 }, () => sosId) }]) {
+    await expect(box.enqueue(scope, "citizen.help", "", { ...helpV1, ...edit })).rejects.toThrow();
+  }
+  expect(seen).toHaveLength(0);
+  const id = await box.enqueue(scope, "citizen.help", "", helpV1);
+  await box.sendHelp(client, actor, id, new AbortController().signal);
+  expect((await box.list(scope))[0]).toMatchObject({ state: "review", last_error: "citizen_blocked" });
+});
