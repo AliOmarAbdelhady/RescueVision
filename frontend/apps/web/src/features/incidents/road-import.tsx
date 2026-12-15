@@ -1,8 +1,9 @@
+import { ImportJob } from "./import-job";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { imports, intent, storageOrigin, type Imports } from "@rescuevision/api";
 import { Action, Command, FileField } from "@rescuevision/ui";
-import { describe, fill, Results } from "../common";
+import { describe, Results } from "../common";
 import { pick, type Locale, type Props } from "./manage";
 
 const accept = ".geojson,.json,application/geo+json";
@@ -22,7 +23,7 @@ function Verification({ api, locale, id, retry, lock }: { api: Imports; locale: 
       <p role="status">{t(states[row.status])}</p>
       {row.status === "REJECTED" && <bdi className="wrap-anywhere">{row.reject_code}</bdi>}
       {query.isSuccess && row.status === "PENDING" && <Action label={t("retry")} disabled={query.isFetching} onPress={retry} />}
-      {job ? <p role="status" className="wrap-anywhere">{fill(t("roadQueued"), { id: job })}</p> :
+      {job ? <ImportJob api={api.jobs} initial={job} lock={lock} locale={locale} /> :
         query.isSuccess && row.status === "ACCEPTED" && row.result_id && <Command locale={locale} label={t("roadImport")}
           inputs={[pick(t, "source", t("roadSource"), ["OSM", "OVERTURE"])]}
           after={() => Promise.resolve()} describe={error => describe(locale, error)} run={async values => {
