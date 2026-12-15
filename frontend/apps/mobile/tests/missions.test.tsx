@@ -1,16 +1,29 @@
+import { sqlite } from "@rescuevision/api/src/test-sqlite";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { language } from "@rescuevision/i18n";
-import { gateway, type Profile } from "@rescuevision/api";
+import { gateway, outbox, type Outbox, type Profile } from "@rescuevision/api";
 import { MyMissions } from "../src/features/missions/mine";
 
 let cache: QueryClient;
-beforeEach(() => { cache = new QueryClient(); });
+let mockBox: Outbox;
+let mockClock: number;
+let local: ReturnType<typeof sqlite>;
+beforeEach(async () => {
+  cache = new QueryClient();
+  local = sqlite();
+  mockClock = Date.now();
+  let count = 0;
+  mockBox = outbox(local.db, { now: () => mockClock, random: () => "row-" + String(++count) });
+  await mockBox.migrate();
+  mockQueue.enqueue.mockReset().mockImplementation(mockBox.enqueue);
+});
 afterEach(async () => {
   try {
     await cleanup();
   } finally {
     cache.clear();
+    local.raw.close();
   }
   expect(cache.getQueryCache().getAll()).toHaveLength(0);
 });
@@ -65,6 +78,7 @@ test("a refused decline keeps the note and retries with the same key", async () 
   await fireEvent.changeText(view.getByLabelText(t("declineNote")), "الطريق مغلق");
   await fireEvent.press(view.getByRole("button", { name: t("continueAction") }));
   expect(await view.findByText(t("errors.unknown"))).toBeTruthy();
+  mockClock += 2000;
   await fireEvent.press(view.getByRole("button", { name: t("continueAction") }));
   expect(await view.findByText(t("errors.assignment_not_pending"))).toBeTruthy();
   expect(view.getByDisplayValue("الطريق مغلق")).toBeTruthy();
@@ -171,7 +185,7 @@ test("a started mission no longer offers a pending assignment response", async (
 });
 
 const mockQueue = { progress: jest.fn(), enqueue: jest.fn(), sendProgress: jest.fn(), reviewProgress: jest.fn(), removeProgress: jest.fn() };
-jest.mock("../src/features/services", () => ({ deviceQueue: () => Promise.resolve(mockQueue) }));
+jest.mock("../src/features/services", () => ({ deviceQueue: () => Promise.resolve({ ...mockBox, ...mockQueue }) }));
 
 async function progressView(status = "ASSIGNED", closed = false) {
   const client = gateway({ baseUrl: "https://api.example", send: request => {
@@ -282,4 +296,39 @@ test("only a current leader on a paginated roster can answer and losing leadersh
   expect(await view.findByText(t("onlyLeaderAnswers"))).toBeTruthy();
   expect(view.queryByText(t("acceptAssignment"))).toBeNull();
   expect(view.queryByText(t("declineAssignment"))).toBeNull();
+});
+
+test("returning to a saved decline restores its note and retries only the original key", async () => {
+  const { client, writes } = setup(page, () => new Response(null, { status: 502 }));
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  await fireEvent.press(await view.findByText("بحث"));
+  await fireEvent.press(await view.findByText(t("declineAssignment")));
+  await fireEvent.changeText(view.getByLabelText(t("declineNote")), "خطر");
+  await fireEvent.press(view.getByText(t("continueAction")));
+  await view.findByText(t("errors.unknown"));
+  expect(await mockBox.pending(me)).toBe(1);
+  await fireEvent.press(view.getByText("بحث"));
+  await fireEvent.press(view.getByText("بحث"));
+  expect(await view.findByDisplayValue("خطر")).toBeTruthy();
+  expect(view.queryByText(t("acceptAssignment"))).toBeNull();
+  expect(writes).toHaveLength(1);
+  mockClock += 2000;
+  await fireEvent.press(await view.findByRole("button", { name: t("continueAction"), disabled: false }));
+  await waitFor(() => { expect(writes).toHaveLength(2); });
+  await waitFor(async () => { expect(await mockBox.answer(me, incident, missionId, assignmentId)).toMatchObject({ state: "unconfirmed", attempts: 2 }); });
+  expect(writes[1]?.headers.get("Idempotency-Key")).toBe(writes[0]?.headers.get("Idempotency-Key"));
+});
+
+test("a withdrawn assignment allows local reconciliation without resending the saved response", async () => {
+  await mockBox.enqueue(me, "assignments.respond", incident, { response: "DECLINED", note: "خطر" }, missionId, assignmentId);
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    if (request.method !== "GET") throw new Error("unexpected write");
+    return Promise.resolve(request.url.includes("/me/missions") ? page() : Response.json({ ...detail, assignments: [] }));
+  } });
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  await fireEvent.press(await view.findByText("بحث"));
+  await fireEvent.press(await view.findByText(t("answerHold")));
+  expect(view.queryByText(t("continueAction"))).toBeNull();
+  await fireEvent.press(await view.findByText(t("answerRemove")));
+  await waitFor(async () => { expect(await mockBox.pending(me)).toBe(0); });
 });
