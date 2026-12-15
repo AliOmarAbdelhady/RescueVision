@@ -49,13 +49,15 @@ async def list_detections(
 
 
 @router.get(DETECTIONS + "/{detection_id}", dependencies=READ)
-async def get_detection(incident_id: UUID, detection_id: DetectionId, ops: Ops) -> m.Detail:
+async def get_detection(
+    incident_id: UUID, detection_id: DetectionId, ops: Ops
+) -> m.DetectionDetail:
     return await ops.detection(incident_id, detection_id)
 
 
 @router.post(DETECTIONS + "/{detection_id}/review", dependencies=VERIFY, status_code=403)
 async def review_detection(
-    incident_id: UUID, detection_id: DetectionId, body: m.Review, ops: Ops
+    incident_id: UUID, detection_id: DetectionId, body: m.DetectionReview, ops: Ops
 ) -> None:
     await ops.review(incident_id, detection_id, body)
 
@@ -80,7 +82,9 @@ Key = Annotated[str, Depends(idempotency_key)]
 
 
 @router.post(TRACKS + "/{track_id}/convert-to-case", dependencies=VERIFY, status_code=201)
-async def convert_track(incident_id: UUID, track_id: UUID, body: m.Convert, ops: Ops) -> m.Receipt:
+async def convert_track(
+    incident_id: UUID, track_id: UUID, body: m.Convert, ops: Ops
+) -> m.CaseReceipt:
     return await ops.convert(incident_id, track_id, body)
 
 
@@ -100,9 +104,9 @@ async def my_cases(query: Annotated[m.Mine, Query()], ops: Ops) -> Page[m.Case]:
     CASES,
     dependencies=[*limited("write"), Depends(require("hazard.report"))],
     status_code=201,
-    response_model=m.Receipt,
+    response_model=m.CaseReceipt,
 )
-async def report_case(incident_id: UUID, body: m.Report, key: Key, ops: Ops) -> JSONResponse:
+async def report_case(incident_id: UUID, body: m.CaseReport, key: Key, ops: Ops) -> JSONResponse:
     return (await ops.report(incident_id, body, key)).response()
 
 
@@ -111,7 +115,7 @@ async def get_case(incident_id: UUID, case_id: UUID, ops: Ops) -> m.Case:
     return await ops.detail(Target(incident_id, case_id))
 
 
-@router.patch(ITEM, dependencies=EDIT, response_model=m.Receipt)
+@router.patch(ITEM, dependencies=EDIT, response_model=m.CaseReceipt)
 async def edit_case(
     incident_id: UUID, case_id: UUID, body: m.Patch, key: Key, ops: Ops
 ) -> JSONResponse:
@@ -119,19 +123,23 @@ async def edit_case(
 
 
 @router.post(ITEM + "/verify", dependencies=VERIFY)
-async def verify_case(incident_id: UUID, case_id: UUID, body: m.Verify, ops: Ops) -> m.Receipt:
+async def verify_case(
+    incident_id: UUID, case_id: UUID, body: m.CaseVerify, ops: Ops
+) -> m.CaseReceipt:
     return await ops.decide(Target(incident_id, case_id), body)
 
 
 @router.post(ITEM + "/assign", dependencies=VERIFY)
-async def assign_case(incident_id: UUID, case_id: UUID, body: m.Assign, ops: Ops) -> m.Receipt:
+async def assign_case(
+    incident_id: UUID, case_id: UUID, body: m.CaseAssign, ops: Ops
+) -> m.CaseReceipt:
     return await ops.decide(Target(incident_id, case_id), body)
 
 
 @router.post(
     ITEM + "/triage",
     dependencies=[*limited("write"), Depends(require("case.triage"))],
-    response_model=m.Receipt,
+    response_model=m.CaseReceipt,
 )
 async def triage_case(
     incident_id: UUID, case_id: UUID, body: m.SetTriage, key: Key, ops: Ops
@@ -139,7 +147,7 @@ async def triage_case(
     return (await ops.change(Target(incident_id, case_id), body, key)).response()
 
 
-@router.post(ITEM + "/status", dependencies=EDIT, response_model=m.Receipt)
+@router.post(ITEM + "/status", dependencies=EDIT, response_model=m.CaseReceipt)
 async def progress_case(
     incident_id: UUID, case_id: UUID, body: m.Progress, key: Key, ops: Ops
 ) -> JSONResponse:
@@ -156,7 +164,7 @@ async def case_history(
 @router.post(
     ITEM + "/events",
     dependencies=[*limited("write"), Depends(require("incident.view"))],
-    response_model=m.Receipt,
+    response_model=m.CaseReceipt,
     status_code=201,
 )
 async def record_event(

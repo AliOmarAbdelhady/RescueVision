@@ -68,7 +68,7 @@ class Operations:
             position_of=lambda r: Position(r.detected_at, r.id),
         )
 
-    async def detection(self, incident: UUID, identifier: int) -> m.Detail:
+    async def detection(self, incident: UUID, identifier: int) -> m.DetectionDetail:
         async with self.services.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, incident)
             row = await repo.detection(session, incident, identifier)
@@ -76,7 +76,7 @@ class Operations:
                 raise NotFoundError("detection_not_found")
             return row
 
-    async def review(self, incident: UUID, identifier: int, _body: m.Review) -> None:
+    async def review(self, incident: UUID, identifier: int, _body: m.DetectionReview) -> None:
         async with self.services.db.as_user(self.actor.user_id) as session:
             await access.participating_agency(session, self.actor, incident)
             if not await repo.detection(session, incident, identifier):
@@ -167,35 +167,39 @@ class Operations:
         )
 
     async def _create(
-        self, session: AsyncSession, incident: UUID, body: m.Report | m.Convert, track: UUID | None
-    ) -> m.Receipt:
+        self,
+        session: AsyncSession,
+        incident: UUID,
+        body: m.CaseReport | m.Convert,
+        track: UUID | None,
+    ) -> m.CaseReceipt:
         if body.triage and not self.actor.can("case.triage"):
             raise ForbiddenError("permission_denied")
         if body.building_id and not await repo.references(
             session, incident, body.building_id, None
         ):
             raise NotFoundError("case_reference_missing")
-        if isinstance(body, m.Report):
+        if isinstance(body, m.CaseReport):
             await repo.note(session, body.note)
         identifier = await repo.create_case(session, incident, body, track)
         if not identifier:
             raise ConflictError("case_track_conflict")
         await self._publish(session, incident, CaseCreated(case_id=identifier))
-        return m.Receipt(case_id=identifier)
+        return m.CaseReceipt(case_id=identifier)
 
-    async def convert(self, incident: UUID, track: UUID, body: m.Convert) -> m.Receipt:
+    async def convert(self, incident: UUID, track: UUID, body: m.Convert) -> m.CaseReceipt:
         async with self.services.db.as_user(self.actor.user_id) as session:
             await self._live(session, incident)
             if await repo.track(session, incident, track) is None:
                 raise NotFoundError("track_not_found")
             return await self._create(session, incident, body, track)
 
-    async def report(self, incident: UUID, body: m.Report, key: str) -> Answer:
+    async def report(self, incident: UUID, body: m.CaseReport, key: str) -> Answer:
         request = claim("cases.report", key, path={"incident": incident}, body=body)
         async with self.services.db.as_user(self.actor.user_id) as session:
             await self._live(session, incident)
 
-            async def effect() -> tuple[int, m.Receipt]:
+            async def effect() -> tuple[int, m.CaseReceipt]:
                 return 201, await self._create(session, incident, body, None)
 
             return await run_once(session, request, effect)
@@ -211,7 +215,9 @@ class Operations:
             )
         return current
 
-    async def _change(self, session: AsyncSession, current: m.Case, body: m.Change) -> m.Receipt:
+    async def _change(
+        self, session: AsyncSession, current: m.Case, body: m.Change
+    ) -> m.CaseReceipt:
         identifier = current.id
         _validate(current, body, self.actor)
         event_id = None
@@ -221,7 +227,7 @@ class Operations:
                 raise NotFoundError("media_missing")
         else:
             await _references(session, current, body)
-            if isinstance(body, (m.Verify, m.SetTriage, m.Progress)):
+            if isinstance(body, (m.CaseVerify, m.SetTriage, m.Progress)):
                 await repo.note(session, body.note)
             if not await repo.update_case(session, identifier, body):
                 raise ForbiddenError("permission_denied")
@@ -232,9 +238,9 @@ class Operations:
         closed = isinstance(body, m.Progress) and body.status in CLOSED
         payload = CaseClosed(case_id=identifier) if closed else CaseUpdated(case_id=identifier)
         await self._publish(session, current.incident_id, payload)
-        return m.Receipt(case_id=identifier, event_id=event_id)
+        return m.CaseReceipt(case_id=identifier, event_id=event_id)
 
-    async def decide(self, target: Target, body: m.Verify | m.Assign) -> m.Receipt:
+    async def decide(self, target: Target, body: m.CaseVerify | m.CaseAssign) -> m.CaseReceipt:
         async with self.services.db.as_user(self.actor.user_id) as session:
             current = await self._access(session, target)
             return await self._change(session, current, body)
@@ -244,7 +250,7 @@ class Operations:
         async with self.services.db.as_user(self.actor.user_id) as session:
             current = await self._access(session, target)
 
-            async def effect() -> tuple[int, m.Receipt]:
+            async def effect() -> tuple[int, m.CaseReceipt]:
                 receipt = await self._change(session, current, body)
                 return 201 if receipt.event_id else 200, receipt
 
@@ -321,12 +327,12 @@ def _validate(current: m.Case, body: m.Change, actor: Principal) -> None:
         return
     if current.closed_at:
         raise ConflictError("case_transition_invalid")
-    if isinstance(body, m.Assign):
+    if isinstance(body, m.CaseAssign):
         if not actor.can("mission.assign"):
             raise ForbiddenError("permission_denied")
         if current.status != "VERIFIED":
             raise ConflictError("case_transition_invalid")
-    if isinstance(body, m.Verify) and current.status != "DETECTED":
+    if isinstance(body, m.CaseVerify) and current.status != "DETECTED":
         raise ConflictError("case_transition_invalid")
     if isinstance(body, m.SetTriage) and body.triage == current.triage:
         raise ConflictError("case_transition_invalid")
@@ -353,7 +359,7 @@ def _progress(current: m.Case, body: m.Progress, actor: Principal) -> None:
 
 
 async def _references(session: AsyncSession, current: m.Case, body: m.Change) -> None:
-    if isinstance(body, m.Assign) and not await repo.active_mission(
+    if isinstance(body, m.CaseAssign) and not await repo.active_mission(
         session, current.incident_id, body.mission_id
     ):
         raise NotFoundError("case_reference_missing")

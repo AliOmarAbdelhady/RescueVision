@@ -24,7 +24,7 @@ class Challenge(BaseModel):
     challenge_id: UUID
 
 
-class Verify(StrictInput):
+class CitizenVerify(StrictInput):
     challenge_id: UUID
     phone: E164
     code: Annotated[str, Field(pattern=r"^[0-9]{6}$", repr=False)]
@@ -35,7 +35,7 @@ class Session(BaseModel):
     expires_at: datetime
 
 
-class Profile(BaseModel):
+class CitizenProfile(BaseModel):
     preferred_language: Language
     phone_verified_at: datetime | None
 
@@ -61,7 +61,7 @@ class Help(StrictInput):
     media_ids: Annotated[list[UUID], Field(max_length=5)] = Field(default_factory=list)
 
 
-class Receipt(StorableAnswer):
+class HelpReceipt(StorableAnswer):
     request_id: UUID
 
 
@@ -69,7 +69,7 @@ class Query(PageQuery):
     status: Status | None = None
 
 
-class Request(BaseModel):
+class HelpRequest(BaseModel):
     id: UUID
     request_type: RequestType
     created_at: datetime
@@ -77,7 +77,7 @@ class Request(BaseModel):
     rejection_reason: str | None
 
 
-class Photo(Declaration):
+class HelpPhoto(Declaration):
     declared_mime: Literal["image/jpeg", "image/png", "image/webp"]
     size_bytes: Annotated[int, Field(ge=1, le=15 * 1024 * 1024)]
 
@@ -87,14 +87,14 @@ class StaffQuery(Query):
     bbox: BBoxParam | None = None
 
 
-class Intake(Request):
+class Intake(HelpRequest):
     location: Point
     location_accuracy_m: float | None
     people_count: int | None
     description: str | None
 
 
-class Detail(Intake):
+class IntakeDetail(Intake):
     media_ids: list[UUID]
     candidates: list[UUID]
 
@@ -139,7 +139,7 @@ class Triage(StrictInput):
     reason: Annotated[str, Field(min_length=3, max_length=500)] | None = None
 
 
-class Download(BaseModel):
+class MediaDownload(BaseModel):
     url: str = Field(repr=False)
     expires_in: int
 

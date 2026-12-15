@@ -80,10 +80,10 @@ async def building(
 
 
 async def save(
-    session: AsyncSession, incident: UUID, identifier: UUID | None, body: m.Edit
+    session: AsyncSession, incident: UUID, identifier: UUID | None, body: m.BuildingEdit
 ) -> UUID | None:
     params = body.model_dump()
-    if isinstance(body, m.Create):
+    if isinstance(body, m.BuildingCreate):
         params["footprint"] = body.footprint.model_dump_json()
         sql = """
           WITH shape AS (SELECT ST_SetSRID(ST_GeomFromGeoJSON(:footprint),4326) AS geom)
@@ -111,7 +111,7 @@ async def save(
     return result
 
 
-async def imagery(session: AsyncSession, identifier: UUID) -> list[m.Image]:
+async def imagery(session: AsyncSession, identifier: UUID) -> list[m.BuildingImage]:
     rows = await session.execute(
         text("""
        SELECT DISTINCT ON(s.phase) i.id AS image_id,s.id AS session_id,s.phase,i.captured_at
@@ -122,7 +122,7 @@ async def imagery(session: AsyncSession, identifier: UUID) -> list[m.Image]:
     """),
         {"id": identifier},
     )
-    return [m.Image.model_validate(row) for row in rows.mappings()]
+    return [m.BuildingImage.model_validate(row) for row in rows.mappings()]
 
 
 async def assessments(
@@ -145,7 +145,7 @@ async def assessments(
 
 
 async def review(
-    session: AsyncSession, building_id: UUID, identifier: UUID, body: m.Review
+    session: AsyncSession, building_id: UUID, identifier: UUID, body: m.AssessmentReview
 ) -> m.Assessment | None:
     if body.decision != "REJECTED":
         await session.execute(
@@ -235,7 +235,9 @@ async def compute(session: AsyncSession, identifier: UUID, body: m.Compute) -> m
     return m.Cost.model_validate(row) if row else None
 
 
-async def summary(session: AsyncSession, incident: UUID, zone: UUID | None) -> list[m.Summary]:
+async def summary(
+    session: AsyncSession, incident: UUID, zone: UUID | None
+) -> list[m.DamageSummary]:
     rows = await session.execute(
         text("""
        SELECT coalesce(a.damage_grade,'UNCLASSIFIED') AS damage_grade,count(*) AS count,
@@ -252,7 +254,7 @@ async def summary(session: AsyncSession, incident: UUID, zone: UUID | None) -> l
     """),
         {"incident": incident, "zone": zone},
     )
-    return [m.Summary.model_validate(row) for row in rows.mappings()]
+    return [m.DamageSummary.model_validate(row) for row in rows.mappings()]
 
 
 async def import_source(session: AsyncSession, incident: UUID, intent: UUID) -> UUID | None:
@@ -269,7 +271,7 @@ async def import_source(session: AsyncSession, incident: UUID, intent: UUID) -> 
 
 async def profiles(
     session: AsyncSession, q: m.ProfileQuery, after: Position | None
-) -> list[m.Profile]:
+) -> list[m.CostProfile]:
     rows = await session.execute(
         text("""
        SELECT * FROM cost_profiles WHERE (CAST(:region AS text) IS NULL OR region=:region)
@@ -279,7 +281,7 @@ async def profiles(
     """),
         {**bounds(q, after), "region": q.region, "currency": q.currency},
     )
-    return [m.Profile.model_validate(row) for row in rows.mappings()]
+    return [m.CostProfile.model_validate(row) for row in rows.mappings()]
 
 
 async def profile(session: AsyncSession, identifier: UUID) -> m.ProfileDetail | None:

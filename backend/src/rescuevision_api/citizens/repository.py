@@ -34,7 +34,7 @@ async def issue(
 
 
 async def verify(
-    session: AsyncSession, body: m.Verify, proof: bytes, token_hash: str
+    session: AsyncSession, body: m.CitizenVerify, proof: bytes, token_hash: str
 ) -> Verification:
     row = (
         await session.execute(
@@ -57,7 +57,7 @@ async def resolve(session: AsyncSession, identifier: UUID, token_hash: str) -> U
     return citizen
 
 
-async def profile(session: AsyncSession, identifier: UUID) -> m.Profile | None:
+async def profile(session: AsyncSession, identifier: UUID) -> m.CitizenProfile | None:
     row = (
         (
             await session.execute(
@@ -73,10 +73,10 @@ async def profile(session: AsyncSession, identifier: UUID) -> m.Profile | None:
         .mappings()
         .one_or_none()
     )
-    return m.Profile.model_validate(row) if row else None
+    return m.CitizenProfile.model_validate(row) if row else None
 
 
-async def set_language(session: AsyncSession, language: m.Language) -> m.Profile:
+async def set_language(session: AsyncSession, language: m.Language) -> m.CitizenProfile:
     row = (
         (
             await session.execute(
@@ -91,7 +91,7 @@ async def set_language(session: AsyncSession, language: m.Language) -> m.Profile
         .mappings()
         .one()
     )
-    return m.Profile.model_validate(row)
+    return m.CitizenProfile.model_validate(row)
 
 
 async def logout(session: AsyncSession, identifier: UUID) -> None:
@@ -141,7 +141,9 @@ async def attach(session: AsyncSession, request: UUID, media: list[UUID]) -> boo
     return len(result.all()) == len(media)
 
 
-async def requests(session: AsyncSession, q: m.Query, after: Position | None) -> list[m.Request]:
+async def requests(
+    session: AsyncSession, q: m.Query, after: Position | None
+) -> list[m.HelpRequest]:
     rows = await session.execute(
         text("""
        SELECT id,request_type,created_at,status,rejection_reason FROM citizen_requests
@@ -157,10 +159,10 @@ async def requests(session: AsyncSession, q: m.Query, after: Position | None) ->
             "size": q.limit + 1,
         },
     )
-    return [m.Request.model_validate(row) for row in rows.mappings()]
+    return [m.HelpRequest.model_validate(row) for row in rows.mappings()]
 
 
-async def detail(session: AsyncSession, identifier: UUID) -> m.Request | None:
+async def detail(session: AsyncSession, identifier: UUID) -> m.HelpRequest | None:
     row = (
         (
             await session.execute(
@@ -174,10 +176,10 @@ async def detail(session: AsyncSession, identifier: UUID) -> m.Request | None:
         .mappings()
         .one_or_none()
     )
-    return m.Request.model_validate(row) if row else None
+    return m.HelpRequest.model_validate(row) if row else None
 
 
-async def photo(session: AsyncSession, body: m.Photo) -> UUID:
+async def photo(session: AsyncSession, body: m.HelpPhoto) -> UUID:
     identifier: UUID = (
         await session.execute(
             text("""
@@ -272,7 +274,9 @@ async def intake(
     return [m.Intake.model_validate(row) for row in rows.mappings()]
 
 
-async def inspect_request(session: AsyncSession, incident: UUID, request: UUID) -> m.Detail | None:
+async def inspect_request(
+    session: AsyncSession, incident: UUID, request: UUID
+) -> m.IntakeDetail | None:
     row = (
         (
             await session.execute(
@@ -295,7 +299,7 @@ async def inspect_request(session: AsyncSession, incident: UUID, request: UUID) 
         .mappings()
         .one_or_none()
     )
-    return m.Detail.model_validate(row) if row else None
+    return m.IntakeDetail.model_validate(row) if row else None
 
 
 async def lock_request(session: AsyncSession, incident: UUID, request: UUID) -> str | None:
