@@ -657,6 +657,8 @@ The 202 receipt names the status URL. A retry creates a new job linked to the fa
 
 BLD-01 to BLD-16 use the incident read and write budgets or the profile admin budget.
 Footprints must be valid polygons of 1 to 1,000,000 square metres inside the incident.
+The GeoJSON export returns an application/geo+json FeatureCollection object with up to 5,000 features. Each feature has a string id, geometry and a category property.
+
 The import path requires an accepted BASE_MAP_IMPORT intent and normalized GeoJSON
 features with string identifiers. The worker clips footprints to the incident and keeps
 single polygons. Before/after imagery returns the newest intersecting frame per phase.
@@ -667,3 +669,7 @@ review intact and returns a null estimate. Explicit computation returns 409 if t
 confirmed grade, floors, rates or ratio cannot yield a bounded cost. Snapshots preserve
 the rates, currency, source and floor assumption. BLD-09 returns the explicit OD-26
 refusal without creating a field proposal.
+
+### Precomputed products and map exports
+
+IMG-11 queues a hash check against the requesting analyst's accepted upload. A GeoTIFF must match the supplied rectangular WGS84 extent. A 3D Tiles ZIP must contain a tileset and its self-contained GLB files, stored without compression. Mesh bounds are supplied by the producer. The worker publishes the layer only after registering the product. IMG-10 signs download links for 60 seconds for incident-scoped objects. RP-13 returns feature identifiers, geometries and categories only. Narrow the bounding box if a result exceeds 5,000 features, 100,000 points or 5 MiB.

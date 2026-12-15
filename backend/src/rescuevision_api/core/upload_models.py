@@ -45,12 +45,14 @@ class Capture(Declaration):
 
 class Import(Declaration):
     purpose: Literal["RASTER_PRODUCT", "BASE_MAP_IMPORT"]
-    declared_mime: Literal["image/tiff", "application/geo+json"]
+    declared_mime: Literal["image/tiff", "application/geo+json", "application/zip"]
 
     @model_validator(mode="after")
     def validate_type(self) -> Self:
-        if (self.purpose == "RASTER_PRODUCT") != (self.declared_mime == "image/tiff"):
-            msg = "Raster products require GeoTIFF and base maps require GeoJSON"
+        if (self.purpose == "RASTER_PRODUCT") != (
+            self.declared_mime in {"image/tiff", "application/zip"}
+        ):
+            msg = "Raster products require GeoTIFF or a tile archive and base maps require GeoJSON"
             raise ValueError(msg)
         return self
 

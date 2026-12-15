@@ -20,7 +20,7 @@ from sqlalchemy import make_url
 from rescuevision_api.core.features import VISION
 from rescuevision_api.core.settings import Settings, load_settings
 from rescuevision_api.core.storage import Quarantine, create_s3_client
-from rescuevision_api.jobs import ai, damage, delivery, footprints, roads, uploads, vision
+from rescuevision_api.jobs import ai, damage, delivery, footprints, products, roads, uploads, vision
 
 type Connection = AsyncConnection[tuple[Any, ...]]
 type Pool = AsyncConnectionPool[Connection]
@@ -264,6 +264,19 @@ async def serve(handlers: Mapping[str, Handler]) -> None:
         s3.close()
 
 
+def _raster_handler(pool: Pool, storage: Quarantine) -> Handler:
+    async def register_raster(job: Job) -> None:
+        async with pool.connection() as conn:
+            try:
+                await products.register(conn, storage, job)
+            except products.InvalidProductError:
+                await finish(conn, job, "invalid_raster")
+            except products.StorageError as exc:
+                raise RetryableError from exc
+
+    return register_raster
+
+
 async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Quarantine) -> None:
     async with (
         worker_pool(settings.database_url_worker.get_secret_value()) as pool,
@@ -300,6 +313,7 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
         app = configure(
             pool,
             {
+                "REGISTER_RASTER": _raster_handler(pool, storage),
                 "IMPORT_BUILDINGS": import_buildings,
                 "IMPORT_ROADS": import_roads,
                 "ANALYZE": analyze,
