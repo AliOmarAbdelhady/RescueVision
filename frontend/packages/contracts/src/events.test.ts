@@ -1,3 +1,5 @@
+import { eventExamples } from "./test-events";
+
 import { expect, test } from "vitest";
 import example from "../../../../contracts/events/fixtures/envelope.json";
 import empty from "../../../../contracts/events/fixtures/catch-up-empty.json";
@@ -20,4 +22,11 @@ test("unknown event versions and invalid payloads cannot trigger updates", () =>
   expect(knownEvent(example)).toBe(false);
   expect(knownEvent({ ...event, schema_version: 2 })).toBe(false);
   expect(knownEvent({ ...event, payload: {} })).toBe(false);
+});
+
+test.each(eventExamples)("validate the merged $type payload without accepting extra fields or unknown versions", event => {
+  expect(knownEvent(event)).toBe(true);
+  expect(knownEvent({ ...event, schema_version: 2 })).toBe(false);
+  expect(knownEvent({ ...event, payload: {} })).toBe(false);
+  expect(knownEvent({ ...event, payload: { ...event.payload, unexpected: true } })).toBe(false);
 });
