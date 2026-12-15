@@ -525,5 +525,18 @@
   "alertSegments": "مقاطع الطرق المتأثرة",
   "alertDistance": "المسافة {distance} م",
   "alertTreatedLive": "يُعامل على أنه تحت الجهد",
-  "alertSources": "الأخطار المسببة"
+  "alertSources": "الأخطار المسببة",
+  "missionRoutes": "مسارات المهمة",
+  "hideRoutes": "إخفاء مسارات المهمة",
+  "routeRank": "ترتيب المسار {rank}",
+  "routeEstimate": "{length} م · وقت الرحلة المقدر {seconds} ث",
+  "routeSegments": "المقاطع حسب ترتيب المرور",
+  "routeUnknown": "مقطع غير متحقق منه",
+  "routeStop": "لا تتبع هذا المسار. اطلب خطة جديدة.",
+  "routeInspect": "فحص المسار",
+  "INVALIDATED": "أُلغي اعتماد المسار",
+  "SUPERSEDED": "استُبدل بمسار آخر",
+  "ASTAR": "A*",
+  "DIJKSTRA": "ديكسترا",
+  "routeUnavailable": "يتطلب إرشاد المسار مهمة مفتوحة واتصالًا مباشرًا بالحادث."
 }
