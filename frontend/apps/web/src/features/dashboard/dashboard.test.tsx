@@ -62,3 +62,22 @@ test("an unsafe layout is refused with the standard console, and no permitted wi
   const none = setup(() => Response.json(preset([{ key: "users", row: 1, column: 1 }])));
   expect(await none.view.findByText(t("noWidgets"))).toBeTruthy();
 });
+
+test("an analyst can open an inbox incident without a dispatch widget, but a denied actor cannot", async () => {
+  const answer = () => Response.json(preset([{ key: "assessments", row: 1, column: 1 }]));
+  const path = "/api/v1/incidents/" + agency;
+  window.history.replaceState(null, "", "/?incident=" + agency);
+  try {
+    const analyst = { ...commander, role_code: "ANALYST", permissions: ["assessment.review", "incident.view"] };
+    const allowed = setup(answer, analyst);
+    await allowed.view.findByRole("heading", { name: t("incidentDetails") });
+    expect(allowed.seen).toContain(path);
+    cleanup();
+    const denied = setup(answer, { ...analyst, permissions: ["assessment.review"] });
+    await denied.view.findByText(t("widgetLater"));
+    expect(denied.view.queryByRole("heading", { name: t("incidentDetails") })).toBeNull();
+    expect(denied.seen).not.toContain(path);
+  } finally {
+    window.history.replaceState(null, "", "/");
+  }
+});

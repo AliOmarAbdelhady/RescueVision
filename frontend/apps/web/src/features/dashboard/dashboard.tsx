@@ -71,6 +71,10 @@ export function Dashboard({ client, user, locale }: Props) {
   const shown = layout.widgets.filter(widget => user.permissions.includes(needs[widget.key]));
   const rows = [...new Set(shown.map(widget => widget.row))];
   return <div className="grid min-inline-0 gap-6 border-bs-4 border-agency pbs-4" data-agency={layout.accent}>
+    {user.permissions.includes("incident.view") && !shown.some(widget => widget.key === "dispatch") &&
+      <RecoveryBoundary locale={locale}>
+        <Incidents client={client} user={user} locale={locale} />
+      </RecoveryBoundary>}
     {shown.length === 0 && <p role="status">{t("noWidgets")}</p>}
     {rows.map(row => {
       const cells = shown.filter(widget => widget.row === row);

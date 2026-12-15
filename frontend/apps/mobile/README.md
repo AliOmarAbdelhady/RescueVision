@@ -35,3 +35,10 @@ metro.config.js         # monorepo watchFolders + nodeModulesPaths
 - Native modules are called only inside `src/services/` — features import interfaces.
 - Env via `EXPO_PUBLIC_*` vars, injected once in `src/lib/` bootstrap.
 - Deep links (`case/{id}`, SOS alerts) resolve through typed Expo Router routes.
+
+## Query tests
+
+Give each test its own QueryClient. Unmount the view before clearing the client
+in teardown so inactive queries do not keep Jest running for five minutes.
+Run `pnpm --filter mobile test missions.test.tsx` from the frontend workspace
+and check that the process exits normally.
