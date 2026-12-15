@@ -687,3 +687,7 @@ Only participating commanders of the authoring agency can change a draft under t
 ### Visual similarity
 
 RP-12 returns incident IDs and cosine similarity from the active embedding model. Supply an image or a building, never both. A scene query compares only scenes and a building crop compares only crops. Missing or excluded sources return 404. Only visible historical incidents qualify. The API and worker default RV_EMBEDDINGS_ENABLED to false and the switch expires on 30 June 2027. Disabled requests return 409 task_disabled. The EMBED job currently generates scene vectors from eligible frames, not building crops.
+
+### MFA sign-in sequence
+
+Enrolled users receive only challenge_token from ID-01. Submit the challenge to ID-02 once. Restart ID-01 after an incorrect or expired proof. Unenrolled privileged accounts receive 403 mfa_enrollment_required on operational calls until ID-10 and ID-11 complete. ID-08 exposes mfa_enabled. Recovery codes are sixteen lowercase hexadecimal characters.

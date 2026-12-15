@@ -272,3 +272,9 @@ remains required by A3.
 Report reads rely on report row security, including a separate published share for an agency outside an incident. Draft events address the authoring agency. The worker checks the requesting account, participating agency, job lease, report visibility and source document before publishing its private PDF. A report export stores only the job ID for idempotency.
 
 Report lifecycle requests lock the report before checking its current status and the commander's agency. An approved report is visible across participating agencies, while publication and sharing still require the authoring agency. OD-36 remains open for equivalent database checks.
+
+### Staff second factor
+
+ID-01 returns a session for unenrolled users. PLATFORM_ADMIN, AGENCY_ADMIN and COMMANDER accounts must then enroll and confirm before performing operations. They may call GET /me to check enrollment or sign out. ID-10 returns a provisioning URI. ID-11 returns ten one-use recovery codes once. Both operations use the account write budget and no-store responses. Store the codes offline.
+
+An enrolled account gets a five-minute challenge instead of a session. ID-02 uses the login IP budget, preserves the original client kind and enforces same-origin browser verification. One failed proof spends the challenge and counts against the durable login threshold. Recovery codes are account-bound HMAC digests. AES-GCM encrypts the authenticator seed with an account identifier as associated data. A version-specific HMAC label derives the encryption key from the session pepper. Rotating this secret requires re-encrypting seeds and replacing recovery digests first. No automatic factor reset is exposed.
