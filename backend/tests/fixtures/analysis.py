@@ -2,6 +2,8 @@
 
 from uuid import UUID, uuid4
 
+from rasterio.io import DatasetWriter, MemoryFile
+from rasterio.transform import from_bounds
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -32,3 +34,18 @@ async def raster(owner: AsyncEngine, incident: UUID, capture: UUID) -> str:
         """)
         )
     return key
+
+
+def geotiff() -> bytes:
+    with MemoryFile() as mem:
+        with mem.open(
+            driver="GTiff",
+            width=1024,
+            height=32,
+            count=1,
+            dtype="uint8",
+            transform=from_bounds(31.231, 30.041, 31.239, 30.049, 1024, 32),
+            crs="EPSG:4326",
+        ) as output:
+            assert isinstance(output, DatasetWriter)
+        return mem.read()

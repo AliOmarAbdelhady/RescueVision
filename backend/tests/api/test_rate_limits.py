@@ -516,6 +516,10 @@ ROUTE_BUCKETS = {
     "GET /api/v1/cost-profiles/{profile_id}": "read",
     "POST /api/v1/cost-profiles": "admin",
     "PATCH /api/v1/cost-profiles/{profile_id}": "admin",
+    "GET /api/v1/incidents/{incident_id}/rasters": "read",
+    "GET /api/v1/incidents/{incident_id}/layers": "read",
+    "GET /api/v1/incidents/{incident_id}/exports/geojson": "read",
+    "POST /api/v1/incidents/{incident_id}/capture-sessions/{session_id}/rasters/register": "upload",
     "GET /api/v1/admin/audit-log": "admin",
 }
 
