@@ -14,3 +14,7 @@ saved INC-18 command. Confirm start or completion separately. Starting ends
 assignment responses. Unconfirmed decisions stay in SQLite until an explicit
 same-key retry or reconciliation. Check history before clearing a conflicting
 or expired decision. Sign-out waits for a write and warns about pending work.
+
+For team assignments, check only the selected team's paginated ID-28 roster.
+The current actor must be an active leader of that team to see the response
+controls. No roster is loaded per row. INC-21 rechecks authority on submission.
