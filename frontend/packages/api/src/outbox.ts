@@ -53,16 +53,47 @@ function positions(body: unknown) {
 }
 
 const progress = z.strictObject({ status: z.enum(["IN_PROGRESS", "COMPLETED"]), note: z.string().trim().min(3).max(500).nullable() });
+function missionPath(incident: string, mission?: string) {
+  return `/api/v1/incidents/${uuid(incident)}/missions/${z.uuid().parse(mission)}`;
+}
+
 function statusPath(incident: string, mission?: string) {
-  return `/api/v1/incidents/${uuid(incident)}/missions/${z.uuid().parse(mission)}/status`;
+  return missionPath(incident, mission) + "/status";
+}
+
+const answer = z.strictObject({
+  response: z.enum(["ACCEPTED", "DECLINED"]), note: z.string().trim().min(1).max(300).nullable(),
+}).refine(value => value.response === "DECLINED" || value.note === null);
+
+function answerPath(incident: string, mission?: string, assignment?: string) {
+  return `${missionPath(incident, mission)}/assignments/${z.uuid().parse(assignment)}/respond`;
 }
 
 function missionId(path: string) {
-  return z.uuid().parse(path.split("/").at(-2));
+  return z.uuid().parse(path.split("/")[6]);
+}
+
+function assignmentId(path: string) {
+  return z.uuid().parse(path.split("/")[8]);
 }
 
 // Replay allowlist. Each operation keeps a reader for every payload version it ever saved.
 const operations = {
+  "assignments.respond": {
+    lane: "field", version: 1, readers: { 1: (body: unknown) => answer.parse(body) } as Record<number, (body: unknown) => unknown>,
+    path: answerPath,
+    async send(client: Gateway, command: Command, signal: AbortSignal) {
+      const mission_id = missionId(command.path);
+      const assignment_id = assignmentId(command.path);
+      const body = answer.parse(JSON.parse(command.body));
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/missions/{mission_id}/assignments/{assignment_id}/respond", {
+        signal, params: { path: { incident_id: command.incident, mission_id, assignment_id }, header: { "Idempotency-Key": command.key } },
+        body, bodySerializer: () => command.body,
+      });
+      return checked(receipt.and(z.object({ mission_id: z.literal(mission_id), assignment_id: z.literal(assignment_id),
+        response: z.literal(body.response) })), data);
+    },
+  },
   "mission.status": {
     lane: "field", version: 1, readers: { 1: (body: unknown) => progress.parse(body) } as Record<number, (body: unknown) => unknown>,
     path: statusPath,
@@ -109,8 +140,9 @@ function readable(command: Command) {
   const reader = spec?.readers[command.version];
   if (!reader || spec.lane !== command.lane) return false;
   try {
-    const mission = command.operation === "mission.status" ? missionId(command.path) : undefined;
-    if (spec.path(command.incident, mission) !== command.path) return false;
+    const assignment = command.operation === "assignments.respond" ? assignmentId(command.path) : undefined;
+    const mission = assignment || command.operation === "mission.status" ? missionId(command.path) : undefined;
+    if (spec.path(command.incident, mission, assignment) !== command.path) return false;
     reader(JSON.parse(command.body));
     return true;
   } catch {
@@ -143,17 +175,19 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
     await db.run("UPDATE outbox SET state = 'unconfirmed', lease_until = NULL WHERE state = 'sending'", []);
   }
 
-  async function enqueue(actor: string, operation: Operation, incident: string, input: unknown, mission?: string) {
+  async function enqueue(actor: string, operation: Operation, incident: string, input: unknown, mission?: string, assignment?: string) {
     const spec = operations[operation];
     const body = JSON.stringify(spec.readers[spec.version]?.(input));
     if (new TextEncoder().encode(body).length > limits.bytes) throw new OutboxError("outbox_too_large");
     const at = now();
     const id = random();
     const target = uuid(incident);
-    const path = spec.path(target, mission);
+    const path = spec.path(target, mission, assignment);
     await db.transaction(async sql => {
-      if (operation === "mission.status") {
-        const [pending] = await sql.all<Command>(`SELECT id FROM outbox WHERE actor = ? AND path = ? AND state != 'confirmed' LIMIT 1`, [actor, path]);
+      if (operation === "mission.status" || operation === "assignments.respond") {
+        const prefix = missionPath(target, mission) + "/";
+        const [pending] = await sql.all<Command>(`SELECT id FROM outbox WHERE actor = ? AND path GLOB ?
+          AND state != 'confirmed' LIMIT 1`, [actor, prefix + "*"]);
         if (pending) throw new OutboxError("mission_pending");
       }
       const [count] = await sql.all<{ n: number }>(
@@ -263,6 +297,29 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
       `DELETE FROM outbox WHERE actor = ? AND incident = ? AND id = ? AND operation = 'positions.submit'
         AND state IN ('review','expired')`, [actor, incident, id]),
     purge: (actor: string) => db.run("DELETE FROM outbox WHERE actor = ?", [actor]),
+    async savedAnswer(actor: string, incident: string, mission: string) {
+      const [row] = await db.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND incident = ? AND operation = 'assignments.respond'
+        AND path GLOB ? AND state != 'confirmed' LIMIT 1`, [actor, incident, missionPath(incident, mission) + "/assignments/*/respond"]);
+      return row ? { command: row, assignment: assignmentId(row.path), decision: answer.parse(JSON.parse(row.body)) } : null;
+    },
+    async answer(actor: string, incident: string, mission: string, assignment: string) {
+      const [row] = await db.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND incident = ? AND operation = 'assignments.respond'
+        AND path = ? AND state != 'confirmed' LIMIT 1`, [actor, incident, answerPath(incident, mission, assignment)]);
+      return row;
+    },
+    reviewAnswer: (actor: string, incident: string, mission: string, assignment: string, id: string) => db.run(
+      `UPDATE outbox SET state = 'review' WHERE actor = ? AND incident = ? AND id = ? AND operation = 'assignments.respond'
+        AND path = ? AND state IN ('queued','unconfirmed')`, [actor, incident, id, answerPath(incident, mission, assignment)]),
+    removeAnswer: (actor: string, incident: string, mission: string, assignment: string, id: string) => db.run(
+      `DELETE FROM outbox WHERE actor = ? AND incident = ? AND id = ? AND operation = 'assignments.respond'
+        AND path = ? AND state IN ('review','expired')`, [actor, incident, id, answerPath(incident, mission, assignment)]),
+    async sendAnswer(client: Gateway, actor: string, incident: string, mission: string, assignment: string, id: string,
+      signal: AbortSignal): Promise<Drain> {
+      if (signal.aborted) return "paused";
+      const command = await take(actor, "field", incident, id, answerPath(incident, mission, assignment));
+      if (!command || command === "waiting") return command ?? "idle";
+      return await transmit(client, command, signal) ?? "idle";
+    },
     async progress(actor: string, incident: string, mission: string) {
       const [row] = await db.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND incident = ? AND operation = 'mission.status'
         AND path = ? AND state != 'confirmed' LIMIT 1`, [actor, incident, statusPath(incident, mission)]);
