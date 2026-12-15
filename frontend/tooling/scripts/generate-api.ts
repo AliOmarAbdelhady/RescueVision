@@ -36,6 +36,7 @@ async function generate() {
     agencySummary: schemas.AgencySummaryOut,
     audit: schemas.AuditEntryOut,
     member: schemas.Member,
+    participant: schemas.Participant,
     person: schemas.UserOut,
     role: schemas.RoleOut,
     team: schemas.Team,

@@ -3,12 +3,14 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ApiError, useLiveIncident, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui";
+import { Declare, Manage } from "./manage";
 import { incidentSearch, statuses, type Selection } from "./search";
 
 interface Props {
   client: Gateway;
   locale: ReturnType<typeof language>;
   scope: Scope;
+  user: Profile;
   selection: Selection;
   select: (selection: Selection) => void;
 }
@@ -37,12 +39,13 @@ function Controls({ query, locale }: { query: Pages; locale: Props["locale"] }) 
   </>;
 }
 
-export function IncidentList({ client, scope, locale, selection, select }: Props) {
+export function IncidentList({ client, scope, user, locale, selection, select }: Props) {
   const { t } = locale;
   const query = useIncidents(client, scope, { status: selection.status });
   const items = query.data?.pages.flatMap(page => page.items);
   return <>
     <h2 className="text-2xl font-semibold">{t("incidents")}</h2>
+    <Declare client={client} scope={scope} user={user} locale={locale} />
     <div className="flex flex-wrap gap-2">
       {[undefined, ...statuses].map(status => <Action key={status ?? "all"} label={t(status ?? "all")}
         variant={status === selection.status ? "primary" : "secondary"}
@@ -61,7 +64,7 @@ export function IncidentList({ client, scope, locale, selection, select }: Props
   </>;
 }
 
-export function IncidentDetail({ client, scope, locale, selection, select, id }: Props & { id: string }) {
+export function IncidentDetail({ client, scope, user, locale, selection, select, id }: Props & { id: string }) {
   const { t } = locale;
   const live = useLiveIncident(client, scope, id);
   const query = useIncident(client, scope, id);
@@ -84,6 +87,7 @@ export function IncidentDetail({ client, scope, locale, selection, select, id }:
         <bdi className="wrap-anywhere">{agency.agency_id}</bdi>
         <p>{t(agency.participation)} · {t(agency.status)}</p>
       </li>)}</ul>
+      <Manage client={client} scope={scope} user={user} locale={locale} item={item} agencies={agencies ?? []} />
     </>}
     <Controls query={query} locale={locale} />
   </>;
@@ -98,7 +102,7 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
     fail(false);
     navigate({ to: "/", search: next }).catch(() => { fail(true); });
   }
-  const props = { client, locale, selection, scope, select };
+  const props = { client, locale, selection, scope, select, user };
   return <section className="grid min-inline-0 gap-4">
     {failed && <p role="alert">{locale.t("errors.unknown")}</p>}
     {selection.incident ? <IncidentDetail key={selection.incident} {...props} id={selection.incident} /> : <IncidentList {...props} />}
