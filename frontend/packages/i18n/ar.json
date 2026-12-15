@@ -699,5 +699,20 @@
   "citizenUnverified": "التحقق من الهاتف غير متاح",
   "citizenLogoutFailure": "تعذر تأكيد تسجيل الخروج. حاول مجددًا.",
   "helpPurgeWarning": "يوجد طلب مساعدة غير مؤكد على هذا الجهاز. يؤدي حذفه إلى إيقاف إعادة المحاولة ولا يلغي أي طلب تم استلامه بالفعل.",
-  "helpPurge": "حذف الطلب المحفوظ وتسجيل الخروج"
+  "helpPurge": "حذف الطلب المحفوظ وتسجيل الخروج",
+  "citizenRequests": "طلبات المساعدة الخاصة بي",
+  "citizenDetails": "تحقق من حالة الطلب",
+  "citizenBack": "العودة إلى حسابي",
+  "citizenReceived": "تم الاستلام والطلب بانتظار المراجعة.",
+  "citizenVerifying": "قيد المراجعة",
+  "citizenVerifiedRequest": "تم التحقق من الطلب",
+  "citizenDuplicate": "تم تصنيفه كطلب مكرر",
+  "citizenRejected": "رُفض الطلب",
+  "citizenConverted": "تم تحويل الطلب إلى حالة",
+  "citizenNoReason": "لم يُذكر سبب الرفض.",
+  "TRAPPED": "احتجاز",
+  "INJURED": "إصابة",
+  "MEDICAL": "مساعدة طبية",
+  "HAZARD": "خطر",
+  "MISSING_PERSON": "شخص مفقود"
 }
