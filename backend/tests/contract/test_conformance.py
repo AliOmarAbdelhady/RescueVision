@@ -40,5 +40,6 @@ async def test_schema_rejects_an_incomplete_profile() -> None:
 async def test_empty_acceptance_rejects_an_unexpected_body() -> None:
     request = httpx.Request("POST", "https://test/api/v1/auth/password-reset/request")
     response = httpx.Response(202, json={"unexpected": True}, request=request)
+    response.elapsed = timedelta()
     with pytest.raises(AssertionError):
         await check_success(response)
