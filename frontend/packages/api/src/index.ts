@@ -16,3 +16,4 @@ export { intent, type Intent } from "./intent";
 export { mine, type Mine } from "./mine";
 export { outbox, savedProblem, limits, OutboxError, type Outbox, type Command, type Database, type Sql, type Value, type Lane, type State, type Operation, type Drain } from "./outbox";
 export { sos, type Sos, type SosAlert, type SosReceipt } from "./sos";
+export { positions, viewport, type LatestPosition, type Positions, type PositionSample } from "./positions";

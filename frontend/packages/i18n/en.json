@@ -395,5 +395,12 @@
   "positionReview": "Position needs review or has expired.",
   "positionMeasureNow": "Measure my position",
   "positionRetry": "Retry the saved position",
-  "positionSend": "Send this position once"
+  "positionSend": "Send this position once",
+  "positionLatest": "Latest responder positions",
+  "positionArea": "Choose search area",
+  "positionBounds": "Choose ordered edges, each side from 1 m to 25 km and no more than one degree, covering at most 25 km².",
+  "positionOld": "Last fix is over five minutes old",
+  "positionHistory": "View this responder’s last hour across the incident",
+  "positionClose": "Close position history",
+  "positionInterval": "Positions from {start} to {end}"
 }
