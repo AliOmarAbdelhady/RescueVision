@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { language } from "@rescuevision/i18n";
 import { gateway, type Profile } from "@rescuevision/api";
@@ -78,3 +78,85 @@ test("a denied list shows the refusal and no missions", async () => {
   expect(await view.findByText(t("errors.permission_denied"))).toBeTruthy();
   expect(view.queryByRole("button", { name: "بحث" })).toBeNull();
 });
+
+test("losing list access hides a previously selected mission and its actions", async () => {
+  let denied = false;
+  const { client } = setup(() => denied ? problem("permission_denied", 403) : page(), page);
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  await fireEvent.press(await view.findByRole("button", { name: "بحث" }));
+  expect(await view.findByText(t("acceptAssignment"))).toBeTruthy();
+  denied = true;
+  await act(async () => { await cache.invalidateQueries(); });
+  expect(await view.findByText(t("errors.permission_denied"))).toBeTruthy();
+  expect(view.queryByText(t("acceptAssignment"))).toBeNull();
+});
+
+let mockLive = "live";
+jest.mock("@rescuevision/api", () => ({
+  ...jest.requireActual<typeof import("@rescuevision/api")>("@rescuevision/api"), useLiveIncident: () => mockLive,
+}));
+
+const route = { id: assignmentId, mission_id: missionId, status: "ACTIVE", algorithm: "ASTAR", rank: 1, length_m: 19,
+  est_travel_s: 3, vehicle_type: "FIRE_TRUCK", computed_at: "2026-12-15T09:00:00Z", invalidated_by_alert_id: null,
+  segment_ids: Array.from({ length: 26 }, (_, index) => index + 1), unverified: [1], alert_title: null, coordinates: [[31, 30], [31.1, 30.1]] };
+
+async function inspect(active: () => string | null, load = () => Response.json(route)) {
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    const path = new URL(request.url).pathname;
+    if (path === "/api/v1/me/missions") return Promise.resolve(page());
+    if (path === "/api/v1/me/missions/" + missionId + "/route") return Promise.resolve(load());
+    if (path.endsWith(incident)) return Promise.resolve(Response.json({
+      id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
+      lead_agency_id: incident, started_at: route.computed_at, closed_at: null, is_historical: false,
+      participation_status: "ACTIVE", agencies: [], next_cursor: null,
+    }));
+    return Promise.resolve(Response.json({ ...detail, active_route_id: active() }));
+  } });
+  const user = { ...responder, permissions: ["incident.view"] };
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={user} locale={locale} /></QueryClientProvider>);
+  await fireEvent.press(await view.findByRole("button", { name: "بحث" }));
+  await fireEvent.press(await view.findByRole("button", { name: t("routeInspect") }));
+  return view;
+}
+
+test.each([null, me])("a mission change to %s overrides an old ACTIVE detail", async changed => {
+  let current: string | null = assignmentId;
+  const view = await inspect(() => current);
+  expect(await view.findByText(t("routeSegments"))).toBeTruthy();
+  expect(view.getByText(new RegExp(t("routeUnknown")))).toBeTruthy();
+  const last = t("roadId").replace("{id}", "26");
+  expect(view.queryByText(last)).toBeNull();
+  await fireEvent.press(view.getByText(t("nextSegments")));
+  expect(view.getByText(last)).toBeTruthy();
+  current = changed;
+  await act(async () => { await cache.invalidateQueries({ queryKey: [{ incident }, "missions"] }); });
+  expect(await view.findByText(t("routeStop"))).toBeTruthy();
+  expect(view.queryByText(t("routeSegments"))).toBeNull();
+});
+
+test("route invalidation names the alert and removes directions", async () => {
+  const view = await inspect(() => assignmentId, () => Response.json({ ...route, status: "INVALIDATED",
+    invalidated_by_alert_id: me, alert_title: "خطر" }));
+  expect(await view.findByText("خطر")).toBeTruthy();
+  expect(view.queryByText(t("routeSegments"))).toBeNull();
+});
+
+test("losing the stream withdraws previously visible guidance", async () => {
+  const view = await inspect(() => assignmentId);
+  expect(await view.findByText(t("routeSegments"))).toBeTruthy();
+  try {
+    mockLive = "stale";
+    await act(async () => { await cache.invalidateQueries(); });
+    expect(await view.findByText(t("routeUnavailable"))).toBeTruthy();
+    expect(view.queryByText(t("routeSegments"))).toBeNull();
+  } finally {
+    mockLive = "live";
+  }
+});
+
+test.each([["route_not_found", 404, t("noRecords")], ["permission_denied", 403, t("errors.permission_denied")]] as const)(
+  "assigned route handles %s", async (code, status, label) => {
+    const view = await inspect(() => assignmentId, () => problem(code, status));
+    expect(await view.findByText(label)).toBeTruthy();
+    expect(view.queryByText(t("routeSegments"))).toBeNull();
+  });
