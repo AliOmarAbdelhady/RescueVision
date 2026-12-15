@@ -64,6 +64,15 @@ def test_keys_follow_the_kind() -> None:
     assert document["SOS"]["body_key"] == "notifications.sos.body"
 
 
+def test_route_changed_covers_both_notification_sources() -> None:
+    for module in ("routing", "roads"):
+        writer = (SOURCE / module / "repository.py").read_text(encoding="utf-8")
+        assert "'ROUTE_CHANGED'::notification_kind" in writer
+    meaning = notification_keys.KINDS["ROUTE_CHANGED"].meaning
+    assert "new route" in meaning
+    assert "road closure" in meaning
+
+
 def test_committed_contract_matches(capsys: pytest.CaptureFixture[str]) -> None:
     assert notification_keys.main(["--check", str(CONTRACT)]) == 0, capsys.readouterr().err
     assert json.loads(CONTRACT.read_text(encoding="utf-8")) == notification_keys.document()
