@@ -143,6 +143,8 @@ The stream works as follows:
 
 Settings: `RV_SSE_HEARTBEAT_S`, `RV_SSE_SEND_TIMEOUT_S`, `RV_SSE_MIN_READ_INTERVAL_S`, `RV_SSE_MAX_STREAMS_PER_USER`, `RV_SSE_MAX_STREAMS`, `RV_SHUTDOWN_GRACE_S`. Caddy serves this route with `flush_interval -1` and no compression. Position events expire after 24 hours (OD-20). Retention for other events is OD-35. The citizen channel has no stream.
 
+**Notifications.** Inbox rows and pushes are separate from events. Their title and body are message keys for the kinds marked keyed in `contracts/notifications.json` (`incidents/notification_keys.py`); a hazard alert carries its rule's own name and warning as plain text. `tests/unit/test_notification_keys.py` fails when the server writes a key the catalogue lacks.
+
 **Offline replay (flow 3).** The phone keeps one `Idempotency-Key` with each queued payload and replays in order under the same account after sign-in. It reads events from its stored `since`, advances to `next_since` only after applying the whole page, and refreshes the incident when `resync_required` is true. Items queued for seven days or more need a person's review. The fixture `tests/fixtures/offline/sos-v1.json` pins replay compatibility (C4).
 
 ## Jobs, uploads and AI
