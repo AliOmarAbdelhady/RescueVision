@@ -47,6 +47,8 @@ async function generate() {
     person: schemas.UserOut,
     positionBatch: schemas.Batch,
     positionReceipt: schemas.rescuevision_api__incidents__field_models__Accepted,
+    latestPosition: schemas.Latest,
+    positionSample: schemas.Sample,
     raiseAlert: schemas.RaiseAlert,
     receipt: schemas.rescuevision_api__incidents__mission_models__Receipt,
     role: schemas.RoleOut,
