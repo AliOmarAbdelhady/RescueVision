@@ -348,7 +348,7 @@
   "notifications.invitation.title": "دعوة إلى حادثة",
   "notifications.invitation.body": "دُعيت وكالتك لدعم حادثة.",
   "notifications.route_changed.title": "تغيّر المسار",
-  "notifications.route_changed.body": "حُفظ مسار جديد لمهمتك.",
+  "notifications.route_changed.body": "تحقق من حالة المسار الحالية قبل اتباعه.",
   "allNotifications": "كل الإشعارات",
   "incidentMap": "خريطة الحادثة",
   "assessments": "تقييمات الأضرار",
