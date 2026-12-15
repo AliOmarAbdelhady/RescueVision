@@ -5,6 +5,7 @@ The interfaces between the parts of RescueVision. Rules C1 to C4: [docs/ARCHITEC
 | Path | What | Written by |
 |---|---|---|
 | `openapi.json` | The REST API contract, the only source of the web and mobile clients (C1). | `uv run rescuevision-openapi ../contracts/openapi.json` from `backend/`; never edited by hand |
+| `problems.json` | Every problem `code` the API sends, with its HTTP statuses and meaning; clients translate by code. | `uv run rescuevision-problems ../contracts/problems.json` from `backend/`; a unit test fails when it is stale |
 | `released/openapi.json` | The baseline for `oasdiff breaking` (C4). | Copied from `openapi.json` at a release. Before the first release, a PR that must break the contract updates it in the same PR, so the break is reviewed (OD-39). |
 | `tools/` | The pinned image the gate runs in: oasdiff (SHA-256), openapi-typescript and TypeScript (`package-lock.json`), Node by digest, and `severity-levels.txt`. The image tag is a hash of every file in the folder. | Changed only to update a tool or a severity |
 | `events/` | Event payload schemas and fixtures (C2). | Step 2.7 |

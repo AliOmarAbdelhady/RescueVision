@@ -16,8 +16,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from rescuevision_api.core.logging import get_logger
+from rescuevision_api.core.problems import PROBLEMS
+
 PROBLEM_JSON = "application/problem+json"
 CORRELATION_STATE_KEY = "correlation_id"
+UNCATALOGUED_PROBLEM = "uncatalogued_problem"
+_log = get_logger(__name__)
 
 
 class AppError(Exception):
@@ -114,6 +119,12 @@ def problem_body(
     correlation_id: str | None,
     errors: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
+    # The catalogue test finds codes in the source; this catches at run time
+    # any code or status it could not see. The answer still goes out, and the
+    # test suite fails on this log line (tests/conftest.py).
+    problem = PROBLEMS.get(code)
+    if problem is None or status not in problem.statuses:
+        _log.error(UNCATALOGUED_PROBLEM, code=code, status=status)
     body: dict[str, Any] = {
         "type": f"urn:rescuevision:problem:{code}",
         "title": _phrase(status),
