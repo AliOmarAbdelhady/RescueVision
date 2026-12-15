@@ -270,3 +270,15 @@ fewer than three paths exist, both algorithms use the full incident graph.
 The forward migrations separate detection review metadata from inference,
 validate the reviewer and time together, and index reviewer and run/status.
 OD-07 remains pending. The app role has no detection update policy.
+
+### MIG-05 implementation for existing accounts
+
+The new challenge and session tables use the OD-13 grant model.
+The MIG-05 checks cover every table and column privilege for PUBLIC, the
+staff API and the citizen API, including grant options. Only the citizen
+role can select id, citizen_id, expires_at and revoked_at on sessions and
+update revoked_at. Neither API has direct access to challenges. Only the
+citizen login can call the three fixed-search-path functions. The challenge
+row serializes verification and enforces a five-minute expiry and five tries.
+A correct proof can create a session for an existing unblocked citizen.
+Registration is still unavailable under OD-09. No function inserts a citizen.
