@@ -8,6 +8,7 @@ import { Action, RecoveryBoundary } from "@rescuevision/ui";
 import { Declare, Manage } from "./manage";
 import { MissionsPanel } from "./missions";
 import { SosPanel } from "./sos";
+import { PositionPanel } from "./positions";
 import { Zones } from "./zones";
 import { incidentSearch, statuses, type Selection } from "./search";
 
@@ -101,6 +102,9 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       <Zones client={client} scope={scope} user={user} locale={locale} item={item} />
       <MissionsPanel client={client} scope={scope} user={user} locale={locale} item={item} />
       <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />
+      <RecoveryBoundary locale={locale}>
+        <PositionPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+      </RecoveryBoundary>
     </>}
     <Controls query={query} locale={locale} />
   </>;
