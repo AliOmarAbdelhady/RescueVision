@@ -97,3 +97,12 @@ test("list pagination and all-cases filter use independent cursors", async () =>
   await view.findByText(t("noRecords"));
   expect(hits.map(url => url.searchParams.get("cursor"))).toEqual([null, "one.two", null]);
 });
+
+test("an authored note matching a system string remains literal", async () => {
+  const { view, actions } = setup(url => url.pathname.endsWith("/events") ? page([{
+    id: 9, event_type: "NOTE", note: "case.details_updated", location: null, created_at: row.created_at,
+    actor_id: id, media_id: null, from_status: null, to_status: null, triage: null,
+  }]) : Response.json(row), id);
+  await actions.click(await view.findByText(t("caseTimeline")));
+  expect(await view.findByText("case.details_updated")).toBeTruthy();
+});
