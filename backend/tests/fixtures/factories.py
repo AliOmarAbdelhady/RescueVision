@@ -68,6 +68,13 @@ class Factory:
             },
         )
 
+    async def citizen(self) -> UUID:
+        n = self._next()
+        return await self._scalar(
+            "INSERT INTO citizens (phone) VALUES (:phone) RETURNING id",
+            {"phone": f"+20 100 {n:03d} {n:04d}"},
+        )
+
     async def incident(self, *, lead_agency_id: UUID, historical: bool = False) -> UUID:
         """An incident led by ``lead_agency_id``, which also joins it as the ACTIVE lead."""
         n = self._next()

@@ -171,3 +171,20 @@ def test_a_random_key_that_happens_to_contain_todo_is_accepted() -> None:
 def test_a_missing_secrets_directory_is_refused(tmp_path: Path) -> None:
     with pytest.raises(SettingsError, match="secrets directory"):
         load_settings(secrets_dir=tmp_path / "does-not-exist")
+
+
+@pytest.mark.parametrize(
+    ("field", "low", "high"),
+    [
+        ("db_statement_timeout_ms", 1_000, 60_000),
+        ("db_worker_statement_timeout_ms", 1_000, 3_600_000),
+        ("db_idle_in_transaction_timeout_ms", 1_000, 600_000),
+    ],
+)
+def test_database_time_limits_are_bounded(field: str, low: int, high: int) -> None:
+    """0 would switch the server-side limit off; nothing outside the range is accepted."""
+    for accepted in (low, high):
+        assert getattr(make_settings(**{field: accepted}), field) == accepted
+    for refused in (0, -1, low - 1, high + 1):
+        with pytest.raises(ValidationError):
+            make_settings(**{field: refused})

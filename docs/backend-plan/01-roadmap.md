@@ -42,7 +42,7 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 
 **0.2 Decide the items that block early steps:** OD-08, OD-13, OD-15, OD-21, OD-34. Record each answer in this folder or, for lasting decisions, in `DECISIONS.md` (owner).
 
-Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md#decided). Steps 1.1 to 1.5 are built.
+Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md#decided). Steps 1.1 to 1.5 and 2.1 are built.
 
 **0.3 Schedule the rest.** Every other OD has a "Blocks" step. The owner answers it before that step starts, so no step stalls halfway.
 
@@ -169,7 +169,7 @@ Report a hazard with location accuracy and an optional photo (MIG-14, OD-12); in
 List, detail (rule, sources, distance, zone, closed roads), acknowledge, resolve or mark false alarm through `resolve_compound_alert()`. Only `alert.resolve` holders of a participating agency (OD-02, OD-27). **Depends on:** 5.3.
 
 ### 5.5 Route planning (UC-04)
-pgRouting on `road_segments` with an edge query built inside PostgreSQL with `format(... %L ...)` from bound parameters, never Python string formatting (B1, Ruff S608). It drops `BLOCKED` and `HAZARD_CLOSED` segments and floods deeper than the chosen vehicle can cross; up to three routes; "no safe route" lists the blocking closures; unverified segments are marked; saved routes keep their segments; `route.invalidated` when a segment closes. **Tests:** NFR-PF-03 on a synthetic 50,000-segment graph (p95 under 5 seconds); a closure invalidates exactly the routes that use it; depth just above and just below the vehicle limit. **Depends on:** 5.2.
+pgRouting on `road_segments` through one database function (for example `app.plan_routes(p_incident, p_from, p_to, p_vehicle)`) that builds its edge query inside PostgreSQL with `format(... %L ...)` from its own arguments, never Python string formatting (B1, Ruff S608). The API never calls a `pgr_*` function itself: they run SQL handed to them as text, so the unit-of-work guard refuses them (step 2.1), and the migration revokes them from the citizen and read-only roles. It drops `BLOCKED` and `HAZARD_CLOSED` segments and floods deeper than the chosen vehicle can cross; up to three routes; "no safe route" lists the blocking closures; unverified segments are marked; saved routes keep their segments; `route.invalidated` when a segment closes. **Tests:** NFR-PF-03 on a synthetic 50,000-segment graph (p95 under 5 seconds); a closure invalidates exactly the routes that use it; depth just above and just below the vehicle limit. **Depends on:** 5.2.
 
 ### 5.6 Hazard rules administration (UC-20)
 Platform admin creates, edits and deactivates rules with bounds (distances at least 0, severity 1 to 5). **Depends on:** 5.3.
