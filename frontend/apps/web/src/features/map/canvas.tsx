@@ -8,10 +8,10 @@ import type { Collection } from "./features";
 type Locale = ReturnType<typeof language>;
 interface Props { data: Collection; selected?: string; select: (id: string) => void; locale: Locale; label: string }
 
-// Map style exception (FRONTEND.md): colours come from theme tokens at run time; the paint widths,
+// Map style exception (FRONTEND.md): colours come from theme tokens at build time; the paint widths,
 // radii and opacity below are MapLibre style values, not interface sizes.
 // Stable layer IDs (W7): the map is created once and only its data and selection filter change.
-const source = "zones";
+const source = "incident-features";
 const layers = ["zone-fill", "zone-line", "zone-point", "zone-selected-line", "zone-selected-point"] as const;
 
 export function webgl() {
@@ -25,7 +25,8 @@ export function webgl() {
 function bounds(data: Collection): [number, number, number, number] | undefined {
   let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
   for (const { geometry } of data.features) {
-    const rings = geometry.type === "Point" ? [[geometry.coordinates]] : geometry.coordinates;
+    const rings = geometry.type === "Point" ? [[geometry.coordinates]] :
+      geometry.type === "LineString" ? [geometry.coordinates] : geometry.coordinates;
     for (const ring of rings) {
       for (const [lon = NaN, lat = NaN] of ring) {
         west = Math.min(west, lon);
@@ -73,13 +74,18 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
       instance.on("load", () => {
         if (!live) return;
         instance.addSource(source, { type: "geojson", data: latest.current.data });
+        const road = ["==", ["geometry-type"], "LineString"] as ["==", ["geometry-type"], string];
+        instance.addLayer({ id: "road-line", type: "line", source, filter: ["all", road, ["==", ["get", "closed"], false]],
+          paint: { "line-color": accent, "line-width": 3 } });
+        instance.addLayer({ id: "road-closed", type: "line", source, filter: ["all", road, ["==", ["get", "closed"], true]],
+          paint: { "line-color": ink, "line-width": 4, "line-dasharray": [2, 2] } });
         const polygon = ["==", ["geometry-type"], "Polygon"] as ["==", ["geometry-type"], string];
         const point = ["==", ["geometry-type"], "Point"] as ["==", ["geometry-type"], string];
         instance.addLayer({ id: layers[0], type: "fill", source, filter: polygon, paint: { "fill-color": accent, "fill-opacity": 0.2 } });
         instance.addLayer({ id: layers[1], type: "line", source, filter: polygon, paint: { "line-color": accent, "line-width": 2 } });
         instance.addLayer({ id: layers[2], type: "circle", source, filter: point, paint: { "circle-color": accent, "circle-radius": 6 } });
         const chosen = ["==", ["get", "id"], latest.current.selected ?? ""] as ["==", ["get", string], string];
-        instance.addLayer({ id: layers[3], type: "line", source, filter: ["all", polygon, chosen], paint: { "line-color": ink, "line-width": 4 } });
+        instance.addLayer({ id: layers[3], type: "line", source, filter: ["all", ["any", polygon, road], chosen], paint: { "line-color": ink, "line-width": 5, "line-gap-width": 4 } });
         instance.addLayer({ id: layers[4], type: "circle", source, filter: ["all", point, chosen],
           paint: { "circle-color": accent, "circle-radius": 9, "circle-stroke-color": ink, "circle-stroke-width": 3 } });
         const box = bounds(latest.current.data);
@@ -87,7 +93,7 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
       });
       instance.on("click", event => {
         if (!instance.getLayer(layers[2])) return;
-        const [hit] = instance.queryRenderedFeatures(event.point, { layers: [layers[0], layers[2]] });
+        const [hit] = instance.queryRenderedFeatures(event.point, { layers: [layers[0], layers[2], "road-line", "road-closed"] });
         const id: unknown = hit?.properties.id;
         if (typeof id === "string") latest.current.select(id);
       });
@@ -111,7 +117,7 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
     const instance = map.current;
     if (!instance?.getLayer(layers[3])) return;
     const chosen = ["==", ["get", "id"], selected ?? ""] as ["==", ["get", string], string];
-    instance.setFilter(layers[3], ["all", ["==", ["geometry-type"], "Polygon"], chosen]);
+    instance.setFilter(layers[3], ["all", ["!=", ["geometry-type"], "Point"], chosen]);
     instance.setFilter(layers[4], ["all", ["==", ["geometry-type"], "Point"], chosen]);
   }, [selected]);
 
