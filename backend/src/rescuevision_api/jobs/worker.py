@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 
 import httpx
 import procrastinate
+from botocore.exceptions import BotoCoreError, ClientError
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy import make_url
@@ -20,7 +21,17 @@ from sqlalchemy import make_url
 from rescuevision_api.core.features import VISION
 from rescuevision_api.core.settings import Settings, load_settings
 from rescuevision_api.core.storage import Quarantine, create_s3_client
-from rescuevision_api.jobs import ai, damage, delivery, footprints, products, roads, uploads, vision
+from rescuevision_api.jobs import (
+    ai,
+    damage,
+    delivery,
+    footprints,
+    pdf,
+    products,
+    roads,
+    uploads,
+    vision,
+)
 
 type Connection = AsyncConnection[tuple[Any, ...]]
 type Pool = AsyncConnectionPool[Connection]
@@ -264,6 +275,19 @@ async def serve(handlers: Mapping[str, Handler]) -> None:
         s3.close()
 
 
+def _pdf_handler(pool: Pool, storage: Quarantine) -> Handler:
+    async def report(job: Job) -> None:
+        async with pool.connection() as conn:
+            try:
+                await pdf.export(conn, storage, job)
+            except pdf.ReportChangedError:
+                await finish(conn, job, "report_changed")
+            except (OSError, ClientError, BotoCoreError) as exc:
+                raise RetryableError from exc
+
+    return report
+
+
 def _raster_handler(pool: Pool, storage: Quarantine) -> Handler:
     async def register_raster(job: Job) -> None:
         async with pool.connection() as conn:
@@ -313,6 +337,7 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
         app = configure(
             pool,
             {
+                "REPORT": _pdf_handler(pool, storage),
                 "REGISTER_RASTER": _raster_handler(pool, storage),
                 "IMPORT_BUILDINGS": import_buildings,
                 "IMPORT_ROADS": import_roads,

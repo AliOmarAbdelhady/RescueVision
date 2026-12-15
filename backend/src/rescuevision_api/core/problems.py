@@ -204,6 +204,12 @@ _ENTRIES: dict[str, Problem] = {
         (409,), "Check the accepted file, digest, session and bounds."
     ),
     "export_too_large": Problem((413,), "Select a smaller area for export."),
+    "report_missing": Problem((404,), "The report was not found."),
+    "report_pdf_missing": Problem((404,), "The report PDF is unavailable."),
+    "report_scope_missing": Problem((404,), "The zone or mission was not found."),
+    "report_queue_owner_required": Problem(
+        (403,), "PDF queueing for this role awaits owner decision OD-06."
+    ),
     "job_missing": Problem((404,), "The processing job was not found."),
     "job_type_disabled": Problem((409,), "This job type is unavailable."),
     "task_disabled": Problem((409,), "The requested model or task is unavailable."),
