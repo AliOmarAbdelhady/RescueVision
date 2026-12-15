@@ -25,8 +25,8 @@ function setup(load: () => Response, status = "ACTIVE") {
       Response.json({ items: [{ ...summary, status }], next_cursor: null }) : load());
   } });
   const cache = new QueryClient();
-  const app = (live: boolean) => <QueryClientProvider client={cache}>
-    <MissionRoutes scope={{ channel: "web", actor: id }} client={client} incident={incident} mission={mission} locale={locale} live={live} />
+  const app = (live: boolean, current: string | null = id) => <QueryClientProvider client={cache}>
+    <MissionRoutes scope={{ channel: "web", actor: id }} client={client} incident={incident} mission={mission} current={current} locale={locale} live={live} />
   </QueryClientProvider>;
   const view = render(app(true));
   const actions = userEvent.setup();
@@ -34,7 +34,7 @@ function setup(load: () => Response, status = "ACTIVE") {
     await actions.click(view.getByText(t("missionRoutes")));
     await actions.click(await view.findByText(t("routeInspect")));
   }
-  return { view, calls, cache, inspect, disconnect: () => { view.rerender(app(false)); } };
+  return { view, calls, cache, inspect, replace: (next: string | null) => { view.rerender(app(true, next)); }, disconnect: () => { view.rerender(app(false)); } };
 }
 afterEach(cleanup);
 
@@ -83,4 +83,14 @@ test("a mismatched mission or denied refresh never exposes guidance", async () =
   await other.inspect();
   await other.view.findByText(t("errors.unknown"));
   expect(other.view.queryByText(t("routeSegments"))).toBeNull();
+});
+
+test.each([null, incident])("a mission pointing at %s immediately removes the old active route", async next => {
+  const { view, inspect, replace, calls } = setup(() => Response.json(detail));
+  await inspect();
+  await view.findByText(t("routeSegments"));
+  replace(next);
+  expect(view.queryByText(t("routeSegments"))).toBeNull();
+  expect(view.getByText(t("routeStop"))).toBeTruthy();
+  expect(calls).toHaveLength(2);
 });
