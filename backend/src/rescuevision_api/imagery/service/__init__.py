@@ -150,7 +150,7 @@ class Inventory:
     storage: Quarantine
     codec: CursorCodec
 
-    async def captures(self, incident: UUID, q: c.CaptureQuery) -> Page[c.Capture]:
+    async def captures(self, incident: UUID, q: c.CaptureQuery) -> Page[c.CaptureSession]:
         scope = q.scope("imagery.captures", actor=self.actor.user_id, path={"incident": incident})
         async with self.services.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, incident)
@@ -163,7 +163,7 @@ class Inventory:
             position_of=lambda row: Position(row.created_at, row.id),
         )
 
-    async def create(self, incident: UUID, body: c.CaptureIn) -> c.Capture:
+    async def create(self, incident: UUID, body: c.CaptureIn) -> c.CaptureSession:
         async with self.services.db.as_user(self.actor.user_id) as session:
             membership = await access.participating_agency(session, self.actor, incident)
             if membership.status == "CLOSED":
@@ -173,7 +173,7 @@ class Inventory:
                 raise NotFoundError("mission_not_found")
             return result
 
-    async def summary(self, incident: UUID, capture: UUID) -> c.Summary:
+    async def summary(self, incident: UUID, capture: UUID) -> c.CaptureSummary:
         async with self.services.db.as_user(self.actor.user_id) as session:
             await access.incident_member(session, self.actor, incident)
             row = await repo.summary(session, incident, capture)
@@ -181,7 +181,7 @@ class Inventory:
                 raise NotFoundError("capture_missing")
             return row
 
-    async def images(self, incident: UUID, capture: UUID, q: c.ImageQuery) -> Page[c.Image]:
+    async def images(self, incident: UUID, capture: UUID, q: c.ImageQuery) -> Page[c.CaptureImage]:
         scope = q.scope(
             "imagery.images",
             actor=self.actor.user_id,
@@ -381,7 +381,7 @@ class Analysis:
             ),
         )
 
-    async def queue(self, key: str, command: c.Analyze | UUID) -> c.Accepted:
+    async def queue(self, key: str, command: c.Analyze | UUID) -> c.AnalysisAccepted:
         actor = self.inventory.actor
         source = command if isinstance(command, UUID) else None
         request = claim(
@@ -417,7 +417,7 @@ class Analysis:
 
             result = await run_once(session, request, effect)
             receipt = c.JobReceipt.model_validate(result.body)
-            return c.Accepted(
+            return c.AnalysisAccepted(
                 job_id=receipt.job_id,
                 status_url=f"/api/v1/incidents/{self.incident}/jobs/{receipt.job_id}",
             )

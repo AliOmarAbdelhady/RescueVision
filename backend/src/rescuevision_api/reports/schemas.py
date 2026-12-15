@@ -25,7 +25,7 @@ class Locale(StrictInput):
     locale: Literal["en", "ar"] = "en"
 
 
-class Create(Locale):
+class ReportCreate(Locale):
     report_type: Kind
     title: Title
     period_from: AwareDatetime | None = None
@@ -49,7 +49,7 @@ class Query(PageQuery):
     status: Status | None = None
 
 
-class Summary(BaseModel):
+class ReportSummary(BaseModel):
     id: UUID
     incident_id: UUID
     title: str
@@ -59,7 +59,7 @@ class Summary(BaseModel):
     pdf_ready: bool
 
 
-class Report(Summary):
+class ReportDetail(ReportSummary):
     stats_snapshot: dict[str, JsonValue]
     disclaimer: str
     commentary: str | None
@@ -75,17 +75,17 @@ class Receipt(StorableAnswer):
     job_id: UUID
 
 
-class Accepted(BaseModel):
+class ReportAccepted(BaseModel):
     job_id: UUID
     status_url: str
 
 
-class Download(BaseModel):
+class ReportDownload(BaseModel):
     download_url: str = Field(repr=False)
     expires_in: int = 60
 
 
-class Edit(StrictInput):
+class ReportEdit(StrictInput):
     title: Title | None = None
     commentary: Annotated[str, Field(max_length=10000)] | None = None
 
@@ -117,7 +117,7 @@ class Share(StrictInput):
 
 
 Action = Literal["edit", "submit", "return", "approve", "publish", "share"]
-Payload = Edit | Return | Approval | Share | None
+Payload = ReportEdit | Return | Approval | Share | None
 
 
 class Similar(StrictInput):

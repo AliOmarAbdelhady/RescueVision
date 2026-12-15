@@ -60,7 +60,9 @@ async def detections(
     return [m.Detection.model_validate(row) for row in rows.mappings()]
 
 
-async def detection(session: AsyncSession, incident: UUID, identifier: int) -> m.Detail | None:
+async def detection(
+    session: AsyncSession, incident: UUID, identifier: int
+) -> m.DetectionDetail | None:
     row = (
         (
             await session.execute(
@@ -80,7 +82,7 @@ async def detection(session: AsyncSession, incident: UUID, identifier: int) -> m
         .mappings()
         .one_or_none()
     )
-    return m.Detail.model_validate(row) if row else None
+    return m.DetectionDetail.model_validate(row) if row else None
 
 
 async def tracks(
@@ -295,9 +297,9 @@ async def note(session: AsyncSession, value: str | None) -> None:
 
 
 async def create_case(
-    session: AsyncSession, incident: UUID, body: m.Report | m.Convert, track_id: UUID | None
+    session: AsyncSession, incident: UUID, body: m.CaseReport | m.Convert, track_id: UUID | None
 ) -> UUID | None:
-    point = body.location if isinstance(body, m.Report) else None
+    point = body.location if isinstance(body, m.CaseReport) else None
     if track_id is not None:
         await session.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(CAST(:id AS text),1))"),
@@ -332,7 +334,7 @@ async def create_case(
             "triage": body.triage or "UNTRIAGED",
             "lon": point.lon if point else None,
             "lat": point.lat if point else None,
-            "accuracy": body.location_error_m if isinstance(body, m.Report) else None,
+            "accuracy": body.location_error_m if isinstance(body, m.CaseReport) else None,
             "force": isinstance(body, m.Convert) and body.force_create,
         },
     )
@@ -342,14 +344,14 @@ async def create_case(
 async def update_case(
     session: AsyncSession,
     identifier: UUID,
-    body: m.Patch | m.Assign | m.Verify | m.Progress | m.SetTriage,
+    body: m.Patch | m.CaseAssign | m.CaseVerify | m.Progress | m.SetTriage,
 ) -> bool:
     point = body.location if isinstance(body, m.Patch) else None
     status = (
         "VERIFIED"
-        if isinstance(body, m.Verify)
+        if isinstance(body, m.CaseVerify)
         else "ASSIGNED"
-        if isinstance(body, m.Assign)
+        if isinstance(body, m.CaseAssign)
         else body.status
         if isinstance(body, m.Progress)
         else None
@@ -380,8 +382,8 @@ async def update_case(
             "facility": body.transported_to_facility_id
             if isinstance(body, (m.Progress, m.Patch))
             else None,
-            "mission": body.mission_id if isinstance(body, m.Assign) else None,
-            "verify": isinstance(body, m.Verify),
+            "mission": body.mission_id if isinstance(body, m.CaseAssign) else None,
+            "verify": isinstance(body, m.CaseVerify),
             "status": status,
             "closing": status in {"RESCUED", "TRANSPORTED", "DECEASED", "FALSE_ALARM"},
             "triage": body.triage if isinstance(body, (m.Progress, m.SetTriage)) else None,

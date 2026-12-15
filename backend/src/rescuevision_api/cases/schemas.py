@@ -39,7 +39,7 @@ class Detection(BaseModel):
     review_status: ReviewStatus
 
 
-class Detail(Detection):
+class DetectionDetail(Detection):
     bbox_x: int
     bbox_y: int
     bbox_w: int
@@ -52,7 +52,7 @@ class Detail(Detection):
     review_note: str | None
 
 
-class Review(StrictInput):
+class DetectionReview(StrictInput):
     decision: Literal["CONFIRMED", "REJECTED"]
     note: Annotated[str, Field(min_length=1, max_length=500)] | None = None
 
@@ -152,7 +152,7 @@ class Convert(StrictInput):
     force_create: bool = False
 
 
-class Report(StrictInput):
+class CaseReport(StrictInput):
     people_count: People
     location: Point
     location_error_m: Accuracy
@@ -169,11 +169,11 @@ class Patch(StrictInput):
     transported_to_facility_id: UUID | None = None
 
 
-class Verify(StrictInput):
+class CaseVerify(StrictInput):
     note: Annotated[str, Field(max_length=500)] | None = None
 
 
-class Assign(StrictInput):
+class CaseAssign(StrictInput):
     mission_id: UUID
 
 
@@ -208,10 +208,10 @@ class LocationEvent(StrictInput):
 
 
 EventInput = NoteEvent | PhotoEvent | LocationEvent
-Change = Patch | Verify | Assign | SetTriage | Progress | EventInput
+Change = Patch | CaseVerify | CaseAssign | SetTriage | Progress | EventInput
 
 
-class Receipt(StorableAnswer):
+class CaseReceipt(StorableAnswer):
     case_id: UUID
     event_id: int | None = None
 

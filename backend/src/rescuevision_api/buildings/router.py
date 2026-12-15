@@ -46,12 +46,14 @@ async def list_buildings(
 
 
 @router.post(ROOT, dependencies=WRITE, status_code=201)
-async def create_building(incident_id: UUID, body: m.Create, ops: Ops) -> m.Building:
+async def create_building(incident_id: UUID, body: m.BuildingCreate, ops: Ops) -> m.Building:
     return await ops.save(incident_id, body)
 
 
 @router.post(ROOT + "/import", dependencies=WRITE, status_code=202)
-async def import_buildings(incident_id: UUID, body: m.Import, key: Key, ops: Ops) -> m.Accepted:
+async def import_buildings(
+    incident_id: UUID, body: m.BuildingImport, key: Key, ops: Ops
+) -> m.BuildingAccepted:
     return await ops.import_map(incident_id, body, key)
 
 
@@ -61,12 +63,14 @@ async def get_building(incident_id: UUID, building_id: UUID, ops: Ops) -> m.Buil
 
 
 @router.patch(ITEM, dependencies=WRITE)
-async def edit_building(incident_id: UUID, building_id: UUID, body: m.Edit, ops: Ops) -> m.Building:
+async def edit_building(
+    incident_id: UUID, building_id: UUID, body: m.BuildingEdit, ops: Ops
+) -> m.Building:
     return await ops.save(incident_id, body, building_id)
 
 
 @router.get(ITEM + "/imagery", dependencies=VIEW)
-async def building_imagery(incident_id: UUID, building_id: UUID, ops: Ops) -> list[m.Image]:
+async def building_imagery(incident_id: UUID, building_id: UUID, ops: Ops) -> list[m.BuildingImage]:
     return await ops.imagery(incident_id, building_id)
 
 
@@ -79,7 +83,7 @@ async def list_assessments(
 
 @router.post(ITEM + "/assessments/{assessment_id}/review", dependencies=REVIEW)
 async def review_assessment(
-    incident_id: UUID, building_id: UUID, assessment_id: UUID, body: m.Review, ops: Ops
+    incident_id: UUID, building_id: UUID, assessment_id: UUID, body: m.AssessmentReview, ops: Ops
 ) -> m.ReviewResult:
     return await ops.review(incident_id, building_id, assessment_id, body)
 
@@ -112,14 +116,14 @@ async def compute_estimate(
 @router.get("/incidents/{incident_id}/damage-summary", dependencies=VIEW)
 async def damage_summary(
     incident_id: UUID, ops: Ops, zone_id: UUID | None = None
-) -> list[m.Summary]:
+) -> list[m.DamageSummary]:
     return await ops.summary(incident_id, zone_id)
 
 
 @router.get(PROFILES, dependencies=limited("read"))
 async def list_cost_profiles(
     query: Annotated[m.ProfileQuery, Query()], ops: Ops
-) -> Page[m.Profile]:
+) -> Page[m.CostProfile]:
     return await ops.profiles(query)
 
 

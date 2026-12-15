@@ -58,7 +58,7 @@ async def request_code(request: Request, body: m.Send, service: Service) -> m.Ch
 
 
 @router.post("/auth/otp/verify", dependencies=limited("otp_verify"))
-async def verify_code(body: m.Verify, service: Service) -> m.Session:
+async def verify_code(body: m.CitizenVerify, service: Service) -> m.Session:
     return await service.verify(body)
 
 
@@ -68,12 +68,12 @@ async def logout_citizen(actor: Current, service: Service) -> m.LoggedOut:
 
 
 @router.get("/me", dependencies=limited("citizen_read"))
-async def citizen_profile(actor: Current, service: Service) -> m.Profile:
+async def citizen_profile(actor: Current, service: Service) -> m.CitizenProfile:
     return await service.profile(actor)
 
 
 @router.patch("/me", dependencies=limited("citizen_write"))
-async def change_language(actor: Current, body: m.Preference, service: Service) -> m.Profile:
+async def change_language(actor: Current, body: m.Preference, service: Service) -> m.CitizenProfile:
     return await service.update(actor, body)
 
 
@@ -84,7 +84,7 @@ MEDIA = "/media/upload-intents"
 Key = Annotated[str, Depends(idempotency_key)]
 
 
-@router.post("/requests", dependencies=WRITE, status_code=201, response_model=m.Receipt)
+@router.post("/requests", dependencies=WRITE, status_code=201, response_model=m.HelpReceipt)
 async def request_help(body: m.Help, key: Key, actor: Current, service: Service) -> JSONResponse:
     return (await service.request_help(actor, body, key)).response()
 
@@ -95,18 +95,18 @@ async def list_requests(
     service: Service,
     query: Annotated[m.Query, Query()],
     codec: Annotated[CursorCodec, Depends(cursor_codec)],
-) -> Page[m.Request]:
+) -> Page[m.HelpRequest]:
     return await service.requests(actor, query, codec)
 
 
 @router.get("/requests/{request_id}", dependencies=READ)
-async def request_detail(request_id: UUID, actor: Current, service: Service) -> m.Request:
+async def request_detail(request_id: UUID, actor: Current, service: Service) -> m.HelpRequest:
     return await service.detail(actor, request_id)
 
 
 @router.post(MEDIA, dependencies=UPLOAD, status_code=201, response_model=uploads.Upload)
 async def create_citizen_upload(
-    body: m.Photo, key: Key, actor: Current, service: Service
+    body: m.HelpPhoto, key: Key, actor: Current, service: Service
 ) -> JSONResponse:
     return (await service.photo(actor, body, key)).response()
 
@@ -157,7 +157,7 @@ async def intake_requests(
 
 
 @staff.get(INBOX + "/{request_id}", dependencies=INSPECT)
-async def inspect_request(incident_id: UUID, request_id: UUID, service: Staff) -> m.Detail:
+async def inspect_request(incident_id: UUID, request_id: UUID, service: Staff) -> m.IntakeDetail:
     return await service.detail(incident_id, request_id)
 
 
@@ -196,7 +196,7 @@ async def triage_request(request_id: UUID, body: m.Triage, service: Staff) -> No
 
 
 @staff.get("/media/{media_id}/download-url", dependencies=limited("read"))
-async def download_media(media_id: UUID, response: Response, service: Staff) -> m.Download:
+async def download_media(media_id: UUID, response: Response, service: Staff) -> m.MediaDownload:
     response.headers["Cache-Control"] = "private, no-store"
     return await service.download(media_id)
 
