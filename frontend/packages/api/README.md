@@ -136,3 +136,14 @@ in a participating, open incident. Flood depth is required and bounded to
 0–2000 cm. Reuse the command key on retry. A receipt confirms the observation
 only. Reload road conditions, closures and history from authorized queries.
 Responders see the OD-30 refusal. The API remains authoritative for every write.
+
+## Staff second factor
+
+Use `begin` for ID-01. A challenge exposes only a single-use ID-02 verify
+operation and cancellation. Cancel on abandonment. A failed server proof
+requires a fresh login. Legacy `login` rejects challenges. Only a verified
+session can install mobile credentials and request ID-08.
+Use `needsEnrollment` before mounting protected content. Handle ID-10 and
+ID-11 through `enrollment` in the same session within five minutes.
+Keep setup keys and recovery codes in transient view state only. Refresh
+ID-08 before opening protected content. Never log or cache proofs.

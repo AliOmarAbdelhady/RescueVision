@@ -9,7 +9,7 @@ test("an Arabic staff login keeps the form on rejection", async () => {
     restore: () => Promise.resolve(null),
     refreshProfile: () => Promise.resolve(null),
     logout: () => Promise.resolve(),
-    login: jest.fn(() => Promise.reject(new ApiError(401, "invalid_credentials"))),
+    begin: jest.fn(), login: jest.fn(() => Promise.reject(new ApiError(401, "invalid_credentials"))),
     client: gateway({ baseUrl: "https://api.example", send: () => Promise.reject(new ApiError(0)) }),
   };
   const view = await render(<Staff session={session} locale={language("ar")} />);
