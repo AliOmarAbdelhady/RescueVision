@@ -1,0 +1,62 @@
+import { useState } from "react";
+import { routes, type Routes } from "@rescuevision/api";
+import { Action } from "@rescuevision/ui";
+import { fill, Results } from "../common";
+import type { Locale, Props } from "./manage";
+
+interface Panel { api: Routes; locale: Locale }
+interface Path { segment_ids: number[]; unverified: number[]; length_m: number; est_travel_s: number }
+
+export function RoutePath({ row, locale }: { row: Path; locale: Locale }) {
+  const { t } = locale;
+  const unknown = new Set(row.unverified);
+  return <>
+    <p>{fill(t("routeEstimate"), { length: row.length_m.toLocaleString(locale.locale),
+      seconds: row.est_travel_s.toLocaleString(locale.locale) })}</p>
+    <h5>{t("routeSegments")}</h5>
+    <ol className="grid gap-1">{row.segment_ids.map((id, index) => <li key={String(index) + "/" + String(id)}>
+      {fill(t("roadId"), { id: String(id) })} {unknown.has(id) && <strong>{t("routeUnknown")}</strong>}
+    </li>)}</ol>
+  </>;
+}
+
+function Detail({ api, locale, id, active }: Panel & { id: string; active: boolean }) {
+  const query = api.useDetail(id);
+  const row = query.data;
+  return <Results locale={locale} query={query}>
+    {query.isSuccess && query.isFetchedAfterMount && !query.isFetching && row && <>
+      {active && row.status === "ACTIVE" && !row.invalidated_by_alert_id ?
+        <RoutePath row={row} locale={locale} /> : <strong role="alert">{locale.t("routeStop")}</strong>}
+      {row.alert_title && <bdi className="wrap-anywhere">{row.alert_title}</bdi>}
+      {row.invalidated_by_alert_id && <bdi className="wrap-anywhere">{row.invalidated_by_alert_id}</bdi>}
+    </>}
+  </Results>;
+}
+
+function History({ api, locale, live }: Panel & { live: boolean }) {
+  const { t } = locale;
+  const [selected, select] = useState<string>();
+  const query = api.useRoutes();
+  const rows = query.data?.pages.flatMap(page => page.items);
+  return <Results locale={locale} query={query} empty={!rows?.length}>
+    {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
+      {(selected !== row.id || row.status !== "ACTIVE") && <strong>{t(row.status)}</strong>}
+      <p>{t(row.algorithm)} · {fill(t("routeRank"), { rank: row.rank.toLocaleString(locale.locale) })}</p>
+      <time dateTime={row.computed_at}>{new Date(row.computed_at).toLocaleString(locale.locale)}</time>
+      <Action variant="secondary" label={t("routeInspect")} disabled={!query.isSuccess || query.isFetching}
+        onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+      {query.isSuccess && !query.isFetching && selected === row.id &&
+        <Detail api={api} id={row.id} locale={locale} active={live && row.status === "ACTIVE" && !row.invalidated_by_alert_id} />}
+    </article>)}
+  </Results>;
+}
+
+export function MissionRoutes({ client, scope, locale, incident, mission, live }: Omit<Props, "user"> & { incident: string; mission: string; live: boolean }) {
+  const [api] = useState(() => routes(client, scope, incident, mission));
+  const [shown, toggle] = useState(false);
+  return <section className="grid gap-2" aria-label={locale.t("missionRoutes")}>
+    <Action variant="secondary" label={locale.t(shown ? "hideRoutes" : "missionRoutes")} onPress={() => { toggle(!shown); }} />
+    {shown && !live && <p role="status">{locale.t("routeUnavailable")}</p>}
+    {shown && <History live={live} api={api} locale={locale} />}
+  </section>;
+}
