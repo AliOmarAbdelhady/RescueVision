@@ -1,22 +1,12 @@
 import { useState } from "react";
 import { z } from "zod";
 import { lifecycle, zones, type Zones as Api } from "@rescuevision/api";
-import { Command, Invalid, type Input } from "@rescuevision/ui";
-import { ascii, Results, text, useCommand, value } from "../common";
-import { degrees, edges, pick, ring, type Detail, type Locale, type Props } from "./manage";
+import { Command, type Input } from "@rescuevision/ui";
+import { Results, text, useCommand, value } from "../common";
+import { edges, pick, point, pointFields, ring, type Detail, type Locale, type Props } from "./manage";
 
 type Zone = Awaited<ReturnType<Api["create"]>>;
 const kinds = ["SECTOR", "STAGING_AREA", "SAFE_ZONE", "EVACUATION_POINT", "NO_ENTRY"] as const;
-
-function point(t: Locale["t"], values: Record<string, string>): [number, number] {
-  const lat = Number(ascii(values.lat));
-  const lon = Number(ascii(values.lon));
-  const wrong: Record<string, string> = {};
-  if (!(lat >= -90 && lat <= 90)) wrong.lat = t("errors.invalid_geometry");
-  if (!(lon >= -180 && lon <= 180)) wrong.lon = t("errors.invalid_geometry");
-  if (Object.keys(wrong).length) throw new Invalid(wrong);
-  return [lon, lat];
-}
 
 function place(locale: Locale, zone: Zone) {
   const [lon, lat] = zone.geom.type === "Point" ? zone.geom.coordinates : [];
@@ -41,8 +31,7 @@ export function Zones(props: Props & { item: Detail }) {
   return <section className="grid gap-2" aria-label={t("zones")}>
     <h3 className="text-xl">{t("zones")}</h3>
     {writer && <>
-      <Command {...command} label={t("addPointZone")} inputs={[...named(),
-        { key: "lat", label: t("latitude"), limit: 12, schema: degrees }, { key: "lon", label: t("longitude"), limit: 12, schema: degrees }]}
+      <Command {...command} label={t("addPointZone")} inputs={[...named(), ...pointFields(t)]}
         run={async values => {
           await api.create({ ...basics(values), geom: { type: "Point", coordinates: point(t, values) } });
           return t("done");
