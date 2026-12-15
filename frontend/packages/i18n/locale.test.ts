@@ -17,3 +17,8 @@ test("regional Arabic mirrors and unsupported languages fall back", () => {
   expect(language("ar-EG").dir).toBe("rtl");
   expect(language("fr").t("appName")).toBe(en.appName);
 });
+
+test.each(["en", "ar"])("the jurisdiction map has a distinct landmark in %s", locale => {
+  const { t } = language(locale);
+  expect(t("jurisdictionMap")).not.toBe(t("jurisdiction"));
+});

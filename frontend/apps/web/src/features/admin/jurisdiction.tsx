@@ -28,7 +28,7 @@ function Preview({ area, locale }: { area: Area; locale: AdminProps["locale"] })
   const points = useMemo(() => area.coordinates.flatMap((polygon, p) => polygon.flatMap((points, r) =>
     points.map(([lon, lat]) => ({ lon: String(lon), lat: String(lat), polygon: String(p + 1), ring: String(r + 1) })))), [area]);
   return <>
-    {drawn ? <Canvas label={t("jurisdiction")} locale={locale} data={data} select={id => {
+    {drawn ? <Canvas label={t("jurisdictionMap")} locale={locale} data={data} select={id => {
       const start = points.findIndex(point => point.polygon === String(Number(id) + 1));
       if (start >= 0) { move(Math.floor(start / 25) * 25); list.current?.focus(); }
     }} /> : <p role="status">{t("mapUnavailable")}</p>}
