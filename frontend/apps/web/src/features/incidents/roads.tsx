@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { MapContent } from "../map/slot";
+import { RoadMap } from "../map/road-map";
+import { useMemo, useState } from "react";
 import { roads, type Roads } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui";
 import { fill, Results } from "../common";
@@ -50,11 +52,14 @@ function Segments({ api, locale, bbox }: Panel & { bbox: string }) {
   const [closed, filter] = useState(false);
   const [selected, select] = useState<number>();
   const query = api.useSegments(bbox, closed);
-  const rows = query.data?.pages.flatMap(page => page.items);
+  const rows = useMemo(() => query.data?.pages.flatMap(page => page.items), [query.data]);
   return <>
     <Action variant="secondary" label={t(closed ? "roadAll" : "roadClosed")}
       onPress={() => { select(undefined); filter(!closed); }} />
     <Results locale={locale} query={query} empty={!rows?.length}>
+      {query.isSuccess && rows && <MapContent layer="roads">
+        <RoadMap locale={locale} rows={rows} selected={selected} select={select} updated={query.dataUpdatedAt} />
+      </MapContent>}
       {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
         <Action variant="secondary" label={fill(t("roadId"), { id: String(row.id) })}
           onPress={() => { select(selected === row.id ? undefined : row.id); }} />

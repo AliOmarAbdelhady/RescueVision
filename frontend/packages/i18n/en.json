@@ -430,5 +430,7 @@
   "SECONDARY": "Secondary road",
   "RESIDENTIAL": "Residential street",
   "SERVICE": "Service road",
-  "PATH": "Path"
+  "PATH": "Path",
+  "roadMapHint": "Choose a search area under Road segments to draw the available roads.",
+  "roadLegend": "Dashed lines indicate roads closed in both directions. Select a segment to inspect it in the road list."
 }

@@ -1,11 +1,14 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { Action } from "@rescuevision/ui";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useSearch } from "@tanstack/react-router";
 import type { Layout } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { incidentSearch } from "../incidents/search";
 
-type Target = HTMLDivElement | null;
+type Layer = "zones" | "roads";
+const options = ["zones", "roads"] as const;
+type Target = { element: HTMLDivElement; layer: Layer } | null;
 const Destination = createContext<Target>(null);
 const Register = createContext<(target: Target) => void>(() => undefined);
 
@@ -21,15 +24,24 @@ export function MapPlacement({ children }: { children: ReactNode }) {
 export function MapSlot({ locale, layers }: { locale: ReturnType<typeof language>; layers: Layout["layers"] }) {
   const register = useContext(Register);
   const { incident } = useSearch({ strict: false, select: incidentSearch });
-  if (!layers.includes("zones")) return <p role="status">{locale.t("noMapLayers")}</p>;
+  const [choice, choose] = useState<Layer>("zones");
+  const layer = layers.includes(choice) ? choice : layers.includes("roads") ? "roads" : "zones";
+  const attach = useCallback((element: HTMLDivElement | null) => {
+    register(element && { element, layer });
+  }, [register, layer]);
+  if (!layers.includes(layer)) return <p role="status">{locale.t("noMapLayers")}</p>;
   if (!incident) return <p role="status">{locale.t("chooseIncidentForMap")}</p>;
   return <>
-    <div ref={register} className="peer grid min-inline-0 gap-3" />
-    <p className="hidden peer-empty:block" role="status">{locale.t("mapNeedsDetails")}</p>
+    {layers.includes("roads") && layers.includes("zones") && <div className="flex flex-wrap gap-2">
+      {options.map(name => <Action key={name} label={locale.t(name)}
+        variant={name === layer ? "primary" : "secondary"} onPress={() => { choose(name); }} />)}
+    </div>}
+    <div ref={attach} className="peer grid min-inline-0 gap-3" />
+    <p className="hidden peer-empty:block" role="status">{locale.t(layer === "roads" ? "roadMapHint" : "mapNeedsDetails")}</p>
   </>;
 }
 
-export function MapContent({ children }: { children: ReactNode }) {
+export function MapContent({ children, layer = "zones" }: { children: ReactNode; layer?: Layer }) {
   const target = useContext(Destination);
-  return target && createPortal(children, target);
+  return target?.layer === layer && createPortal(children, target.element);
 }
