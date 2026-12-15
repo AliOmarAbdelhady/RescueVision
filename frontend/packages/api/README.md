@@ -34,3 +34,7 @@ against the generated contract validators in generated/directory.gen.ts, so a
 malformed reply is an error, never data. Path IDs must be UUIDs before any
 request is sent. Showing or hiding a control is presentation only: the server
 decides who may manage whom.
+
+teams(client, profile) covers ID-25 to ID-34 with the same checks. Team,
+member and vehicle writes need team.manage and an agency (OD-10). Screens
+explain that refusal instead of sending a request that will be denied.

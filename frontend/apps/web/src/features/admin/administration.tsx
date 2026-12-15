@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { z } from "zod";
-import { directory, type Gateway } from "@rescuevision/api";
+import { directory, teams, type Gateway } from "@rescuevision/api";
 import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { type AdminProps, Results, text, useCommand, value } from "./shared";
 import { People } from "./people";
+import { TeamsPanel, VehiclesPanel } from "./resources";
 
 const types = ["GOVERNMENT", "EMS", "POLICE", "FIRE"] as const;
 
@@ -70,15 +71,17 @@ function Audit({ locale, api }: AdminProps) {
   </Results>;
 }
 
-type Panel = "agencies" | "users" | "audit";
+type Panel = "agencies" | "users" | "audit" | "teams" | "vehicles";
 export function Administration({ user, locale, client }: Omit<AdminProps, "api"> & { client: Gateway }) {
   const { t } = locale;
   const [panel, select] = useState<Panel>();
   const [api] = useState(() => directory(client, user));
+  const [resources] = useState(() => teams(client, user));
   if (!user.permissions.includes("user.manage")) return null;
   const props = { user, locale, api };
   const platform = user.permissions.includes("agency.manage");
-  const panels: Panel[] = platform ? ["agencies", "users", "audit"] : ["agencies", "users"];
+  const panels: Panel[] = ["agencies", "users", ...(platform ? ["audit"] as const : []),
+    ...(user.permissions.includes("team.manage") ? ["teams", "vehicles"] as const : [])];
   return <RecoveryBoundary locale={locale}>
     <section className="grid min-inline-0 gap-3" aria-label={t("administration")}>
       <h2 className="text-2xl font-semibold">{t("administration")}</h2>
@@ -89,6 +92,8 @@ export function Administration({ user, locale, client }: Omit<AdminProps, "api">
       {panel === "agencies" && <Agencies {...props} />}
       {panel === "users" && <People {...props} />}
       {panel === "audit" && platform && <Audit {...props} />}
+      {panel === "teams" && <TeamsPanel user={user} locale={locale} api={resources} />}
+      {panel === "vehicles" && <VehiclesPanel user={user} locale={locale} api={resources} />}
     </section>
   </RecoveryBoundary>;
 }

@@ -6,3 +6,4 @@ export { account, browserGateway, profileKey, useProfile, type Profile } from ".
 export { staffSession, type StaffSession, type CredentialStore } from "./staff";
 export { useLiveIncident } from "./use-live";
 export { directory, type Directory } from "./directory";
+export { teams, type Teams } from "./teams";
