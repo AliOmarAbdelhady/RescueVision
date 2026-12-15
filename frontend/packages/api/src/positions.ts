@@ -38,14 +38,20 @@ export function positions(client: Gateway, scope: Scope, incident: string) {
   const base = [{ ...scope, incident }, "positions"];
   return {
     useLatest(bbox: string) {
-      const { useRows } = scoped([...base, "latest", bbox]);
-      return useRows<LatestPosition>("all", latestPosition.and(validFix), (query, signal) =>
+      const { useRows } = scoped([...base, "latest", bbox], 0);
+      const [w, s, e, n] = bbox.split(",").map(Number);
+      const valid = validFix.refine(({ geom }) => w !== undefined && s !== undefined && e !== undefined && n !== undefined &&
+        geom.lon >= w && geom.lon <= e && geom.lat >= s && geom.lat <= n);
+      return useRows<LatestPosition>("all", latestPosition.and(valid), (query, signal) =>
         client.GET("/api/v1/incidents/{incident_id}/positions/latest",
           { params: { path, query: { ...query, bbox: viewport.parse(bbox) } }, signal }));
     },
     useHistory(range: z.infer<typeof historyWindow>) {
-      const { useRows } = scoped([...base, "history", range]);
-      const schema = positionSample.and(validFix).and(z.object({ user_id: z.literal(range.user_id) }));
+      const { useRows } = scoped([...base, "history", range], 0);
+      const schema = positionSample.and(validFix).and(z.object({
+        user_id: z.literal(range.user_id),
+        recorded_at: z.string().refine(time => Date.parse(time) >= Date.parse(range.from) && Date.parse(time) < Date.parse(range.to)),
+      }));
       return useRows<PositionSample>("all", schema, (query, signal) =>
         client.GET("/api/v1/incidents/{incident_id}/positions/history",
           { params: { path, query: { ...query, ...historyWindow.parse(range) } }, signal }));

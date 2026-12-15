@@ -104,3 +104,13 @@ and bodies that are catalogue keys (notifications.<kind>.title and .body)
 are translated by the screen; hazard-rule text is shown as written.
 The inbox stays outside the preset. For readers with incident.view, a preset
 without dispatch keeps incident navigation available for inbox links and map selection.
+
+## Responder positions
+
+positions(client, scope, incident) reads the paginated latest positions
+inside a validated bounding box (INC-24). History (INC-25) is a separate
+selection of one responder across the incident. The web panel requests the
+preceding hour, fixed across pages. No request is issued for each row. Both
+queries are scoped to the actor, agency and incident and drop inactive
+results immediately. The incident stream refreshes these reads. No precise
+coordinates are included in the browser route.
