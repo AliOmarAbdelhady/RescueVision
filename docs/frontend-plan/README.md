@@ -11,14 +11,18 @@ Build a web command console and one Expo development build with separate staff a
 | [05 · Gaps](05-gaps.md) | Check owner decisions, missing operations and backend replies |
 | [06 · Interface](06-interface.md) | Apply tokens, accessibility, map and validation rules |
 | [07 · Roadmap](07-roadmap.md) | Select a small PR and its required evidence |
+| [08 · Review findings](08-review-findings.md) | Trace the observed failures to code, contracts and test evidence |
+| [09 · Fix roadmap](09-fix-roadmap.md) | Schedule one corrective PR at a time alongside 07 |
 
-## Source key · 14 December 2026
+## Source key
 
-Frontend baseline **b76bf53** on dev. Follow [architecture](../ARCHITECTURE.md), [decisions](../DECISIONS.md), [frontend rules](../FRONTEND.md) and the [backend rules](../BACKEND.md). The existing feature READMEs describe intended structure. Use SSE and the generated gateway even where an old example mentions a socket or a prediction call.
+The review baseline is dev `92c7f4c`. [01](01-operations.md) covers all 193 merged operations including MFA (#90) and optional SOS media (#91). Always recheck the current merged contracts and routers before starting a slice. Follow [architecture](../ARCHITECTURE.md), [decisions](../DECISIONS.md), [frontend rules](../FRONTEND.md) and the [backend rules](../BACKEND.md).
 
-The latest published backend snapshot inspected is [PR #43](https://github.com/AliOmarAbdelhady/RescueVision/pull/43) at `42be92c`. [01](01-operations.md) cites the introducing published snapshot for each of its 75 operations. Additional worktrees contain cumulative unpublished edits on **b635121f7c490165cf46c9fd5cc8551f8c5b2920**. That base commit alone cannot reproduce the drafts. The table pins their contents by Git blob ID. S is RescueVision-backend-similar. M is RescueVision-backend-sos-media, including the newer MFA changes and optional SOS media. The budgets worktree had the same OpenAPI snapshot. M contains 193 operations across 159 paths, with 28 key headers. Use M for the register and newer auth and SOS behavior. S supplies the underlying implementation references. Neither draft is a dependency to import.
+### Historical references in 01–07
 
-Unqualified Python paths start at `backend/src/rescuevision_api/` in S unless marked M. **O** is M `contracts/openapi.json`. **P** is S `contracts/problems.json`. **E** is S `contracts/events/events.schema.json`. **Catalogue** and **roadmap** line numbers refer to S `docs/backend-plan/03-api-catalogue.md` and `01-roadmap.md`. Each operation ID and event group carries the source lines in 01 and 03. Absence claims use the full path and payload inventories. On merge replace draft references with the merged revision, regenerate and recheck every changed wire assumption.
+S denotes the similar-incidents draft and M the later SOS media and MFA draft, both based on `b635121` with unpublished changes. The blobs below preserve the meaning of earlier citations. The merged contract takes precedence over every draft line number. MFA and optional SOS media require separate checks even when login and SOS creation exist.
+
+Unqualified Python paths start at `backend/src/rescuevision_api/` in S unless marked M. **O** is merged `contracts/openapi.json`. **P** is S `contracts/problems.json`. **E** is S `contracts/events/events.schema.json`. **Catalogue** and **roadmap** line numbers refer to S `docs/backend-plan/03-api-catalogue.md` and `01-roadmap.md`. Each operation ID and event group carries the source lines in 01 and 03. Absence claims use the full path and payload inventories. On merge replace draft references with the merged revision, regenerate and recheck every changed wire assumption.
 
 | Revision | File | Git blob |
 |---|---|---|
