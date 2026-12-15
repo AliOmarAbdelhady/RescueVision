@@ -1,0 +1,103 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
+import { Action, Command, FileField } from "@rescuevision/ui";
+import { fill, useCommand, type AdminProps } from "../common";
+import Canvas, { webgl } from "../map/canvas";
+import type { Collection } from "../map/features";
+
+const position = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
+const ring = z.array(position).min(4).max(10000).refine(points =>
+  points[0]?.[0] === points.at(-1)?.[0] && points[0]?.[1] === points.at(-1)?.[1]);
+export const jurisdiction = z.strictObject({
+  type: z.literal("MultiPolygon"),
+  coordinates: z.array(z.array(ring).min(1).max(50)).min(1).max(100),
+}).refine(area => area.coordinates.flat().reduce((total, points) => total + points.length, 0) <= 10000);
+
+type Area = z.infer<typeof jurisdiction>;
+interface Props extends AdminProps { id: string; current: unknown; editable: boolean }
+const accept = ".json,.geojson,application/geo+json";
+
+function Preview({ area, locale }: { area: Area; locale: AdminProps["locale"] }) {
+  const { t } = locale;
+  const [drawn] = useState(webgl);
+  const [offset, move] = useState(0);
+  const list = useRef<HTMLOListElement>(null);
+  const data = useMemo<Collection>(() => ({ type: "FeatureCollection", features: area.coordinates.map((coordinates, index) => ({
+    type: "Feature", properties: { id: String(index) }, geometry: { type: "Polygon", coordinates },
+  })) }), [area]);
+  const points = useMemo(() => area.coordinates.flatMap((polygon, p) => polygon.flatMap((points, r) =>
+    points.map(([lon, lat]) => ({ lon: String(lon), lat: String(lat), polygon: String(p + 1), ring: String(r + 1) })))), [area]);
+  return <>
+    {drawn ? <Canvas label={t("jurisdiction")} locale={locale} data={data} select={id => {
+      const start = points.findIndex(point => point.polygon === String(Number(id) + 1));
+      if (start >= 0) { move(Math.floor(start / 25) * 25); list.current?.focus(); }
+    }} /> : <p role="status">{t("mapUnavailable")}</p>}
+    <ol tabIndex={-1} ref={list} className="grid gap-1">{points.slice(offset, offset + 25).map((point, index) =>
+      <li className="wrap-anywhere" key={offset + index}>{fill(t("jurisdictionVertex"), point)}</li>)}</ol>
+    {offset > 0 && <Action variant="secondary" label={t("previousVertices")} onPress={() => { move(offset - 25); }} />}
+    {offset + 25 < points.length && <Action variant="secondary" label={t("nextVertices")} onPress={() => { move(offset + 25); }} />}
+  </>;
+}
+
+export function Jurisdiction(props: Props) {
+  const { locale, current, id, api, editable } = props;
+  const { t } = locale;
+  const command = useCommand(props);
+  const [draft, save] = useState<Area>();
+  const [busy, lock] = useState(false);
+  const [invalid, reject] = useState(false);
+  const [version, reset] = useState(0);
+  const [fileKey, clear] = useState(0);
+  const existing = useMemo(() => jurisdiction.safeParse(current), [current]);
+  const area = draft ?? existing.data;
+  const reader = useRef<FileReader | undefined>(undefined);
+  useEffect(() => () => { reader.current?.abort(); }, []);
+  function choose(file?: File) {
+    reader.current?.abort();
+    reset(n => n + 1);
+    save(undefined);
+    reject(false);
+    if (!file) { clear(n => n + 1); return; }
+    if (file.size < 1 || file.size > 1024 * 1024) { reject(true); return; }
+    const input = new FileReader();
+    reader.current = input;
+    lock(true);
+    input.onload = () => {
+      try {
+        if (typeof input.result !== "string") { reject(true); return; }
+        const parsed = jurisdiction.parse(JSON.parse(input.result));
+        save(parsed);
+      } catch {
+        reject(true);
+      }
+    };
+    input.onerror = () => { reject(true); };
+    input.onloadend = () => { lock(false); };
+    input.readAsText(file);
+  }
+
+  async function update(value: Area | null) {
+    lock(true);
+    try {
+      await api.update(id, { jurisdiction: value });
+      return t("done");
+    } finally {
+      lock(false);
+    }
+  }
+  return <section className="grid min-inline-0 gap-2" aria-label={t("jurisdiction")}>
+    <h3>{t(draft ? "jurisdictionPreview" : "jurisdiction")}</h3>
+    {busy && <p role="status">{t("loading")}</p>}
+    {(invalid || (!draft && current !== null && !existing.success)) && <p role="alert">{t("errors.invalid_geometry")}</p>}
+    {!area && current === null && !busy && <p>{t("unset")}</p>}
+    {area && <Preview key={version} area={area} locale={locale} />}
+    {editable && <>
+      <FileField key={fileKey} label={t("jurisdictionFile")} accept={accept} disabled={busy} choose={choose} />
+      {draft ? <>
+        <Command key={version} {...command} label={t("jurisdictionReplace")} run={() => update(draft)} />
+        <Action variant="secondary" label={t("cancel")} disabled={busy} onPress={() => { choose(); }} />
+      </> : current !== null && !invalid &&
+        <Command {...command} label={t("jurisdictionClear")} run={() => update(null)} />}
+    </>}
+  </section>;
+}
