@@ -1,0 +1,92 @@
+import type { Gateway } from "./client";
+import { catchUpPage, frames } from "./frames";
+import { ApiError } from "./problem";
+
+const path = "/api/v1/incidents/{incident_id}/events";
+export type LiveState = "connecting" | "live" | "stale" | "denied";
+
+interface Options {
+  client: Gateway;
+  incident: string;
+  signal: AbortSignal;
+  update: (state: LiveState) => void;
+  refresh: (reset: boolean) => Promise<void>;
+}
+
+async function catchUp({ client, incident, signal, refresh }: Options, since: string) {
+  let cursor = since;
+  for (let count = 0; count < 10; count++) {
+    const { data } = await client.GET(path, {
+      params: { path: { incident_id: incident }, query: { limit: 25 } },
+      // Sending bigint as a JS number would round the server cursor.
+      querySerializer: () => "since=" + cursor + "&limit=25",
+      headers: { Accept: "application/json" }, parseAs: "text", signal,
+    });
+    if (!data) throw new Error("Missing catch-up");
+    const result = catchUpPage(data, incident, cursor);
+    signal.throwIfAborted();
+    if (result.events.length || result.resync_required) await refresh(result.resync_required);
+    cursor = result.next_since;
+    if (result.resync_required || result.events.length < 25) break;
+  }
+  return cursor;
+}
+
+export function denied(error: unknown) {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status);
+}
+
+export function subscribe(options: Options) {
+  const { client, incident, signal, refresh, update } = options;
+  let cursor: string | undefined;
+  let retry = 3000;
+  let attempts = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  signal.addEventListener("abort", () => { clearTimeout(timer); }, { once: true });
+
+  async function connect() {
+    if (cursor !== undefined) cursor = await catchUp(options, cursor);
+    signal.throwIfAborted();
+    const { data, response } = await client.GET(path, {
+      params: { path: { incident_id: incident }, header: { "last-event-id": cursor } },
+      headers: { Accept: "text/event-stream" }, parseAs: "stream", signal,
+    });
+    if (!data || response.headers.get("content-type")?.split(";")[0] !== "text/event-stream") {
+      throw new Error("Missing stream");
+    }
+    let opening = true;
+    for await (const event of frames(data, incident)) {
+      signal.throwIfAborted();
+      retry = event.retry ?? retry;
+      const reset = event.kind === "resync";
+      if (reset || opening || (event.kind === "event" && (cursor === undefined || BigInt(event.id) > BigInt(cursor)))) {
+        await refresh(reset);
+      }
+      signal.throwIfAborted();
+      if (reset || cursor === undefined || BigInt(event.id) > BigInt(cursor)) cursor = event.id;
+      if (reset) break;
+      if (opening) update("live");
+      opening = false;
+      attempts = 0;
+    }
+    throw new Error("Stream interrupted");
+  }
+
+  function start() {
+    if (signal.aborted) return;
+    connect().catch((error: unknown) => {
+      if (signal.aborted) return;
+      if (denied(error)) {
+        update("denied");
+        return;
+      }
+      update("stale");
+      // A transport without streaming support can still reconcile authorized JSON pages.
+      cursor ??= "0";
+      const delay = Math.max(error instanceof ApiError ? error.retryAfterMs ?? 0 : 0,
+        retry, Math.min(30000, 1000 * 2 ** Math.min(5, attempts++)));
+      timer = setTimeout(start, delay + Math.floor(Math.random() * 1000));
+    });
+  }
+  start();
+}
