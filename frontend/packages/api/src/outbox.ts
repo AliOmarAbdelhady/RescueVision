@@ -268,6 +268,9 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
         AND path = ? AND state != 'confirmed' LIMIT 1`, [actor, incident, statusPath(incident, mission)]);
       return row;
     },
+    reviewProgress: (actor: string, incident: string, mission: string, id: string) => db.run(
+      `UPDATE outbox SET state = 'review' WHERE actor = ? AND incident = ? AND id = ? AND operation = 'mission.status'
+        AND path = ? AND state IN ('queued','unconfirmed')`, [actor, incident, id, statusPath(incident, mission)]),
     removeProgress: (actor: string, incident: string, mission: string, id: string) => db.run(
       `DELETE FROM outbox WHERE actor = ? AND incident = ? AND id = ? AND operation = 'mission.status'
         AND path = ? AND state IN ('review','expired')`, [actor, incident, id, statusPath(incident, mission)]),

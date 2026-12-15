@@ -8,3 +8,9 @@ RT-05 opens on request and uses the authenticated Expo streaming transport for i
 Show ordered segments in groups of 25 only with a live stream, open participating incident,
 open mission and matching active route. A withdrawn, superseded or invalidated route has no
 directions. Leaving the foreground closes the detail and its subscription. No offline navigation.
+
+Open progress to read INC-19 history, current incident participation and the
+saved INC-18 command. Confirm start or completion separately. Starting ends
+assignment responses. Unconfirmed decisions stay in SQLite until an explicit
+same-key retry or reconciliation. Check history before clearing a conflicting
+or expired decision. Sign-out waits for a write and warns about pending work.
