@@ -67,3 +67,22 @@ async def citizen(
     verified = await client.post(AUTH + "/otp/verify", json=body)
     assert verified.status_code == 200, verified.text
     return {"Authorization": "Bearer " + verified.json()["access_token"]}
+
+
+REQUESTS = "/api/v1/citizen/requests"
+MEDIA = "/api/v1/citizen/media/upload-intents"
+HELP = {
+    "request_type": "TRAPPED",
+    "location": {"lon": 31.235, "lat": 30.045},
+    "location_accuracy_m": 3,
+    "people_count": 2,
+}
+PHOTO = {"declared_mime": "image/png", "size_bytes": 4}
+CITIZEN_REQUEST_MATRIX = {
+    ("POST", REQUESTS): HELP,
+    ("GET", REQUESTS): None,
+    ("GET", REQUESTS + "/{request_id}"): None,
+    ("POST", MEDIA): PHOTO,
+    ("GET", MEDIA + "/{intent_id}"): None,
+    ("POST", MEDIA + "/{intent_id}/complete"): {},
+}

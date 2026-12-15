@@ -251,3 +251,8 @@ before comparing them. Sessions expire after 24 hours. Logout revokes the
 current session. The citizen database role has no direct access to OTP rows
 or session hashes. Phone verification is separate from staff credentials.
 The process returns 503 when no SMS provider is configured.
+
+Citizen request submission uses five attempts per citizen per hour. Upload creation and
+completion share 30 attempts per minute per citizen. Each is also subject to the matching
+IP budget. The API stores receipts with identifiers only. Staff decision writes lock the
+request before checking its state. Event payloads exclude descriptions and phone numbers.

@@ -248,3 +248,25 @@ class RoutePlanned(EventPayload):
     event_type: ClassVar[str] = "route.planned"
     mission_id: UUID
     route_id: UUID
+
+
+class CitizenRequestReceived(EventPayload):
+    event_type: ClassVar[str] = "citizen_request.received"
+    citizen_request_id: UUID
+    request_type: str
+
+
+class CitizenRequestUpdated(EventPayload):
+    event_type: ClassVar[str] = "citizen_request.updated"
+    citizen_request_id: UUID
+    status: str
+
+
+class CaseCreated(EventPayload):
+    event_type: ClassVar[str] = "case.created"
+    case_id: UUID
+
+
+class CaseUpdated(EventPayload):
+    event_type: ClassVar[str] = "case.updated"
+    case_id: UUID

@@ -49,11 +49,12 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.routing import Mount, Route, WebSocketRoute
 
 from tests.fixtures.app import build_app, make_settings, ok_probe
-from tests.fixtures.citizens import CITIZEN_MATRIX
+from tests.fixtures.citizens import CITIZEN_MATRIX, CITIZEN_REQUEST_MATRIX
 from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.detections import sample
 from tests.fixtures.factories import Factory, RoleCode
 from tests.fixtures.incidents import CREATE, ZONE
+from tests.fixtures.intake import reports
 from tests.fixtures.rules import RULE
 from tests.fixtures.staff import signed_in
 
@@ -103,6 +104,8 @@ class World:
     capture: UUID
     track: UUID
     detection: int
+    request: UUID
+    original: UUID
     rule: UUID
     route: UUID
     alert: UUID
@@ -1096,6 +1099,94 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/citizen-requests"): RouteCases(
+        allowed=("incident verifier",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/citizen-requests"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.verify",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}"): RouteCases(
+        allowed=("incident verifier",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/citizen-requests/{w.request}"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.verify",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}/verify"): RouteCases(
+        allowed=("incident verifier",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/citizen-requests/{w.request}/verify",
+            {"outcome": "NEW_CASE"},
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.verify",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}/reject"): RouteCases(
+        allowed=("incident verifier",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/citizen-requests/{w.request}/reject",
+            {"reason": "invalid"},
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.verify",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/citizen-requests/{request_id}/duplicate"): RouteCases(
+        allowed=("incident verifier",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/citizen-requests/{w.request}/duplicate",
+            {"duplicate_of_id": str(w.original)},
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.verify",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/admin/citizen-requests/unmatched"): RouteCases(
+        allowed=("platform reaches OD-04",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call("/api/v1/admin/citizen-requests/unmatched"),
+        ok_status=403,
+        role="PLATFORM_ADMIN",
+        permission="case.verify",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=False,
+    ),
+    ("POST", "/api/v1/admin/citizen-requests/{request_id}/triage"): RouteCases(
+        allowed=("platform reaches OD-04",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(
+            f"/api/v1/admin/citizen-requests/{w.request}/triage",
+            {"action": "REJECT", "reason": "invalid"},
+        ),
+        ok_status=403,
+        role="PLATFORM_ADMIN",
+        permission="case.verify",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=False,
+    ),
+    ("GET", "/api/v1/media/{media_id}/download-url"): RouteCases(
+        allowed=("own media",),
+        denied=("hidden media",),
+        call=lambda w: Call(f"/api/v1/media/{w.intent}/download-url"),
+        ok_status=200,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1245,7 +1336,13 @@ def _operations(environment: str) -> set[tuple[str, str]]:
 
 
 def _unaccounted(app: FastAPI) -> set[tuple[str, str]]:
-    return _operations_of(app) - PUBLIC - MATRIX.keys() - CITIZEN_MATRIX.keys()
+    return (
+        _operations_of(app)
+        - PUBLIC
+        - MATRIX.keys()
+        - CITIZEN_MATRIX.keys()
+        - CITIZEN_REQUEST_MATRIX.keys()
+    )
 
 
 def _required_permissions(app: FastAPI) -> dict[tuple[str, str], set[str]]:
@@ -1315,6 +1412,8 @@ def test_the_walk_sees_every_documented_operation() -> None:
 def test_the_matrix_names_no_route_that_does_not_exist() -> None:
     assert not MATRIX.keys() - _operations("test")
     assert not MATRIX.keys() & PUBLIC
+    assert not CITIZEN_REQUEST_MATRIX.keys() - _operations("test")
+    assert not CITIZEN_REQUEST_MATRIX.keys() & (PUBLIC | MATRIX.keys() | CITIZEN_MATRIX.keys())
     assert not CITIZEN_MATRIX.keys() - _operations("test")
     assert not CITIZEN_MATRIX.keys() & (PUBLIC | MATRIX.keys())
 
@@ -1465,12 +1564,14 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         else {str(world.home_agency)},
         "track_id": {str(world.track)},
         "detection_id": {str(world.detection)},
+        "request_id": {str(world.request)},
         "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
         "hazard_id": {str(world.hazard)},
         "asset_id": {str(world.asset)},
         "segment_id": {str(world.segment)},
+        "media_id": {str(world.intent)},
         "intent_id": {str(world.intent)},
         "session_id": {str(world.capture)},
         "device_id": {str(world.device)},
@@ -1654,12 +1755,100 @@ async def _prepare_sos(operation: tuple[str, str], world: World, owner: AsyncEng
             )
 
 
+async def _media(owner: AsyncEngine, world: World, user: UUID) -> None:
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+                INSERT INTO media_files(id,storage_key,mime_type,sha256,uploaded_by_user)
+                VALUES (:id,:key,'image/png',repeat('a',64),:actor)
+            """),
+            {
+                "id": world.intent,
+                "key": f"incidents/{world.incident}/media/{world.intent}",
+                "actor": user,
+            },
+        )
+
+
+async def _reports(
+    owner: AsyncEngine, incident: UUID, operation: tuple[str, str]
+) -> tuple[UUID, UUID]:
+    if "citizen-requests" in operation[1]:
+        return await reports(owner, incident)
+    return uuid4(), uuid4()
+
+
 async def _sample(
     owner: AsyncEngine, incident: UUID, operation: tuple[str, str]
 ) -> tuple[UUID, int]:
     if "{track_id}" in operation[1] or "{detection_id}" in operation[1]:
         return await sample(owner, incident)
     return uuid4(), 1
+
+
+@dataclass(frozen=True, slots=True)
+class Trial:
+    operation: tuple[str, str]
+    cases: RouteCases
+    denial: Denial | None
+
+
+async def _credentials(
+    trial: Trial,
+    client: httpx.AsyncClient,
+    matrix_data: MatrixData,
+    world: World,
+) -> tuple[dict[str, str], World]:
+    operation, cases, denial = trial.operation, trial.cases, trial.denial
+    factory = matrix_data.factory
+    home = world.home_agency
+    incident = world.incident
+    if operation[1].endswith("/roads/import") and denial is None:
+        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
+        headers = participant.headers
+        async with matrix_data.owner.begin() as conn:
+            await conn.execute(
+                text("""
+             INSERT INTO platform.upload_intents(id,incident_id,owner_user_id,purpose,
+                quarantine_key,declared_size,declared_mime,status,result_id)
+             VALUES (:id,:incident,:actor,'BASE_MAP_IMPORT',:key,20,'application/geo+json',
+                   'ACCEPTED',uuidv7())
+            """),
+                {
+                    "id": world.intent,
+                    "incident": incident,
+                    "actor": participant.user_id,
+                    "key": f"quarantine/{world.intent}",
+                },
+            )
+    elif "{media_id}" in operation[1] and denial is None:
+        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
+        headers = participant.headers
+        await _media(matrix_data.owner, world, participant.user_id)
+    elif "upload-intents" in operation[1] and denial is None:
+        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
+        headers = participant.headers
+        await _upload_world(matrix_data.owner, operation, world, participant.user_id)
+    elif denial is None and "{device_id}" in operation[1]:
+        actor = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
+        headers = actor.headers
+        async with matrix_data.owner.begin() as conn:
+            await conn.execute(
+                text("""
+             INSERT INTO user_devices(id,user_id,platform,push_token)
+             VALUES (:id,:actor,'IOS','fake')
+            """),
+                {"id": world.device, "actor": actor.user_id},
+            )
+    elif denial is None and operation[1].endswith(
+        ("/assignments/{assignment_id}/respond", "/route")
+    ):
+        responder = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
+        headers = responder.headers
+        world = replace(world, colleague=responder.user_id)
+    else:
+        headers = await _headers_for(denial, cases, world, client, matrix_data)
+    return headers, world
 
 
 async def _run(
@@ -1685,6 +1874,7 @@ async def _run(
         if "{mission_id}" in operation[1] or operation[1].endswith("/routes")
         else uuid4()
     )
+    original, request = await _reports(matrix_data.owner, incident, operation)
     track, detection = await _sample(matrix_data.owner, incident, operation)
     world = World(
         mission=mission,
@@ -1694,6 +1884,8 @@ async def _run(
         capture=uuid4(),
         track=track,
         detection=detection,
+        original=original,
+        request=request,
         rule=uuid4(),
         route=uuid4(),
         alert=uuid4(),
@@ -1714,47 +1906,7 @@ async def _run(
     )
     call = cases.call(world)
     _check_call(operation, call, world)
-    if operation[1].endswith("/roads/import") and denial is None:
-        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
-        headers = participant.headers
-        async with matrix_data.owner.begin() as conn:
-            await conn.execute(
-                text("""
-             INSERT INTO platform.upload_intents(id,incident_id,owner_user_id,purpose,
-                quarantine_key,declared_size,declared_mime,status,result_id)
-             VALUES (:id,:incident,:actor,'BASE_MAP_IMPORT',:key,20,'application/geo+json',
-                   'ACCEPTED',uuidv7())
-            """),
-                {
-                    "id": world.intent,
-                    "incident": incident,
-                    "actor": participant.user_id,
-                    "key": f"quarantine/{world.intent}",
-                },
-            )
-    elif "upload-intents" in operation[1] and denial is None:
-        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
-        headers = participant.headers
-        await _upload_world(matrix_data.owner, operation, world, participant.user_id)
-    elif denial is None and "{device_id}" in operation[1]:
-        actor = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
-        headers = actor.headers
-        async with matrix_data.owner.begin() as conn:
-            await conn.execute(
-                text("""
-             INSERT INTO user_devices(id,user_id,platform,push_token)
-             VALUES (:id,:actor,'IOS','fake')
-            """),
-                {"id": world.device, "actor": actor.user_id},
-            )
-    elif denial is None and operation[1].endswith(
-        ("/assignments/{assignment_id}/respond", "/route")
-    ):
-        responder = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
-        headers = responder.headers
-        world = replace(world, colleague=responder.user_id)
-    else:
-        headers = await _headers_for(denial, cases, world, client, matrix_data)
+    headers, world = await _credentials(Trial(operation, cases, denial), client, matrix_data, world)
     await _prepare_route(operation, world, matrix_data.owner)
     await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
@@ -2006,6 +2158,8 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         capture=UUID(int=16),
         track=UUID(int=24),
         detection=25,
+        original=UUID(int=26),
+        request=UUID(int=27),
         rule=UUID(int=23),
         route=UUID(int=22),
         alert=UUID(int=21),

@@ -13,6 +13,7 @@ from fastapi import FastAPI
 
 from rescuevision_api.cases.router import router as cases_router
 from rescuevision_api.citizens.router import router as citizen_router
+from rescuevision_api.citizens.router import staff as intake_router
 from rescuevision_api.citizens.service import Citizens, SmsSender
 from rescuevision_api.core import health
 from rescuevision_api.core.auth import AUTH_STATE_KEY, AuthServices
@@ -108,7 +109,11 @@ def create_app(
             services = replace(services, background=background)
         setattr(app.state, AUTH_STATE_KEY, services)
         app.state.citizens = Citizens(
-            services.db, TokenHasher(settings.otp_pepper), services.tokens, fakes.sms
+            services.db,
+            TokenHasher(settings.otp_pepper),
+            services.tokens,
+            fakes.sms,
+            app.state.quarantine,
         )
         app.state.clock = clock or SystemClock()
         setattr(
@@ -202,6 +207,7 @@ def build_routes(
     app.include_router(mission_router, prefix=API_PREFIX)
     app.include_router(hazard_router, prefix=API_PREFIX)
     app.include_router(routing_router, prefix=API_PREFIX)
+    app.include_router(intake_router, prefix=API_PREFIX)
     app.include_router(citizen_router, prefix=API_PREFIX)
     app.include_router(cases_router, prefix=API_PREFIX)
     app.include_router(roads_router, prefix=API_PREFIX)
