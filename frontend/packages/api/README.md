@@ -24,7 +24,8 @@ as a receipt.
 
 ## Live incident updates
 
-Mount useLiveIncident once per selected incident and actor. It owns the
+useLiveIncident shares one subscription per QueryClient, actor, agency,
+channel and incident. The last active consumer releases the stream. It owns the
 abort signal, resumes after JSON catch-up, and invalidates incident data
 before advancing the decimal cursor. A stream interruption shows stale
 state. Only a 401, 403 or 404 from the event transport or active incident

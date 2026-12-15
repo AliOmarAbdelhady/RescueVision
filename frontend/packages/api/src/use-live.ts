@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { denied, IncidentAccessLost, subscribe, type LiveState } from "./live";
 import type { Gateway } from "./client";
@@ -36,13 +36,42 @@ export function watchIncident(cache: QueryClient, client: Gateway, scope: Scope,
   });
 }
 
-export function useLiveIncident(client: Gateway, { actor, agency, channel }: Scope, incident: string) {
-  const [state, update] = useState<LiveState>("connecting");
+interface Entry {
+  controller: AbortController;
+  listeners: Set<() => void>;
+  state: LiveState;
+}
+const streams = new WeakMap<QueryClient, Map<string, Entry>>();
+
+function listen(cache: QueryClient, client: Gateway, scope: Scope, incident: string,
+  key: string, notify: () => void) {
+  const registry = streams.get(cache) ?? new Map<string, Entry>();
+  streams.set(cache, registry);
+  const existing = registry.get(key);
+  const entry: Entry = existing ?? { controller: new AbortController(), listeners: new Set(), state: "connecting" };
+  entry.listeners.add(notify);
+  if (!existing) {
+    registry.set(key, entry);
+    watchIncident(cache, client, scope, incident, entry.controller.signal, next => {
+      entry.state = next;
+      for (const fn of entry.listeners) fn();
+    });
+  }
+  return () => {
+    entry.listeners.delete(notify);
+    if (!entry.listeners.size) {
+      registry.delete(key);
+      entry.controller.abort();
+    }
+  };
+}
+
+export function useLiveIncident(client: Gateway, { actor, agency, channel }: Scope, incident: string, active = true) {
   const cache = useQueryClient();
-  useEffect(() => {
-    const controller = new AbortController();
-    watchIncident(cache, client, { actor, agency, channel }, incident, controller.signal, update);
-    return () => { controller.abort(); };
-  }, [client, actor, agency, channel, incident, cache]);
-  return state;
+  const key = JSON.stringify([actor, agency, channel, incident]);
+  const attach = useCallback((notify: () => void) => {
+    if (!active) return () => undefined;
+    return listen(cache, client, { actor, agency, channel }, incident, key, notify);
+  }, [client, actor, agency, channel, incident, cache, key, active]);
+  return useSyncExternalStore(attach, (): LiveState => active ? streams.get(cache)?.get(key)?.state ?? "connecting" : "stale");
 }
