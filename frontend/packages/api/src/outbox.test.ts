@@ -184,3 +184,64 @@ test("a stalled SOS send releases its lease as unconfirmed and keeps the origina
     vi.useRealTimers();
   }
 });
+
+const fix = { geom: { lat: 30, lon: 31 }, accuracy_m: 15, recorded_at: "2026-12-15T09:00:00Z" };
+
+test("position batches require bounded coordinates, accuracy, timestamp and 1–50 fixes", async () => {
+  const { box } = setup(receipt);
+  await box.migrate();
+  for (const positions of [[], Array.from({ length: 51 }, () => fix), [{ ...fix, accuracy_m: 0 }],
+    [{ ...fix, geom: { lat: 91, lon: 31 } }], [{ ...fix, recorded_at: "2026-12-15T09:00:00" }]]) {
+    await expect(box.enqueue(actor, "positions.submit", incident, { positions })).rejects.toThrow();
+  }
+  await box.enqueue(actor, "positions.submit", incident, { positions: Array.from({ length: 50 }, () => fix) });
+  expect(await box.pending(actor)).toBe(1);
+});
+
+test("positions never ride the SOS lane or another incident and retry the unchanged partial receipt", async () => {
+  const { box, client, seen, tick } = setup((request, count) => request.url.endsWith("/sos") ? receipt()
+    : Response.json({ accepted: count === 2 ? 0 : 1 }, { status: 201 }));
+  await box.migrate();
+  const id = await box.enqueue(actor, "positions.submit", incident, { positions: [fix] });
+  await box.enqueue(actor, "sos.raise", incident, savedV1);
+  await box.drain(client, actor, "sos");
+  const signal = new AbortController().signal;
+  await box.sharePosition(client, actor, sosId, id, signal);
+  await box.sharePosition(client, sosId, incident, id, signal);
+  await box.sharePosition(client, actor, incident, id, AbortSignal.abort());
+  expect(seen).toHaveLength(1);
+  expect(await box.sharePosition(client, actor, incident, id, signal)).toBe("waiting");
+  tick(2000);
+  expect(await box.sharePosition(client, actor, incident, id, signal)).toBe("idle");
+  expect(await seen[1]?.text()).toBe(await seen[2]?.text());
+  expect(seen[1]?.headers.get("Idempotency-Key")).toBe(seen[2]?.headers.get("Idempotency-Key"));
+  expect(await box.pending(actor)).toBe(0);
+});
+
+test("foreground exit interrupts the request and leaves an unconfirmed fix for human review", async () => {
+  const { box, client, seen } = setup(request => new Promise((_resolve, reject) => {
+    request.signal.addEventListener("abort", () => { reject(new Error("background")); }, { once: true });
+  }));
+  const controller = new AbortController();
+  await box.migrate();
+  const id = await box.enqueue(actor, "positions.submit", incident, { positions: [fix] });
+  const pending = box.sharePosition(client, actor, incident, id, controller.signal);
+  await vi.waitFor(() => { expect(seen).toHaveLength(1); });
+  controller.abort();
+  expect(await pending).toBe("waiting");
+  expect((await box.list(actor))[0]?.state).toBe("unconfirmed");
+});
+
+test("a position retry cannot substitute another ID, and review removal checks actor and incident", async () => {
+  const { box, client, seen } = setup(() => problem("permission_denied", 403));
+  await box.migrate();
+  const id = await box.enqueue(actor, "positions.submit", incident, { positions: [fix] });
+  const signal = new AbortController().signal;
+  expect(await box.sharePosition(client, actor, incident, "other", signal)).toBe("waiting");
+  expect(seen).toHaveLength(0);
+  expect(await box.removePosition(actor, incident, id)).toBe(0);
+  await box.sharePosition(client, actor, incident, id, signal);
+  expect(await box.removePosition(actor, sosId, id)).toBe(0);
+  expect(await box.removePosition(sosId, incident, id)).toBe(0);
+  expect(await box.removePosition(actor, incident, id)).toBe(1);
+});
