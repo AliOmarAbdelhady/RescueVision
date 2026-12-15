@@ -56,6 +56,8 @@ async function login(session: StaffSession) {
 
 test("background hides proof and setup, enrollment never starts protected reads before a fresh profile", async () => {
   const { session, verify, seen } = setup();
+  const refreshed = Promise.withResolvers<typeof user>();
+  jest.mocked(session.refreshProfile).mockReturnValueOnce(refreshed.promise);
   const view = await login(session);
   await change("background");
   expect(view.queryByLabelText(t("mfaTotp"))).toBeNull();
@@ -74,7 +76,18 @@ test("background hides proof and setup, enrollment never starts protected reads 
   expect(seen).toEqual(["/api/v1/me/mfa/enroll", "/api/v1/me/mfa/confirm"]);
   expect(session.refreshProfile).not.toHaveBeenCalled();
   await fireEvent.press(view.getByText(t("mfaSaved")));
-  await view.findByText(t("refresh"));
+  expect(session.refreshProfile).toHaveBeenCalledTimes(1);
+  expect(view.queryByText(t("notifications"))).toBeNull();
+  expect(view.queryByText(t("myMissions"))).toBeNull();
+  expect(seen).toEqual(["/api/v1/me/mfa/enroll", "/api/v1/me/mfa/confirm"]);
+  await act(() => { refreshed.resolve({ ...user, mfa_enabled: true }); });
+  await view.findByText(t("inboxEmpty"));
+  await view.findByText(t("noRecords"));
+  expect(view.getByRole("header", { name: t("notifications") })).toBeTruthy();
+  expect(view.getByRole("header", { name: t("myMissions") })).toBeTruthy();
+  expect(seen).toContain("/api/v1/me/notifications");
+  expect(seen).toContain("/api/v1/me/missions");
+  expect(view.queryByText(secret)).toBeNull();
   expect(session.refreshProfile).toHaveBeenCalledTimes(1);
   expect(view.queryByText("0000000000000009")).toBeNull();
 });
