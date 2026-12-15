@@ -349,5 +349,11 @@
   "notifications.invitation.body": "Your agency was invited to support an incident.",
   "notifications.route_changed.title": "Route changed",
   "notifications.route_changed.body": "A new route was saved for your mission.",
-  "allNotifications": "All notifications"
+  "allNotifications": "All notifications",
+  "incidentMap": "Incident map",
+  "assessments": "Damage assessments",
+  "widgetLater": "This view is not available in this version of the console yet.",
+  "widgetMobile": "This view is in the RescueVision field app.",
+  "presetInvalid": "Your dashboard layout could not be shown. The standard console is shown instead.",
+  "noWidgets": "Your dashboard has no views for your permissions."
 }

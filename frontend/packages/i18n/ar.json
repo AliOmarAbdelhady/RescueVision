@@ -349,5 +349,11 @@
   "notifications.invitation.body": "دُعيت وكالتك لدعم حادثة.",
   "notifications.route_changed.title": "تغيّر المسار",
   "notifications.route_changed.body": "حُفظ مسار جديد لمهمتك.",
-  "allNotifications": "كل الإشعارات"
+  "allNotifications": "كل الإشعارات",
+  "incidentMap": "خريطة الحادثة",
+  "assessments": "تقييمات الأضرار",
+  "widgetLater": "هذا العرض غير متاح في هذا الإصدار من وحدة التحكم بعد.",
+  "widgetMobile": "هذا العرض متاح في تطبيق رؤية الإنقاذ الميداني.",
+  "presetInvalid": "تعذّر عرض تخطيط لوحتك. تُعرض وحدة التحكم القياسية بدلاً منه.",
+  "noWidgets": "لا تحتوي لوحتك على عروض تناسب صلاحياتك."
 }
