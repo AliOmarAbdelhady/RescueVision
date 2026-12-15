@@ -13,7 +13,7 @@ const { t } = locale;
 const agency = "01939a00-0000-7000-8000-00000000000a";
 const commander: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Commander", phone: null,
-  role_code: "COMMANDER", agency: { id: agency, name: "Lead" }, permissions: ["incident.view", "mission.create", "mission.update_status"],
+  role_code: "COMMANDER", agency: { id: agency, name: "Lead" }, mfa_enabled: false, permissions: ["incident.view", "mission.create", "mission.update_status"],
 };
 const preset = (widgets: unknown[], filters: Record<string, string> = {}) =>
   ({ version: 3, layout: { accent: "police", layers: ["roads"], filters, widgets } });

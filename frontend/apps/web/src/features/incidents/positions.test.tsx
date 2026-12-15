@@ -12,7 +12,7 @@ const { t } = locale;
 const incident = "01939a00-0000-7000-8000-0000000000f1";
 const actor = "01939a00-0000-7000-8000-0000000000a1";
 const viewer: Profile = { id: actor, email: "viewer@example.org", full_name: "Viewer", phone: null,
-  role_code: "COMMANDER", agency: null, permissions: ["incident.view"] };
+  role_code: "COMMANDER", agency: null, mfa_enabled: false, permissions: ["incident.view"] };
 const fix = { user_id: actor, mission_id: null, recorded_at: new Date(Date.now() - 400000).toISOString(),
   geom: { lat: 30.001, lon: 31.001 }, accuracy_m: 10 };
 const latest = { ...fix, age_seconds: 400, is_stale: true };

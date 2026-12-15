@@ -96,6 +96,24 @@ export const problems = {
       409
     ]
   },
+  "analysis_input_missing": {
+    "key": "errors.analysis_input_missing",
+    "statuses": [
+      409
+    ]
+  },
+  "assessment_not_pending": {
+    "key": "errors.assessment_not_pending",
+    "statuses": [
+      409
+    ]
+  },
+  "assessment_proposal_owner_required": {
+    "key": "errors.assessment_proposal_owner_required",
+    "statuses": [
+      403
+    ]
+  },
   "asset_not_found": {
     "key": "errors.asset_not_found",
     "statuses": [
@@ -118,6 +136,12 @@ export const problems = {
     "key": "errors.bad_request",
     "statuses": [
       400
+    ]
+  },
+  "building_missing": {
+    "key": "errors.building_missing",
+    "statuses": [
+      404
     ]
   },
   "busy": {
@@ -150,6 +174,84 @@ export const problems = {
       409
     ]
   },
+  "capture_missing": {
+    "key": "errors.capture_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "case_missing": {
+    "key": "errors.case_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "case_reference_missing": {
+    "key": "errors.case_reference_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "case_track_conflict": {
+    "key": "errors.case_track_conflict",
+    "statuses": [
+      409
+    ]
+  },
+  "case_transition_invalid": {
+    "key": "errors.case_transition_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "case_transport_invalid": {
+    "key": "errors.case_transport_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "citizen_blocked": {
+    "key": "errors.citizen_blocked",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_conversion_owner_required": {
+    "key": "errors.citizen_conversion_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_link_invalid": {
+    "key": "errors.citizen_link_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "citizen_moderation_owner_required": {
+    "key": "errors.citizen_moderation_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_registration_owner_required": {
+    "key": "errors.citizen_registration_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_request_decided": {
+    "key": "errors.citizen_request_decided",
+    "statuses": [
+      409
+    ]
+  },
+  "citizen_request_missing": {
+    "key": "errors.citizen_request_missing",
+    "statuses": [
+      404
+    ]
+  },
   "conflict": {
     "key": "errors.conflict",
     "statuses": [
@@ -164,6 +266,18 @@ export const problems = {
   },
   "current_password_wrong": {
     "key": "errors.current_password_wrong",
+    "statuses": [
+      403
+    ]
+  },
+  "detection_not_found": {
+    "key": "errors.detection_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "detection_review_owner_required": {
+    "key": "errors.detection_review_owner_required",
     "statuses": [
       403
     ]
@@ -186,6 +300,36 @@ export const problems = {
       409
     ]
   },
+  "embedding_missing": {
+    "key": "errors.embedding_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "estimate_unavailable": {
+    "key": "errors.estimate_unavailable",
+    "statuses": [
+      409
+    ]
+  },
+  "export_too_large": {
+    "key": "errors.export_too_large",
+    "statuses": [
+      413
+    ]
+  },
+  "facility_capacity_invalid": {
+    "key": "errors.facility_capacity_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "facility_missing": {
+    "key": "errors.facility_missing",
+    "statuses": [
+      404
+    ]
+  },
   "forbidden": {
     "key": "errors.forbidden",
     "statuses": [
@@ -206,6 +350,18 @@ export const problems = {
   },
   "hazard_not_found": {
     "key": "errors.hazard_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "hazard_rule_exists": {
+    "key": "errors.hazard_rule_exists",
+    "statuses": [
+      409
+    ]
+  },
+  "hazard_rule_missing": {
+    "key": "errors.hazard_rule_missing",
     "statuses": [
       404
     ]
@@ -254,6 +410,18 @@ export const problems = {
     "key": "errors.idempotency_request_in_progress",
     "statuses": [
       409
+    ]
+  },
+  "image_missing": {
+    "key": "errors.image_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "image_update_owner_required": {
+    "key": "errors.image_update_owner_required",
+    "statuses": [
+      403
     ]
   },
   "incident_closed": {
@@ -310,6 +478,12 @@ export const problems = {
       422
     ]
   },
+  "invalid_footprint": {
+    "key": "errors.invalid_footprint",
+    "statuses": [
+      422
+    ]
+  },
   "invalid_geometry": {
     "key": "errors.invalid_geometry",
     "statuses": [
@@ -334,10 +508,28 @@ export const problems = {
       409
     ]
   },
+  "job_missing": {
+    "key": "errors.job_missing",
+    "statuses": [
+      404
+    ]
+  },
   "job_not_failed": {
     "key": "errors.job_not_failed",
     "statuses": [
       409
+    ]
+  },
+  "job_type_disabled": {
+    "key": "errors.job_type_disabled",
+    "statuses": [
+      409
+    ]
+  },
+  "media_missing": {
+    "key": "errors.media_missing",
+    "statuses": [
+      404
     ]
   },
   "membership_inactive": {
@@ -350,6 +542,24 @@ export const problems = {
     "key": "errors.method_not_allowed",
     "statuses": [
       405
+    ]
+  },
+  "mfa_code_invalid": {
+    "key": "errors.mfa_code_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "mfa_enrollment_required": {
+    "key": "errors.mfa_enrollment_required",
+    "statuses": [
+      403
+    ]
+  },
+  "mfa_setup_unavailable": {
+    "key": "errors.mfa_setup_unavailable",
+    "statuses": [
+      409
     ]
   },
   "mission_cancel_forbidden": {
@@ -372,6 +582,30 @@ export const problems = {
   },
   "mission_transition": {
     "key": "errors.mission_transition",
+    "statuses": [
+      409
+    ]
+  },
+  "model_active": {
+    "key": "errors.model_active",
+    "statuses": [
+      409
+    ]
+  },
+  "model_incomplete": {
+    "key": "errors.model_incomplete",
+    "statuses": [
+      409
+    ]
+  },
+  "model_missing": {
+    "key": "errors.model_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "model_version_exists": {
+    "key": "errors.model_version_exists",
     "statuses": [
       409
     ]
@@ -412,6 +646,12 @@ export const problems = {
       403
     ]
   },
+  "otp_unavailable": {
+    "key": "errors.otp_unavailable",
+    "statuses": [
+      503
+    ]
+  },
   "password_too_common": {
     "key": "errors.password_too_common",
     "statuses": [
@@ -448,16 +688,76 @@ export const problems = {
       404
     ]
   },
+  "profile_exists": {
+    "key": "errors.profile_exists",
+    "statuses": [
+      409
+    ]
+  },
+  "profile_missing": {
+    "key": "errors.profile_missing",
+    "statuses": [
+      404
+    ]
+  },
   "queue_full": {
     "key": "errors.queue_full",
     "statuses": [
       503
     ]
   },
+  "raster_source_invalid": {
+    "key": "errors.raster_source_invalid",
+    "statuses": [
+      409
+    ]
+  },
   "rate_limited": {
     "key": "errors.rate_limited",
     "statuses": [
       429
+    ]
+  },
+  "report_draft_owner_required": {
+    "key": "errors.report_draft_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "report_missing": {
+    "key": "errors.report_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_pdf_missing": {
+    "key": "errors.report_pdf_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_queue_owner_required": {
+    "key": "errors.report_queue_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "report_recipient_missing": {
+    "key": "errors.report_recipient_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_scope_missing": {
+    "key": "errors.report_scope_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_transition_invalid": {
+    "key": "errors.report_transition_invalid",
+    "statuses": [
+      409
     ]
   },
   "responder_not_found": {
@@ -550,6 +850,12 @@ export const problems = {
       409
     ]
   },
+  "task_disabled": {
+    "key": "errors.task_disabled",
+    "statuses": [
+      409
+    ]
+  },
   "team_name_taken": {
     "key": "errors.team_name_taken",
     "statuses": [
@@ -568,6 +874,12 @@ export const problems = {
       429
     ]
   },
+  "track_not_found": {
+    "key": "errors.track_not_found",
+    "statuses": [
+      404
+    ]
+  },
   "unauthenticated": {
     "key": "errors.unauthenticated",
     "statuses": [
@@ -578,6 +890,12 @@ export const problems = {
     "key": "errors.unavailable",
     "statuses": [
       503
+    ]
+  },
+  "unmatched_owner_required": {
+    "key": "errors.unmatched_owner_required",
+    "statuses": [
+      403
     ]
   },
   "unsupported_media_type": {
@@ -650,6 +968,12 @@ export const problems = {
     "key": "errors.vehicle_not_found",
     "statuses": [
       404
+    ]
+  },
+  "vision_input_missing": {
+    "key": "errors.vision_input_missing",
+    "statuses": [
+      409
     ]
   },
   "zone_not_found": {

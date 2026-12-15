@@ -16,7 +16,7 @@ const { t } = locale;
 const incident = "01939a00-0000-7000-8000-0000000000f1";
 const user: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Commander", phone: null,
-  role_code: "COMMANDER", agency: { id: "01939a00-0000-7000-8000-00000000000a", name: "Lead" }, permissions: ["incident.view"],
+  role_code: "COMMANDER", agency: { id: "01939a00-0000-7000-8000-00000000000a", name: "Lead" }, mfa_enabled: false, permissions: ["incident.view"],
 };
 const point = { id: "01939a00-0000-7000-8000-0000000000e1", incident_id: incident, name: "نقطة إخلاء", zone_type: "EVACUATION_POINT",
   geom: { type: "Point", coordinates: [31.25, 30.05] } };

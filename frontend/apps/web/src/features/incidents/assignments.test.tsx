@@ -17,7 +17,7 @@ const locale = language("ar");
 const { t } = locale;
 const commander: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Commander", phone: null,
-  role_code: "COMMANDER", agency: { id: own, name: "Own" }, permissions: ["mission.create", "mission.assign"],
+  role_code: "COMMANDER", agency: { id: own, name: "Own" }, mfa_enabled: false, permissions: ["mission.create", "mission.assign"],
 };
 const mission = { id: missionId, incident_id: incident, agency_id: own, code: "MSN-1", title: "بحث", mission_type: "SEARCH_RESCUE" as const,
   priority: 2, status: "ASSIGNED" as const, target_zone_id: null, target_geom: null, started_at: null, completed_at: null };

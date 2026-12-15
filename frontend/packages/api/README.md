@@ -4,6 +4,12 @@ Run `pnpm generate:api` from frontend after a merged contract update.
 The generator reads ../contracts offline. Commit generated files, then run
 `pnpm test` to regenerate in a temporary directory and compare every output.
 
+Keep both locale catalogues in sync with every `message_key` in
+`contracts/problems.json`. Profile responses include `mfa_enabled`. Team
+members include nullable `full_name` and `role_code`, and SOS responses
+include nullable `media_id`. Keep these fields in response fixtures even
+when the corresponding values are unavailable.
+
 Create a gateway per principal and discard it on sign-out. Web supplies the
 console origin and the browser transport. Mobile supplies its authorized API
 origin, bearer reader and transport. Never put a token in a query key. Use

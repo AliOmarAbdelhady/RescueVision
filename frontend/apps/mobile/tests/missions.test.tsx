@@ -35,7 +35,7 @@ const assignmentId = "01939a00-0000-7000-8000-0000000000a1";
 const locale = language("ar");
 const { t } = locale;
 const responder: Profile = { id: me, email: "r@example.org", full_name: "Responder", phone: null, role_code: "FIELD_RESPONDER",
-  agency: { id: "01939a00-0000-7000-8000-00000000000a", name: "Own" }, permissions: ["mission.update_status"] };
+  agency: { id: "01939a00-0000-7000-8000-00000000000a", name: "Own" }, mfa_enabled: false, permissions: ["mission.update_status"] };
 const mission = { id: missionId, incident_id: incident, agency_id: "01939a00-0000-7000-8000-00000000000a", code: "MSN-1",
   title: "بحث", mission_type: "SEARCH_RESCUE", priority: 2, status: "ASSIGNED", target_zone_id: null, target_geom: null,
   started_at: null, completed_at: null };
@@ -264,7 +264,7 @@ async function teamView(leader: () => boolean) {
     if (url.pathname.endsWith("/me/missions")) return Promise.resolve(page());
     if (url.pathname.endsWith("/members")) {
       members.push(url);
-      const row = { id: assignmentId, user_id: me, team_id: incident, is_leader: leader(), joined_at: route.computed_at, left_at: null };
+      const row = { id: assignmentId, user_id: me, team_id: incident, full_name: null, role_code: null, is_leader: leader(), joined_at: route.computed_at, left_at: null };
       return Promise.resolve(Response.json(url.searchParams.has("cursor") ?
         { items: [row], next_cursor: null } : { items: [], next_cursor: "next.page" }));
     }

@@ -15,7 +15,7 @@ const item = {
   is_historical: false, participation_status: "ACTIVE",
 };
 const viewer: Profile = {
-  id, email: "viewer@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST", agency: null, permissions: [],
+  id, email: "viewer@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST", agency: null, mfa_enabled: false, permissions: [],
 };
 function setup(send: (request: Request) => Promise<Response>) {
   const cache = new QueryClient();
