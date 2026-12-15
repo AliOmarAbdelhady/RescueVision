@@ -497,6 +497,25 @@ ROUTE_BUCKETS = {
     "POST /api/v1/incidents/{incident_id}/jobs": "write",
     "GET /api/v1/incidents/{incident_id}/jobs/{job_id}": "read",
     "POST /api/v1/incidents/{incident_id}/jobs/{job_id}/retry": "write",
+    "GET /api/v1/incidents/{incident_id}/buildings": "read",
+    "POST /api/v1/incidents/{incident_id}/buildings": "write",
+    "POST /api/v1/incidents/{incident_id}/buildings/import": "write",
+    "GET /api/v1/incidents/{incident_id}/buildings/{building_id}": "read",
+    "PATCH /api/v1/incidents/{incident_id}/buildings/{building_id}": "write",
+    "GET /api/v1/incidents/{incident_id}/buildings/{building_id}/imagery": "read",
+    "GET /api/v1/incidents/{incident_id}/buildings/{building_id}/assessments": "read",
+    (
+        "POST /api/v1/incidents/{incident_id}/buildings/{building_id}/"
+        "assessments/{assessment_id}/review"
+    ): "write",
+    "POST /api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/propose": "write",
+    "GET /api/v1/incidents/{incident_id}/buildings/{building_id}/cost-estimates": "read",
+    "POST /api/v1/incidents/{incident_id}/buildings/{building_id}/cost-estimates": "write",
+    "GET /api/v1/incidents/{incident_id}/damage-summary": "read",
+    "GET /api/v1/cost-profiles": "read",
+    "GET /api/v1/cost-profiles/{profile_id}": "read",
+    "POST /api/v1/cost-profiles": "admin",
+    "PATCH /api/v1/cost-profiles/{profile_id}": "admin",
     "GET /api/v1/admin/audit-log": "admin",
 }
 
