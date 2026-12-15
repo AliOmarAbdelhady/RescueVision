@@ -11,8 +11,8 @@
   "name": "web",
   "type": "module",
   "dependencies": {
-    "react": "19.2.0",
-    "react-dom": "19.2.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "@tanstack/react-router": "^1.150.0",
     "@rescuevision/i18n": "workspace:*"
   },
