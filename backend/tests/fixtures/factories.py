@@ -123,6 +123,52 @@ class Factory:
                 },
             )
 
+    async def team(self, *, agency_id: UUID, members: tuple[UUID, ...] = ()) -> UUID:
+        n = self._next()
+        team_id = await self._scalar(
+            "INSERT INTO teams (agency_id, name, team_type) VALUES (:agency, :name, 'RESCUE_SQUAD')"
+            " RETURNING id",
+            {"agency": agency_id, "name": f"Test Team {n}"},
+        )
+        async with self.owner.begin() as conn:
+            for member in members:
+                await conn.execute(
+                    text("INSERT INTO team_members (team_id, user_id) VALUES (:team, :user)"),
+                    {"team": team_id, "user": member},
+                )
+        return team_id
+
+    async def mission(
+        self,
+        *,
+        incident_id: UUID,
+        agency_id: UUID,
+        team_id: UUID | None = None,
+        user_id: UUID | None = None,
+    ) -> UUID:
+        """A mission of ``agency_id``, assigned to ``team_id`` or ``user_id`` when given."""
+        n = self._next()
+        mission_id = await self._scalar(
+            "INSERT INTO missions (incident_id, agency_id, code, title, mission_type)"
+            " VALUES (:incident, :agency, :code, :title, 'SEARCH_RESCUE') RETURNING id",
+            {
+                "incident": incident_id,
+                "agency": agency_id,
+                "code": f"M-{n:04d}",
+                "title": f"Test mission {n}",
+            },
+        )
+        if team_id is not None or user_id is not None:
+            async with self.owner.begin() as conn:
+                await conn.execute(
+                    text(
+                        "INSERT INTO mission_assignments (mission_id, team_id, user_id)"
+                        " VALUES (:mission, :team, :user)"
+                    ),
+                    {"mission": mission_id, "team": team_id, "user": user_id},
+                )
+        return mission_id
+
     async def email_of(self, user_id: UUID) -> str:
         async with self.owner.connect() as conn:
             value = (

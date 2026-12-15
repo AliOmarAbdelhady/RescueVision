@@ -20,10 +20,10 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Final, Literal, cast
+from typing import TYPE_CHECKING, Annotated, Final, Literal, cast, get_args
 from uuid import UUID
 
-from fastapi import Request
+from fastapi import Depends, Request
 from sqlalchemy import text
 
 from rescuevision_api.core import tokens
@@ -39,6 +39,40 @@ if TYPE_CHECKING:
 SESSION_COOKIE: Final = "__Host-rv_session"
 AUTH_STATE_KEY: Final = "auth"
 UNSAFE_METHODS: Final = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+PLATFORM_ADMIN: Final = "PLATFORM_ADMIN"
+
+# The permission codes of database/seed/01_reference_data.sql; a test keeps
+# them equal to the permissions table.
+Permission = Literal[
+    "agency.manage",
+    "model.manage",
+    "rule.manage",
+    "user.manage",
+    "team.manage",
+    "incident.create",
+    "incident.invite",
+    "incident.view",
+    "mission.create",
+    "mission.assign",
+    "mission.update_status",
+    "imagery.upload",
+    "analysis.run",
+    "assessment.review",
+    "cost.edit_profile",
+    "route.plan",
+    "case.verify",
+    "case.triage",
+    "case.update",
+    "hazard.report",
+    "alert.resolve",
+    "sos.raise",
+    "sos.respond",
+    "position.share",
+    "report.generate",
+    "report.approve",
+    "report.share",
+]
+KNOWN_PERMISSIONS: Final[frozenset[str]] = frozenset(get_args(Permission))
 ClientKind = Literal["WEB", "MOBILE"]
 
 _RESOLVE = text("SELECT * FROM platform.resolve_session(:session, :access_hash)")
@@ -84,8 +118,12 @@ class Principal:
     phone: str | None
     permissions: frozenset[str]
 
-    def can(self, permission: str) -> bool:
+    def can(self, permission: Permission) -> bool:
         return permission in self.permissions
+
+    @property
+    def is_platform_admin(self) -> bool:
+        return self.role_code == PLATFORM_ADMIN
 
 
 def auth_services(request: Request) -> AuthServices:
@@ -153,3 +191,31 @@ async def current_principal(request: Request) -> Principal:
         phone=profile.phone,
         permissions=frozenset(profile.permissions),
     )
+
+
+@dataclass(frozen=True, slots=True)
+class RequirePermission:
+    """The route dependency ``require`` returns; the route matrix reads ``permission``."""
+
+    permission: Permission
+
+    async def __call__(
+        self, principal: Annotated[Principal, Depends(current_principal)]
+    ) -> Principal:
+        if not principal.can(self.permission):
+            raise ForbiddenError("permission_denied")
+        return principal
+
+
+def require(permission: Permission) -> RequirePermission:
+    """FastAPI dependency: the signed-in user if their role grants ``permission``.
+
+    No session is 401; a role without the permission is 403 ``permission_denied``.
+    The incident and the object are checked by the service (``core.access``), in
+    the same transaction as the change. An unknown permission fails when the
+    route is declared, not on every request (the type already says so to mypy).
+    """
+    if permission not in KNOWN_PERMISSIONS:
+        msg = f"unknown permission {permission!r}: see Permission"
+        raise ValueError(msg)
+    return RequirePermission(permission)
