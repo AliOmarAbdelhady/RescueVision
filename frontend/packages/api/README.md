@@ -64,3 +64,11 @@ mine(client, scope) lists the signed-in responder's missions (GET
 /api/v1/me/missions) and sends an accept or decline response for one
 assignment. useScopeChanges(scope) refreshes every cached read of that actor
 after a write.
+
+## Notifications
+
+inbox(client, scope) reads the signed-in user's notifications (INC-30), all
+or unread only, and marks them read (INC-31) either by ID or up to the
+newest one shown, so nothing unseen is marked. Keys carry the actor. Titles
+and bodies that are catalogue keys (notifications.<kind>.title and .body)
+are translated by the screen; hazard-rule text is shown as written.
