@@ -1,8 +1,9 @@
+import { Area } from "./area";
 import { useEffect, useState } from "react";
-import { positions, viewport, type LatestPosition, type Positions, type PositionSample } from "@rescuevision/api";
-import { Action, Command, Invalid } from "@rescuevision/ui";
-import { ascii, describe, fill, Results } from "../common";
-import { edges, type Locale, type Props } from "./manage";
+import { positions, type LatestPosition, type Positions, type PositionSample } from "@rescuevision/api";
+import { Action } from "@rescuevision/ui";
+import { fill, Results } from "../common";
+import { type Locale, type Props } from "./manage";
 
 interface Range { user_id: string; from: string; to: string }
 interface Panel { api: Positions; locale: Locale }
@@ -65,16 +66,9 @@ export function PositionPanel({ client, scope, user, locale, incident }: Props &
   const [api] = useState(() => positions(client, scope, incident));
   const [bbox, apply] = useState<string>();
   if (!user.permissions.includes("incident.view")) return null;
-  const fields = edges(t);
   return <section className="grid gap-2" aria-label={t("positionLatest")}>
     <h3 className="text-xl">{t("positionLatest")}</h3>
-    <Command locale={locale} label={t("positionArea")} inputs={fields} after={() => Promise.resolve()}
-      describe={(error, keys) => describe(locale, error, keys)} run={values => {
-        const box = viewport.safeParse(fields.map(field => ascii(values[field.key])).join(","));
-        if (!box.success) throw new Invalid({ east: t("positionBounds") });
-        apply(box.data);
-        return Promise.resolve(t("done"));
-      }} />
+    <Area locale={locale} label={t("positionArea")} apply={apply} />
     {bbox && <>
       <bdi>{bbox}</bdi>
       <Latest api={api} locale={locale} bbox={bbox} key={bbox} />
