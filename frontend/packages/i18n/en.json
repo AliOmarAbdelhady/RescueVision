@@ -675,5 +675,11 @@
   "jobSucceeded": "Processing completed",
   "jobFailed": "Processing failed",
   "jobRetry": "Retry failed job",
-  "jobReplaces": "Retry of job {id}"
+  "jobReplaces": "Retry of job {id}",
+  "hazardMapHint": "Open hazards and assets to display the loaded records.",
+  "hazardMapNote": "Loaded records only. Select a shape and check its status in the list before acting.",
+  "hazardBounds": "Limit hazards and assets to an area",
+  "removeBounds": "Clear area filter",
+  "showAssetMap": "Map infrastructure assets",
+  "showHazardMap": "Map hazard reports"
 }

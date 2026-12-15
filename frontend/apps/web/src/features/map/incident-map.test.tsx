@@ -7,7 +7,7 @@ import { gateway, type Layout, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test } from "vitest";
 import { incidentSearch } from "../incidents/search";
-import { collection, roadLines, routeLine } from "./features";
+import { areaFeatures, collection, roadLines, routeLine } from "./features";
 import { MapContent, MapPlacement, MapSlot } from "./slot";
 import { ZoneMap } from "./incident-map";
 
@@ -124,4 +124,16 @@ test("the active route is one bounded line with no invented segment boundaries",
   expect(routeLine(incident, coordinates)?.features).toEqual([{ type: "Feature",
     geometry: { type: "LineString", coordinates }, properties: { id: incident, route: true } }]);
   expect(routeLine(incident, Array.from({ length: 10001 }, () => [31, 30]))).toBeUndefined();
+});
+
+test("hazards preset waits for disclosure and bounded geometry excludes metadata", async () => {
+  const { view, seen } = setup(["hazards"]);
+  await view.findByText(t("hazardMapHint"));
+  expect(seen).toHaveLength(0);
+  const ring = [[31, 30], [31.1, 30], [31, 30.1], [31, 30]];
+  const record = { id: incident, operator: "private", geom: { type: "MultiPolygon" as const, coordinates: [[ring], [ring]] } };
+  const result = areaFeatures([record]);
+  expect(result?.features.map(feature => feature.properties)).toEqual([{ id: incident }, { id: incident }]);
+  expect(areaFeatures([{ id: incident, geom: { type: "LineString", coordinates: Array.from({ length: 10001 }, () => [0, 0]) } }])).toBeUndefined();
+  expect(areaFeatures([{ id: incident, geom: { type: "Polygon", coordinates: [[...ring, [1, 1]]] } }])).toBeUndefined();
 });

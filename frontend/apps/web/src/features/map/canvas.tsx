@@ -75,7 +75,7 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
         if (!live) return;
         instance.addSource(source, { type: "geojson", data: latest.current.data });
         const road = ["==", ["geometry-type"], "LineString"] as ["==", ["geometry-type"], string];
-        instance.addLayer({ id: "road-line", type: "line", source, filter: ["all", road, ["==", ["get", "closed"], false]],
+        instance.addLayer({ id: "road-line", type: "line", source, filter: ["all", road, ["any", ["==", ["get", "closed"], false], ["!", ["any", ["has", "route"], ["has", "closed"]]]]],
           paint: { "line-color": accent, "line-width": 3 } });
         instance.addLayer({ id: "road-closed", type: "line", source, filter: ["all", road, ["==", ["get", "closed"], true]],
           paint: { "line-color": ink, "line-width": 4, "line-dasharray": [2, 2] } });
