@@ -103,7 +103,7 @@ async with request.app.state.db.as_user(principal.user_id) as session:   # or as
 
 ## Principal and authorization (first wall)
 
-`current_principal` reads the session token (cookie `__Host-rv_session` for the web, `Authorization: Bearer` for the app), resolves it through `platform.resolve_session(token_hash)` (a narrow `SECURITY DEFINER` function, MIG-04), and loads the user's agency, role, status and permissions once. Suspended, invited or deleted users and expired, idle or revoked sessions get 401. Operational actions also need the user's agency to participate in the incident, even for the platform admin (OD-27).
+`current_principal` (`core/auth.py`, step 2.2) reads the session token (cookie `__Host-rv_session` for the web, `Authorization: Bearer` for the app; each works only for its own kind of session), resolves it through `platform.resolve_session(session_id, token_hash)` in its own short transaction (a narrow `SECURITY DEFINER` function, MIG-04), and loads the user's agency, role, status and permissions once. Suspended, invited or deleted users and expired, idle or revoked sessions get 401. Operational actions also need the user's agency to participate in the incident, even for the platform admin (OD-27).
 
 ```python
 @router.post("/incidents/{incident_id}/alerts/{alert_id}/resolve", response_model=AlertOut)
