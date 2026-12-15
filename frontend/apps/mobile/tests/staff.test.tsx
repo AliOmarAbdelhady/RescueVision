@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { language } from "@rescuevision/i18n";
-import { ApiError, type StaffSession } from "@rescuevision/api";
+import { ApiError, gateway, type StaffSession } from "@rescuevision/api";
 import { Staff } from "../src/features/auth/staff";
 
 test("an Arabic staff login keeps the form on rejection", async () => {
@@ -9,6 +9,7 @@ test("an Arabic staff login keeps the form on rejection", async () => {
     refreshProfile: () => Promise.resolve(null),
     logout: () => Promise.resolve(),
     login: jest.fn(() => Promise.reject(new ApiError(401, "invalid_credentials"))),
+    client: gateway({ baseUrl: "https://api.example", send: () => Promise.reject(new ApiError(0)) }),
   };
   const view = await render(<Staff session={session} locale={language("ar")} />);
   await fireEvent.changeText(await view.findByLabelText("البريد الإلكتروني للعمل"), "a@example.org");

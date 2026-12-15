@@ -54,6 +54,17 @@ success or a reused or expired key.
 Assignment and release (INC-20, INC-22) belong to the owning agency's
 assigner. Responses (INC-21) carry their own Idempotency-Key.
 
+## Retried commands
+
+intent() keeps one Idempotency-Key per intended command body (B5). A retry
+of the same body reuses the key, a changed body gets a new one, and success
+or an idempotency_key_reused or idempotency_key_expired reply ends the intent.
+
+mine(client, scope) lists the signed-in responder's missions (GET
+/api/v1/me/missions) and sends an accept or decline response for one
+assignment. useScopeChanges(scope) refreshes every cached read of that actor
+after a write.
+
 ## Offline field commands
 
 outbox(db) is the saved command queue for field writes (M2–M5, B5). It runs
