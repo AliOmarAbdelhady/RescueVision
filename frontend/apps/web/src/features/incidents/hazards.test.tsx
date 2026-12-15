@@ -16,7 +16,7 @@ const viewer: Profile = { id: actor, email: "viewer@example.org", full_name: "Vi
 const geom = { type: "Point", coordinates: [31, 30] };
 const hazard = { id: actor, geom, hazard_type: "FLOOD_WATER", severity: 4, origin: "AI_DETECTED",
   status: "SUSPECTED", observed_at: "2026-12-15T09:00:00Z", expires_at: null, location_error_m: null };
-const asset = { id: incident, asset_type: "POWER_LINE", geom: { type: "LineString", coordinates: [[31, 30], [31.1, 30.1]] },
+const asset = { id: "01939a00-0000-7000-8000-0000000000a2", asset_type: "POWER_LINE", geom: { type: "LineString", coordinates: [[31, 30], [31.1, 30.1]] },
   voltage_kv: 90, operator: "Company", power_state: "UNKNOWN", state_updated_at: null };
 const page = (items: unknown[], next_cursor: string | null = null) => Response.json({ items, next_cursor });
 const denied = () => Response.json({ code: "permission_denied", status: 403, message_key: "errors.permission_denied" },
@@ -162,4 +162,72 @@ test.each([["en", "Proposed by AI"], ["ar", "مقترح من الذكاء الا
   await actions.click(view.getByText(lang.t("FLOOD_WATER")));
   await view.findByText(incident);
   expect(view.getByText(label)).toBeTruthy();
+});
+
+function assetSetup(user = analyst, writable = true, mismatch = false) {
+  const writes: Request[] = [];
+  let current = asset;
+  const view = setup((url, request) => {
+    if (request.method === "GET") return page(url.pathname.endsWith("/hazards") ? [] : [current]);
+    writes.push(request);
+    if (mismatch) return Response.json({ ...asset, id: incident, power_state: "DE_ENERGIZED" });
+    if (url.pathname.endsWith("/power-state")) current = { ...asset, power_state: "DE_ENERGIZED" };
+    return Response.json(current);
+  }, user, locale, writable);
+  return { ...view, writes };
+}
+
+test("an analyst creates a point with unknown power and bounded voltage", async () => {
+  const { view, actions, open, writes } = assetSetup();
+  await open();
+  await actions.click(await view.findByText(t("assetPoint")));
+  await actions.selectOptions(view.getByRole("combobox"), "TRANSFORMER");
+  await actions.type(view.getByLabelText(t("latitude")), "٣٠");
+  await actions.type(view.getByLabelText(t("longitude")), "٣١");
+  const voltage = view.getByLabelText(t("assetKv"));
+  await actions.type(voltage, "1501");
+  await actions.click(view.getByText(t("continueAction")));
+  expect(writes).toHaveLength(0);
+  await actions.clear(voltage);
+  await actions.type(voltage, "١٥٠٠");
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("done"));
+  expect(await writes[0]?.json()).toEqual({ asset_type: "TRANSFORMER", geom, power_state: "UNKNOWN", voltage_kv: 1500, operator: null });
+});
+
+test("editing only the operator never submits power, geometry or voltage", async () => {
+  const { view, actions, open, writes } = assetSetup();
+  await open();
+  await actions.click(await view.findByText(t("manageAsset")));
+  await actions.click(view.getByText(t("assetEdit")));
+  await actions.clear(view.getByLabelText(t("assetOperator")));
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("done"));
+  expect(writes[0]?.method).toBe("PATCH");
+  expect(await writes[0]?.json()).toEqual({ operator: null });
+});
+
+test.each([false, true])("power needs confirmation and a matching receipt before refresh (mismatch %s)", async mismatch => {
+  const { view, actions, open, writes } = assetSetup(analyst, true, mismatch);
+  await open();
+  await actions.click(await view.findByText(t("manageAsset")));
+  await actions.click(view.getByText(t("assetSetPower")));
+  await actions.selectOptions(view.getByRole("combobox"), "DE_ENERGIZED");
+  expect(writes).toHaveLength(0);
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t(mismatch ? "errors.unknown" : "DE_ENERGIZED"));
+  if (mismatch) expect(view.getByText(t("powerUnknown"))).toBeTruthy();
+  expect(writes[0]?.url).toContain("/infrastructure-assets/" + asset.id + "/power-state");
+  expect(await writes[0]?.json()).toEqual({ power_state: "DE_ENERGIZED", note: null });
+});
+
+test("a viewer or a historical scope gets no asset commands", async () => {
+  for (const { user, writable } of [{ user: viewer, writable: true }, { user: analyst, writable: false }]) {
+    const { view, open } = assetSetup(user, writable);
+    await open();
+    await view.findByText(t("powerUnknown"));
+    expect(view.queryByText(t("manageAsset"))).toBeNull();
+    expect(view.queryByText(t("assetPoint"))).toBeNull();
+    view.unmount();
+  }
 });

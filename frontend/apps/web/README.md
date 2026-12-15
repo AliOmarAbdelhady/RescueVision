@@ -46,3 +46,12 @@ responder evaluation and OD-12 blocks photo binding. There is no automatic
 photo fallback. A human reviewer must open a report, select a transition and
 confirm it. Confirmation of an expired suspicion is blocked. A hazard status
 change never represents an alert resolution or a road reopening.
+
+### Infrastructure and manual power
+
+In an active participating incident, analysis.run or alert.resolve allows
+point, straight-line or rectangular asset creation. Power starts as unknown.
+Edit operator and voltage independently of geometry and power. Replacing the
+geometry replaces the entire shape. A separate confirmed manual update records
+the reported power state and optional note. The server evaluates hazard rules.
+No client action declares a road reopened or an electrical asset safe.
