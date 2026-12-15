@@ -72,3 +72,33 @@ and role. Beyond the generated contract check, placed() refuses a layout
 whose widgets share a position or repeat, or whose filters have unsafe names
 or values (InvalidPreset). Widgets come back ordered by row, then column.
 A preset only arranges the screen: the server still authorizes every call.
+
+## Offline field commands
+
+outbox(db) is the saved command queue for field writes (M2–M5, B5). It runs
+on any SQLite connection behind the small Database interface: the Expo app
+adapts expo-sqlite in apps/mobile/src/services/outbox.ts, and the tests use
+node:sqlite, so the same SQL is tested. A command is validated against the
+generated contract schema, then saved with its own Idempotency-Key, exact
+path, exact body and payload version before it is sent. Lanes are FIFO, and
+SOS has its own lane. A replay always uses the original key and body. A
+command expires seven days after it was first queued and is never replayed
+after that. Rejections, an unreadable saved version and a clock rollback go
+to review, and a lost sign-in pauses the lane. Only sos.raise (INC-26) is on
+the replay allowlist so far.
+
+sos(client, scope, incident) lists an incident's SOS alerts newest first
+(INC-27) and acknowledges or resolves one (INC-28, INC-29). Those two writes
+carry no Idempotency-Key: a repeat is refused as sos_transition and is never
+applied twice.
+
+## Notifications
+
+inbox(client, scope) reads the signed-in user's notifications (INC-30), all
+or unread only, and marks them read (INC-31) by displayed unread ID only. Bulk
+confirmation is available for up to 100 unread rows. Larger selections keep
+individual actions. Keys carry the actor. Titles
+and bodies that are catalogue keys (notifications.<kind>.title and .body)
+are translated by the screen; hazard-rule text is shown as written.
+The inbox stays outside the preset. For readers with incident.view, a preset
+without dispatch keeps incident navigation available for inbox links and map selection.

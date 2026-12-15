@@ -1,6 +1,7 @@
 export { gateway, type Gateway } from "./client";
 export { ApiError } from "./problem";
 export { incidentKey, useIncident, useIncidents, type Scope } from "./pages";
+export { inbox, type Inbox, type Notification } from "./inbox";
 export type { paths, components } from "./generated/openapi";
 export { account, browserGateway, profileKey, useProfile, type Profile } from "./account";
 export { staffSession, type StaffSession, type CredentialStore } from "./staff";
@@ -13,3 +14,5 @@ export { zones, type Zones } from "./zones";
 export { missions, type Missions } from "./missions";
 export { intent, type Intent } from "./intent";
 export { mine, type Mine } from "./mine";
+export { outbox, limits, OutboxError, type Outbox, type Command, type Database, type Sql, type Value, type Lane, type State, type Operation, type Drain } from "./outbox";
+export { sos, type Sos, type SosAlert, type SosReceipt } from "./sos";
