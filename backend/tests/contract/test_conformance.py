@@ -8,6 +8,7 @@ import pytest
 import schemathesis
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from rescuevision_api.core.errors import problem_body
 from starlette.routing import compile_path
 
 from tests.fixtures.conformance import check_success, contract
@@ -43,3 +44,19 @@ async def test_empty_acceptance_rejects_an_unexpected_body() -> None:
     response.elapsed = timedelta()
     with pytest.raises(AssertionError):
         await check_success(response)
+
+
+async def test_errors_must_be_documented_problem_details() -> None:
+    request = httpx.Request("GET", "https://test/api/v1/me")
+    plain = httpx.Response(404, json={"detail": "Not Found"}, request=request)
+    with pytest.raises(AssertionError):
+        await check_success(plain)
+    wrong = httpx.Response(
+        404,
+        json={**problem_body(404, "not_found", None), "detail": "Not Found"},
+        headers={"Content-Type": "application/problem+json"},
+        request=request,
+    )
+    wrong.elapsed = timedelta()
+    with pytest.raises(schemathesis.core.failures.Failure):
+        await check_success(wrong)
