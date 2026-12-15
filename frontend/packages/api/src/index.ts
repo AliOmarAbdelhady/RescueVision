@@ -29,3 +29,4 @@ export { useEnrollment } from "./use-enrollment";
 export { staffMedia, type StaffMedia, type PhotoDraft } from "./media";
 export { jobs, type Jobs } from "./jobs";
 export { citizenSession, type CitizenProfile, type CitizenSession } from "./citizen";
+export { citizenStore } from "./citizen-store";
