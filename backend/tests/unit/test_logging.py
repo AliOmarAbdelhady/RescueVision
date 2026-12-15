@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -213,3 +214,42 @@ def test_plumbing_key_names_inside_a_payload_are_still_scrubbed() -> None:
 def test_top_level_plumbing_keys_are_left_alone() -> None:
     out = redact(None, "info", {"event": "x", "timestamp": "2026-12-14T03:14:41Z"})
     assert out["timestamp"] == "2026-12-14T03:14:41Z"
+
+
+def test_factor_and_upload_values_never_reach_logs() -> None:
+    details = {
+        "code": "123456",
+        "recovery_codes": ["abcdef0123456789"],
+        "put_urls": ["redacted-path"],
+        "provisioning_uri": "seed-value",
+        "storage_key": "private-path",
+        "query_string": "lat=31.23456",
+    }
+    event = redact(None, "info", {"body": details, "code": "account_locked"})
+    assert event["code"] == "account_locked"
+    assert all(value == REDACTED for value in event["body"].values())
+
+
+def test_each_backend_package_uses_the_redacting_log_pipeline(log_stream: io.StringIO) -> None:
+    packages = {
+        f"rescuevision_api.{module.name}"
+        for module in (Path(__file__).parents[2] / "src" / "rescuevision_api").iterdir()
+        if (module / "__init__.py").is_file()
+    }
+    assert {"rescuevision_api.identity", "rescuevision_api.jobs"} <= packages
+    for name in sorted(packages):
+        get_logger(name).info(
+            "privacy_probe",
+            context={
+                "password": CREDENTIAL,
+                "email": EMAIL,
+                "phone": PHONE,
+                "authorization": f"Bearer {BEARER}",
+                "media_url": SIGNED_URL,
+                "location": [31.23571, 30.04441],
+            },
+        )
+    output = log_stream.getvalue()
+    _assert_clean(output)
+    entries = [json.loads(line) for line in output.splitlines()]
+    assert {entry["logger"] for entry in entries if entry["event"] == "privacy_probe"} == packages

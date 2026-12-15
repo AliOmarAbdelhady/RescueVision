@@ -5,6 +5,7 @@ import socket
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 import pytest
@@ -17,6 +18,7 @@ from testcontainers.core.container import DockerContainer
 from tests.fixtures.app import build_app, ok_probe
 from tests.fixtures.database import IsolatedDatabase, point_ryuk_at_the_vm_socket
 
+CONFIG = Path(__file__).resolve().parents[3] / "deploy" / "Caddyfile"
 IMAGE = (
     "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
 )
@@ -37,7 +39,10 @@ async def _proxy(port: int, cpu: int) -> AsyncIterator[httpx.AsyncClient]:
         proxy.with_exposed_ports(8080)
         listen = "http://:8080"
         host = "host.docker.internal"
-    proxy.with_command(f"caddy reverse-proxy --from {listen} --to {host}:{port}")
+    proxy.with_volume_mapping(str(CONFIG), "/etc/caddy/Caddyfile", mode="ro")
+    proxy.with_env("RV_EDGE_ADDRESS", listen)
+    proxy.with_env("RV_API_UPSTREAM", f"{host}:{port}")
+    proxy.with_command("caddy run --config /etc/caddy/Caddyfile")
     await asyncio.to_thread(proxy.start)
     try:
         if sys.platform != "linux":
@@ -53,6 +58,8 @@ async def _proxy(port: int, cpu: int) -> AsyncIterator[httpx.AsyncClient]:
                         continue
                     await asyncio.sleep(0.2)
             yield client
+            stdout, stderr = await asyncio.to_thread(proxy.get_logs)
+            assert b"private-edge-sentinel" not in stdout + stderr
     finally:
         await asyncio.to_thread(proxy.stop)
 
