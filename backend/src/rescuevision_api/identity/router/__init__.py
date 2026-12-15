@@ -273,6 +273,7 @@ async def accept_invitation(body: AcceptInvitationIn, services: Services) -> Non
 
 @router.post(
     "/auth/password-reset/request",
+    response_class=Response,
     status_code=status.HTTP_202_ACCEPTED,
     dependencies=limited("reset_request"),
 )

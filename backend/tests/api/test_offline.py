@@ -4,9 +4,11 @@ from pathlib import Path
 from uuid import uuid4
 
 import httpx
+from rescuevision_api.jobs import worker
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory
 from tests.fixtures.staff import STAFF_CREDENTIAL, signed_in
 
@@ -14,7 +16,7 @@ SOS_V1 = Path(__file__).parents[1] / "fixtures" / "offline" / "sos-v1.json"
 
 
 async def test_old_sos_survives_a_new_session_and_expired_key_is_refused(
-    db_client: httpx.AsyncClient, owner: AsyncEngine, factory: Factory
+    db_client: httpx.AsyncClient, owner: AsyncEngine, factory: Factory, database: IsolatedDatabase
 ) -> None:
     agency = await factory.agency()
     incident = await factory.incident(lead_agency_id=agency)
@@ -44,6 +46,11 @@ async def test_old_sos_survives_a_new_session_and_expired_key_is_refused(
     replay = await db_client.post(root + "/sos", content=SOS_V1.read_bytes(), headers=headers)
     assert replay.status_code == 201, replay.text
     assert replay.json() == original.json()
+    async with (
+        worker.worker_pool(database.login_url("rv_worker")) as pool,
+        pool.connection() as conn,
+    ):
+        assert await worker.expire_receipts(conn) == 0
     first = await db_client.get(root + "/events?since=0&limit=1", headers=commander.headers)
     assert [row["type"] for row in first.json()["events"]] == ["sos.raised"]
     cursor = first.json()["next_since"]
@@ -67,3 +74,9 @@ async def test_old_sos_survives_a_new_session_and_expired_key_is_refused(
             )
             == 1
         )
+    async with (
+        worker.worker_pool(database.login_url("rv_worker")) as pool,
+        pool.connection() as conn,
+    ):
+        assert await worker.expire_receipts(conn) == 1
+        assert await worker.expire_receipts(conn) == 0
