@@ -1,3 +1,4 @@
+import { AlertBanner } from "./alerts";
 import { HazardPanel } from "./hazards";
 import { useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
@@ -89,6 +90,10 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       <p>{t("severity")} {item.severity.toLocaleString(locale.locale)}</p>
       <p>{t("started")} {new Date(item.started_at).toLocaleString(locale.locale)}</p>
       {item.is_historical && <p>{t("historical")}</p>}
+      <RecoveryBoundary locale={locale}>
+        <AlertBanner writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
+          client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+      </RecoveryBoundary>
       <h3>{t("participants")}</h3>
       {agencies?.length === 0 && <p>{t("noAgencies")}</p>}
       <ul>{agencies?.map(agency => <li key={agency.agency_id}>
