@@ -1,3 +1,6 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SosPanel } from "../src/features/sos/panel";
+import { AssignedRoute } from "../src/features/missions/route";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { gateway, type Profile, type StaffSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
@@ -33,7 +36,7 @@ const alert = {
 };
 const pending = { id: incident, incident, actor, queued_at: 1000, lane: "sos", state: "unconfirmed", next_at: Date.now() + 60000 };
 
-async function setup(allowed = true) {
+async function setup(allowed = true, respond?: (request: Request) => Response | undefined) {
   const logout = jest.fn(() => Promise.resolve());
   const user = allowed ? profile : { ...profile, permissions: [] };
   const requests: string[] = [];
@@ -43,6 +46,8 @@ async function setup(allowed = true) {
     client: gateway({ baseUrl: "https://api.example", send: request => {
       const path = new URL(request.url).pathname;
       requests.push(path);
+      const response = respond?.(request);
+      if (response) return Promise.resolve(response);
       const items = path.endsWith("/incidents") ? [active] : path.endsWith("/sos") ? [alert] : [];
       return Promise.resolve(Response.json({ items, next_cursor: null }));
     } }),
@@ -154,4 +159,86 @@ test("offline restore warns before clearing the saved actor and a late restore c
   await act(async () => { late.resolve(profile); await late.promise; });
   expect(view.queryByText(profile.full_name)).toBeNull();
   expect(view.getByLabelText(t("email"))).toBeTruthy();
+});
+
+test("selected SOS follows dispatch acknowledgement and resolution without a route and keeps its receipt", async () => {
+  const stream = new TransformStream<Uint8Array>();
+  const writer = stream.writable.getWriter();
+  const signals: AbortSignal[] = [];
+  let status = "TRIGGERED";
+  mockQueue.list.mockResolvedValue([{ ...pending, state: "confirmed" }]);
+  const { view } = await setup(true, request => {
+    const path = new URL(request.url).pathname;
+    if (path.endsWith("/events")) {
+      signals.push(request.signal);
+      return new Response(stream.readable, { headers: { "content-type": "text/event-stream" } });
+    }
+    if (path.endsWith("/sos")) return Response.json({ items: [{ ...alert, status,
+      acknowledged_at: status === "TRIGGERED" ? null : active.started_at,
+      acknowledged_by: status === "TRIGGERED" ? null : actor,
+      resolved_at: status === "RESOLVED" ? active.started_at : null }], next_cursor: null });
+    return undefined;
+  });
+  await fireEvent.press(await view.findByRole("button", { name: active.name }));
+  await view.findByText(new RegExp(t("TRIGGERED")));
+  expect(signals).toHaveLength(1);
+  await act(async () => { await writer.write(new TextEncoder().encode(": open\nid: 1\n\n")); });
+  await view.findByText(t("live"));
+  for (const [id, type, next] of [[2, "sos.acknowledged", "ACKNOWLEDGED"], [3, "sos.resolved", "RESOLVED"]] as const) {
+    status = next;
+    const event = { id, type, schema_version: 1, incident_id: incident, correlation_id: actor,
+      occurred_at: active.started_at, payload: { sos_id: alert.id } };
+    await act(async () => {
+      await writer.write(new TextEncoder().encode("event: " + type + "\nid: " + String(id) + "\ndata: " + JSON.stringify(event) + "\n\n"));
+    });
+    await view.findByText(new RegExp(t(next)));
+    expect(view.getByText(new RegExp(t("sosConfirmed")))).toBeTruthy();
+  }
+  await act(async () => { await writer.close(); });
+  await view.findByText(t("stale"));
+  await fireEvent.press(view.getByText(t("logout")));
+  await waitFor(() => { expect(signals[0]?.aborted).toBe(true); });
+});
+
+test("opening and closing a route shares the SOS stream until switching to a revoked incident", async () => {
+  const cache = new QueryClient();
+  const scope = { channel: "mobile" as const, actor, agency: profile.agency?.id };
+  const other = { ...active, id: "01939a00-0000-7000-8000-0000000000f2", name: "Other" };
+  const signals: AbortSignal[] = [];
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    const path = new URL(request.url).pathname;
+    if (path.endsWith("/events")) {
+      signals.push(request.signal);
+      if (path.includes(other.id)) return Promise.resolve(new Response(null, { status: 403 }));
+      return new Promise<Response>((_resolve, reject) => {
+        request.signal.addEventListener("abort", () => { reject(new Error("aborted")); }, { once: true });
+      });
+    }
+    if (path.endsWith("/" + incident)) return Promise.resolve(Response.json({ ...active, agencies: [], next_cursor: null }));
+    const items = path.endsWith("/incidents") ? [active, other] : path.endsWith("/sos") ? [alert] : [];
+    return Promise.resolve(Response.json({ items, next_cursor: null }));
+  } });
+  const queue = { rows: [], error: undefined, busy: false, warning: false, warn: jest.fn(), run: jest.fn(), logout: jest.fn() };
+  const view = await render(<QueryClientProvider client={cache}>
+    <SosPanel client={client} user={profile} locale={locale} queue={queue} saving={jest.fn()} />
+    <AssignedRoute client={client} scope={scope} locale={locale} incident={incident} mission={actor} current={null} />
+  </QueryClientProvider>);
+  try {
+    await fireEvent.press(await view.findByText(active.name));
+    await view.findByText(new RegExp(t("ACKNOWLEDGED")));
+    await fireEvent.press(view.getByText(t("routeInspect")));
+    await view.findByText(t("hideRoute"));
+    expect(signals).toHaveLength(1);
+    await fireEvent.press(view.getByText(t("hideRoute")));
+    expect(signals[0]?.aborted).toBe(false);
+    await fireEvent.press(view.getByText(other.name));
+    await view.findByText(t("denied"));
+    expect(view.queryByText(t("sosSend"))).toBeNull();
+    expect(signals).toHaveLength(2);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(view.queryByText(new RegExp(t("ACKNOWLEDGED")))).toBeNull();
+  } finally {
+    await view.unmount();
+    cache.clear();
+  }
 });

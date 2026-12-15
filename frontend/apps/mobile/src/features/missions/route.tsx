@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { routes, useIncident, useLiveIncident, type Gateway, type Scope, type Routes } from "@rescuevision/api";
+import { routes, useIncident, type Gateway, type Scope, type Routes } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
+import { useFieldLive } from "../field-live";
 import { Status } from "../status";
 
 type Locale = ReturnType<typeof language>;
@@ -29,7 +30,7 @@ function Directions({ row, locale }: { row: Row; locale: Locale }) {
 
 function LiveRoute({ client, scope, locale, incident, mission, current }: Props) {
   const { t } = locale;
-  const live = useLiveIncident(client, scope, incident);
+  const live = useFieldLive(client, scope, incident);
   const access = useIncident(client, scope, incident);
   const query = routes(client, scope, incident, mission).useAssigned();
   const item = access.data?.pages[0];

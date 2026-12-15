@@ -3,6 +3,7 @@ import { AppState, Text, View } from "react-native";
 import { ApiError, limits, savedProblem, sos, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
+import { useFieldLive } from "../field-live";
 import { Status, report } from "../status";
 import { SharePosition } from "../tracking/share";
 import { SosForm } from "./form";
@@ -41,6 +42,19 @@ function Alerts({ client, scope, locale, incident }: Pick<Props, "client" | "loc
     {!query.error && query.hasNextPage && <Action label={locale.t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
   </View>;
+}
+
+function SelectedSos({ client, scope, locale, queue, incident, receipt }: Pick<Props, "client" | "locale" | "queue"> &
+  { scope: Scope; incident: string; receipt?: string }) {
+  const live = useFieldLive(client, scope, incident);
+  if (live === "denied") return <Text accessibilityRole="alert" className="text-fg">{locale.t("denied")}</Text>;
+  return <>
+    <Text className="text-fg">{locale.t(live)}</Text>
+    <SosForm actor={scope.actor} incident={incident} queue={queue} locale={locale} />
+    <RecoveryBoundary locale={locale}>
+      <Alerts key={receipt ?? incident} incident={incident} scope={scope} client={client} locale={locale} />
+    </RecoveryBoundary>
+  </>;
 }
 
 export function SosPanel({ client, user, locale, queue, saving }: Props) {
@@ -95,11 +109,7 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
     {incident && positions && query.isSuccess && <RecoveryBoundary locale={locale}>
       <SharePosition key={incident.id} actor={user.id} incident={incident.id} client={client} locale={locale} saving={saving} />
     </RecoveryBoundary>}
-    {incident && alerts && <>
-      <SosForm actor={user.id} key={incident.id} incident={incident.id} queue={queue} locale={locale} />
-      <RecoveryBoundary locale={locale}>
-        <Alerts key={lastReceipt?.id ?? incident.id} incident={incident.id} scope={scope} client={client} locale={locale} />
-      </RecoveryBoundary>
-    </>}
+    {incident && alerts && <SelectedSos key={incident.id} incident={incident.id} scope={scope}
+      client={client} locale={locale} queue={queue} receipt={lastReceipt?.id} />}
   </View>;
 }
