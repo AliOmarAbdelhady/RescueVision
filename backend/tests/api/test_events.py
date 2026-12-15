@@ -436,6 +436,27 @@ def _event_ids(frames: list[Frame]) -> list[int]:
     return [int(f.id) for f in frames if f.event == "test.ping" and f.id is not None]
 
 
+async def test_the_lead_withdraws_a_partner_and_their_open_stream_ends(
+    live: Live, factory: Factory
+) -> None:
+    lead = await factory.agency()
+    support = await factory.agency()
+    incident = await factory.incident(lead_agency_id=lead)
+    await factory.join(incident, support)
+    chief = await signed_in(live.http, factory, agency_id=lead, role="COMMANDER")
+    partner = await signed_in(live.http, factory, agency_id=support, role="FIELD_RESPONDER")
+    world = World(incident, support, partner)
+    stream = await _open(live, world)
+    assert await stream.next_frame() is not None
+    result = await live.http.post(
+        f"/api/v1/incidents/{incident}/agencies/{support}/withdraw", headers=chief.headers
+    )
+    assert result.status_code == 200, result.text
+    assert not [frame for frame in await stream.ends(wait_s=3) if frame.event]
+    assert live.services.slots.open == 0
+    assert (await _catch_up(live, world, 0)).status_code == 404
+
+
 async def test_a_stream_opens_at_the_head_and_a_notify_wakes_it(
     make_live: MakeLive, factory: Factory, owner: AsyncEngine
 ) -> None:

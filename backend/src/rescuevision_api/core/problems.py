@@ -76,6 +76,17 @@ _ENTRIES: dict[str, Problem] = {
     ),
     # Authorization and scope (step 2.3). Outsiders get 404 so ids do not leak.
     "permission_denied": Problem((403,), "Your role does not have this permission."),
+    "incident_lead_required": Problem(
+        (403,), "Lead agency required. Support withdrawal awaits owner decision OD-11."
+    ),
+    "incident_closed": Problem((409,), "This incident is closed."),
+    "incident_overlap": Problem((409,), "Confirm the overlap with a visible incident."),
+    "incident_status_unchanged": Problem((409,), "This incident already has the requested status."),
+    "agency_not_invitable": Problem((409,), "The agency cannot be invited to this incident."),
+    "invitation_not_open": Problem((409,), "There is no pending invitation."),
+    "support_not_participating": Problem((409,), "No open or active support participation exists."),
+    "zone_outside_incident": Problem((422,), "The geometry must be valid and inside the incident."),
+    "zone_not_found": Problem((404,), "No such zone in this incident."),
     "incident_not_found": Problem((404,), "No such incident, or you do not take part in it."),
     "incident_read_only": Problem(
         (403,), "You can see this incident but not act in it (historical, or platform admin)."
@@ -97,7 +108,7 @@ _ENTRIES: dict[str, Problem] = {
     "vehicle_not_found": Problem((404,), "No visible vehicle with this ID."),
     "responder_not_found": Problem((404,), "No active responder in your agency with this ID."),
     "agency_team_manager_required": Problem(
-        (403,), "Only managers of the owning agency can change teams or vehicles."
+        (403,), "Platform management of team resources awaits owner decision OD-10."
     ),
     "team_name_taken": Problem((409,), "This agency already has a team with this name."),
     "call_sign_taken": Problem((409,), "This agency already has a vehicle with this call sign."),
