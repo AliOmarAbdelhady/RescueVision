@@ -181,3 +181,21 @@ reason, passed through MIG-21 to history in the same transaction.
 
 The read bucket covers lists, detail and history. All commands use the write
 bucket. Mission status and assignment response require Idempotency-Key.
+
+### Field commands (3.5)
+
+INC-23 accepts 1–50 fixes under the position bucket. The actor comes from
+the active session. The service rolls back the whole batch when any linked
+mission lacks a current, non-declined assignment. Trail queries use a
+half-open interval of at most 24 hours. Position markers become stale after
+300 seconds. SOS writes use the reserved SOS bucket. Raising an alert commits
+the alert, critical PUSH outbox entry, event and reusable receipt together.
+Acknowledgement and resolution check the previous state in the update itself.
+Resolving directly records acknowledgement by the same responder. Historical
+incidents are read-only under OD-43.
+
+The B13 loopback test starts Uvicorn, queues 10,000 pending JOB entries,
+exhausts the shared floor, verifies an ordinary request receives 429, then
+times the SOS response and checks durability from another connection.
+This measures API acceptance. Push delivery and worker saturation need a
+separate exercise once phase 4 is deployed.

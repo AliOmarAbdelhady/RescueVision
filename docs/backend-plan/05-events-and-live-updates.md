@@ -137,3 +137,11 @@ the relevant status or response. Readers fetch notes and targets through the
 authorized detail and history routes. Assignment creation and decline enqueue
 a PUSH outbox item for delivery in phase 4. A repeated idempotency key reuses
 the original response and emits no second event or outbox item.
+
+### Field events (3.5)
+
+A position batch emits at most one `position.updated` per responder and
+incident in five seconds. The event expires after 24 hours and contains only
+the responder identifier. Clients refresh the latest marker through INC-24.
+The SOS raiser, their current team leader and staff with `sos.respond` receive
+the SOS identifier. Messages, location and resolution notes stay out of events.

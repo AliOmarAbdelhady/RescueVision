@@ -91,6 +91,7 @@ class World:
     zone: UUID
     mission: UUID
     assignment: UUID
+    sos: UUID
 
 
 @dataclass(frozen=True, slots=True)
@@ -491,6 +492,95 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="ANALYST",
         incident_scoped=True,
     ),
+    ("POST", "/api/v1/incidents/{incident_id}/positions"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/positions",
+            {
+                "positions": [
+                    {
+                        "geom": {"lat": 30, "lon": 31},
+                        "accuracy_m": 4,
+                        "recorded_at": "2026-12-01T00:00:00Z",
+                    }
+                ]
+            },
+        ),
+        ok_status=201,
+        role="FIELD_RESPONDER",
+        permission="position.share",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/positions/latest"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/positions/latest"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/positions/history"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/positions/history",
+            params={"from": "2026-12-01T00:00:00Z", "to": "2026-12-01T01:00:00Z"},
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/sos"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/sos",
+            {"location": {"lat": 30, "lon": 31}, "location_error_m": 4},
+        ),
+        ok_status=201,
+        role="FIELD_RESPONDER",
+        permission="sos.raise",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/sos"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/sos"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/sos/{sos_id}/acknowledge"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/sos/{w.sos}/acknowledge"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="sos.respond",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/sos/{sos_id}/resolve"): RouteCases(
+        allowed=("authorized caller in scope",),
+        denied=("caller without permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/sos/{w.sos}/resolve", {"note": "Safe"}
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="sos.respond",
+        denied_role="ANALYST",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -852,6 +942,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "sos_id": {str(world.sos)},
         "mission_id": {str(world.mission)},
         "assignment_id": {str(world.assignment)},
         "zone_id": {str(world.zone)},
@@ -910,6 +1001,7 @@ async def _run(
     world = World(
         mission=mission,
         assignment=uuid4(),
+        sos=uuid4(),
         guest=guest,
         zone=zone,
         member=member,
@@ -929,6 +1021,17 @@ async def _run(
         world = replace(world, colleague=responder.user_id)
     else:
         headers = await _headers_for(denial, cases, world, client, matrix_data)
+    if "{sos_id}" in operation[1]:
+        async with matrix_data.owner.begin() as conn:
+            await conn.execute(
+                text("""
+                INSERT INTO sos_alerts(id,incident_id,user_id,location)
+                VALUES (:id,:incident,:actor,ST_SetSRID(ST_MakePoint(31,30),4326))
+            """),
+                {"id": world.sos, "incident": world.incident, "actor": world.colleague},
+            )
+    if operation[0] == "POST" and operation[1].endswith(("/positions", "/sos")):
+        headers["Idempotency-Key"] = str(uuid4())
     if "{assignment_id}" in operation[1]:
         await _prepare_assignment(matrix_data.owner, world)
     if "{mission_id}" in operation[1] and operation[1].endswith(("/status", "/respond")):
@@ -1156,6 +1259,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         guest=UUID(int=10),
         zone=UUID(int=11),
         assignment=UUID(int=12),
+        sos=UUID(int=14),
         mission=UUID(int=13),
         home_agency=UUID(int=1),
         incident=UUID(int=2),

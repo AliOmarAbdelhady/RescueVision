@@ -44,6 +44,7 @@ from rescuevision_api.identity.router import router as identity_router
 from rescuevision_api.identity.router.admin import router as admin_router
 from rescuevision_api.identity.router.teams import router as team_router
 from rescuevision_api.incidents.router import router as incident_router
+from rescuevision_api.incidents.router.field import router as field_router
 from rescuevision_api.incidents.router.missions import router as mission_router
 
 API_PREFIX = "/api/v1"
@@ -182,6 +183,7 @@ def build_routes(
     app.include_router(team_router, prefix=API_PREFIX)
     app.include_router(incident_router, prefix=API_PREFIX)
     app.include_router(mission_router, prefix=API_PREFIX)
+    app.include_router(field_router, prefix=API_PREFIX)
     app.include_router(events_router, prefix=API_PREFIX)
     return app
 
