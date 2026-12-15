@@ -116,6 +116,12 @@ _ENTRIES: dict[str, Problem] = {
         (429,), "You already have the most live streams allowed: close one first."
     ),
     "device_unavailable": Problem((409,), "This device cannot be registered."),
+    "model_missing": Problem((404,), "The selected model was not found."),
+    "model_version_exists": Problem((409,), "That model version is already registered."),
+    "model_active": Problem((409,), "An active model cannot be edited."),
+    "model_incomplete": Problem(
+        (409,), "The model needs weights, a digest and evaluation metrics."
+    ),
     "capture_missing": Problem((404,), "The capture session was not found."),
     "image_missing": Problem((404,), "The image was not found."),
     "image_update_owner_required": Problem(

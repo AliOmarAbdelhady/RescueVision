@@ -13,6 +13,7 @@ from rescuevision_api.core.auth import AuthServices, Principal
 from rescuevision_api.core.errors import (
     ConflictError,
     ForbiddenError,
+    InvalidInputError,
     NotFoundError,
     UnavailableError,
 )
@@ -221,3 +222,52 @@ class Inventory:
             if not await repo.image(session, incident, identifier):
                 raise NotFoundError("image_missing")
             raise ForbiddenError("image_update_owner_required")
+
+    async def models(self, q: c.ModelQuery) -> Page[c.Model]:
+        scope = q.scope("imagery.models", actor=self.actor.user_id)
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            rows = await repo.models(session, q, position(q, scope, self.codec))
+        return page_of(
+            rows,
+            query=q,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda row: Position(row.created_at, row.id),
+        )
+
+    def _admin(self) -> None:
+        if not self.actor.is_platform_admin:
+            raise ForbiddenError("permission_denied")
+
+    async def register(self, body: c.Register) -> c.Model:
+        self._admin()
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            identifier = await repo.register(session, body)
+            if not identifier:
+                raise ConflictError("model_version_exists")
+            return await _model(session, identifier)
+
+    async def edit_model(self, identifier: UUID, body: c.Evidence) -> c.Model:
+        self._admin()
+        if not body.model_dump(exclude_none=True):
+            raise InvalidInputError
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            await _model(session, identifier)
+            if not await repo.edit_model(session, identifier, body):
+                raise ConflictError("model_active")
+            return await _model(session, identifier)
+
+    async def activate(self, identifier: UUID) -> c.Model:
+        self._admin()
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            candidate = await _model(session, identifier)
+            if not await repo.activate(session, candidate):
+                raise ConflictError("model_incomplete")
+            return await _model(session, identifier)
+
+
+async def _model(session: AsyncSession, identifier: UUID) -> c.Model:
+    row = await repo.model(session, identifier)
+    if not row:
+        raise NotFoundError("model_missing")
+    return row

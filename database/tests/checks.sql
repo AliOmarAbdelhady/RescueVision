@@ -2336,6 +2336,24 @@ BEGIN
 END $$;
 ROLLBACK;
 
+BEGIN;
+DO $$
+DECLARE
+  candidate uuid;
+  violated text;
+BEGIN
+  INSERT INTO ai_models(name,version,task,architecture)
+    VALUES ('MIG10','test','DAMAGE_CLASSIFICATION','test') RETURNING id INTO candidate;
+  BEGIN
+    UPDATE ai_models SET is_active=true WHERE id=candidate;
+    RAISE EXCEPTION 'MIG-10: incomplete model activation';
+  EXCEPTION WHEN check_violation THEN
+    GET STACKED DIAGNOSTICS violated = CONSTRAINT_NAME;
+    IF violated <> 'active_model_has_evidence' THEN RAISE; END IF;
+  END;
+END $$;
+ROLLBACK;
+
 -- MIG-05. Check effective rights, including inherited grants. OID zero is PUBLIC.
 DO $$
 DECLARE

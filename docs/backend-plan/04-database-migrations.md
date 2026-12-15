@@ -294,3 +294,8 @@ MIG-17 builds a concurrent unique (session_id, sha256) index before swapping con
 and adding exclusion fields. The migration matches the original one-column unique key by its exact column set and aborts if the key is missing or ambiguous. Deploy the matching upload worker after the migration.
 A rollback to a global checksum constraint would require reconciling legitimate duplicate
 files across sessions. Retain the new index on application rollback.
+
+MIG-10 adds evidence fields before deactivating prior registrations with no weight digest
+and validating active_model_has_evidence. The demo selects its versioned, inactive records
+for historical runs. No sample model becomes available for new jobs. Roll back the API
+while retaining these constraints, then register verified evidence before activation.

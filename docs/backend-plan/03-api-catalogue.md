@@ -640,3 +640,9 @@ Session detail includes the count of validated, missing-GPS and excluded images,
 count and duplicates from the caller's upload intents. Downloads are opt-in, restricted
 to the selected raw image and expire after 60 seconds. GPS correction and exclusion return
 403 image_update_owner_required until OD-25 is approved.
+
+IMG-16 to IMG-19 return the model digest and metrics without the object key. Weights
+are relative models/ keys ending in .onnx, supplied with a lowercase SHA-256 digest.
+The registry accepts up to 100 named, finite numeric evaluation scores. Replacing a
+digest clears previous scores unless the request includes replacement metrics. Atomic
+activation serializes by task. Reactivate a prior complete version to roll back.
