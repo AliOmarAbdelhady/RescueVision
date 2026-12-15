@@ -33,6 +33,10 @@ test("unmatched requests retain received status and only an explicit check reads
   await fireEvent.press(view.getByText(t("citizenDetails")));
   await view.findByText("خارج النطاق");
   expect(view.queryByText(t("citizenReceived"))).toBeNull();
+  await fireEvent.press(view.getByText(t("citizenDetails")));
+  expect(view.queryByText(t("citizenReceived"))).toBeNull();
+  expect(view.getByText("خارج النطاق")).toBeTruthy();
+  expect(seen).toHaveLength(2);
   expect(seen[1]?.url).toContain("/citizen/requests/" + id);
   expect(seen.every(request => request.headers.get("Authorization") === "Bearer local-fixture")).toBe(true);
 });

@@ -31,3 +31,6 @@ My help requests uses CIT-09 and CIT-10 with a fresh, two-page query cache
 for the current proof. The list is refreshed when re-entering from the
 background. Check a single request to read its latest outcome. Received
 does not imply assignment or dispatch. A rejection may have no reason.
+A validated detail replaces the matching summary in the current proof's
+cached pages. Collapsing the detail preserves the latest outcome without
+marking other rows as refreshed.
