@@ -432,5 +432,9 @@
   "SERVICE": "Service road",
   "PATH": "Path",
   "roadMapHint": "Choose a search area under Road segments to draw the available roads.",
-  "roadLegend": "Dashed lines indicate roads closed in both directions. Select a segment to inspect it in the road list."
+  "roadLegend": "Dashed lines indicate roads closed in both directions. Select a segment to inspect it in the road list.",
+  "roadReport": "Record a road observation",
+  "roadCondition": "Observed road condition",
+  "roadDepth": "Water depth in cm (required for flooded roads)",
+  "roadRecorded": "Observation recorded. Check the refreshed road condition."
 }
