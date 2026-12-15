@@ -177,9 +177,9 @@ def app(app: FastAPI) -> FastAPI:
     log = get_logger("test.route")
 
     @app.post("/test/sign-in")
-    async def sign_in(body: dict[str, str]) -> dict[str, str]:
+    async def sign_in(body: dict[str, str], phone: str) -> dict[str, str]:
         # A careless route that logs everything it got; redaction must still hold.
-        log.info("careless_log", body=body, phone_number=body.get("phone", ""))
+        log.info("careless_log", body=body, query_phone=phone, phone_number=body.get("phone", ""))
         return {"ok": "yes"}
 
     return app
@@ -231,13 +231,14 @@ def test_factor_and_upload_values_never_reach_logs() -> None:
 
 
 def test_each_backend_package_uses_the_redacting_log_pipeline(log_stream: io.StringIO) -> None:
-    packages = {
-        f"rescuevision_api.{module.name}"
-        for module in (Path(__file__).parents[2] / "src" / "rescuevision_api").iterdir()
-        if (module / "__init__.py").is_file()
-    }
-    assert {"rescuevision_api.identity", "rescuevision_api.jobs"} <= packages
-    for name in sorted(packages):
+    src = Path(__file__).parents[2] / "src"
+    modules = set()
+    for source in (src / "rescuevision_api").rglob("*.py"):
+        module = source.parent if source.name == "__init__.py" else source.with_suffix("")
+        modules.add(".".join(module.relative_to(src).parts))
+    assert {"rescuevision_api.identity", "rescuevision_api.jobs"} <= modules
+    assert {"rescuevision_api.main", "rescuevision_api.identity.service.admin"} <= modules
+    for name in sorted(modules):
         get_logger(name).info(
             "privacy_probe",
             context={
@@ -247,9 +248,15 @@ def test_each_backend_package_uses_the_redacting_log_pipeline(log_stream: io.Str
                 "authorization": f"Bearer {BEARER}",
                 "media_url": SIGNED_URL,
                 "location": [31.23571, 30.04441],
+                "full_name": "Sentinel Person",
+                "recovery_code": "private-recovery-value",
+                "storage_key": "private-upload-path",
             },
         )
     output = log_stream.getvalue()
     _assert_clean(output)
     entries = [json.loads(line) for line in output.splitlines()]
-    assert {entry["logger"] for entry in entries if entry["event"] == "privacy_probe"} == packages
+    probes = [entry for entry in entries if entry["event"] == "privacy_probe"]
+    assert {entry["logger"] for entry in probes} == modules
+    for probe in probes:
+        assert set(probe["context"].values()) == {REDACTED}
