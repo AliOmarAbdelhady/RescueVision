@@ -106,6 +106,7 @@ class World:
     detection: int
     request: UUID
     original: UUID
+    citizen: UUID
     rule: UUID
     route: UUID
     alert: UUID
@@ -1187,6 +1188,27 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         call=lambda w: Call(f"/api/v1/media/{w.intent}/download-url"),
         ok_status=200,
     ),
+    ("GET", "/api/v1/admin/citizens/{citizen_id}/requests"): RouteCases(
+        allowed=("platform reaches OD-05",),
+        denied=("agency admin cannot moderate citizens",),
+        call=lambda w: Call(f"/api/v1/admin/citizens/{w.citizen}/requests"),
+        ok_status=403,
+        role="PLATFORM_ADMIN",
+    ),
+    ("POST", "/api/v1/admin/citizens/{citizen_id}/block"): RouteCases(
+        allowed=("platform reaches OD-05",),
+        denied=("agency admin cannot moderate citizens",),
+        call=lambda w: Call(f"/api/v1/admin/citizens/{w.citizen}/block", {"reason": "Abuse"}),
+        ok_status=403,
+        role="PLATFORM_ADMIN",
+    ),
+    ("POST", "/api/v1/admin/citizens/{citizen_id}/unblock"): RouteCases(
+        allowed=("platform reaches OD-05",),
+        denied=("agency admin cannot moderate citizens",),
+        call=lambda w: Call(f"/api/v1/admin/citizens/{w.citizen}/unblock", {"reason": "Abuse"}),
+        ok_status=403,
+        role="PLATFORM_ADMIN",
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1565,6 +1587,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "track_id": {str(world.track)},
         "detection_id": {str(world.detection)},
         "request_id": {str(world.request)},
+        "citizen_id": {str(world.citizen)},
         "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
@@ -1886,6 +1909,7 @@ async def _run(
         detection=detection,
         original=original,
         request=request,
+        citizen=uuid4(),
         rule=uuid4(),
         route=uuid4(),
         alert=uuid4(),
@@ -2160,6 +2184,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         detection=25,
         original=UUID(int=26),
         request=UUID(int=27),
+        citizen=UUID(int=28),
         rule=UUID(int=23),
         route=UUID(int=22),
         alert=UUID(int=21),

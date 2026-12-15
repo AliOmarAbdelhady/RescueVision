@@ -614,3 +614,7 @@ a reason, or mark an earlier original in the same incident. Duplicate candidates
 ten most recent earlier requests of the same type within 50 metres. HAZARD and ROAD_OBSERVATION
 return 403 citizen_conversion_owner_required pending OD-31. CIT-19 and CIT-20 return
 403 unmatched_owner_required to a platform administrator pending OD-04.
+
+CIT-21 to CIT-23 use the admin budget. Agency staff receive permission_denied. The platform
+administrator receives citizen_moderation_owner_required (403) pending the OD-05 grant.
+These calls never look up citizen identity, disclose history, or change an account.
