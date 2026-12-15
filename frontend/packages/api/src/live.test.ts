@@ -1,3 +1,4 @@
+import { ApiError } from "./problem";
 import { eventExamples } from "@rescuevision/contracts/src/test-events";
 
 import { readFileSync } from "node:fs";
@@ -77,4 +78,22 @@ test.each(eventExamples)("live and catch-up accept the same $type event and reje
   const future = { ...event, schema_version: 2 };
   await expect(collect(stream(future))).rejects.toThrow();
   expect(() => catchUpPage(page(future), incident, "1842")).toThrow();
+});
+
+test.each([403, 404])("a child %s keeps the authorized transport open for later SOS", async status => {
+  vi.useFakeTimers();
+  const controller = new AbortController();
+  const sos = "event: sos.raised\nid: 1843\ndata: " + JSON.stringify(existing) + "\n\n";
+  const send = vi.fn(() => Promise.resolve(new Response(bytes(sample.slice(0, sample.indexOf(": heartbeat")) + sos),
+    { headers: { "Content-Type": "text/event-stream" } })));
+  const states: LiveState[] = [];
+  const refresh = vi.fn(() => Promise.resolve()).mockRejectedValueOnce(new ApiError(status));
+  subscribe({ client: gateway({ baseUrl, send }), signal: controller.signal,
+    incident, update: state => states.push(state), refresh });
+  await vi.advanceTimersByTimeAsync(100);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  expect(states).toEqual(["stale", "live", "stale"]);
+  controller.abort();
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(send).toHaveBeenCalledTimes(1);
 });

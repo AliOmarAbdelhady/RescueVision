@@ -36,6 +36,8 @@ export function denied(error: unknown) {
   return error instanceof ApiError && [401, 403, 404].includes(error.status);
 }
 
+export class IncidentAccessLost extends Error {}
+
 export function subscribe(options: Options) {
   const { client, incident, signal, refresh, update } = options;
   let cursor: string | undefined;
@@ -44,8 +46,21 @@ export function subscribe(options: Options) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   signal.addEventListener("abort", () => { clearTimeout(timer); }, { once: true });
 
+  let stale = false;
+  async function reconcile(reset: boolean) {
+    try {
+      await refresh(reset);
+      stale = false;
+    } catch (error) {
+      if (error instanceof IncidentAccessLost) throw error;
+      // A child query retains its own error. Keep reading this authorized stream.
+      stale = true;
+      if (!signal.aborted) update("stale");
+    }
+  }
+
   async function connect() {
-    if (cursor !== undefined) cursor = await catchUp(options, cursor);
+    if (cursor !== undefined) cursor = await catchUp({ ...options, refresh: reconcile }, cursor);
     signal.throwIfAborted();
     const { data, response } = await client.GET(path, {
       params: { path: { incident_id: incident }, header: { "last-event-id": cursor } },
@@ -59,13 +74,14 @@ export function subscribe(options: Options) {
       signal.throwIfAborted();
       retry = event.retry ?? retry;
       const reset = event.kind === "resync";
-      if (reset || opening || (event.kind === "event" && (cursor === undefined || BigInt(event.id) > BigInt(cursor)))) {
-        await refresh(reset);
+      const recovering = stale;
+      if (reset || opening || recovering || (event.kind === "event" && (cursor === undefined || BigInt(event.id) > BigInt(cursor)))) {
+        await reconcile(reset);
       }
       signal.throwIfAborted();
       if (reset || cursor === undefined || BigInt(event.id) > BigInt(cursor)) cursor = event.id;
       if (reset) break;
-      if (opening) update("live");
+      if ((opening || recovering) && !stale) update("live");
       opening = false;
       attempts = 0;
     }
@@ -76,7 +92,7 @@ export function subscribe(options: Options) {
     if (signal.aborted) return;
     connect().catch((error: unknown) => {
       if (signal.aborted) return;
-      if (denied(error)) {
+      if (error instanceof IncidentAccessLost || denied(error)) {
         update("denied");
         return;
       }
