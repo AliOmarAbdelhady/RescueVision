@@ -1,29 +1,18 @@
 """T5. Flood warning, rerouting and reopening through Caddy, with no AI service."""
 
 import asyncio
-import socket
-import sys
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
-import uvicorn
 from rescuevision_api.jobs import delivery, worker
-from rescuevision_api.main import Replacements
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
-from testcontainers.core.container import DockerContainer
 
-from tests.fixtures.app import build_app, ok_probe
-from tests.fixtures.database import IsolatedDatabase, point_ryuk_at_the_vm_socket
+from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory
 from tests.fixtures.staff import signed_in
 
-IMAGE = (
-    "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
-)
 POINT = {"type": "Point", "coordinates": [31.235, 30.045]}
 
 
@@ -33,65 +22,6 @@ class Push:
 
     async def send(self, notice: delivery.Notice) -> None:
         self.sent.append(notice)
-
-
-@asynccontextmanager
-async def _proxy(port: int, cpu: int) -> AsyncIterator[httpx.AsyncClient]:
-    point_ryuk_at_the_vm_socket()
-    proxy = DockerContainer(IMAGE).with_kwargs(platform="linux/amd64", nano_cpus=cpu)
-    if sys.platform == "linux":
-        with socket.socket() as address:
-            address.bind(("127.0.0.1", 0))
-            edge = address.getsockname()[1]
-        proxy.with_kwargs(network_mode="host")
-        listen = f"http://127.0.0.1:{edge}"
-        host = "127.0.0.1"
-    else:
-        proxy.with_exposed_ports(8080)
-        listen = "http://:8080"
-        host = "host.docker.internal"
-    proxy.with_command(f"caddy reverse-proxy --from {listen} --to {host}:{port}")
-    await asyncio.to_thread(proxy.start)
-    try:
-        if sys.platform != "linux":
-            edge = int(proxy.get_exposed_port(8080))
-        async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{edge}", timeout=30) as client:
-            async with asyncio.timeout(30):
-                while True:
-                    try:
-                        if (await client.get("/healthz")).status_code == 200:
-                            break
-                    except httpx.TransportError:
-                        await asyncio.sleep(0.1)
-                        continue
-                    await asyncio.sleep(0.2)
-            yield client
-    finally:
-        await asyncio.to_thread(proxy.stop)
-
-
-@pytest.fixture
-async def edge_client(
-    database: IsolatedDatabase, fakes: Replacements, request: pytest.FixtureRequest
-) -> AsyncIterator[httpx.AsyncClient]:
-    app = build_app(database.settings(), {"database": ok_probe, "storage": ok_probe}, fakes=fakes)
-    server = uvicorn.Server(uvicorn.Config(app, log_config=None, access_log=False))
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        serving = asyncio.create_task(server.serve(sockets=[listener]))
-        try:
-            async with asyncio.timeout(30):
-                for _ in range(600):
-                    if server.started or serving.done():
-                        break
-                    await asyncio.sleep(0.05)
-            assert server.started
-            await asyncio.wait_for(app.state.event_listener.connected.wait(), 10)
-            async with _proxy(listener.getsockname()[1], int(request.param)) as client:
-                yield client
-        finally:
-            server.should_exit = True
-            await asyncio.wait_for(serving, 30)
 
 
 async def _graph(owner: AsyncEngine, incident: UUID, responder: UUID) -> None:
