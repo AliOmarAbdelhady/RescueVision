@@ -5888,6 +5888,27 @@
         "title": "Triage",
         "type": "object"
       },
+      "Unblock": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 3,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "Unblock",
+        "type": "object"
+      },
       "Upload": {
         "properties": {
           "expires_at": {
@@ -8985,6 +9006,149 @@
           }
         },
         "summary": "Triage Request",
+        "tags": [
+          "citizen intake"
+        ]
+      }
+    },
+    "/api/v1/admin/citizens/{citizen_id}/block": {
+      "post": {
+        "operationId": "block_citizen_api_v1_admin_citizens__citizen_id__block_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "citizen_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Citizen Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Block Citizen",
+        "tags": [
+          "citizen intake"
+        ]
+      }
+    },
+    "/api/v1/admin/citizens/{citizen_id}/requests": {
+      "get": {
+        "operationId": "citizen_history_api_v1_admin_citizens__citizen_id__requests_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "citizen_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Citizen Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Citizen History",
+        "tags": [
+          "citizen intake"
+        ]
+      }
+    },
+    "/api/v1/admin/citizens/{citizen_id}/unblock": {
+      "post": {
+        "operationId": "unblock_citizen_api_v1_admin_citizens__citizen_id__unblock_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "citizen_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Citizen Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Unblock"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unblock Citizen",
         "tags": [
           "citizen intake"
         ]

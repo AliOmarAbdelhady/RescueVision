@@ -142,3 +142,7 @@ class Triage(StrictInput):
 class Download(BaseModel):
     url: str = Field(repr=False)
     expires_in: int
+
+
+class Unblock(StrictInput):
+    reason: Annotated[str, Field(min_length=3, max_length=500, pattern=r"\S")] | None = None
