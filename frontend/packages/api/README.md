@@ -155,3 +155,18 @@ ID-08 before opening protected content. Never log or cache proofs.
 Mobile mission, inbox, incident picker and SOS response reads retain at most
 two cursor pages. A shifted list exposes a restart operation that resets the
 exact query to its initial cursor. Web lists keep their existing behavior.
+
+## Staff media
+
+Use staffMedia with the authenticated actor and incident, a configured
+HTTPS object origin, and the platform object transport. A draft owns one
+immutable JPEG, PNG or WebP (1 byte through 15 MiB) plus separate creation
+and completion keys. Retry the same draft after an interruption. It checks
+CIT-25 first and replays creation only while pending. A fresh file or expired
+intent requires a new draft and keys. Never treat completion as acceptance.
+
+Only an accepted result for the draft, actor, purpose and incident may be
+attached. CIT-13 requests a new authorized grant on each read. Only the
+requested incident media path and configured origin may receive the object
+request. Drop the returned blob on scope change and abort on unmount.
+The signed URL stays out of Query, storage, navigation and diagnostics.
