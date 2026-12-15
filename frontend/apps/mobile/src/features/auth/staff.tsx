@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppState, Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { ApiError, type Profile, type StaffSession } from "@rescuevision/api";
 import { Action, Field } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
+import { MyMissions } from "../missions/mine";
 
 interface Props {
   session: StaffSession;
@@ -16,6 +18,12 @@ const validators = {
   email: z.email().max(254),
   password: z.string().min(1).max(128),
 };
+
+// A fresh query cache per signed-in user: switching accounts never shows the previous user's data (M4).
+function Signed({ session, locale, user }: Props & { user: Profile }) {
+  const [cache] = useState(() => new QueryClient());
+  return <QueryClientProvider client={cache}><MyMissions client={session.client} user={user} locale={locale} /></QueryClientProvider>;
+}
 
 export function Staff({ session, locale }: Props) {
   const { t } = locale;
@@ -91,6 +99,7 @@ export function Staff({ session, locale }: Props) {
       <Action variant="secondary" disabled={busy} label={t(problem ? "retry" : "refresh")}
         onPress={() => { reload(value => value + 1); }} />
       <Action label={t("logout")} disabled={busy} onPress={logout} />
+      {user && <Signed key={user.id} session={session} locale={locale} user={user} />}
     </>}
   </View>;
 }

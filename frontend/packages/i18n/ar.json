@@ -312,5 +312,10 @@
   "releaseAssignment": "إنهاء هذا التكليف",
   "released": "أُنهي التكليف",
   "vehicle": "المركبة",
-  "teamOrResponder": "اختر فريقًا أو مستجيبًا، وليس كليهما."
+  "teamOrResponder": "اختر فريقًا أو مستجيبًا، وليس كليهما.",
+  "myMissions": "مهامي",
+  "acceptAssignment": "قبول التكليف",
+  "declineAssignment": "رفض التكليف",
+  "declineNote": "سبب الرفض (اختياري، حتى 300 حرف)",
+  "noPendingAssignment": "لا يوجد تكليف بانتظار ردك."
 }
