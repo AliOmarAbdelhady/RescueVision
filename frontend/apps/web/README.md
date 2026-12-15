@@ -85,3 +85,9 @@ Use the displayed manual key locally within five minutes. Save the ten
 recovery codes before dismissing them. The console stays closed until a
 fresh profile confirms enrollment for the same account. No provisioning
 link, proof or recovery set is stored in the URL, browser storage or Query.
+
+### Dispatch recovery
+
+Incident management, zones, missions and SOS each recover independently.
+Retry a failed panel in place. A pending SOS confirmation stays open when
+a neighboring panel retries. The same permission checks apply after retry.
