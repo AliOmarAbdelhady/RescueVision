@@ -9,7 +9,7 @@ const pair = {
 const fresh = { ...pair, access_token: "second", refresh_token: "replacement" };
 const user = {
   id: "01939a00-0000-7000-8000-000000000002", email: "example@example.org",
-  full_name: "Test", permissions: [], role_code: "FIELD_RESPONDER", agency: null, phone: null,
+  full_name: "Test", mfa_enabled: false, permissions: [], role_code: "FIELD_RESPONDER", agency: null, phone: null,
 };
 function memory() {
   let value: string | null = JSON.stringify(pair);

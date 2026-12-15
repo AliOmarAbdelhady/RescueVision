@@ -11,7 +11,7 @@ const person = {
 };
 const profile = {
   id, email: "a@example.org", full_name: "Admin", phone: null, role_code: "AGENCY_ADMIN", agency: null,
-  permissions: ["user.manage"],
+  mfa_enabled: false, permissions: ["user.manage"],
 };
 function api(reply: (request: Request) => Response) {
   const seen: Request[] = [];

@@ -14,7 +14,7 @@ const locale = language("ar");
 const { t } = locale;
 const user: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Commander", phone: null,
-  role_code: "COMMANDER", agency: { id: "01939a00-0000-7000-8000-00000000000a", name: "Lead" }, permissions: [],
+  role_code: "COMMANDER", agency: { id: "01939a00-0000-7000-8000-00000000000a", name: "Lead" }, mfa_enabled: false, permissions: [],
 };
 const base = { incident_id: incident, severity: 5, read_at: null, alert_id: null, mission_id: null, case_id: null, route_id: null };
 const sos = { ...base, id: "01939a00-0000-7000-8000-0000000000b1", kind: "SOS", title: "notifications.sos.title",
