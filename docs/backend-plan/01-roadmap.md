@@ -42,7 +42,7 @@ Legend: **Rules** are IDs from [RULES_INDEX.md](../RULES_INDEX.md). **OD** are [
 
 **0.2 Decide the items that block early steps:** OD-08, OD-13, OD-15, OD-21, OD-34. Record each answer in this folder or, for lasting decisions, in `DECISIONS.md` (owner).
 
-Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md#decided). Steps 1.1 to 1.5 and 2.1 to 2.6 are built (ID-02 moved to step 10.1, OD-41).
+Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md#decided). Steps 1.1 to 1.5, 2.1 to 2.7 and 3.1 are built (ID-02 moved to step 10.1, OD-41).
 
 **0.3 Schedule the rest.** Every other OD has a "Blocks" step. The owner answers it before that step starts, so no step stalls halfway.
 
@@ -126,7 +126,7 @@ Status: 0.1 and 0.2 are done; the answers are in [Decided](00-owner-decisions.md
 ## Phase 3: identity and incidents
 
 ### 3.1 Agencies, users and the audit log (UC-18, UC-16)
-Agencies (platform admin), user invitations by e-mail, edit, suspend (revokes all sessions through `platform.revoke_user_sessions`), the audit-log read for the platform admin (ID-35). An agency admin cannot change their agency's type (OD-36). **Tests:** one agency per user and admin limits are enforced; an agency admin cannot touch another agency's users; suspension ends sessions at once. **Depends on:** 2.3 to 2.5.
+Agencies, e-mail invitations and resends, the OD-42 owner command, user edits, suspension and reactivation (MIG-20), and the platform audit log (ID-35). An agency admin cannot change their agency's type (OD-36). **Tests:** one agency per user and admin limits are enforced; an agency admin cannot touch another agency's users; suspension ends sessions at once. **Depends on:** 2.3 to 2.5.
 
 ### 3.2 Teams, members and vehicles (UC-16)
 Teams and leaders, members with one active team per responder (409 naming the current team), vehicles with call sign and maximum water depth. **Depends on:** 3.1, OD-10.

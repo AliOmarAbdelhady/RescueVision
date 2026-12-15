@@ -32,6 +32,7 @@ dev = [
 ]
 
 [project.scripts]
+rescuevision-admin = "rescuevision_api.identity.cli:main"
 rescuevision-api = "rescuevision_api.main:run"
 rescuevision-openapi = "rescuevision_api.openapi:main"
 rescuevision-problems = "rescuevision_api.core.problems:main"

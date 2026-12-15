@@ -161,9 +161,7 @@ async def test_each_bucket_allows_its_budget_then_429_then_resets(
     user = uuid4()
     async with _client(probe_app) as client:
         assert await _spend(client, bucket, budget, user) == [200] * budget
-        refused = await client.post(
-            f"/api/v1/_limits/{bucket}", headers={USER_HEADER: str(user)}
-        )
+        refused = await client.post(f"/api/v1/_limits/{bucket}", headers={USER_HEADER: str(user)})
         assert refused.status_code == 429
         assert refused.json()["code"] == "rate_limited"
         assert refused.headers["content-type"] == "application/problem+json"
@@ -305,9 +303,7 @@ async def test_without_trusted_proxies_the_proxy_is_one_client(
 ) -> None:
     app = _probe_app(clock, limiter)
     async with LifespanManager(app) as manager, _client(manager.app, CADDY) as caddy:
-        assert await _spend(caddy, "auth_login", 10, forwarded="198.51.100.1") == [
-            200
-        ] * 10
+        assert await _spend(caddy, "auth_login", 10, forwarded="198.51.100.1") == [200] * 10
         assert await _spend(caddy, "auth_login", 1, forwarded="198.51.100.2") == [429]
 
 
@@ -345,6 +341,19 @@ ROUTE_BUCKETS = {
     "GET /api/v1/me": "read",
     "PATCH /api/v1/me": "write",
     "GET /api/v1/incidents/{incident_id}/events": "read",
+    "GET /api/v1/roles": "read",
+    "GET /api/v1/agencies": "read",
+    "GET /api/v1/agencies/{agency_id}": "read",
+    "POST /api/v1/admin/agencies": "admin",
+    "PATCH /api/v1/agencies/{agency_id}": "admin",
+    "GET /api/v1/users": "read",
+    "GET /api/v1/users/{user_id}": "read",
+    "POST /api/v1/users": "admin",
+    "PATCH /api/v1/users/{user_id}": "admin",
+    "POST /api/v1/users/{user_id}/suspend": "admin",
+    "POST /api/v1/users/{user_id}/reactivate": "admin",
+    "POST /api/v1/users/{user_id}/invitation": "admin",
+    "GET /api/v1/admin/audit-log": "admin",
 }
 
 # The rates of OD-21 as (per address, per account, reserved), written out by hand (P5).
@@ -368,7 +377,7 @@ def test_the_buckets_have_exactly_the_rates_written_out() -> None:
         for name, bucket in BUCKETS.items()
     }
     assert actual == BUCKET_RATES
-    assert FLOOR == Rate(600, 60.0)
+    assert Rate(600, 60.0) == FLOOR
     assert (MINUTE, HOUR) == (60.0, 3600.0)
 
 

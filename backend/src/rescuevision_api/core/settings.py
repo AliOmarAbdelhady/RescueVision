@@ -95,6 +95,11 @@ Key = Annotated[SecretStr, AfterValidator(_strong_key)]
 Dsn = Annotated[SecretStr, AfterValidator(_postgres_dsn)]
 
 
+ConsoleOrigin = Annotated[
+    str, Field(pattern=r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$|^http://localhost(:[0-9]{1,5})?$")
+]
+
+
 class Settings(BaseSettings):
     """Every setting the API needs. Secrets have no default, so a missing one stops startup."""
 
@@ -128,9 +133,7 @@ class Settings(BaseSettings):
 
     # The web console's origin (scheme, host and port, no path). Cookie writes
     # must come from it (CSRF), and e-mailed links point to it.
-    console_origin: str = Field(
-        pattern=r"^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?$|^http://localhost(:[0-9]{1,5})?$"
-    )
+    console_origin: ConsoleOrigin
     # Argon2id hashes running at once (19 MiB each); more wait their turn (B13).
     password_hash_concurrency: int = Field(default=4, ge=1, le=32)
 
