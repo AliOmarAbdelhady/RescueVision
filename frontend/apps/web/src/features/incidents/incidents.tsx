@@ -1,3 +1,4 @@
+import { CasePanel } from "./cases";
 import { AlertBanner } from "./alerts";
 import { HazardPanel } from "./hazards";
 import { useState } from "react";
@@ -119,6 +120,9 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         <PositionPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+      </RecoveryBoundary>
+      <RecoveryBoundary locale={locale}>
+        <CasePanel navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         <HazardPanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
