@@ -73,7 +73,7 @@ export function RoadImport({ client, scope, incident, locale, origin }: Pick<Pro
     running.current = controller;
     wait(true);
     fail(undefined);
-    api.transfer(storage, draft.file, draft.create, draft.complete, controller.signal, track)
+    api.transfer(storage, draft.file, draft.create, draft.complete, controller.signal, track, id)
       .catch((error: unknown) => { if (!controller.signal.aborted) fail(describe(locale, error).message); })
       .finally(() => { running.current = undefined; wait(false); });
   }

@@ -70,3 +70,12 @@ test("abort during object transfer prevents completion and invalid sizes never c
   await expect(transfer()).rejects.toThrow();
   expect(requests).toHaveLength(1);
 });
+
+test("replayed creation cannot redirect the selected upload to another intent", async () => {
+  const put = vi.fn();
+  vi.stubGlobal("fetch", put);
+  const client = gateway({ baseUrl: "https://api.example", send: () => Promise.resolve(Response.json(upload)) });
+  const api = imports(client, { actor: id, channel: "web" }, id);
+  await expect(api.transfer(origin, blob, id, complete, new AbortController().signal, vi.fn(), complete)).rejects.toThrow();
+  expect(put).not.toHaveBeenCalled();
+});
