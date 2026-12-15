@@ -774,5 +774,11 @@
   "caseAssign": "Assign to a mission",
   "caseChooseMission": "Active mission",
   "caseManual": "Confirm only after reviewing the evidence yourself.",
-  "caseRecheck": "Refresh the case and check its status before trying again."
+  "caseRecheck": "Refresh the case and check its status before trying again.",
+  "caseCorrect": "Correct case details",
+  "caseCorrectionHint": "Enter only changes. For a new location, supply both coordinates and the accuracy in metres.",
+  "casePeople": "Number of people (1–500)",
+  "caseBuildingId": "Building ID in this incident",
+  "caseFacilityId": "Destination facility ID",
+  "caseUnchanged": "Enter a change before confirming."
 }
