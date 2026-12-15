@@ -965,6 +965,20 @@
         "title": "CatchUpOut",
         "type": "object"
       },
+      "Challenge": {
+        "properties": {
+          "challenge_id": {
+            "format": "uuid",
+            "title": "Challenge Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id"
+        ],
+        "title": "Challenge",
+        "type": "object"
+      },
       "Change": {
         "additionalProperties": false,
         "properties": {
@@ -1982,6 +1996,18 @@
           "coordinates"
         ],
         "title": "Line",
+        "type": "object"
+      },
+      "LoggedOut": {
+        "properties": {
+          "revoked": {
+            "const": true,
+            "default": true,
+            "title": "Revoked",
+            "type": "boolean"
+          }
+        },
+        "title": "LoggedOut",
         "type": "object"
       },
       "LoginIn": {
@@ -3603,6 +3629,24 @@
         "title": "Polygon",
         "type": "object"
       },
+      "Preference": {
+        "additionalProperties": false,
+        "properties": {
+          "preferred_language": {
+            "enum": [
+              "ar",
+              "en"
+            ],
+            "title": "Preferred Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preferred_language"
+        ],
+        "title": "Preference",
+        "type": "object"
+      },
       "Preset": {
         "properties": {
           "layout": {
@@ -3619,6 +3663,36 @@
           "layout"
         ],
         "title": "Preset",
+        "type": "object"
+      },
+      "Profile": {
+        "properties": {
+          "phone_verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone Verified At"
+          },
+          "preferred_language": {
+            "enum": [
+              "ar",
+              "en"
+            ],
+            "title": "Preferred Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preferred_language",
+          "phone_verified_at"
+        ],
+        "title": "Profile",
         "type": "object"
       },
       "RaiseAlert": {
@@ -4660,6 +4734,49 @@
           "distance_m"
         ],
         "title": "Segment",
+        "type": "object"
+      },
+      "Send": {
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "pattern": "^\\+[1-9][0-9]{6,14}$",
+            "title": "Phone",
+            "type": "string"
+          },
+          "preferred_language": {
+            "default": "ar",
+            "enum": [
+              "ar",
+              "en"
+            ],
+            "title": "Preferred Language",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone"
+        ],
+        "title": "Send",
+        "type": "object"
+      },
+      "Session": {
+        "properties": {
+          "access_token": {
+            "title": "Access Token",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "expires_at"
+        ],
+        "title": "Session",
         "type": "object"
       },
       "SessionOut": {
@@ -5784,6 +5901,33 @@
           }
         },
         "title": "VehicleEdit",
+        "type": "object"
+      },
+      "Verify": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "format": "uuid",
+            "title": "Challenge Id",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "phone": {
+            "pattern": "^\\+[1-9][0-9]{6,14}$",
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "phone",
+          "code"
+        ],
+        "title": "Verify",
         "type": "object"
       },
       "Widget": {
@@ -8573,6 +8717,169 @@
         "summary": "Refresh",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/citizen/auth/logout": {
+      "post": {
+        "operationId": "logout_citizen_api_v1_citizen_auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoggedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Logout Citizen",
+        "tags": [
+          "citizens"
+        ]
+      }
+    },
+    "/api/v1/citizen/auth/otp/request": {
+      "post": {
+        "operationId": "request_code_api_v1_citizen_auth_otp_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Send"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Challenge"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Code",
+        "tags": [
+          "citizens"
+        ]
+      }
+    },
+    "/api/v1/citizen/auth/otp/verify": {
+      "post": {
+        "operationId": "verify_code_api_v1_citizen_auth_otp_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Verify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Code",
+        "tags": [
+          "citizens"
+        ]
+      }
+    },
+    "/api/v1/citizen/me": {
+      "get": {
+        "operationId": "citizen_profile_api_v1_citizen_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Citizen Profile",
+        "tags": [
+          "citizens"
+        ]
+      },
+      "patch": {
+        "operationId": "change_language_api_v1_citizen_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Language",
+        "tags": [
+          "citizens"
         ]
       }
     },

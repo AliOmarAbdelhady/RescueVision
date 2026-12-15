@@ -12,6 +12,8 @@ import uvicorn
 from fastapi import FastAPI
 
 from rescuevision_api.cases.router import router as cases_router
+from rescuevision_api.citizens.router import router as citizen_router
+from rescuevision_api.citizens.service import Citizens, SmsSender
 from rescuevision_api.core import health
 from rescuevision_api.core.auth import AUTH_STATE_KEY, AuthServices
 from rescuevision_api.core.background import BackgroundRunner
@@ -70,6 +72,7 @@ class Replacements:
     sleep: Callable[[float], Awaitable[None]] | None = None
     background: BackgroundRunner | None = None
     limiter: RateLimiter | None = None
+    sms: SmsSender | None = None
 
 
 def create_app(
@@ -104,6 +107,9 @@ def create_app(
         if background is not None:
             services = replace(services, background=background)
         setattr(app.state, AUTH_STATE_KEY, services)
+        app.state.citizens = Citizens(
+            services.db, TokenHasher(settings.otp_pepper), services.tokens, fakes.sms
+        )
         app.state.clock = clock or SystemClock()
         setattr(
             app.state,
@@ -196,6 +202,7 @@ def build_routes(
     app.include_router(mission_router, prefix=API_PREFIX)
     app.include_router(hazard_router, prefix=API_PREFIX)
     app.include_router(routing_router, prefix=API_PREFIX)
+    app.include_router(citizen_router, prefix=API_PREFIX)
     app.include_router(cases_router, prefix=API_PREFIX)
     app.include_router(roads_router, prefix=API_PREFIX)
     app.include_router(field_router, prefix=API_PREFIX)

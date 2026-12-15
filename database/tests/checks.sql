@@ -965,7 +965,11 @@ DECLARE
   web uuid; mob uuid; mob2 uuid; mob3 uuid; tok uuid; n bigint; f text; r text; ok boolean;
   st record;
   pw constant text := '$argon2id$v=19$m=19456,t=2,p=1$c2FsdHNhbHRzYWx0$' || repeat('h', 43);
-  granted constant text[] := ARRAY[
+  citizen_grants constant text[] := ARRAY[
+    'platform.issue_citizen_otp(uuid,text,inet,bytea)',
+    'platform.verify_citizen_otp(uuid,text,bytea,text)',
+    'platform.resolve_citizen_session(uuid,text)'];
+  granted constant text[] := citizen_grants || ARRAY[
     'platform.write_security_audit(text,uuid,jsonb)', 'platform.login_state(uuid)',
     'platform.record_login_result(uuid,boolean)', 'platform.create_session(uuid,text,text,text,text)',
     'platform.resolve_session(uuid,text)', 'platform.rotate_session(uuid,text,text,text)',
@@ -994,7 +998,7 @@ BEGIN
   VALUES (NULL, 'PLATFORM_ADMIN', 'P', 'padmin@mig04.test', 'x', 'ACTIVE') RETURNING id INTO padmin;
 
   -- Every function is SECURITY DEFINER with a fixed search_path, executable by
-  -- the staff API only; the helpers by nobody.
+  -- its named API role only. The helpers are executable by nobody.
   FOR f IN SELECT p.oid::regprocedure::text FROM pg_proc p
            WHERE p.pronamespace = 'platform'::regnamespace
              AND p.proname NOT IN ('append_event', 'append_event_worker', 'append_event_system',
@@ -1002,8 +1006,12 @@ BEGIN
                                    'citizen_request_incident_from_location') LOOP
     FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
                              'rescuevision_readonly'] LOOP
-      IF has_function_privilege(r, f, 'EXECUTE') <> (r = 'rescuevision_app' AND f = ANY (granted)) THEN
+      IF has_function_privilege(r, f, 'EXECUTE') <> (f = ANY (granted) AND
+        r = CASE WHEN f = ANY (citizen_grants) THEN 'rescuevision_citizen' ELSE 'rescuevision_app' END) THEN
         RAISE EXCEPTION 'MIG-04: wrong EXECUTE privilege on % for %', f, r;
+      END IF;
+      IF has_function_privilege(r, f, 'EXECUTE WITH GRANT OPTION') IS DISTINCT FROM false THEN
+        RAISE EXCEPTION 'MIG-04: unexpected EXECUTE grant option on % for %', f, r;
       END IF;
     END LOOP;
     IF f = ANY (granted) AND NOT (SELECT prosecdef AND proconfig @> ARRAY['search_path=platform, public, pg_temp']
@@ -2249,4 +2257,80 @@ BEGIN
       AND 'rescuevision_app'=ANY(roles) AND cmd IN ('UPDATE','ALL')) THEN
     RAISE EXCEPTION 'MIG-08: review write requires owner approval under OD-07';
   END IF;
+END $$;
+
+BEGIN;
+DO $$
+DECLARE actor uuid; challenge uuid:=uuidv7(); proof bytea:=gen_random_bytes(32);
+        outcome_row record; phone_number text:='+201000001001'; i integer;
+BEGIN
+  INSERT INTO citizens(phone) VALUES(phone_number) RETURNING id INTO actor;
+  IF has_table_privilege('rescuevision_citizen','platform.citizen_otp_challenges','SELECT')
+    OR has_column_privilege('rescuevision_citizen','platform.citizen_sessions','token_hash','SELECT') THEN
+    RAISE EXCEPTION 'MIG-05: credential hashes visible';
+  END IF;
+  SET LOCAL ROLE rescuevision_citizen;
+  IF NOT platform.issue_citizen_otp(challenge,phone_number,'192.0.2.1',proof) THEN
+    RAISE EXCEPTION 'MIG-05: first send refused';
+  END IF;
+  FOR i IN 1..5 LOOP
+    SELECT * INTO outcome_row FROM platform.verify_citizen_otp(challenge,phone_number,
+         decode(repeat('00',32),'hex'),repeat('1',64));
+    IF outcome_row.outcome<>'invalid' THEN RAISE EXCEPTION 'MIG-05: incorrect OTP accepted'; END IF;
+  END LOOP;
+  IF EXISTS (SELECT FROM platform.verify_citizen_otp(challenge,phone_number,proof,repeat('1',64))
+      WHERE outcome='ok') THEN RAISE EXCEPTION 'MIG-05: sixth attempt accepted'; END IF;
+  challenge:=uuidv7();
+  PERFORM platform.issue_citizen_otp(challenge,phone_number,'192.0.2.1',proof);
+  SELECT * INTO outcome_row FROM platform.verify_citizen_otp(challenge,phone_number,proof,repeat('2',64));
+  IF outcome_row.outcome<>'ok' OR
+     platform.resolve_citizen_session(outcome_row.session_id,repeat('2',64)) IS DISTINCT FROM actor THEN
+    RAISE EXCEPTION 'MIG-05: existing citizen could not sign in';
+  END IF;
+  IF EXISTS (SELECT FROM platform.verify_citizen_otp(challenge,phone_number,proof,repeat('3',64))
+      WHERE outcome='ok') THEN RAISE EXCEPTION 'MIG-05: replay accepted'; END IF;
+  PERFORM platform.issue_citizen_otp(uuidv7(),phone_number,'192.0.2.1',proof);
+  IF platform.issue_citizen_otp(uuidv7(),phone_number,'192.0.2.1',proof) THEN
+    RAISE EXCEPTION 'MIG-05: phone quota exceeded';
+  END IF;
+END $$;
+ROLLBACK;
+
+-- MIG-05. Check effective rights, including inherited grants. OID zero is PUBLIC.
+DO $$
+DECLARE
+  principal oid;
+  relation regclass;
+  col name;
+  permission text;
+  expected boolean;
+BEGIN
+  FOREACH principal IN ARRAY ARRAY[0::oid, 'rescuevision_app'::regrole::oid,
+                                    'rescuevision_citizen'::regrole::oid] LOOP
+    FOREACH relation IN ARRAY ARRAY['platform.citizen_otp_challenges'::regclass,
+                                     'platform.citizen_sessions'::regclass] LOOP
+      FOREACH permission IN ARRAY ARRAY['SELECT','INSERT','UPDATE','DELETE','TRUNCATE',
+                                         'REFERENCES','TRIGGER','MAINTAIN'] LOOP
+        IF has_table_privilege(principal, relation, permission) IS DISTINCT FROM false
+           OR has_table_privilege(principal, relation, permission || ' WITH GRANT OPTION')
+              IS DISTINCT FROM false THEN
+          RAISE EXCEPTION 'MIG-05: unexpected table % on % for role %', permission, relation, principal;
+        END IF;
+      END LOOP;
+      FOR col IN SELECT attname FROM pg_attribute
+                 WHERE attrelid = relation AND attnum > 0 AND NOT attisdropped LOOP
+        FOREACH permission IN ARRAY ARRAY['SELECT','INSERT','UPDATE','REFERENCES'] LOOP
+          expected := principal = 'rescuevision_citizen'::regrole
+            AND relation = 'platform.citizen_sessions'::regclass
+            AND ((permission = 'SELECT' AND col IN ('id','citizen_id','expires_at','revoked_at'))
+                 OR (permission = 'UPDATE' AND col = 'revoked_at'));
+          IF has_column_privilege(principal, relation, col, permission) IS DISTINCT FROM expected
+             OR has_column_privilege(principal, relation, col, permission || ' WITH GRANT OPTION')
+                IS DISTINCT FROM false THEN
+            RAISE EXCEPTION 'MIG-05: wrong % on %.% for role %', permission, relation, col, principal;
+          END IF;
+        END LOOP;
+      END LOOP;
+    END LOOP;
+  END LOOP;
 END $$;

@@ -175,6 +175,20 @@
       409
     ]
   },
+  "citizen_blocked": {
+    "meaning": "This account cannot submit requests.",
+    "message_key": "errors.citizen_blocked",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_registration_owner_required": {
+    "meaning": "New citizen registration awaits owner approval under OD-09.",
+    "message_key": "errors.citizen_registration_owner_required",
+    "statuses": [
+      403
+    ]
+  },
   "conflict": {
     "meaning": "The request conflicts with the current state.",
     "message_key": "errors.conflict",
@@ -506,6 +520,13 @@
     "message_key": "errors.origin_not_allowed",
     "statuses": [
       403
+    ]
+  },
+  "otp_unavailable": {
+    "meaning": "The SMS provider is unavailable.",
+    "message_key": "errors.otp_unavailable",
+    "statuses": [
+      503
     ]
   },
   "password_too_common": {
