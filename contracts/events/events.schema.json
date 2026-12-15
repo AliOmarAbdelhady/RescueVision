@@ -289,6 +289,25 @@
       "schema_version": 1,
       "type": "assignment.responded"
     },
+    "case.closed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "format": "uuid",
+            "title": "Case Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "CaseClosed",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "case.closed"
+    },
     "case.created@1": {
       "schema": {
         "additionalProperties": false,

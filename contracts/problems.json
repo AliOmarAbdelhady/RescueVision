@@ -175,6 +175,41 @@
       409
     ]
   },
+  "case_missing": {
+    "meaning": "The assistance case was not found.",
+    "message_key": "errors.case_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "case_reference_missing": {
+    "meaning": "The linked record was not found in this scope.",
+    "message_key": "errors.case_reference_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "case_track_conflict": {
+    "meaning": "Check track evidence and nearby or linked cases.",
+    "message_key": "errors.case_track_conflict",
+    "statuses": [
+      409
+    ]
+  },
+  "case_transition_invalid": {
+    "meaning": "The case cannot be changed in this state.",
+    "message_key": "errors.case_transition_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "case_transport_invalid": {
+    "meaning": "Transport requires a receiving facility.",
+    "message_key": "errors.case_transport_invalid",
+    "statuses": [
+      422
+    ]
+  },
   "citizen_blocked": {
     "meaning": "This account cannot submit requests.",
     "message_key": "errors.citizen_blocked",
@@ -278,6 +313,20 @@
     "message_key": "errors.email_taken",
     "statuses": [
       409
+    ]
+  },
+  "facility_capacity_invalid": {
+    "meaning": "Available capacity exceeds total capacity.",
+    "message_key": "errors.facility_capacity_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "facility_missing": {
+    "meaning": "The facility was not found.",
+    "message_key": "errors.facility_missing",
+    "statuses": [
+      404
     ]
   },
   "forbidden": {
