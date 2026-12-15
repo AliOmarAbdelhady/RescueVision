@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AppState, Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { ApiError, type Profile, type StaffSession } from "@rescuevision/api";
-import { Action, Field } from "@rescuevision/ui/native";
+import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
+import { SosPanel } from "../sos/panel";
+import { useQueue } from "../sos/queue";
 import { MyMissions } from "../missions/mine";
 
 interface Props {
@@ -20,9 +22,30 @@ const validators = {
 };
 
 // A fresh query cache per signed-in user: switching accounts never shows the previous user's data (M4).
-function Signed({ session, locale, user }: Props & { user: Profile }) {
+function Signed({ session, locale, actor, user, logout, busy, stopRestore }: Props & {
+  actor: string; user?: Profile; logout: () => void; busy: boolean; stopRestore: () => void;
+}) {
   const [cache] = useState(() => new QueryClient());
-  return <QueryClientProvider client={cache}><MyMissions client={session.client} user={user} locale={locale} /></QueryClientProvider>;
+  useEffect(() => () => { cache.clear(); }, [cache]);
+  const enabled = user?.permissions.includes("sos.raise") ?? false;
+  const queue = useQueue(session.client, actor, enabled && !busy);
+  const { t } = locale;
+  const [failed, fail] = useState(false);
+  return <QueryClientProvider client={cache}>
+    {(failed || queue.error) && <Text accessibilityRole="alert" className="text-fg">{t(queue.error ?? "sosStorage")}</Text>}
+    {queue.warning && <>
+      <Text accessibilityRole="alert" className="text-fg">{t("sosPurgeWarning")}</Text>
+      <Action label={t("cancel")} variant="secondary" onPress={() => { queue.warn(false); }} />
+    </>}
+    <Action label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || queue.busy}
+      onPress={() => { stopRestore(); queue.logout(logout).catch(() => { fail(true); }); }} />
+    {user && enabled && !queue.warning && <RecoveryBoundary locale={locale}>
+      <SosPanel client={session.client} user={user} locale={locale} queue={queue} />
+    </RecoveryBoundary>}
+    {user && <RecoveryBoundary locale={locale}>
+      <MyMissions client={session.client} user={user} locale={locale} />
+    </RecoveryBoundary>}
+  </QueryClientProvider>;
 }
 
 export function Staff({ session, locale }: Props) {
@@ -31,25 +54,33 @@ export function Staff({ session, locale }: Props) {
   const [problem, report] = useState<ApiError>();
   const [busy, setBusy] = useState(false);
   const [remoteFailure, warn] = useState(false);
+  const generation = useRef(0);
+  const [owner, remember] = useState<string>();
   const [version, reload] = useState(0);
 
   useEffect(() => {
     let active = true;
+    const request = ++generation.current;
     session.restore().then(profile => {
-      if (active) { show(profile); report(undefined); }
+      if (active && request === generation.current) { show(profile); remember(profile?.id); report(undefined); }
     }).catch((error: unknown) => {
-      if (active) report(error instanceof ApiError ? error : new ApiError(0));
+      if (active && request === generation.current) {
+        const stored = session.queueActor();
+        remember(stored);
+        show(previous => previous?.id === stored ? previous : undefined);
+        report(error instanceof ApiError ? error : new ApiError(0));
+      }
     });
     return () => { active = false; };
   }, [session, version]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || busy) return;
     const subscription = AppState.addEventListener("change", state => {
       if (state === "active") reload(value => value + 1);
     });
     return () => { subscription.remove(); };
-  }, [user]);
+  }, [user, busy]);
 
   const form = useForm({
     defaultValues: { email: "", password: "" },
@@ -61,6 +92,7 @@ export function Staff({ session, locale }: Props) {
         form.reset();
         report(undefined);
         warn(false);
+        remember(profile.id);
         show(profile);
       } catch (error) {
         report(error instanceof ApiError ? error : new ApiError(0));
@@ -70,9 +102,11 @@ export function Staff({ session, locale }: Props) {
     },
   });
   function logout() {
+    generation.current++;
     setBusy(true);
     session.logout().then(() => { warn(false); }).catch(() => { warn(true); }).finally(() => {
       report(undefined);
+      remember(undefined);
       show(null);
       setBusy(false);
     }).catch(() => { report(new ApiError(0)); });
@@ -98,8 +132,8 @@ export function Staff({ session, locale }: Props) {
       {user && problem && <Text className="text-fg">{t("stale")}</Text>}
       <Action variant="secondary" disabled={busy} label={t(problem ? "retry" : "refresh")}
         onPress={() => { reload(value => value + 1); }} />
-      <Action label={t("logout")} disabled={busy} onPress={logout} />
-      {user && <Signed key={user.id} session={session} locale={locale} user={user} />}
+      {owner && <Signed busy={busy} logout={logout} key={owner} actor={owner} stopRestore={() => { generation.current++; }}
+        session={session} locale={locale} user={user} />}
     </>}
   </View>;
 }

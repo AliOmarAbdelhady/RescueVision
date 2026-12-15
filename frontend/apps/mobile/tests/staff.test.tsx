@@ -5,6 +5,7 @@ import { Staff } from "../src/features/auth/staff";
 
 test("an Arabic staff login keeps the form on rejection", async () => {
   const session: StaffSession = {
+    queueActor: () => undefined,
     restore: () => Promise.resolve(null),
     refreshProfile: () => Promise.resolve(null),
     logout: () => Promise.resolve(),

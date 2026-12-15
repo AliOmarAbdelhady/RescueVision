@@ -25,6 +25,7 @@ type Send = (request: Request) => Promise<Response>;
 export function staffSession(baseUrl: string, store: CredentialStore, send: Send = request => fetch(request)) {
   const anonymous = gateway({ baseUrl, send, bearer: () => undefined });
   let current: Pair | undefined;
+  let actor: string | undefined;
   let generation = 0;
   let refreshing: Promise<void> | undefined;
   let writes = Promise.resolve();
@@ -41,19 +42,38 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
   async function clear() {
     generation++;
     current = undefined;
+    actor = undefined;
     refreshing = undefined;
     await serialize(store.remove);
   }
 
-  async function install(input: unknown, version: number) {
+  function persist(pair: Pair, owner: string | undefined) {
+    return serialize(() => store.write(JSON.stringify({ ...pair, queue_actor: owner })));
+  }
+
+  async function identify(version: number) {
+    const user = await profile(client);
+    if (!user || !current) return null;
+    check(version);
+    const owner = z.uuid().parse(user.id);
+    if (actor !== owner) {
+      await persist(current, owner);
+      check(version);
+      actor = owner;
+    }
+    return user;
+  }
+
+  async function install(input: unknown, version: number, owner?: string) {
     check(version);
     const parsed = credentials.safeParse(input);
     if (!parsed.success || Date.parse(parsed.data.expires_at) <= Date.now()) {
       throw new ApiError(401, "unauthenticated");
     }
     const next = parsed.data;
-    await serialize(() => store.write(JSON.stringify(next)));
+    await persist(next, owner);
     check(version);
+    actor = owner;
     current = next;
   }
 
@@ -62,7 +82,7 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
       const { data } = await anonymous.POST("/api/v1/auth/refresh", {
         body: { refresh_token: pair.refresh_token },
       });
-      await install(data, version);
+      await install(data, version, actor);
     } catch (error) {
       if (generation === version) await clear();
       throw error;
@@ -104,13 +124,14 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     if (!saved) return null;
     try {
       const parsed: unknown = JSON.parse(saved);
-      await install(parsed, version);
+      const savedActor = z.object({ queue_actor: z.uuid().optional() }).parse(parsed);
+      await install(parsed, version, savedActor.queue_actor);
     } catch (error) {
       if (generation === version) await clear();
-      if (error instanceof SyntaxError || error instanceof ApiError) return null;
+      if (error instanceof SyntaxError || error instanceof z.ZodError || error instanceof ApiError) return null;
       throw error;
     }
-    return profile(client);
+    return identify(version);
   }
 
   async function login(body: Login) {
@@ -120,7 +141,7 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
       body: { ...body, client_type: "MOBILE" },
     });
     await install(data, version);
-    const user = await profile(client);
+    const user = await identify(version);
     check(version);
     if (!user) throw new ApiError(401, "unauthenticated");
     return user;
@@ -133,6 +154,6 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     if (token) await revoke.POST("/api/v1/auth/logout", { body: { all_sessions: false } });
   }
 
-  return { login, logout, restore, refreshProfile: () => profile(client), client };
+  return { login, logout, restore, queueActor: () => actor, refreshProfile: () => profile(client), client };
 }
 export type StaffSession = ReturnType<typeof staffSession>;

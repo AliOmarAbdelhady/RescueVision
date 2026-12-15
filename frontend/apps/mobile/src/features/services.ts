@@ -1,0 +1,3 @@
+// The field features use these device adapters. Tests substitute them at this boundary.
+export { foregroundFix } from "../services/location";
+export { deviceQueue } from "../services/outbox";
