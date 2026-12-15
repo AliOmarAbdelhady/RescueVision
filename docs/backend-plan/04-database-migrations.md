@@ -264,3 +264,9 @@ window. Their highest cost bounds the search. It uses the window only when
 no node reachable within that cost touches an omitted segment. Any path
 leaving the window must first reach such a node. If the proof fails or
 fewer than three paths exist, both algorithms use the full incident graph.
+
+### MIG-08 implementation
+
+The forward migrations separate detection review metadata from inference,
+validate the reviewer and time together, and index reviewer and run/status.
+OD-07 remains pending. The app role has no detection update policy.

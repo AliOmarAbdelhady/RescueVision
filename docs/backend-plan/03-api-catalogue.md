@@ -585,3 +585,11 @@ Secondary operands must be distinct asset or hazard type codes matching the
 operand kind. ROAD accepts only ANY. The warning template supports {street}.
 Changing the primary type or operand kind requires creating a new rule.
 Only platform administrators with rule.manage may change or deactivate rules.
+
+### CS-01 through CS-05 under current policies
+
+Review returns detection_review_owner_required until OD-07. Detail returns
+the image identifier and bounding box. A crop object is not available yet.
+Track detail returns the latest 200 non-rejected detections in time order
+and at most 10 nearby request IDs already visible under the caller's RLS.
+The provisional stale interval is five minutes.
