@@ -84,8 +84,10 @@ path, exact body and payload version before it is sent. Lanes are FIFO, and
 SOS has its own lane. A replay always uses the original key and body. A
 command expires seven days after it was first queued and is never replayed
 after that. Rejections, an unreadable saved version and a clock rollback go
-to review, and a lost sign-in pauses the lane. Only sos.raise (INC-26) is on
-the replay allowlist so far.
+to review, and a lost sign-in pauses the lane. The allowlist includes sos.raise (INC-26) and positions.submit
+(INC-23). The latter accepts one to 50 fixes with timezone-aware timestamps.
+Only an explicit foreground sharePosition call can send a position. It
+selects one incident for one actor. A partial receipt is unconfirmed.
 
 sos(client, scope, incident) lists an incident's SOS alerts newest first
 (INC-27) and acknowledges or resolves one (INC-28, INC-29). Those two writes

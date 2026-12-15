@@ -382,5 +382,18 @@
   "sosSession": "Sync paused. Sign in again to resume.",
   "sosDismiss": "Remove this local record",
   "sosPurgeWarning": "Signing out will delete unsent work on this device. Pending alerts will stop retrying.",
-  "sosPurge": "Delete pending work and sign out"
+  "sosPurge": "Delete pending work and sign out",
+  "positionOnce": "Share one position",
+  "positionChoose": "Select an active incident for field actions.",
+  "positionDenied": "Location unavailable. Check foreground permission.",
+  "positionStorage": "Unable to access the saved position. Check the queue before sending again.",
+  "positionStale": "Take a new fix. This reading is out of date.",
+  "positionSession": "Sign in again before retrying this position.",
+  "positionMeasure": "Measured {seconds} seconds ago, accurate to {accuracy} m",
+  "positionPending": "Delivery unconfirmed. Retry only while sharing is permitted.",
+  "positionAccepted": "Position received by the server",
+  "positionReview": "Position needs review or has expired.",
+  "positionMeasureNow": "Measure my position",
+  "positionRetry": "Retry the saved position",
+  "positionSend": "Send this position once"
 }

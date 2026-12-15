@@ -1,7 +1,7 @@
 import { problems, type ProblemCode } from "@rescuevision/contracts";
 import { z } from "zod";
 import type { Gateway } from "./client";
-import { raiseAlert, sosReceipt } from "./generated/directory.gen";
+import { positionBatch, positionReceipt, raiseAlert, sosReceipt } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
 import { ApiError } from "./problem";
 import { checked, uuid } from "./rows";
@@ -43,24 +43,40 @@ const sos = (body: unknown) => {
   return value;
 };
 
+function positions(body: unknown) {
+  const batch = positionBatch.parse(body) as components["schemas"]["Batch"];
+  for (const fix of batch.positions) {
+    point.parse(fix.geom);
+    z.iso.datetime({ offset: true }).parse(fix.recorded_at);
+  }
+  return batch;
+}
+
 // Replay allowlist. Each operation keeps a reader for every payload version it ever saved.
 const operations = {
+  "positions.submit": {
+    lane: "field", version: 1, readers: { 1: positions } as Record<number, (body: unknown) => unknown>,
+    path: (incident: string) => `/api/v1/incidents/${incident}/positions`,
+    async send(client: Gateway, command: Command, signal: AbortSignal) {
+      const batch = positions(JSON.parse(command.body));
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/positions", {
+        signal, params: { path: { incident_id: command.incident }, header: { "Idempotency-Key": command.key } },
+        body: batch, bodySerializer: () => command.body,
+      });
+      const receipt = checked(positionReceipt, data);
+      if (receipt.accepted !== batch.positions.length) throw new ApiError(0);
+      return receipt;
+    },
+  },
   "sos.raise": {
     lane: "sos", version: 1, readers: { 1: sos } as Record<number, (body: unknown) => unknown>,
     path: (incident: string) => `/api/v1/incidents/${incident}/sos`,
-    async send(client: Gateway, command: Command) {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => { controller.abort(); }, limits.lease);
-      try {
-        const { data } = await client.POST("/api/v1/incidents/{incident_id}/sos", {
-          signal: controller.signal,
-          params: { path: { incident_id: command.incident }, header: { "Idempotency-Key": command.key } },
-          body: JSON.parse(command.body) as components["schemas"]["RaiseAlert"], bodySerializer: () => command.body,
-        });
-        return checked(sosReceipt, data);
-      } finally {
-        clearTimeout(timeout);
-      }
+    async send(client: Gateway, command: Command, signal: AbortSignal) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/sos", {
+        signal, params: { path: { incident_id: command.incident }, header: { "Idempotency-Key": command.key } },
+        body: JSON.parse(command.body) as components["schemas"]["RaiseAlert"], bodySerializer: () => command.body,
+      });
+      return checked(sosReceipt, data);
     },
   },
 } as const;
@@ -69,7 +85,7 @@ export type Operation = keyof typeof operations;
 function readable(command: Command) {
   const spec = (operations as Record<string, (typeof operations)[Operation] | undefined>)[command.operation];
   const reader = spec?.readers[command.version];
-  if (!reader) return false;
+  if (!reader || spec.lane !== command.lane || spec.path(command.incident) !== command.path) return false;
   try {
     reader(JSON.parse(command.body));
     return true;
@@ -123,7 +139,7 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
   }
 
   // Claim the oldest due command of one lane. A lane is FIFO: a later command never overtakes.
-  async function take(actor: string, lane: Lane) {
+  async function take(actor: string, lane: Lane, incident?: string) {
     let claimed: Command | "waiting" | undefined;
     await db.transaction(async sql => {
       const at = now();
@@ -133,7 +149,8 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
         WHERE actor = ? AND state IN ${replayable} AND queued_at > ?`, [actor, at + limits.skew]);
       for (;;) {
         const [next] = await sql.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND lane = ?
-          AND state IN ${replayable} ORDER BY queued_at, id LIMIT 1`, [actor, lane]);
+          AND (? IS NULL OR incident = ?) AND state IN ${replayable} ORDER BY queued_at, id LIMIT 1`,
+        [actor, lane, incident ?? null, incident ?? null]);
         if (!next) return;
         if (next.next_at > at) {
           claimed = "waiting";
@@ -182,6 +199,22 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
     return;
   }
 
+  async function transmit(client: Gateway, command: Command, signal?: AbortSignal) {
+    const controller = new AbortController();
+    const abort = () => { controller.abort(); };
+    const timeout = setTimeout(abort, limits.lease);
+    signal?.addEventListener("abort", abort, { once: true });
+    try {
+      if (signal?.aborted) return await settle(command, { error: new ApiError(0) });
+      const spec = operations[command.operation as Operation];
+      const result = await spec.send(client, command, controller.signal).then(receipt => ({ receipt }), (error: unknown) => ({ error }));
+      return await settle(command, result);
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", abort);
+    }
+  }
+
   return {
     migrate,
     enqueue,
@@ -198,14 +231,19 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
     discard: (actor: string, id: string) => db.run(
       "DELETE FROM outbox WHERE actor = ? AND id = ? AND state IN ('confirmed','review','expired')", [actor, id]),
     purge: (actor: string) => db.run("DELETE FROM outbox WHERE actor = ?", [actor]),
+    // Only explicit foreground action may replay a saved position in this incident.
+    async sharePosition(client: Gateway, actor: string, incident: string, signal: AbortSignal): Promise<Drain> {
+      if (signal.aborted) return "paused";
+      const command = await take(actor, "field", uuid(incident));
+      if (!command || command === "waiting") return command ?? "idle";
+      return await transmit(client, command, signal) ?? "idle";
+    },
     // Send due commands of one lane in order. SOS has its own lane so nothing else delays it.
-    async drain(client: Gateway, actor: string, lane: Lane, budget = 10): Promise<Drain> {
+    async drain(client: Gateway, actor: string, lane: "sos", budget = 10): Promise<Drain> {
       for (let sent = 0; sent < budget; sent++) {
         const command = await take(actor, lane);
         if (command === undefined || command === "waiting") return command ?? "idle";
-        const spec = operations[command.operation as Operation];
-        const result = await spec.send(client, command).then(receipt => ({ receipt }), (error: unknown) => ({ error }));
-        const stop = await settle(command, result);
+        const stop = await transmit(client, command);
         if (stop) return stop;
       }
       return "waiting";
