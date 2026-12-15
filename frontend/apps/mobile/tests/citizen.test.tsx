@@ -87,3 +87,21 @@ test("invalid phone stays local and a failed SMS send leaves the phone editable"
   expect(view.getByDisplayValue("+201000000001")).toBeTruthy();
   expect(view.queryByLabelText(t("citizenCode"))).toBeNull();
 });
+
+test("pending help requires explicit discard and never purges another proof", async () => {
+  const logout = jest.fn(() => Promise.resolve());
+  const local = { proof: () => "first", pending: () => Promise.resolve(true), discard: jest.fn(() => Promise.resolve()) };
+  const session: CitizenSession = {
+    restore: () => Promise.resolve(profile), request: jest.fn(), logout, profile: jest.fn(), expiresAt: expiry, preference: jest.fn(),
+  };
+  const view = await render(<Citizen session={session} locale={locale} local={local} leave={jest.fn()} />);
+  await fireEvent.press(await view.findByText(t("logout")));
+  await view.findByText(t("helpPurgeWarning"));
+  expect(logout).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByText(t("cancel")));
+  expect(local.discard).not.toHaveBeenCalled();
+  await fireEvent.press(await view.findByText(t("logout")));
+  await fireEvent.press(await view.findByText(t("helpPurge")));
+  expect(logout).toHaveBeenCalledTimes(1);
+  expect(local.discard).toHaveBeenCalledWith("first");
+});

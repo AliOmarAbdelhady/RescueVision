@@ -174,7 +174,7 @@ The signed URL stays out of Query, storage, navigation and diagnostics.
 The citizen client owns a separate credential store and an anonymous phone
 proof gateway. Requesting a code returns a verification function bound to that
 request. A replacement request or sign-out invalidates earlier proofs. Only
-the citizen bearer and expiry go to secure storage. Restore and verification
+the citizen bearer, expiry and random local queue namespace go to secure storage. Restore and verification
 both require a fresh profile before opening citizen screens. Logout clears
 local credentials even when remote revocation fails. A proof has no stable
 actor ID, so its cache and pending work must never cross into another proof.
