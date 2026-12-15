@@ -1,7 +1,7 @@
 import { problems, type ProblemCode } from "@rescuevision/contracts";
 import { z } from "zod";
 import type { Gateway } from "./client";
-import { positionBatch, positionReceipt, raiseAlert, receipt, sosReceipt } from "./generated/directory.gen";
+import { citizenHelp, citizenHelpReceipt, positionBatch, positionReceipt, raiseAlert, receipt, sosReceipt } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
 import { ApiError } from "./problem";
 import { checked, uuid } from "./rows";
@@ -18,7 +18,7 @@ export interface Database extends Sql {
   transaction(work: (sql: Sql) => Promise<void>): Promise<void>;
 }
 
-export type Lane = "sos" | "field";
+export type Lane = "sos" | "field" | "citizen";
 export type State = "queued" | "sending" | "unconfirmed" | "confirmed" | "review" | "expired";
 export interface Command {
   id: string; actor: string; lane: Lane; incident: string; operation: string; version: number;
@@ -29,7 +29,7 @@ export interface Command {
 export type Drain = "idle" | "waiting" | "paused";
 
 const day = 86_400_000;
-export const limits = { field: 180, sos: 20, bytes: 16_384, attempts: 8, lease: 30_000, skew: 300_000 } as const;
+export const limits = { citizen: 1, field: 180, sos: 20, bytes: 16_384, attempts: 8, lease: 30_000, skew: 300_000 } as const;
 const schema = 1;
 const replayable = "('queued','unconfirmed')";
 const open = "('queued','sending','unconfirmed','review')";
@@ -78,7 +78,19 @@ function assignmentId(path: string) {
 }
 
 // Replay allowlist. Each operation keeps a reader for every payload version it ever saved.
+const help = citizenHelp.and(z.object({ location: point }));
 const operations = {
+  "citizen.help": {
+    lane: "citizen", version: 1, readers: { 1: (body: unknown) => checked(help, body) } as Record<number, (body: unknown) => unknown>,
+    path: () => "/api/v1/citizen/requests",
+    async send(client: Gateway, command: Command, signal: AbortSignal) {
+      const { data } = await client.POST("/api/v1/citizen/requests", {
+        signal, params: { header: { "Idempotency-Key": command.key } },
+        body: JSON.parse(command.body) as components["schemas"]["Help"], bodySerializer: () => command.body,
+      });
+      return checked(citizenHelpReceipt, data);
+    },
+  },
   "assignments.respond": {
     lane: "field", version: 1, readers: { 1: (body: unknown) => answer.parse(body) } as Record<number, (body: unknown) => unknown>,
     path: answerPath,
@@ -181,7 +193,9 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
     if (new TextEncoder().encode(body).length > limits.bytes) throw new OutboxError("outbox_too_large");
     const at = now();
     const id = random();
-    const target = uuid(incident);
+    if ((operation === "citizen.help") !== actor.startsWith("citizen.")) throw new OutboxError("outbox_unknown_operation");
+    if (operation === "citizen.help") uuid(actor.slice("citizen.".length));
+    const target = operation === "citizen.help" ? "" : uuid(incident);
     const path = spec.path(target, mission, assignment);
     await db.transaction(async sql => {
       if (operation === "mission.status" || operation === "assignments.respond") {
@@ -341,6 +355,12 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
     async sharePosition(client: Gateway, actor: string, incident: string, id: string, signal: AbortSignal): Promise<Drain> {
       if (signal.aborted) return "paused";
       const command = await take(actor, "field", uuid(incident), id, operations["positions.submit"].path(incident));
+      if (!command || command === "waiting") return command ?? "idle";
+      return await transmit(client, command, signal) ?? "idle";
+    },
+    async sendHelp(client: Gateway, proof: string, id: string, signal: AbortSignal): Promise<Drain> {
+      if (signal.aborted) return "paused";
+      const command = await take("citizen." + uuid(proof), "citizen", "", id, operations["citizen.help"].path());
       if (!command || command === "waiting") return command ?? "idle";
       return await transmit(client, command, signal) ?? "idle";
     },
