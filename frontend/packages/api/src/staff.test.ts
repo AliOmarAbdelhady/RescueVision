@@ -144,3 +144,19 @@ test("registration rejects stale actors and malformed tokens before sending and 
   await expect(session.setDevice(user.id)).rejects.toThrow();
   expect(session.registered()).toBe(true);
 });
+
+test("only incident streams use the streaming transport, including a renewed read", async () => {
+  const headers: (string | null)[] = [];
+  const session = staffSession(base, memory(), request =>
+    Promise.resolve(Response.json(request.url.endsWith("/refresh") ? fresh : user)), request => {
+    headers.push(request.headers.get("Authorization"));
+    return Promise.resolve(headers.length === 1 ? new Response(null, { status: 401 }) :
+      new Response(": open\n\n", { headers: { "Content-Type": "text/event-stream" } }));
+  });
+  await session.restore();
+  const { data } = await session.client.GET("/api/v1/incidents/{incident_id}/events", {
+    params: { path: { incident_id: user.id } }, headers: { Accept: "text/event-stream" }, parseAs: "stream",
+  });
+  expect(data).toBeTruthy();
+  expect(headers).toEqual(["Bearer first", "Bearer second"]);
+});
