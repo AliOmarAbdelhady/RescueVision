@@ -1,4 +1,8 @@
 // @vitest-environment jsdom
+import { createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
+import { MapPlacement, MapSlot } from "../map/slot";
+import { incidentSearch } from "./search";
+
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -93,4 +97,33 @@ test.each([null, incident])("a mission pointing at %s immediately removes the ol
   expect(view.queryByText(t("routeSegments"))).toBeNull();
   expect(view.getByText(t("routeStop"))).toBeTruthy();
   expect(calls).toHaveLength(2);
+});
+
+test("the active map warns about unknown roads and loses its list link on invalidation", async () => {
+  let invalid = false;
+  const cache = new QueryClient();
+  const client = gateway({ baseUrl: "https://console.example", send: request =>
+    Promise.resolve(Response.json(request.url.includes("/routes?") ? { items: [summary], next_cursor: null } :
+      invalid ? { ...detail, status: "INVALIDATED" } : detail)) });
+  window.history.replaceState(null, "", "/?incident=" + incident);
+  const router = createRouter({ routeTree: createRootRoute({ validateSearch: incidentSearch, component: () =>
+    <QueryClientProvider client={cache}><MapPlacement>
+      <MapSlot locale={locale} layers={["roads", "routes"]} />
+      <MissionRoutes scope={{ channel: "web", actor: id }} client={client} incident={incident} mission={mission} current={id} locale={locale} live />
+    </MapPlacement></QueryClientProvider> }) });
+  const view = render(<RouterProvider router={router} />);
+  const actions = userEvent.setup();
+  await actions.click(await view.findByRole("button", { name: t("routeLayer") }));
+  await actions.click(view.getByRole("button", { name: t("missionRoutes") }));
+  await actions.click(await view.findByText(t("routeInspect")));
+  await view.findByText(t("routeMapUnknown"));
+  await view.findByText(t("mapUnavailable"));
+  await actions.click(view.getByText(t("showRouteList")));
+  expect(document.activeElement?.contains(view.getByText(t("routeSegments")))).toBe(true);
+  invalid = true;
+  await cache.invalidateQueries({ queryKey: [{ incident }, "routes", mission, "detail"] });
+  await view.findByText(t("routeStop"));
+  expect(view.queryByText(t("routeMapUnknown"))).toBeNull();
+  expect(view.queryByText(t("showRouteList"))).toBeNull();
+  cache.clear();
 });

@@ -4,7 +4,7 @@ type Zone = Awaited<ReturnType<Zones["create"]>>;
 type Geometry = Zone["geom"] | { type: "LineString"; coordinates: number[][] };
 export interface Collection {
   type: "FeatureCollection";
-  features: { type: "Feature"; geometry: Geometry; properties: { id: string; zone_type?: string; closed?: boolean } }[];
+  features: { type: "Feature"; geometry: Geometry; properties: { id: string; zone_type?: string; closed?: boolean; route?: boolean } }[];
 }
 
 // The zone list as GeoJSON for the map. Only IDs and types go to the map; names stay in the list.
@@ -37,4 +37,11 @@ export function roadLines(rows: readonly Segment[]): Collection | undefined {
     type: "Feature", geometry: { type: "LineString", coordinates: row.coordinates },
     properties: { id: String(row.id), closed: row.cost < 0 && row.reverse_cost < 0 },
   })) };
+}
+
+export function routeLine(id: string, coordinates: number[][]): Collection | undefined {
+  if (coordinates.length < 2 || coordinates.length > 10000) return;
+  return { type: "FeatureCollection", features: [{
+    type: "Feature", geometry: { type: "LineString", coordinates }, properties: { id, route: true },
+  }] };
 }
