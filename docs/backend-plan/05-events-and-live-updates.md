@@ -186,3 +186,7 @@ Flow three replays the responder queue twice over Caddy. The field hazard comman
 403 hazard_engine_owner_required under OD-01. It cannot delay the later case status or
 SOS. A separately authenticated analyst can independently file a confirmed hazard. The
 commander catches up from the previous cursor and sees each committed change once.
+
+An ANALYZE attempt publishes job.progress for completed windows. A successful installation
+adds layer.available for damage in the same transaction as the proposals. job.finished
+records a terminal outcome only for the current lease holder.

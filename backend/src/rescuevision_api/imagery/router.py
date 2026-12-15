@@ -15,6 +15,7 @@ from rescuevision_api.core.auth import (
     current_principal,
     require,
 )
+from rescuevision_api.core.errors import CORRELATION_STATE_KEY
 from rescuevision_api.core.idempotency import Answer, idempotency_key
 from rescuevision_api.core.pagination import (
     CursorCodec,
@@ -23,7 +24,7 @@ from rescuevision_api.core.pagination import (
 )
 from rescuevision_api.core.ratelimit import LimitedRoute, limited
 from rescuevision_api.imagery import schemas as c
-from rescuevision_api.imagery.service import Inventory, Scope, Uploads
+from rescuevision_api.imagery.service import Analysis, Inventory, Scope, Uploads
 
 router = APIRouter(tags=["uploads"], route_class=LimitedRoute)
 MEDIA = "/media/upload-intents"
@@ -259,3 +260,34 @@ async def change_model(model_id: UUID, body: c.Evidence, catalog: Catalog) -> c.
 @router.post(MODELS + "/{model_id}/activate", dependencies=MODEL_ADMIN)
 async def activate_model(model_id: UUID, catalog: Catalog) -> c.Model:
     return await catalog.activate(model_id)
+
+
+JOBS = "/incidents/{incident_id}/jobs"
+RUN = [*limited("write"), Depends(require("analysis.run"))]
+
+
+def _analysis(incident_id: UUID, request: Request, catalog: Catalog) -> Analysis:
+    return Analysis(catalog, incident_id, UUID(getattr(request.state, CORRELATION_STATE_KEY)))
+
+
+AnalysisService = Annotated[Analysis, Depends(_analysis)]
+
+
+@router.post(JOBS, dependencies=RUN, status_code=202)
+async def queue_job(body: c.Analyze, key: Key, service: AnalysisService) -> c.Accepted:
+    return await service.queue(key, body)
+
+
+@router.get(JOBS, dependencies=VIEW)
+async def list_jobs(query: Annotated[c.JobQuery, Query()], service: AnalysisService) -> Page[c.Job]:
+    return await service.listing(query)
+
+
+@router.get(JOBS + "/{job_id}", dependencies=VIEW)
+async def get_job(job_id: UUID, service: AnalysisService) -> c.JobDetail:
+    return await service.detail(job_id)
+
+
+@router.post(JOBS + "/{job_id}/retry", dependencies=RUN, status_code=202)
+async def retry_job(job_id: UUID, key: Key, service: AnalysisService) -> c.Accepted:
+    return await service.queue(key, job_id)

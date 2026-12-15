@@ -455,6 +455,58 @@
       "schema_version": 1,
       "type": "incident.updated"
     },
+    "job.finished@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "SUCCEEDED",
+              "FAILED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "status"
+        ],
+        "title": "JobFinished",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "job.finished"
+    },
+    "job.progress@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "progress_pct": {
+            "title": "Progress Pct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "progress_pct"
+        ],
+        "title": "JobProgress",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "job.progress"
+    },
     "layer.available@1": {
       "schema": {
         "additionalProperties": false,
@@ -465,7 +517,13 @@
             "type": "string"
           },
           "layer": {
-            "const": "roads",
+            "enum": [
+              "roads",
+              "damage",
+              "detections",
+              "buildings",
+              "rasters"
+            ],
             "title": "Layer",
             "type": "string"
           }

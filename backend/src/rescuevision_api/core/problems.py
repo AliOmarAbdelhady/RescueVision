@@ -189,6 +189,10 @@ _ENTRIES: dict[str, Problem] = {
     "road_hazard_closed": Problem((409,), "An active hazard controls this segment."),
     "road_import_missing": Problem((409,), "An accepted base map is required."),
     "queue_full": Problem((503,), "The heavy job queue is full."),
+    "job_missing": Problem((404,), "The processing job was not found."),
+    "job_type_disabled": Problem((409,), "This job type is unavailable."),
+    "task_disabled": Problem((409,), "The requested model or task is unavailable."),
+    "analysis_input_missing": Problem((409,), "A georeferenced post-event raster is required."),
     "job_not_failed": Problem((409,), "Only a failed job can be retried."),
     "streams_full": Problem((503,), "The server has no room for another live stream right now."),
     # Agencies and users (step 3.1).

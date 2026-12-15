@@ -28,6 +28,7 @@ from rescuevision_api.core.pagination import (
 from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.imagery import repository as repo
 from rescuevision_api.imagery import schemas as c
+from rescuevision_api.jobs import service as jobs
 
 
 @dataclass(frozen=True, slots=True)
@@ -271,3 +272,97 @@ async def _model(session: AsyncSession, identifier: UUID) -> c.Model:
     if not row:
         raise NotFoundError("model_missing")
     return row
+
+
+@dataclass(frozen=True, slots=True)
+class Analysis:
+    inventory: Inventory
+    incident: UUID
+    correlation: UUID
+
+    async def listing(self, q: c.JobQuery) -> Page[c.Job]:
+        actor = self.inventory.actor
+        codec = self.inventory.codec
+        scope = q.scope("imagery.jobs", actor=actor.user_id, path={"incident": self.incident})
+        async with self.inventory.services.db.as_user(actor.user_id) as session:
+            await access.incident_member(session, actor, self.incident)
+            rows = await repo.jobs(session, self.incident, q, position(q, scope, codec))
+        return page_of(
+            rows,
+            query=q,
+            scope=scope,
+            codec=codec,
+            position_of=lambda row: Position(row.queued_at, row.id),
+        )
+
+    async def detail(self, identifier: UUID) -> c.JobDetail:
+        actor = self.inventory.actor
+        async with self.inventory.services.db.as_user(actor.user_id) as session:
+            await access.incident_member(session, actor, self.incident)
+            row = await repo.job(session, self.incident, identifier)
+            if not row:
+                raise NotFoundError("job_missing")
+            return row
+
+    async def _submit(self, session: AsyncSession, body: c.Analyze) -> UUID:
+        if body.job_type == "STITCH":
+            raise ConflictError("job_type_disabled")
+        if (
+            body.job_type != "ANALYZE"
+            or body.tasks != ["DAMAGE_CLASSIFICATION"]
+            or body.pre_session_id
+        ):
+            raise ConflictError("task_disabled")
+        selected = await repo.damage_input(session, self.incident, body.session_id)
+        if not selected:
+            raise ConflictError("analysis_input_missing")
+        raster, model = selected
+        if not model:
+            raise ConflictError("task_disabled")
+        return await jobs.submit(
+            session,
+            jobs.Submission(
+                self.incident,
+                self.correlation,
+                "ANALYZE",
+                {
+                    "raster_id": str(raster),
+                    "model_id": str(model),
+                    "tasks": ["DAMAGE_CLASSIFICATION"],
+                },
+                body.session_id,
+            ),
+        )
+
+    async def queue(self, key: str, command: c.Analyze | UUID) -> c.Accepted:
+        actor = self.inventory.actor
+        source = command if isinstance(command, UUID) else None
+        request = claim(
+            "jobs.retry" if source else "jobs.analyze",
+            key,
+            path={"incident": self.incident, "source": source},
+            body=command if isinstance(command, c.Analyze) else None,
+        )
+        async with self.inventory.services.db.as_user(actor.user_id) as session:
+            scope = await access.participating_agency(session, actor, self.incident)
+            if scope.status == "CLOSED":
+                raise ConflictError("incident_closed")
+
+            async def effect() -> tuple[int, c.JobReceipt]:
+                if isinstance(command, UUID):
+                    row = await repo.job(session, self.incident, command)
+                    if not row:
+                        raise NotFoundError("job_missing")
+                    if row.job_type not in {"ANALYZE", "IMPORT_ROADS"}:
+                        raise ConflictError("job_type_disabled")
+                    identifier = await jobs.retry(session, self.incident, command, self.correlation)
+                else:
+                    identifier = await self._submit(session, command)
+                return 202, c.JobReceipt(job_id=identifier)
+
+            result = await run_once(session, request, effect)
+            receipt = c.JobReceipt.model_validate(result.body)
+            return c.Accepted(
+                job_id=receipt.job_id,
+                status_url=f"/api/v1/incidents/{self.incident}/jobs/{receipt.job_id}",
+            )
