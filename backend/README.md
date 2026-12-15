@@ -32,6 +32,10 @@ uv run rescuevision-api
 
 `GET /healthz` answers when the process is alive; `GET /readyz` answers 200 only when the database and object storage both respond, and 503 otherwise.
 
+## Run the worker
+
+With the same release and environment, run `uv run rescuevision-worker` in a separate process. Provide private object storage and the worker database login. Install DejaVu Sans in the Linux worker image for report rendering. Keep the owner DSN out of both runtime environments.
+
 ## Layout
 
-See [02-structure-and-core.md](../docs/backend-plan/02-structure-and-core.md). Only `core/` (settings, logging, errors, middleware, database engines, storage client, health probes) has code so far; the ten domain packages, `events/` and `jobs/` are filled by later steps of the [roadmap](../docs/backend-plan/01-roadmap.md).
+Read [BACKEND.md](../docs/BACKEND.md) for the domain boundaries and runbook. [The route catalogue](../docs/backend-plan/03-api-catalogue.md) tracks intended operations and owner decisions. [OpenAPI](../contracts/openapi.json) and [the problem catalogue](../contracts/problems.json) describe the actual HTTP interface. Some operations deliberately refuse requests until the database owner approves the necessary grants.
