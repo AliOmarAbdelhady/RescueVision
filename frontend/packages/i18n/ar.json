@@ -688,5 +688,14 @@
   "alertAreaActive": "نشطة في هذه المنطقة",
   "alertAreaSeen": "تم الإقرار بها في هذه المنطقة",
   "availableResponders": "البحث عن مستجيبين بلا فريق",
-  "hideResponders": "إخفاء قائمة المستجيبين"
+  "hideResponders": "إخفاء قائمة المستجيبين",
+  "citizenEntry": "خدمات المواطنين",
+  "staffEntry": "دخول الموظفين",
+  "citizenPhone": "رقم الهاتف مع علامة + ورمز البلد",
+  "citizenSend": "إرسال الرمز برسالة نصية",
+  "citizenCode": "رمز الرسالة النصية المكوّن من ستة أرقام",
+  "citizenProfile": "حسابي كمواطن",
+  "citizenVerified": "تم التحقق من الهاتف",
+  "citizenUnverified": "التحقق من الهاتف غير متاح",
+  "citizenLogoutFailure": "تعذر تأكيد تسجيل الخروج. حاول مجددًا."
 }

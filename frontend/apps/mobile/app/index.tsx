@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { useLocales } from "expo-localization";
 import { Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -10,7 +11,7 @@ export default function Home() {
   return (
     <SafeAreaView className="flex-1 bg-surface">
       <Text className="px-6 text-3xl text-fg" accessibilityRole="header">{locale.t("appName")}</Text>
-      {staff ? <Staff locale={locale} session={staff} /> :
+      {staff ? <Staff citizen={() => { router.replace("/citizen"); }} locale={locale} session={staff} /> :
         <Text className="text-fg" accessibilityRole="alert">{locale.t("setupMissing")}</Text>}
     </SafeAreaView>
   );

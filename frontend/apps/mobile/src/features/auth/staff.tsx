@@ -16,6 +16,7 @@ import { useMissionRows } from "../missions/mine";
 
 interface Props {
   session: StaffSession;
+  citizen?: () => void;
   locale: ReturnType<typeof language>;
 }
 
@@ -80,7 +81,7 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
   </QueryClientProvider>;
 }
 
-export function Staff({ session, locale }: Props) {
+export function Staff({ session, locale, citizen }: Props) {
   const { t } = locale;
   const [user, show] = useState<Profile | null>();
   const [problem, report] = useState<ApiError>();
@@ -189,6 +190,7 @@ export function Staff({ session, locale }: Props) {
       ))}
       <Action label={t(busy ? "loading" : "login")} disabled={busy}
         onPress={() => { form.handleSubmit().catch(() => { report(new ApiError(0)); }); }} />
+      {citizen && <Action label={t("citizenEntry")} variant="secondary" disabled={busy} onPress={citizen} />}
     </> : <>
       {user && !problem && <Text className="text-fg">{user.full_name}</Text>}
       {user && problem && <Text className="text-fg">{t("stale")}</Text>}
