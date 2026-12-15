@@ -663,5 +663,11 @@
   "mfaSaved": "I saved the codes",
   "mfaRefresh": "Check enrollment status",
   "firstPage": "Return to the first page",
-  "backToSos": "Back to SOS and pending work"
+  "backToSos": "Back to SOS and pending work",
+  "sosPhotoPick": "Choose and upload an optional photo",
+  "sosPhotoAttach": "Include this accepted photo with the next SOS",
+  "sosPhotoRemove": "Remove photo",
+  "sosPhotoIncluded": "Photo selected for the next SOS.",
+  "sosPhotoHelp": "JPEG, PNG or WebP up to 15 MiB. Send now without a photo or include it after verification. You cannot add it later.",
+  "sosPhotoInvalid": "Choose a JPEG, PNG or WebP file up to 15 MiB."
 }
