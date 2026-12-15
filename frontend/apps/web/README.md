@@ -138,3 +138,6 @@ The cases preset layer draws loaded assistance locations only while the queue
 is open. Select a point to focus its matching list entry. The list retains
 coordinates and warnings without WebGL. Opening a case replaces the queue
 with freshly authorized details and removes the layer.
+
+The home language test waits for a signed-out profile response before
+switching languages and unmounts the console before jsdom teardown.
