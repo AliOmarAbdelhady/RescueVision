@@ -1,3 +1,8 @@
 {
-  "appName": "رؤية الإنقاذ"
+  "appName": "رؤية الإنقاذ",
+  "retry": "حاول مرة أخرى",
+  "failure": "تعذر عرض هذا القسم.",
+  "neverUpdated": "لم يصل أي تحديث",
+  "lastUpdated": "آخر تحديث {time}",
+  "language": "English"
 }

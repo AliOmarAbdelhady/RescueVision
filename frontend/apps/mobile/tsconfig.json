@@ -7,12 +7,21 @@
     "types": [
       "react-native",
       "jest",
-      "node"
+      "node",
+      "nativewind/types"
     ]
   },
   "include": [
     "app",
     "src",
-    "tests"
+    "tests",
+    "metro.config.mjs",
+    "nativewind-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "ios",
+    "android",
+    "dist"
   ]
 }
