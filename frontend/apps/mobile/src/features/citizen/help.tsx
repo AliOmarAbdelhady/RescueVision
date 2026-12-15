@@ -1,10 +1,12 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Photo } from "../sos/photo";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { ApiError, savedProblem, type CitizenSession, type Command, type components, type Outbox } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action, Field } from "@rescuevision/ui/native";
+import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
 import { decimal, locationFields, Measure } from "../measure";
 import { deviceQueue } from "../services";
 
@@ -18,8 +20,17 @@ const schema = locationFields.extend({
   helpNotes: z.string().trim().max(1000),
 });
 
-function HelpForm({ locale, submit, busy }: { locale: Locale; submit: (body: Body) => Promise<void>; busy: boolean }) {
+function HelpForm({ locale, submit, busy, api }: {
+  api: ReturnType<CitizenSession["requests"]>; locale: Locale; submit: (body: Body) => Promise<void>; busy: boolean }) {
   const { t } = locale;
+  const [cache] = useState(() => new QueryClient());
+  useEffect(() => () => { cache.clear(); }, [cache]);
+  const [media, setMedia] = useState<string>();
+  const [version, reset] = useState(0);
+  function attach(id?: string) {
+    setMedia(id);
+    reset(value => value + 1);
+  }
   const [kind, select] = useState<Body["request_type"]>();
   const [stamp, record] = useState<number>();
   const [invalid, warn] = useState(false);
@@ -30,7 +41,7 @@ function HelpForm({ locale, submit, busy }: { locale: Locale; submit: (body: Bod
       if (!kind || !parsed.success) { warn(true); return; }
       const { latitude: lat, longitude: lon, sosAccuracy, helpCount, helpNotes } = parsed.data;
       await submit({ request_type: kind, location: { lat, lon }, location_accuracy_m: sosAccuracy,
-        people_count: helpCount || null, description: helpNotes || null });
+        people_count: helpCount || null, description: helpNotes || null, ...(media && { media_ids: [media] }) });
     },
   });
   return <>
@@ -55,6 +66,14 @@ function HelpForm({ locale, submit, busy }: { locale: Locale; submit: (body: Bod
         }} />}
     </form.Field>)}
     {invalid && !kind && <Text accessibilityRole="alert" className="text-fg">{t("invalidField")}</Text>}
+    {media ? <>
+      <Text className="text-fg">{t("helpPhotoIncluded")}</Text>
+      <Action variant="secondary" disabled={busy} label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
+    </> : <QueryClientProvider client={cache}>
+      <RecoveryBoundary locale={locale}>
+        <Photo key={version} requests={api} paused={busy} attach={attach} locale={locale} />
+      </RecoveryBoundary>
+    </QueryClientProvider>}
     <Action label={t("helpSend")} disabled={busy} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
   </>;
 }
@@ -103,7 +122,7 @@ export function Help({ session, locale, close, paused = false }: { paused?: bool
         <Text className="text-fg" accessibilityRole="alert">{failure}</Text>
         <Action label={t("retry")} onPress={() => { void run(); }} />
       </>}
-      {row === null && <HelpForm locale={locale} busy={busy} submit={body => run((box, signal) => api.submit(box, body, signal))} />}
+      {row === null && <HelpForm api={api} locale={locale} busy={busy} submit={body => run((box, signal) => api.submit(box, body, signal))} />}
       {row && <>
         <Text className="text-fg">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
         <Text className="text-fg" accessibilityLiveRegion="polite">{t(row.state === "confirmed" ? "helpReceipt" :

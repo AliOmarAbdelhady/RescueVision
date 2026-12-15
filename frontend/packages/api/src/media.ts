@@ -14,23 +14,24 @@ const mime = z.enum(["image/jpeg", "image/png", "image/webp"]);
 const size = z.int().min(1).max(15 * 1024 * 1024);
 const key = (value: string) => ({ "Idempotency-Key": uuid(value) });
 
-export function staffMedia(client: Gateway, scope: Scope, incident: string, origin: string, send: ObjectFetch = fetch) {
-  const incident_id = uuid(incident);
+function uploads(client: Gateway, scope: Scope, incident: string | undefined, origin: string, send: ObjectFetch) {
+  const citizen = incident === undefined;
   const path = (id: string) => ({ intent_id: uuid(id) });
   async function status(id: string, signal: AbortSignal) {
-    const { data } = await client.GET("/api/v1/media/upload-intents/{intent_id}", { params: { path: path(id) }, signal });
+    const { data } = await client.GET(citizen ? "/api/v1/citizen/media/upload-intents/{intent_id}" :
+      "/api/v1/media/upload-intents/{intent_id}", { params: { path: path(id) }, signal });
     const row = checked(uploadState.and(z.object({ intent_id: z.literal(id) })), data);
     if ((row.status === "ACCEPTED") !== Boolean(row.result_id)) throw new ApiError(0);
     return row;
   }
 
   // Only a locally issued intent can contribute its result to this draft.
-  function draft(purpose: Photo["purpose"], file: Blob | { bytes: ArrayBuffer; type: string }, create: string, complete: string) {
-    if (!storageOrigin(origin) || create === complete) throw new ApiError(0);
+  function draft(purpose: Photo["purpose"] | undefined, file: Blob | { bytes: ArrayBuffer; type: string }, create: string, complete: string) {
+    if (citizen !== (purpose === undefined) || !storageOrigin(origin) || create === complete) throw new ApiError(0);
     const raw = "size" in file ? file : file.bytes;
     const size_bytes = size.parse("size" in raw ? raw.size : raw.byteLength);
     const payload = "size" in raw ? raw : raw.slice(0);
-    const body = { incident_id, purpose, declared_mime: mime.parse(file.type), size_bytes, multipart: false };
+    const body = { declared_mime: mime.parse(file.type), size_bytes, multipart: false };
     const issued = key(create);
     const completed = key(complete);
     let id: string | undefined;
@@ -46,9 +47,13 @@ export function staffMedia(client: Gateway, scope: Scope, incident: string, orig
             const current = await status(id, signal);
             if (current.status !== "PENDING") return current.intent_id;
           }
-          const grant = checked(uploadGrant, (await client.POST("/api/v1/media/upload-intents", {
-            params: { header: issued }, body, signal,
-          })).data);
+          const options = { params: { header: issued }, signal };
+          const created = incident && purpose
+            ? await client.POST("/api/v1/media/upload-intents", {
+              ...options, body: { ...body, incident_id: incident, purpose },
+            })
+            : await client.POST("/api/v1/citizen/media/upload-intents", { ...options, body });
+          const grant = checked(uploadGrant, created.data);
           signal.throwIfAborted();
           if (id && id !== grant.intent_id) throw new ApiError(0);
           id = grant.intent_id;
@@ -57,13 +62,14 @@ export function staffMedia(client: Gateway, scope: Scope, incident: string, orig
           if (!target || grant.part_size !== null || grant.put_urls.length !== 1) throw new ApiError(0);
           await put(origin, target, payload, signal, body.declared_mime, send);
           signal.throwIfAborted();
-          const result = await client.POST("/api/v1/media/upload-intents/{intent_id}/complete", {
+          const result = await client.POST(citizen ? "/api/v1/citizen/media/upload-intents/{intent_id}/complete" :
+            "/api/v1/media/upload-intents/{intent_id}/complete", {
             params: { path: path(id), header: completed }, body: {}, signal,
           });
           return checked(uploadAccepted.and(z.object({ intent_id: z.literal(id) })), result.data).intent_id;
         } finally { running = false; }
       },
-      accepted(row: Status, owner: string, current: string, expected: Photo["purpose"]) {
+      accepted(row: Status, owner?: string, current?: string, expected?: Photo["purpose"]) {
         if (id && row.intent_id === id && row.status === "ACCEPTED" && row.result_id &&
           owner === scope.actor && current === incident && expected === purpose) return uuid(row.result_id);
       },
@@ -74,11 +80,33 @@ export function staffMedia(client: Gateway, scope: Scope, incident: string, orig
     draft, status,
     useStatus(id: string, enabled = true) {
       return useQuery({
-        queryKey: [{ ...scope, incident }, "staff-photo", id], retry: false, gcTime: 0, enabled,
+        queryKey: [{ ...scope, incident }, citizen ? "citizen-photo" : "staff-photo", id], retry: false, gcTime: 0, enabled,
         queryFn: ({ signal }) => status(id, signal),
         refetchInterval: ({ state }) => state.error || !state.data || !["PENDING", "UPLOADED", "VERIFYING"].includes(state.data.status)
           ? false : Math.min(30000, 1000 * 2 ** Math.min(state.dataUpdateCount, 5)),
       });
+    },
+  };
+}
+
+export function citizenMedia(client: Gateway, proof: () => string, origin: string, send: ObjectFetch) {
+  const owner = proof();
+  const api = uploads(client, { channel: "citizen", actor: owner }, undefined, origin, send);
+  return {
+    status: api.status, useStatus: (id: string, enabled = true) => api.useStatus(id, enabled),
+    draft(file: Blob | { bytes: ArrayBuffer; type: string }, create: string, complete: string) {
+      const draft = api.draft(undefined, file, create, complete);
+      return { ...draft, accepted: (row: Status) => draft.accepted(row, proof()) };
+    },
+  };
+}
+
+export function staffMedia(client: Gateway, scope: Scope, incident: string, origin: string, send: ObjectFetch = fetch) {
+  const api = uploads(client, scope, uuid(incident), origin, send);
+  return {
+    ...api,
+    draft(purpose: Photo["purpose"], file: Blob | { bytes: ArrayBuffer; type: string }, create: string, complete: string) {
+      return api.draft(purpose, file, create, complete);
     },
     async download(id: string, signal: AbortSignal) {
       const start = Date.now();
