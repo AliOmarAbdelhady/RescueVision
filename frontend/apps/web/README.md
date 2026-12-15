@@ -55,3 +55,13 @@ Edit operator and voltage independently of geometry and power. Replacing the
 geometry replaces the entire shape. A separate confirmed manual update records
 the reported power state and optional note. The server evaluates hazard rules.
 No client action declares a road reopened or an electrical asset safe.
+
+### Compound alerts
+
+The selected incident shows active and acknowledged alert pages separately.
+Open one alert for source hazards, infrastructure power, distance and affected
+road IDs. Acknowledgement records receipt only. Resolution and false alarms
+each require a reason. After a decision reload authorized data, including any
+visible road page. Another active alert may still close the same segment.
+Closed alert pages are available on demand. Unavailable viewport filters
+remain documented in the frontend gap list.
