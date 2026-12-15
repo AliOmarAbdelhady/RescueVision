@@ -149,6 +149,25 @@
     "type": "object"
   },
   "payloads": {
+    "alert.acknowledged@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id"
+        ],
+        "title": "AlertAcknowledged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "alert.acknowledged"
+    },
     "alert.raised@1": {
       "schema": {
         "additionalProperties": false,
@@ -167,6 +186,30 @@
       },
       "schema_version": 1,
       "type": "alert.raised"
+    },
+    "alert.resolved@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "false_alarm": {
+            "title": "False Alarm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "alert_id",
+          "false_alarm"
+        ],
+        "title": "AlertResolved",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "alert.resolved"
     },
     "asset.updated@1": {
       "schema": {
@@ -466,6 +509,30 @@
       },
       "schema_version": 1,
       "type": "roads.closed"
+    },
+    "roads.reopened@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alert_id",
+          "count"
+        ],
+        "title": "RoadsReopened",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "roads.reopened"
     },
     "route.invalidated@1": {
       "schema": {

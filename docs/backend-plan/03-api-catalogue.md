@@ -560,3 +560,11 @@ hazard_media_owner_required. Neither refusal leaves a partial hazard.
 The utility integration always returns 403 utility_owner_required until OD-37
 authorizes operator access and replay persistence. A separate IP bucket
 limits attempts to 60 per minute. No operator is accepted or trusted yet.
+
+### HZ-10 through HZ-13
+
+Alert detail includes source identifiers, power states, a flag for assets
+treated as energized, minimum source separation in metres when available,
+and segments closed by this alert. An acknowledgment only accepts ACTIVE.
+Resolution accepts ACTIVE or ACKNOWLEDGED and records the caller, outcome
+and note. The response counts segments reopened after overlap checks.

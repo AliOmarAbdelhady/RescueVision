@@ -225,3 +225,20 @@ class AlertRaised(EventPayload):
 class RoadsClosed(EventPayload):
     event_type: ClassVar[str] = "roads.closed"
     alert_id: UUID
+
+
+class AlertAcknowledged(EventPayload):
+    event_type: ClassVar[str] = "alert.acknowledged"
+    alert_id: UUID
+
+
+class AlertResolved(EventPayload):
+    event_type: ClassVar[str] = "alert.resolved"
+    alert_id: UUID
+    false_alarm: bool
+
+
+class RoadsReopened(EventPayload):
+    event_type: ClassVar[str] = "roads.reopened"
+    alert_id: UUID
+    count: int

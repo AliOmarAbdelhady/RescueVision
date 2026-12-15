@@ -96,6 +96,7 @@ class World:
     sos: UUID
     device: UUID
     capture: UUID
+    alert: UUID
     hazard: UUID
     asset: UUID
     segment: int
@@ -899,6 +900,49 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/alerts"): RouteCases(
+        allowed=("participating commander",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/alerts"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/alerts/{alert_id}"): RouteCases(
+        allowed=("participating commander",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/alerts/{w.alert}"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/alerts/{alert_id}/acknowledge"): RouteCases(
+        allowed=("participating commander",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/alerts/{w.alert}/acknowledge"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="alert.resolve",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/alerts/{alert_id}/resolve"): RouteCases(
+        allowed=("participating commander",),
+        denied=("wrong agency or role",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/alerts/{w.alert}/resolve",
+            {"resolution_note": "Area inspected"},
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="alert.resolve",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1264,6 +1308,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "alert_id": {str(world.alert)},
         "hazard_id": {str(world.hazard)},
         "asset_id": {str(world.asset)},
         "segment_id": {str(world.segment)},
@@ -1367,6 +1412,17 @@ async def _segment(owner: AsyncEngine, incident: UUID, operation: tuple[str, str
 
 
 async def _prepare_hazards(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
+    if "{alert_id}" in operation[1]:
+        async with owner.begin() as conn:
+            await conn.execute(
+                text("""
+              INSERT INTO compound_alerts(id,incident_id,rule_id,title,danger_zone,severity)
+              SELECT :id,:incident,id,'Alert',
+                  ST_Multi(ST_MakeEnvelope(31.231,30.041,31.235,30.045,4326)),4
+              FROM hazard_rules WHERE code='ELECTRIFIED_WATER'
+            """),
+                {"id": world.alert, "incident": world.incident},
+            )
     if "{hazard_id}" in operation[1]:
         async with owner.begin() as conn:
             await conn.execute(
@@ -1429,6 +1485,7 @@ async def _run(
         sos=uuid4(),
         device=uuid4(),
         capture=uuid4(),
+        alert=uuid4(),
         hazard=uuid4(),
         asset=uuid4(),
         segment=await _segment(matrix_data.owner, incident, operation),
@@ -1733,6 +1790,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         sos=UUID(int=14),
         device=UUID(int=15),
         capture=UUID(int=16),
+        alert=UUID(int=21),
         hazard=UUID(int=19),
         asset=UUID(int=20),
         segment=18,
