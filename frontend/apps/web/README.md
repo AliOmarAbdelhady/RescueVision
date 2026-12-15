@@ -65,3 +65,12 @@ each require a reason. After a decision reload authorized data, including any
 visible road page. Another active alert may still close the same segment.
 Closed alert pages are available on demand. Unavailable viewport filters
 remain documented in the frontend gap list.
+
+### Mission route inspection
+
+Open a mission to read its route history on demand. Each selected detail must
+match both mission and route. Show ordered, unverified segments only after
+a fresh detail read for an active route in a live participating incident.
+Invalidation, supersession, loss of access or a stale connection suppresses
+the segment list. The incident stream refreshes the scoped route queries.
+A route estimate is descriptive and gives no guarantee of safe travel.

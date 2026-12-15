@@ -1,3 +1,4 @@
+import { MissionRoutes } from "./routes";
 import { useState } from "react";
 import { z } from "zod";
 import { intent, lifecycle, missions, zones, type Missions as Api } from "@rescuevision/api";
@@ -35,7 +36,7 @@ function History({ api, locale, id }: { api: Api; locale: Locale; id: string }) 
   </section>;
 }
 
-function MissionView(props: Props & { api: Api; id: string; item: Detail }) {
+function MissionView(props: Props & { api: Api; id: string; item: Detail; connected?: boolean }) {
   const { api, user, locale, id, item } = props;
   const { t } = locale;
   const [changes] = useState(() => lifecycle(props.client, props.scope));
@@ -69,12 +70,14 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail }) {
           await attempt.send(body, key => api.status(id, body, key));
           return t("done");
         }} />}
+      {query.isSuccess && user.permissions.includes("incident.view") && <MissionRoutes client={props.client} scope={props.scope}
+        locale={locale} incident={item.id} mission={found.id} live={Boolean(props.connected && writable && open.includes(found.status))} />}
       <History api={api} locale={locale} id={id} />
     </>}
   </Results>;
 }
 
-export function MissionsPanel(props: Props & { item: Detail }) {
+export function MissionsPanel(props: Props & { item: Detail; connected?: boolean }) {
   const { client, scope, user, locale, item } = props;
   const { t } = locale;
   const [api] = useState(() => missions(client, scope, item.id));

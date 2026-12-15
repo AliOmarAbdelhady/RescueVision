@@ -22,3 +22,4 @@ export { roads, type Roads, type Segment } from "./roads";
 export { imports, storageOrigin, type Imports } from "./imports";
 export { hazards, type Hazards } from "./hazards";
 export { alerts, type Alerts } from "./alerts";
+export { routes, type Routes } from "./routes";
