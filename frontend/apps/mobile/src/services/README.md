@@ -49,3 +49,12 @@ the account is ignored. Re-register manually if the native token changes.
 
 Rebuild the development client for expo-notifications. Provider credentials and
 notification payloads are unpublished. Registration does not verify delivery.
+
+### Mobile inbox (INC-30 and INC-31)
+
+A fresh signed-in view loads the authenticated inbox. Foreground activation,
+notification receipt and taps refetch it. No push field is used for navigation.
+Open an incident only from a validated inbox row and fetch its current details
+before showing them. A denied refresh hides previously loaded results. Marking
+a notification read sends only its ID and has no effect on incident response.
+Authored hazard text is always literal. Only exact catalogue matches for both notification kind and field are translated.

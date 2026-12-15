@@ -1,20 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { inbox, type Gateway, type Notification, type Profile } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { notificationText, type language } from "@rescuevision/i18n";
 import { Action, Command } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 
 type Locale = ReturnType<typeof language>;
-type Key = Parameters<Locale["t"]>[0];
 interface Props { client: Gateway; user: Profile; locale: Locale }
-
-// Server notifications carry catalogue keys; hazard rules carry their own authored text, shown as written.
-const keys: readonly string[] = ["sos", "assignment", "invitation", "route_changed"]
-  .flatMap(kind => ["notifications." + kind + ".title", "notifications." + kind + ".body"]);
-function message(t: Locale["t"], value: string) {
-  return keys.includes(value) ? t(value as Key) : value;
-}
 
 function Row({ row, locale, api, command, open }: {
   row: Notification; locale: Locale; api: ReturnType<typeof inbox>;
@@ -26,8 +18,8 @@ function Row({ row, locale, api, command, open }: {
   const incident = row.incident_id;
   return <li className="grid gap-2 rounded-lg bg-surface-raised p-3">
     <p className="text-sm text-fg-muted">{heading}</p>
-    <bdi className="font-semibold">{message(t, row.title)}</bdi>
-    <p><bdi>{message(t, row.body)}</bdi></p>
+    <bdi className="font-semibold">{notificationText(t, row, "title")}</bdi>
+    <p><bdi>{notificationText(t, row, "body")}</bdi></p>
     <p className="text-sm text-fg-muted">{when}{row.read_at === null && <> · <strong>{t("unread")}</strong></>}</p>
     {incident && <Action variant="secondary" label={t("openIncident")} onPress={() => { open(incident); }} />}
     {row.read_at === null && <Command {...command} label={t("markRead")} run={async () => {

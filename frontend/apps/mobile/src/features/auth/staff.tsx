@@ -8,6 +8,7 @@ import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
 import { useQueue } from "../sos/queue";
+import { MobileInbox } from "../inbox/list";
 import { Device } from "../inbox/device";
 import { MyMissions } from "../missions/mine";
 
@@ -49,6 +50,9 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore }: Pro
     </RecoveryBoundary>}
     {user && <RecoveryBoundary locale={locale}>
       <MyMissions client={session.client} user={user} locale={locale} />
+    </RecoveryBoundary>}
+    {user && !busy && <RecoveryBoundary locale={locale}>
+      <MobileInbox key={user.agency?.id} client={session.client} user={user} locale={locale} />
     </RecoveryBoundary>}
     {user && !leaving && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
       <Device session={session} locale={locale} actor={actor} lock={lock} />
