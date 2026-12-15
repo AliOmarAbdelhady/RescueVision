@@ -489,6 +489,10 @@ ROUTE_BUCKETS = {
     "GET /api/v1/incidents/{incident_id}/images/{image_id}": "read",
     "PATCH /api/v1/incidents/{incident_id}/images/{image_id}/location": "write",
     "DELETE /api/v1/incidents/{incident_id}/images/{image_id}": "write",
+    "GET /api/v1/ai-models": "read",
+    "POST /api/v1/admin/ai-models": "admin",
+    "PATCH /api/v1/admin/ai-models/{model_id}": "admin",
+    "POST /api/v1/admin/ai-models/{model_id}/activate": "admin",
     "GET /api/v1/admin/audit-log": "admin",
 }
 

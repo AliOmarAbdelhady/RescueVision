@@ -2107,6 +2107,80 @@
         "title": "EventOut",
         "type": "object"
       },
+      "Evidence": {
+        "additionalProperties": false,
+        "properties": {
+          "metrics": {
+            "anyOf": [
+              {
+                "maxProperties": 100,
+                "minProperties": 1,
+                "patternProperties": {
+                  "^[A-Za-z0-9_.-]+$": {
+                    "maximum": 1000000000000.0,
+                    "minimum": -1000000000000.0,
+                    "type": "number"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 80,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics"
+          },
+          "training_datasets": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Datasets"
+          },
+          "weights_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights Sha256"
+          },
+          "weights_uri": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "pattern": "^models/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\\.onnx$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights Uri"
+          }
+        },
+        "title": "Evidence",
+        "type": "object"
+      },
       "Facility": {
         "properties": {
           "agency_id": {
@@ -3914,6 +3988,95 @@
         "title": "Mission",
         "type": "object"
       },
+      "Model": {
+        "properties": {
+          "architecture": {
+            "title": "Architecture",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "task": {
+            "enum": [
+              "BUILDING_SEGMENTATION",
+              "DAMAGE_CLASSIFICATION",
+              "CHANGE_DETECTION",
+              "PERSON_DETECTION",
+              "PERSON_TRACKING",
+              "ROAD_CONDITION",
+              "HAZARD_SEGMENTATION",
+              "FIRE_SMOKE_DETECTION",
+              "IMAGE_EMBEDDING"
+            ],
+            "title": "Task",
+            "type": "string"
+          },
+          "training_datasets": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Training Datasets",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          },
+          "weights_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights Sha256"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "version",
+          "task",
+          "architecture",
+          "training_datasets",
+          "weights_sha256",
+          "metrics",
+          "is_active",
+          "created_at"
+        ],
+        "title": "Model",
+        "type": "object"
+      },
       "MultiPolygonIn": {
         "additionalProperties": false,
         "description": "``{\"type\": \"MultiPolygon\", \"coordinates\": [[[[lon, lat], ...]]]}``: every\nring closed (its last position repeats its first), at most\n``MAX_AREA_POSITIONS`` positions in all.",
@@ -4885,6 +5048,35 @@
         "title": "Page[Mission]",
         "type": "object"
       },
+      "Page_Model_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Model"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Model]",
+        "type": "object"
+      },
       "Page_Notification_": {
         "properties": {
           "items": {
@@ -5736,6 +5928,122 @@
           "refresh_token"
         ],
         "title": "RefreshIn",
+        "type": "object"
+      },
+      "Register": {
+        "additionalProperties": false,
+        "properties": {
+          "architecture": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Architecture",
+            "type": "string"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "maxProperties": 100,
+                "minProperties": 1,
+                "patternProperties": {
+                  "^[A-Za-z0-9_.-]+$": {
+                    "maximum": 1000000000000.0,
+                    "minimum": -1000000000000.0,
+                    "type": "number"
+                  }
+                },
+                "propertyNames": {
+                  "maxLength": 80,
+                  "minLength": 1
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Metrics"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          },
+          "task": {
+            "enum": [
+              "BUILDING_SEGMENTATION",
+              "DAMAGE_CLASSIFICATION",
+              "CHANGE_DETECTION",
+              "PERSON_DETECTION",
+              "PERSON_TRACKING",
+              "ROAD_CONDITION",
+              "HAZARD_SEGMENTATION",
+              "FIRE_SMOKE_DETECTION",
+              "IMAGE_EMBEDDING"
+            ],
+            "title": "Task",
+            "type": "string"
+          },
+          "training_datasets": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Training Datasets"
+          },
+          "version": {
+            "maxLength": 40,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.-]+$",
+            "title": "Version",
+            "type": "string"
+          },
+          "weights_sha256": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights Sha256"
+          },
+          "weights_uri": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "pattern": "^models/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\\.onnx$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights Uri"
+          }
+        },
+        "required": [
+          "name",
+          "version",
+          "task",
+          "architecture"
+        ],
+        "title": "Register",
         "type": "object"
       },
       "Reject": {
@@ -10704,6 +11012,143 @@
         ]
       }
     },
+    "/api/v1/admin/ai-models": {
+      "post": {
+        "operationId": "register_model_api_v1_admin_ai_models_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Register"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Model"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Register Model",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/admin/ai-models/{model_id}": {
+      "patch": {
+        "operationId": "change_model_api_v1_admin_ai_models__model_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Evidence"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Model"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Change Model",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/admin/ai-models/{model_id}/activate": {
+      "post": {
+        "operationId": "activate_model_api_v1_admin_ai_models__model_id__activate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Model Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Model"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Activate Model",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
     "/api/v1/admin/audit-log": {
       "get": {
         "operationId": "list_audit_log_api_v1_admin_audit_log_get",
@@ -11388,6 +11833,112 @@
         "summary": "Update Agency",
         "tags": [
           "administration"
+        ]
+      }
+    },
+    "/api/v1/ai-models": {
+      "get": {
+        "operationId": "model_list_api_v1_ai_models_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "BUILDING_SEGMENTATION",
+                    "DAMAGE_CLASSIFICATION",
+                    "CHANGE_DETECTION",
+                    "PERSON_DETECTION",
+                    "PERSON_TRACKING",
+                    "ROAD_CONDITION",
+                    "HAZARD_SEGMENTATION",
+                    "FIRE_SMOKE_DETECTION",
+                    "IMAGE_EMBEDDING"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_active",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Model_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Model List",
+        "tags": [
+          "uploads"
         ]
       }
     },

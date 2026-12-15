@@ -1,5 +1,6 @@
 """Parameterised SQLAlchemy queries for this domain; never commits (B1)."""
 
+import json
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -244,3 +245,112 @@ async def image(
         .one_or_none()
     )
     return (c.Image.model_validate(row), row["storage_key"]) if row else None
+
+
+_MODELS = """
+ SELECT id,name,version,task,architecture,training_datasets,
+        weights_sha256,metrics,is_active,created_at
+ FROM ai_models
+"""
+
+
+async def models(session: AsyncSession, q: c.ModelQuery, after: Position | None) -> list[c.Model]:
+    rows = await session.execute(
+        text(
+            _MODELS
+            + """
+      WHERE (CAST(:task AS model_task) IS NULL OR task=:task)
+        AND (CAST(:active AS bool) IS NULL OR is_active=:active)
+        AND (CAST(:after AS uuid) IS NULL OR (created_at,id)<(:stamp,:after))
+      ORDER BY created_at DESC,id DESC LIMIT :size
+    """
+        ),
+        {
+            "task": q.task,
+            "active": q.is_active,
+            "stamp": after.sort_value if after else None,
+            "after": after.last_id if after else None,
+            "size": q.limit + 1,
+        },
+    )
+    return [c.Model.model_validate(row) for row in rows.mappings()]
+
+
+async def model(session: AsyncSession, identifier: UUID) -> c.Model | None:
+    row = (
+        (await session.execute(text(_MODELS + " WHERE id=:id"), {"id": identifier}))
+        .mappings()
+        .one_or_none()
+    )
+    return c.Model.model_validate(row) if row else None
+
+
+async def register(session: AsyncSession, body: c.Register) -> UUID | None:
+    identifier: UUID | None = await session.scalar(
+        text("""
+         INSERT INTO ai_models(name,version,task,architecture,training_datasets,
+                               weights_uri,weights_sha256,metrics)
+         VALUES (:name,:version,:task,:architecture,:training_datasets,
+                 :weights_uri,:weights_sha256,CAST(:metrics AS jsonb))
+         ON CONFLICT (name,version) DO NOTHING RETURNING id
+    """),
+        {
+            **body.model_dump(),
+            "training_datasets": body.training_datasets or [],
+            "metrics": json.dumps(body.metrics) if body.metrics else None,
+        },
+    )
+    return identifier
+
+
+async def edit_model(session: AsyncSession, identifier: UUID, body: c.Evidence) -> bool:
+    updated = await session.scalar(
+        text("""
+       UPDATE ai_models SET
+         training_datasets=coalesce(:training_datasets,training_datasets),
+         weights_uri=coalesce(:weights_uri,weights_uri),
+         weights_sha256=coalesce(:weights_sha256,weights_sha256),
+         metrics=CASE WHEN CAST(:weights_sha256 AS text) IS NOT NULL AND
+                weights_sha256 IS DISTINCT FROM :weights_sha256 THEN CAST(:metrics AS jsonb)
+                ELSE coalesce(CAST(:metrics AS jsonb),metrics) END
+       WHERE id=:id AND NOT is_active RETURNING id
+    """),
+        {
+            **body.model_dump(),
+            "id": identifier,
+            "metrics": json.dumps(body.metrics) if body.metrics else None,
+        },
+    )
+    return updated is not None
+
+
+async def activate(session: AsyncSession, candidate: c.Model) -> bool:
+    await session.execute(
+        text("""
+      SELECT pg_advisory_xact_lock(hashtextextended('model:'||CAST(:task AS text),0))
+    """),
+        {"task": candidate.task},
+    )
+    ready = await session.scalar(
+        text("""
+      SELECT id FROM ai_models WHERE id=:id AND task=:task AND weights_uri IS NOT NULL
+        AND length(btrim(weights_uri))>0 AND weights_sha256 ~ '^[a-f0-9]{64}$'
+        AND jsonb_typeof(metrics)='object' AND metrics<>'{}'::jsonb FOR UPDATE
+    """),
+        {"id": candidate.id, "task": candidate.task},
+    )
+    if ready is None:
+        return False
+    await session.execute(
+        text("""
+        UPDATE ai_models SET is_active=false WHERE task=:task AND is_active AND id<>:id
+    """),
+        {"task": candidate.task, "id": candidate.id},
+    )
+    activated = await session.scalar(
+        text("""
+        UPDATE ai_models SET is_active=true WHERE id=:id RETURNING id
+    """),
+        {"id": candidate.id},
+    )
+    return activated is not None

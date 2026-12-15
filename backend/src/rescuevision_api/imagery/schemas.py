@@ -98,3 +98,65 @@ class Image(BaseModel):
 
 class ImageDetail(Image):
     download_url: str | None = Field(default=None, repr=False)
+
+
+Task = Literal[
+    "BUILDING_SEGMENTATION",
+    "DAMAGE_CLASSIFICATION",
+    "CHANGE_DETECTION",
+    "PERSON_DETECTION",
+    "PERSON_TRACKING",
+    "ROAD_CONDITION",
+    "HAZARD_SEGMENTATION",
+    "FIRE_SMOKE_DETECTION",
+    "IMAGE_EMBEDDING",
+]
+MetricName = Annotated[str, Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")]
+Score = Annotated[float, Field(strict=True, allow_inf_nan=False, ge=-1e12, le=1e12)]
+Metrics = Annotated[dict[MetricName, Score], Field(min_length=1, max_length=100)]
+Dataset = Annotated[str, Field(min_length=1, max_length=100, pattern=r"\S")]
+Datasets = Annotated[list[Dataset], Field(max_length=20)]
+Weights = Annotated[
+    str,
+    Field(max_length=512, pattern=r"^models/([a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-][a-zA-Z0-9_.-]*\.onnx$"),
+]
+Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+
+
+class ModelQuery(PageQuery):
+    task: Task | None = None
+    is_active: bool | None = None
+
+
+class Evidence(StrictInput):
+    weights_uri: Weights | None = None
+    weights_sha256: Digest | None = None
+    metrics: Metrics | None = None
+    training_datasets: Datasets | None = None
+
+    @model_validator(mode="after")
+    def pair(self) -> Self:
+        if (self.weights_uri is None) != (self.weights_sha256 is None):
+            msg = "weights and checksum must be supplied together"
+            raise ValueError(msg)
+        return self
+
+
+class Register(Evidence):
+    name: Annotated[str, Field(min_length=1, max_length=100, pattern=r"\S")]
+    version: Annotated[str, Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")]
+    task: Task
+    architecture: Annotated[str, Field(min_length=1, max_length=120, pattern=r"\S")]
+
+
+class Model(BaseModel):
+    id: UUID
+    name: str
+    version: str
+    task: Task
+    architecture: str
+    training_datasets: list[str]
+    weights_sha256: str | None
+    metrics: dict[str, object] | None
+    is_active: bool
+    created_at: datetime

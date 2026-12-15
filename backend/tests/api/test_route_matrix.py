@@ -110,6 +110,7 @@ class World:
     case: UUID
     facility: UUID
     image: UUID
+    model: UUID
     rule: UUID
     route: UUID
     alert: UUID
@@ -1455,6 +1456,44 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/ai-models"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call("/api/v1/ai-models"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/admin/ai-models"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            "/api/v1/admin/ai-models",
+            {"name": "Test", "version": "1", "task": "PERSON_DETECTION", "architecture": "Test"},
+        ),
+        ok_status=201,
+        role="PLATFORM_ADMIN",
+        permission="model.manage",
+        denied_role="ANALYST",
+    ),
+    ("PATCH", "/api/v1/admin/ai-models/{model_id}"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/admin/ai-models/{w.model}", {"training_datasets": ["example"]}
+        ),
+        ok_status=200,
+        role="PLATFORM_ADMIN",
+        permission="model.manage",
+        denied_role="ANALYST",
+    ),
+    ("POST", "/api/v1/admin/ai-models/{model_id}/activate"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/admin/ai-models/{w.model}/activate"),
+        ok_status=200,
+        role="PLATFORM_ADMIN",
+        permission="model.manage",
+        denied_role="ANALYST",
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1837,6 +1876,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "case_id": {str(world.case)},
         "facility_id": {str(world.facility)},
         "image_id": {str(world.image)},
+        "model_id": {str(world.model)},
         "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
@@ -2123,6 +2163,20 @@ async def _credentials(
     return headers, world
 
 
+async def _model_world(owner: AsyncEngine, world: World, operation: tuple[str, str]) -> None:
+    if "{model_id}" in operation[1]:
+        async with owner.begin() as conn:
+            await conn.execute(
+                text("""
+               INSERT INTO ai_models(id,name,version,task,architecture,
+                   weights_uri,weights_sha256,metrics)
+               VALUES (:id,'Test','1','PERSON_DETECTION','Test','models/test.onnx',
+                       repeat('a',64),jsonb_build_object('recall',0.8))
+            """),
+                {"id": world.model},
+            )
+
+
 async def _images(owner: AsyncEngine, world: World, operation: tuple[str, str]) -> None:
     path = operation[1]
     if "upload-intents" in path or ("{session_id}" not in path and "{image_id}" not in path):
@@ -2219,6 +2273,7 @@ async def _run(
         case=uuid4(),
         facility=uuid4(),
         image=uuid4(),
+        model=uuid4(),
         rule=uuid4(),
         route=uuid4(),
         alert=uuid4(),
@@ -2240,6 +2295,7 @@ async def _run(
     call = cases.call(world)
     _check_call(operation, call, world)
     headers, world = await _credentials(Trial(operation, cases, denial), client, matrix_data, world)
+    await _model_world(matrix_data.owner, world, operation)
     await _images(matrix_data.owner, world, operation)
     await _case_world(matrix_data.owner, world, operation)
     await _prepare_route(operation, world, matrix_data.owner)
@@ -2500,6 +2556,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         case=UUID(int=29),
         facility=UUID(int=30),
         image=UUID(int=31),
+        model=UUID(int=32),
         rule=UUID(int=23),
         route=UUID(int=22),
         alert=UUID(int=21),

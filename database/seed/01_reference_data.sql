@@ -111,15 +111,15 @@ FROM p,
 
 -- AI model registry ---------------------------------------------------------------
 INSERT INTO ai_models (name, version, task, architecture, training_datasets, is_active) VALUES
-  ('building-seg',        '1.0.0', 'BUILDING_SEGMENTATION', 'U-Net ResNet34',         ARRAY['xBD'], true),
-  ('damage-classifier',   '1.0.0', 'DAMAGE_CLASSIFICATION', 'DINOv2 + MLP',           ARRAY['xBD','RescueNet'], true),
-  ('change-detector',     '1.0.0', 'CHANGE_DETECTION',      'Siamese U-Net',          ARRAY['xBD'], true),
-  ('person-detector',     '1.0.0', 'PERSON_DETECTION',      'YOLOv8s',                ARRAY['SARD','VisDrone','POP'], true),
-  ('person-tracker',      '1.0.0', 'PERSON_TRACKING',       'ByteTrack',              ARRAY[]::text[], true),
-  ('road-condition',      '1.0.0', 'ROAD_CONDITION',        'SegFormer-B2',           ARRAY['RescueNet','FloodNet'], true),
-  ('hazard-segmentation', '1.0.0', 'HAZARD_SEGMENTATION',   'SegFormer-B2',           ARRAY['FloodNet','RescueNet'], true),
-  ('fire-smoke',          '1.0.0', 'FIRE_SMOKE_DETECTION',  'YOLOv8s',                ARRAY['D-Fire','FLAME 2'], true),
-  ('scene-embedder',      '1.0.0', 'IMAGE_EMBEDDING',       'DINOv2 ViT-B/14 (768-d)', ARRAY['xBD'], true);
+  ('building-seg',        '1.0.0', 'BUILDING_SEGMENTATION', 'U-Net ResNet34',         ARRAY['xBD'], false),
+  ('damage-classifier',   '1.0.0', 'DAMAGE_CLASSIFICATION', 'DINOv2 + MLP',           ARRAY['xBD','RescueNet'], false),
+  ('change-detector',     '1.0.0', 'CHANGE_DETECTION',      'Siamese U-Net',          ARRAY['xBD'], false),
+  ('person-detector',     '1.0.0', 'PERSON_DETECTION',      'YOLOv8s',                ARRAY['SARD','VisDrone','POP'], false),
+  ('person-tracker',      '1.0.0', 'PERSON_TRACKING',       'ByteTrack',              ARRAY[]::text[], false),
+  ('road-condition',      '1.0.0', 'ROAD_CONDITION',        'SegFormer-B2',           ARRAY['RescueNet','FloodNet'], false),
+  ('hazard-segmentation', '1.0.0', 'HAZARD_SEGMENTATION',   'SegFormer-B2',           ARRAY['FloodNet','RescueNet'], false),
+  ('fire-smoke',          '1.0.0', 'FIRE_SMOKE_DETECTION',  'YOLOv8s',                ARRAY['D-Fire','FLAME 2'], false),
+  ('scene-embedder',      '1.0.0', 'IMAGE_EMBEDDING',       'DINOv2 ViT-B/14 (768-d)', ARRAY['xBD'], false);
 
 -- MIG-12 can run after this seed on an upgrade from the frozen baseline.
 DO $$
