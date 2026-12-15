@@ -48,6 +48,7 @@ rescuevision-api = "rescuevision_api.main:run"
 rescuevision-openapi = "rescuevision_api.openapi:main"
 rescuevision-problems = "rescuevision_api.core.problems:main"
 rescuevision-events = "rescuevision_api.events.contract:main"
+rescuevision-notifications = "rescuevision_api.incidents.notification_keys:main"
 
 [build-system]
 requires = ["hatchling>=1.27"]
