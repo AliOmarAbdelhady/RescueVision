@@ -256,3 +256,8 @@ Citizen request submission uses five attempts per citizen per hour. Upload creat
 completion share 30 attempts per minute per citizen. Each is also subject to the matching
 IP budget. The API stores receipts with identifiers only. Staff decision writes lock the
 request before checking its state. Event payloads exclude descriptions and phone numbers.
+
+The case service checks active agency participation on writes, assignment including
+declines for field updates, and same-incident building and mission references. Facility
+updates require team.manage. Timeline photo links require the current staff member's
+accepted CASE_PHOTO intent for this incident. The OD-33 database guard is still pending.

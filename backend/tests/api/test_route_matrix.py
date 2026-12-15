@@ -107,6 +107,8 @@ class World:
     request: UUID
     original: UUID
     citizen: UUID
+    case: UUID
+    facility: UUID
     rule: UUID
     route: UUID
     alert: UUID
@@ -1209,6 +1211,173 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         ok_status=403,
         role="PLATFORM_ADMIN",
     ),
+    ("POST", "/api/v1/incidents/{incident_id}/tracks/{track_id}/convert-to-case"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/tracks/{w.track}/convert-to-case", {}),
+        ok_status=201,
+        role="COMMANDER",
+        permission="case.verify",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/cases"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/cases"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/me/cases"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call("/api/v1/me/cases"),
+        ok_status=200,
+        role="FIELD_RESPONDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=False,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/cases"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/cases",
+            {"people_count": 2, "location": {"lon": 31.235, "lat": 30.045}, "location_error_m": 4},
+        ),
+        ok_status=201,
+        role="FIELD_RESPONDER",
+        permission="hazard.report",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/cases/{case_id}"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/cases/{w.case}"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("PATCH", "/api/v1/incidents/{incident_id}/cases/{case_id}"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/cases/{w.case}", {"people_count": 2}),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.verify",
+        alternate="case.update",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/cases/{case_id}/verify"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/cases/{w.case}/verify", {}),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.verify",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/cases/{case_id}/assign"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/cases/{w.case}/assign", {"mission_id": str(w.mission)}
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.verify",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/cases/{case_id}/triage"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/cases/{w.case}/triage", {"triage": "IMMEDIATE"}
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.triage",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/cases/{case_id}/status"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/cases/{w.case}/status", {"status": "ON_SCENE"}
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="case.verify",
+        alternate="case.update",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/cases/{case_id}/events"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/cases/{w.case}/events"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/cases/{case_id}/events"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/cases/{w.case}/events",
+            {"event_type": "NOTE", "note": "Example"},
+        ),
+        ok_status=201,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/facilities"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call("/api/v1/facilities"),
+        ok_status=200,
+        role="FIELD_RESPONDER",
+        permission=None,
+        denied_role=None,
+        incident_scoped=False,
+    ),
+    ("POST", "/api/v1/facilities"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            "/api/v1/facilities",
+            {"name": "Test", "facility_type": "HOSPITAL", "geom": {"lon": 31.235, "lat": 30.045}},
+        ),
+        ok_status=201,
+        role="AGENCY_ADMIN",
+        permission="team.manage",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=False,
+    ),
+    ("PATCH", "/api/v1/facilities/{facility_id}"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/facilities/{w.facility}", {"name": "Edited"}),
+        ok_status=200,
+        role="AGENCY_ADMIN",
+        permission="team.manage",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=False,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1588,6 +1757,8 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "detection_id": {str(world.detection)},
         "request_id": {str(world.request)},
         "citizen_id": {str(world.citizen)},
+        "case_id": {str(world.case)},
+        "facility_id": {str(world.facility)},
         "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
@@ -1874,6 +2045,41 @@ async def _credentials(
     return headers, world
 
 
+async def _case_world(owner: AsyncEngine, world: World, operation: tuple[str, str]) -> None:
+    path = operation[1]
+    if "{case_id}" in path:
+        status = (
+            "DETECTED"
+            if path.endswith("/verify")
+            else "ASSIGNED"
+            if path.endswith("/status")
+            else "VERIFIED"
+        )
+        async with owner.begin() as conn:
+            await conn.execute(
+                text("""
+              INSERT INTO assistance_cases(id,incident_id,code,source,reported_by,location,status)
+              VALUES (:id,:incident,'TEST','RESPONDER_REPORT',:user,
+                      ST_SetSRID(ST_Point(31.235,30.045),4326),:status)
+            """),
+                {
+                    "id": world.case,
+                    "incident": world.incident,
+                    "user": world.member,
+                    "status": status,
+                },
+            )
+    if "{facility_id}" in path:
+        async with owner.begin() as conn:
+            await conn.execute(
+                text("""
+               INSERT INTO facilities(id,agency_id,name,facility_type,geom)
+               VALUES (:id,:agency,'Test','HOSPITAL',ST_SetSRID(ST_Point(31.235,30.045),4326))
+            """),
+                {"id": world.facility, "agency": world.home_agency},
+            )
+
+
 async def _run(
     operation: tuple[str, str],
     cases: RouteCases,
@@ -1894,7 +2100,8 @@ async def _run(
     zone = await factory.zone(incident) if "{zone_id}" in operation[1] else uuid4()
     mission = (
         await factory.mission(incident_id=incident, agency_id=home)
-        if "{mission_id}" in operation[1] or operation[1].endswith("/routes")
+        if "{mission_id}" in operation[1]
+        or operation[1].endswith(("/routes", "/cases/{case_id}/assign"))
         else uuid4()
     )
     original, request = await _reports(matrix_data.owner, incident, operation)
@@ -1910,6 +2117,8 @@ async def _run(
         original=original,
         request=request,
         citizen=uuid4(),
+        case=uuid4(),
+        facility=uuid4(),
         rule=uuid4(),
         route=uuid4(),
         alert=uuid4(),
@@ -1931,11 +2140,13 @@ async def _run(
     call = cases.call(world)
     _check_call(operation, call, world)
     headers, world = await _credentials(Trial(operation, cases, denial), client, matrix_data, world)
+    await _case_world(matrix_data.owner, world, operation)
     await _prepare_route(operation, world, matrix_data.owner)
     await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
-    if operation[0] == "POST" and (
-        operation[1].endswith("/hazards")
+    if operation[0] in {"POST", "PATCH"} and (
+        "/cases" in operation[1]
+        or operation[1].endswith("/hazards")
         or "/roads/" in operation[1]
         or "upload-intents" in operation[1]
         or operation[1].endswith(("/positions", "/sos", "/devices"))
@@ -2185,6 +2396,8 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         original=UUID(int=26),
         request=UUID(int=27),
         citizen=UUID(int=28),
+        case=UUID(int=29),
+        facility=UUID(int=30),
         rule=UUID(int=23),
         route=UUID(int=22),
         alert=UUID(int=21),

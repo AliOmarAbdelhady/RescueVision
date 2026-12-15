@@ -559,49 +559,6 @@
         "title": "AssetCreate",
         "type": "object"
       },
-      "Assign": {
-        "additionalProperties": false,
-        "properties": {
-          "team_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Team Id"
-          },
-          "user_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Id"
-          },
-          "vehicle_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Vehicle Id"
-          }
-        },
-        "title": "Assign",
-        "type": "object"
-      },
       "Assignment": {
         "properties": {
           "assigned_at": {
@@ -934,6 +891,248 @@
         "title": "Capture",
         "type": "object"
       },
+      "Case": {
+        "properties": {
+          "assigned_mission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Mission Id"
+          },
+          "building_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
+          },
+          "citizen_request_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citizen Request Id"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "inside_danger_zone": {
+            "title": "Inside Danger Zone",
+            "type": "boolean"
+          },
+          "is_outdated": {
+            "title": "Is Outdated",
+            "type": "boolean"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "location_error_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Error M"
+          },
+          "people_count": {
+            "title": "People Count",
+            "type": "integer"
+          },
+          "reported_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported By"
+          },
+          "source": {
+            "enum": [
+              "AI_DETECTION",
+              "CITIZEN_REQUEST",
+              "RESPONDER_REPORT"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "DETECTED",
+              "VERIFIED",
+              "ASSIGNED",
+              "EN_ROUTE",
+              "ON_SCENE",
+              "RESCUED",
+              "TRANSPORTED",
+              "DECEASED",
+              "FALSE_ALARM"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "track_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Track Id"
+          },
+          "transported_to_facility_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transported To Facility Id"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "IMMEDIATE",
+                  "DELAYED",
+                  "MINOR",
+                  "EXPECTANT"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "UNTRIAGED",
+                "type": "string"
+              }
+            ],
+            "title": "Triage"
+          },
+          "triage_colour": {
+            "title": "Triage Colour",
+            "type": "string"
+          },
+          "verified_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified At"
+          },
+          "verified_by": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified By"
+          }
+        },
+        "required": [
+          "id",
+          "incident_id",
+          "code",
+          "source",
+          "track_id",
+          "citizen_request_id",
+          "reported_by",
+          "location",
+          "location_error_m",
+          "people_count",
+          "building_id",
+          "assigned_mission_id",
+          "transported_to_facility_id",
+          "triage",
+          "triage_colour",
+          "status",
+          "verified_by",
+          "verified_at",
+          "closed_at",
+          "created_at",
+          "inside_danger_zone",
+          "last_seen_at",
+          "is_outdated"
+        ],
+        "title": "Case",
+        "type": "object"
+      },
       "CatchUpOut": {
         "description": "Missed events after ``since``, filtered exactly like the stream.",
         "properties": {
@@ -1034,6 +1233,54 @@
         "title": "Complete",
         "type": "object"
       },
+      "Convert": {
+        "additionalProperties": false,
+        "properties": {
+          "building_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
+          },
+          "force_create": {
+            "default": false,
+            "title": "Force Create",
+            "type": "boolean"
+          },
+          "people_count": {
+            "default": 1,
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "People Count",
+            "type": "integer"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "IMMEDIATE",
+                  "DELAYED",
+                  "MINOR",
+                  "EXPECTANT"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage"
+          }
+        },
+        "title": "Convert",
+        "type": "object"
+      },
       "Create": {
         "additionalProperties": false,
         "properties": {
@@ -1095,6 +1342,77 @@
           "mission_type"
         ],
         "title": "Create",
+        "type": "object"
+      },
+      "CreateFacility": {
+        "additionalProperties": false,
+        "properties": {
+          "agency_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Id"
+          },
+          "capacity_available": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Available"
+          },
+          "capacity_total": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Total"
+          },
+          "facility_type": {
+            "enum": [
+              "HOSPITAL",
+              "FIELD_HOSPITAL",
+              "SHELTER",
+              "FIRE_STATION",
+              "POLICE_STATION"
+            ],
+            "title": "Facility Type",
+            "type": "string"
+          },
+          "geom": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "facility_type",
+          "geom"
+        ],
+        "title": "CreateFacility",
         "type": "object"
       },
       "Decision": {
@@ -1294,6 +1612,63 @@
         "title": "Duplicate",
         "type": "object"
       },
+      "EditFacility": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity_available": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Available"
+          },
+          "capacity_total": {
+            "anyOf": [
+              {
+                "maximum": 10000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Total"
+          },
+          "geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 160,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "EditFacility",
+        "type": "object"
+      },
       "EditMember": {
         "additionalProperties": false,
         "properties": {
@@ -1306,6 +1681,154 @@
           "is_leader"
         ],
         "title": "EditMember",
+        "type": "object"
+      },
+      "Event": {
+        "properties": {
+          "actor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Id"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "event_type": {
+            "enum": [
+              "STATUS",
+              "TRIAGE",
+              "NOTE",
+              "PHOTO",
+              "LOCATION"
+            ],
+            "title": "Event Type",
+            "type": "string"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "DETECTED",
+                  "VERIFIED",
+                  "ASSIGNED",
+                  "EN_ROUTE",
+                  "ON_SCENE",
+                  "RESCUED",
+                  "TRANSPORTED",
+                  "DECEASED",
+                  "FALSE_ALARM"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "to_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "DETECTED",
+                  "VERIFIED",
+                  "ASSIGNED",
+                  "EN_ROUTE",
+                  "ON_SCENE",
+                  "RESCUED",
+                  "TRANSPORTED",
+                  "DECEASED",
+                  "FALSE_ALARM"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Status"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "IMMEDIATE",
+                  "DELAYED",
+                  "MINOR",
+                  "EXPECTANT"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "UNTRIAGED",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage"
+          }
+        },
+        "required": [
+          "id",
+          "event_type",
+          "from_status",
+          "to_status",
+          "triage",
+          "note",
+          "media_id",
+          "actor_id",
+          "created_at",
+          "location"
+        ],
+        "title": "Event",
         "type": "object"
       },
       "EventOut": {
@@ -1362,6 +1885,90 @@
           "payload"
         ],
         "title": "EventOut",
+        "type": "object"
+      },
+      "Facility": {
+        "properties": {
+          "agency_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Id"
+          },
+          "capacity_available": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Available"
+          },
+          "capacity_total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Total"
+          },
+          "distance_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance M"
+          },
+          "facility_type": {
+            "enum": [
+              "HOSPITAL",
+              "FIELD_HOSPITAL",
+              "SHELTER",
+              "FIRE_STATION",
+              "POLICE_STATION"
+            ],
+            "title": "Facility Type",
+            "type": "string"
+          },
+          "geom": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agency_id",
+          "name",
+          "facility_type",
+          "geom",
+          "capacity_total",
+          "capacity_available",
+          "distance_m"
+        ],
+        "title": "Facility",
         "type": "object"
       },
       "Fix": {
@@ -2259,6 +2866,39 @@
         "title": "LinkCase",
         "type": "object"
       },
+      "LocationEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "event_type": {
+            "const": "LOCATION",
+            "title": "Event Type",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "event_type",
+          "location"
+        ],
+        "title": "LocationEvent",
+        "type": "object"
+      },
       "LoggedOut": {
         "properties": {
           "revoked": {
@@ -2787,6 +3427,29 @@
         "title": "NewCase",
         "type": "object"
       },
+      "NoteEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "event_type": {
+            "const": "NOTE",
+            "title": "Event Type",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_type",
+          "note"
+        ],
+        "title": "NoteEvent",
+        "type": "object"
+      },
       "Notification": {
         "properties": {
           "alert_id": {
@@ -3297,6 +3960,35 @@
         "title": "Page[AuditEntryOut]",
         "type": "object"
       },
+      "Page_Case_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Case"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Case]",
+        "type": "object"
+      },
       "Page_Detection_": {
         "properties": {
           "items": {
@@ -3324,6 +4016,64 @@
           "next_cursor"
         ],
         "title": "Page[Detection]",
+        "type": "object"
+      },
+      "Page_Event_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Event"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Event]",
+        "type": "object"
+      },
+      "Page_Facility_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Facility"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Facility]",
         "type": "object"
       },
       "Page_Hazard_": {
@@ -3922,6 +4672,73 @@
         "title": "Partner",
         "type": "object"
       },
+      "Patch": {
+        "additionalProperties": false,
+        "properties": {
+          "building_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location_error_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Error M"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "transported_to_facility_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transported To Facility Id"
+          }
+        },
+        "title": "Patch",
+        "type": "object"
+      },
       "PermissionOut": {
         "properties": {
           "code": {
@@ -3938,6 +4755,41 @@
           "description"
         ],
         "title": "PermissionOut",
+        "type": "object"
+      },
+      "PhotoEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "event_type": {
+            "const": "PHOTO",
+            "title": "Event Type",
+            "type": "string"
+          },
+          "media_id": {
+            "format": "uuid",
+            "title": "Media Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "event_type",
+          "media_id"
+        ],
+        "title": "PhotoEvent",
         "type": "object"
       },
       "PhotoPurpose": {
@@ -4082,6 +4934,71 @@
         "title": "Profile",
         "type": "object"
       },
+      "Progress": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "status": {
+            "enum": [
+              "EN_ROUTE",
+              "ON_SCENE",
+              "RESCUED",
+              "TRANSPORTED",
+              "DECEASED",
+              "FALSE_ALARM"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "transported_to_facility_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Transported To Facility Id"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "IMMEDIATE",
+                  "DELAYED",
+                  "MINOR",
+                  "EXPECTANT"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Progress",
+        "type": "object"
+      },
       "RaiseAlert": {
         "additionalProperties": false,
         "properties": {
@@ -4171,84 +5088,6 @@
           "reason"
         ],
         "title": "Reject",
-        "type": "object"
-      },
-      "Report": {
-        "additionalProperties": false,
-        "properties": {
-          "attributes": {
-            "$ref": "#/components/schemas/Attributes"
-          },
-          "expires_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Expires At"
-          },
-          "geom": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Point"
-              },
-              {
-                "$ref": "#/components/schemas/Polygon"
-              }
-            ],
-            "title": "Geom"
-          },
-          "hazard_type": {
-            "enum": [
-              "FLOOD_WATER",
-              "FIRE",
-              "SMOKE",
-              "DOWNED_POWER_LINE",
-              "GAS_LEAK",
-              "COLLAPSE_RISK",
-              "DEBRIS",
-              "SINKHOLE",
-              "CHEMICAL_SPILL"
-            ],
-            "title": "Hazard Type",
-            "type": "string"
-          },
-          "location_error_m": {
-            "maximum": 10000.0,
-            "minimum": 0.01,
-            "title": "Location Error M",
-            "type": "number"
-          },
-          "media_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Media Id"
-          },
-          "severity": {
-            "maximum": 5.0,
-            "minimum": 1.0,
-            "title": "Severity",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "hazard_type",
-          "geom",
-          "severity",
-          "location_error_m"
-        ],
-        "title": "Report",
         "type": "object"
       },
       "Request-Input": {
@@ -5336,6 +6175,53 @@
           "power_state"
         ],
         "title": "SetPower",
+        "type": "object"
+      },
+      "SetTriage": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "maximum": 500.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "triage": {
+            "enum": [
+              "IMMEDIATE",
+              "DELAYED",
+              "MINOR",
+              "EXPECTANT"
+            ],
+            "title": "Triage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "triage"
+        ],
+        "title": "SetTriage",
         "type": "object"
       },
       "Status": {
@@ -6430,33 +7316,6 @@
         "title": "VehicleEdit",
         "type": "object"
       },
-      "Verify": {
-        "additionalProperties": false,
-        "properties": {
-          "challenge_id": {
-            "format": "uuid",
-            "title": "Challenge Id",
-            "type": "string"
-          },
-          "code": {
-            "pattern": "^[0-9]{6}$",
-            "title": "Code",
-            "type": "string"
-          },
-          "phone": {
-            "pattern": "^\\+[1-9][0-9]{6,14}$",
-            "title": "Phone",
-            "type": "string"
-          }
-        },
-        "required": [
-          "challenge_id",
-          "phone",
-          "code"
-        ],
-        "title": "Verify",
-        "type": "object"
-      },
       "Widget": {
         "properties": {
           "column": {
@@ -6664,6 +7523,21 @@
         "title": "ZonePolygon",
         "type": "object"
       },
+      "rescuevision_api__cases__schemas__Assign": {
+        "additionalProperties": false,
+        "properties": {
+          "mission_id": {
+            "format": "uuid",
+            "title": "Mission Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mission_id"
+        ],
+        "title": "Assign",
+        "type": "object"
+      },
       "rescuevision_api__cases__schemas__Detail": {
         "properties": {
           "bbox_h": {
@@ -6826,6 +7700,120 @@
           "review_note"
         ],
         "title": "Detail",
+        "type": "object"
+      },
+      "rescuevision_api__cases__schemas__Receipt": {
+        "properties": {
+          "case_id": {
+            "format": "uuid",
+            "title": "Case Id",
+            "type": "string"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Id"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "Receipt",
+        "type": "object"
+      },
+      "rescuevision_api__cases__schemas__Report": {
+        "additionalProperties": false,
+        "properties": {
+          "building_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "location_error_m": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000.0,
+            "title": "Location Error M",
+            "type": "number"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "people_count": {
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "People Count",
+            "type": "integer"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "enum": [
+                  "IMMEDIATE",
+                  "DELAYED",
+                  "MINOR",
+                  "EXPECTANT"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage"
+          }
+        },
+        "required": [
+          "people_count",
+          "location",
+          "location_error_m"
+        ],
+        "title": "Report",
+        "type": "object"
+      },
+      "rescuevision_api__cases__schemas__Verify": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "Verify",
         "type": "object"
       },
       "rescuevision_api__citizens__schemas__Detail": {
@@ -7000,6 +7988,33 @@
           "request_id"
         ],
         "title": "Receipt",
+        "type": "object"
+      },
+      "rescuevision_api__citizens__schemas__Verify": {
+        "additionalProperties": false,
+        "properties": {
+          "challenge_id": {
+            "format": "uuid",
+            "title": "Challenge Id",
+            "type": "string"
+          },
+          "code": {
+            "pattern": "^[0-9]{6}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "phone": {
+            "pattern": "^\\+[1-9][0-9]{6,14}$",
+            "title": "Phone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "challenge_id",
+          "phone",
+          "code"
+        ],
+        "title": "Verify",
         "type": "object"
       },
       "rescuevision_api__core__inputs__Point": {
@@ -7458,6 +8473,84 @@
         "title": "Point",
         "type": "object"
       },
+      "rescuevision_api__hazards__schemas__Report": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "$ref": "#/components/schemas/Attributes"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "geom": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Point"
+              },
+              {
+                "$ref": "#/components/schemas/Polygon"
+              }
+            ],
+            "title": "Geom"
+          },
+          "hazard_type": {
+            "enum": [
+              "FLOOD_WATER",
+              "FIRE",
+              "SMOKE",
+              "DOWNED_POWER_LINE",
+              "GAS_LEAK",
+              "COLLAPSE_RISK",
+              "DEBRIS",
+              "SINKHOLE",
+              "CHEMICAL_SPILL"
+            ],
+            "title": "Hazard Type",
+            "type": "string"
+          },
+          "location_error_m": {
+            "maximum": 10000.0,
+            "minimum": 0.01,
+            "title": "Location Error M",
+            "type": "number"
+          },
+          "media_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Media Id"
+          },
+          "severity": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Severity",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hazard_type",
+          "geom",
+          "severity",
+          "location_error_m"
+        ],
+        "title": "Report",
+        "type": "object"
+      },
       "rescuevision_api__hazards__schemas__Reported": {
         "properties": {
           "hazard_id": {
@@ -7801,6 +8894,49 @@
           }
         },
         "title": "Resolution",
+        "type": "object"
+      },
+      "rescuevision_api__incidents__mission_models__Assign": {
+        "additionalProperties": false,
+        "properties": {
+          "team_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          },
+          "user_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
+          }
+        },
+        "title": "Assign",
         "type": "object"
       },
       "rescuevision_api__incidents__mission_models__Detail": {
@@ -9756,7 +10892,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Verify"
+                "$ref": "#/components/schemas/rescuevision_api__citizens__schemas__Verify"
               }
             }
           },
@@ -10211,6 +11347,218 @@
         "summary": "Request Detail",
         "tags": [
           "citizens"
+        ]
+      }
+    },
+    "/api/v1/facilities": {
+      "get": {
+        "operationId": "list_facilities_api_v1_facilities_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "facility_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "HOSPITAL",
+                    "FIELD_HOSPITAL",
+                    "SHELTER",
+                    "FIRE_STATION",
+                    "POLICE_STATION"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Facility Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_capacity",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Capacity"
+            }
+          },
+          {
+            "in": "query",
+            "name": "near",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 50,
+                  "pattern": "^-?\\d{1,3}(\\.\\d+)?,-?\\d{1,2}(\\.\\d+)?$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Near"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Facility_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Facilities",
+        "tags": [
+          "cases"
+        ]
+      },
+      "post": {
+        "operationId": "create_facility_api_v1_facilities_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFacility"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Facility"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Facility",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/facilities/{facility_id}": {
+      "patch": {
+        "operationId": "edit_facility_api_v1_facilities__facility_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "facility_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Facility Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditFacility"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Facility"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Facility",
+        "tags": [
+          "cases"
         ]
       }
     },
@@ -11263,6 +12611,881 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/cases": {
+      "get": {
+        "operationId": "list_cases_api_v1_incidents__incident_id__cases_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bbox",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/BBox"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Bbox"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DETECTED",
+                    "VERIFIED",
+                    "ASSIGNED",
+                    "EN_ROUTE",
+                    "ON_SCENE",
+                    "RESCUED",
+                    "TRANSPORTED",
+                    "DECEASED",
+                    "FALSE_ALARM"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "triage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "IMMEDIATE",
+                    "DELAYED",
+                    "MINOR",
+                    "EXPECTANT"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "const": "UNTRIAGED",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Triage"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "AI_DETECTION",
+                    "CITIZEN_REQUEST",
+                    "RESPONDER_REPORT"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "assigned_mission_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assigned Mission Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "open_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Open Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Case_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Cases",
+        "tags": [
+          "cases"
+        ]
+      },
+      "post": {
+        "operationId": "report_case_api_v1_incidents__incident_id__cases_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Report"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Report Case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/cases/{case_id}": {
+      "get": {
+        "operationId": "get_case_api_v1_incidents__incident_id__cases__case_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Case"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Case",
+        "tags": [
+          "cases"
+        ]
+      },
+      "patch": {
+        "operationId": "edit_case_api_v1_incidents__incident_id__cases__case_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Patch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/assign": {
+      "post": {
+        "operationId": "assign_case_api_v1_incidents__incident_id__cases__case_id__assign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Assign"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Assign Case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/events": {
+      "get": {
+        "operationId": "case_history_api_v1_incidents__incident_id__cases__case_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "event_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "STATUS",
+                    "TRIAGE",
+                    "NOTE",
+                    "PHOTO",
+                    "LOCATION"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Event Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Event_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Case History",
+        "tags": [
+          "cases"
+        ]
+      },
+      "post": {
+        "operationId": "record_event_api_v1_incidents__incident_id__cases__case_id__events_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/NoteEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PhotoEvent"
+                  },
+                  {
+                    "$ref": "#/components/schemas/LocationEvent"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Record Event",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/status": {
+      "post": {
+        "operationId": "progress_case_api_v1_incidents__incident_id__cases__case_id__status_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Progress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Progress Case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/triage": {
+      "post": {
+        "operationId": "triage_case_api_v1_incidents__incident_id__cases__case_id__triage_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTriage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Triage Case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/cases/{case_id}/verify": {
+      "post": {
+        "operationId": "verify_case_api_v1_incidents__incident_id__cases__case_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Verify"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verify Case",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/citizen-requests": {
       "get": {
         "operationId": "intake_requests_api_v1_incidents__incident_id__citizen_requests_get",
@@ -12289,7 +14512,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Report"
+                "$ref": "#/components/schemas/rescuevision_api__hazards__schemas__Report"
               }
             }
           },
@@ -13397,7 +15620,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Assign"
+                "$ref": "#/components/schemas/rescuevision_api__incidents__mission_models__Assign"
               }
             }
           },
@@ -15337,6 +17560,69 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/tracks/{track_id}/convert-to-case": {
+      "post": {
+        "operationId": "convert_track_api_v1_incidents__incident_id__tracks__track_id__convert_to_case_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "track_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Track Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Convert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/rescuevision_api__cases__schemas__Receipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Convert Track",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/zones": {
       "get": {
         "operationId": "list_zones_api_v1_incidents__incident_id__zones_get",
@@ -15691,6 +17977,113 @@
         "summary": "Update Me",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/me/cases": {
+      "get": {
+        "operationId": "my_cases_api_v1_me_cases_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "incident_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Incident Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DETECTED",
+                    "VERIFIED",
+                    "ASSIGNED",
+                    "EN_ROUTE",
+                    "ON_SCENE",
+                    "RESCUED",
+                    "TRANSPORTED",
+                    "DECEASED",
+                    "FALSE_ALARM"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Case_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "My Cases",
+        "tags": [
+          "cases"
         ]
       }
     },
