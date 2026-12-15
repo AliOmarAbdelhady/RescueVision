@@ -287,3 +287,15 @@ class JobFinished(EventPayload):
     event_type: ClassVar[str] = "job.finished"
     job_id: UUID
     status: Literal["SUCCEEDED", "FAILED"]
+
+
+class AssessmentReviewed(EventPayload):
+    event_type: ClassVar[str] = "assessment.reviewed"
+    building_id: UUID
+    assessment_id: UUID
+
+
+class CostEstimated(EventPayload):
+    event_type: ClassVar[str] = "cost.estimated"
+    building_id: UUID
+    estimate_id: UUID

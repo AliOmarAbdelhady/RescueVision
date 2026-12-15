@@ -11,6 +11,7 @@ from functools import partial
 import uvicorn
 from fastapi import FastAPI
 
+from rescuevision_api.buildings.router import router as building_router
 from rescuevision_api.cases.router import router as cases_router
 from rescuevision_api.citizens.router import router as citizen_router
 from rescuevision_api.citizens.router import staff as intake_router
@@ -210,6 +211,7 @@ def build_routes(
     app.include_router(routing_router, prefix=API_PREFIX)
     app.include_router(intake_router, prefix=API_PREFIX)
     app.include_router(citizen_router, prefix=API_PREFIX)
+    app.include_router(building_router, prefix=API_PREFIX)
     app.include_router(cases_router, prefix=API_PREFIX)
     app.include_router(roads_router, prefix=API_PREFIX)
     app.include_router(field_router, prefix=API_PREFIX)

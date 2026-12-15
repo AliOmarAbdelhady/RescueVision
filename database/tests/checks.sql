@@ -2369,6 +2369,17 @@ END $$;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_constraint WHERE convalidated
+      AND conrelid='public.building_assessments'::regclass
+      AND conname='assessment_correction_note')
+    OR (SELECT count(*) FROM information_schema.columns WHERE table_schema='public'
+      AND table_name='reports' AND column_name IN ('commentary','review_note')) <> 2 THEN
+    RAISE EXCEPTION 'MIG-09: missing review notes or correction guard';
+  END IF;
+END $$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_constraint WHERE convalidated
       AND conrelid='public.inference_runs'::regclass AND conname='inference_distinct_rasters') THEN
     RAISE EXCEPTION 'MIG-10: raster inputs must remain distinct';
   END IF;

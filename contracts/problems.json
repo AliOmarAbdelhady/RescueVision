@@ -119,6 +119,20 @@
       409
     ]
   },
+  "assessment_not_pending": {
+    "meaning": "No pending assessment matches this building.",
+    "message_key": "errors.assessment_not_pending",
+    "statuses": [
+      409
+    ]
+  },
+  "assessment_proposal_owner_required": {
+    "meaning": "Field proposals await owner approval under OD-26.",
+    "message_key": "errors.assessment_proposal_owner_required",
+    "statuses": [
+      403
+    ]
+  },
   "asset_not_found": {
     "meaning": "The asset was not found.",
     "message_key": "errors.asset_not_found",
@@ -145,6 +159,13 @@
     "message_key": "errors.bad_request",
     "statuses": [
       400
+    ]
+  },
+  "building_missing": {
+    "meaning": "Building not found.",
+    "message_key": "errors.building_missing",
+    "statuses": [
+      404
     ]
   },
   "busy": {
@@ -325,6 +346,13 @@
   "email_taken": {
     "meaning": "Another account already uses this e-mail.",
     "message_key": "errors.email_taken",
+    "statuses": [
+      409
+    ]
+  },
+  "estimate_unavailable": {
+    "meaning": "Check the confirmed grade, floors and matching price inputs.",
+    "message_key": "errors.estimate_unavailable",
     "statuses": [
       409
     ]
@@ -511,6 +539,13 @@
   "invalid_cursor": {
     "meaning": "The page cursor was altered, or belongs to another list or filter.",
     "message_key": "errors.invalid_cursor",
+    "statuses": [
+      422
+    ]
+  },
+  "invalid_footprint": {
+    "meaning": "A valid footprint within the incident is required.",
+    "message_key": "errors.invalid_footprint",
     "statuses": [
       422
     ]
@@ -728,6 +763,20 @@
   "preset_not_found": {
     "meaning": "No preset for this agency and role.",
     "message_key": "errors.preset_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "profile_exists": {
+    "meaning": "A price profile already uses this name.",
+    "message_key": "errors.profile_exists",
+    "statuses": [
+      409
+    ]
+  },
+  "profile_missing": {
+    "meaning": "Cost profile not found.",
+    "message_key": "errors.profile_missing",
     "statuses": [
       404
     ]
