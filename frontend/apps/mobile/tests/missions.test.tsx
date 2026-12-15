@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { language } from "@rescuevision/i18n";
 import { gateway, type Profile } from "@rescuevision/api";
@@ -160,3 +160,69 @@ test.each([["route_not_found", 404, t("noRecords")], ["permission_denied", 403, 
     expect(await view.findByText(label)).toBeTruthy();
     expect(view.queryByText(t("routeSegments"))).toBeNull();
   });
+
+test("a started mission no longer offers a pending assignment response", async () => {
+  const client = gateway({ baseUrl: "https://api.example", send: request => Promise.resolve(
+    request.url.includes("/me/missions") ? page() : Response.json({ ...detail, status: "IN_PROGRESS" })) });
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={responder} locale={locale} /></QueryClientProvider>);
+  await fireEvent.press(await view.findByRole("button", { name: "بحث" }));
+  await waitFor(() => { expect(view.getAllByText(t("refresh"))).toHaveLength(2); });
+  expect(view.queryByText(t("acceptAssignment"))).toBeNull();
+});
+
+const mockQueue = { progress: jest.fn(), enqueue: jest.fn(), sendProgress: jest.fn(), reviewProgress: jest.fn(), removeProgress: jest.fn() };
+jest.mock("../src/features/services", () => ({ deviceQueue: () => Promise.resolve(mockQueue) }));
+
+async function progressView(status = "ASSIGNED", closed = false) {
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    const path = new URL(request.url).pathname;
+    if (path.endsWith("/me/missions")) return Promise.resolve(page());
+    if (path.endsWith("/history")) return Promise.resolve(Response.json({ items: [{ id: 1, from_status: "PLANNED",
+      to_status: "ASSIGNED", changed_at: route.computed_at, changed_by: null, note: null }], next_cursor: null }));
+    if (path.endsWith(incident)) return Promise.resolve(Response.json({
+      id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: closed ? "CLOSED" : "ACTIVE", severity: 2,
+      lead_agency_id: incident, started_at: route.computed_at, closed_at: closed ? route.computed_at : null, is_historical: false,
+      participation_status: "ACTIVE", agencies: [], next_cursor: null,
+    }));
+    return Promise.resolve(Response.json({ ...detail, status }));
+  } });
+  const user = { ...responder, permissions: ["incident.view", "mission.update_status"] };
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={user} locale={locale} /></QueryClientProvider>);
+  await fireEvent.press(await view.findByText("بحث"));
+  await fireEvent.press(await view.findByText(t("missionProgress")));
+  await view.findByText(new RegExp(t("PLANNED")));
+  return view;
+}
+
+test("starting requires a separate confirmation and a saved command before sending", async () => {
+  mockQueue.progress.mockResolvedValueOnce(null).mockResolvedValue({ id: assignmentId, state: "unconfirmed",
+    body: JSON.stringify({ status: "IN_PROGRESS", note: null }) });
+  mockQueue.enqueue.mockResolvedValue(assignmentId);
+  const view = await progressView();
+  await fireEvent.press(await view.findByText(t("missionStart")));
+  expect(view.getByText(t("startWarning"))).toBeTruthy();
+  expect(mockQueue.enqueue).not.toHaveBeenCalled();
+  await fireEvent.press(view.getByText(t("continueAction")));
+  await view.findByText(t("sosUnconfirmed"));
+  expect(mockQueue.enqueue).toHaveBeenCalledWith(me, "mission.status", incident, { status: "IN_PROGRESS", note: null }, missionId);
+  expect(mockQueue.sendProgress).toHaveBeenCalledWith(expect.anything(), me, incident, missionId, assignmentId, expect.anything());
+  await fireEvent.press(view.getByText(t("progressRetry")));
+  await waitFor(() => { expect(mockQueue.sendProgress).toHaveBeenCalledTimes(2); });
+  expect(mockQueue.enqueue).toHaveBeenCalledTimes(1);
+});
+
+test("a changed mission offers reconciliation instead of a replay or a new update", async () => {
+  mockQueue.progress.mockResolvedValue({ id: assignmentId, state: "unconfirmed", body: JSON.stringify({ status: "IN_PROGRESS" }) });
+  const view = await progressView("IN_PROGRESS");
+  await fireEvent.press(await view.findByText(t("progressHold")));
+  expect(mockQueue.reviewProgress).toHaveBeenCalledWith(me, incident, missionId, assignmentId);
+  expect(view.queryByText(t("progressRetry"))).toBeNull();
+  expect(view.queryByText(t("missionFinish"))).toBeNull();
+});
+
+test("a closed incident keeps history without progress actions", async () => {
+  mockQueue.progress.mockResolvedValue(null);
+  const view = await progressView("IN_PROGRESS", true);
+  expect(await view.findByText(t("progressLocked"))).toBeTruthy();
+  expect(view.queryByText(t("missionFinish"))).toBeNull();
+});

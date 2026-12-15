@@ -31,6 +31,7 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore }: Pro
   useEffect(() => () => { cache.clear(); }, [cache]);
   const [leaving, leave] = useState(false);
   const [changing, lock] = useState(false);
+  const [progress, savingProgress] = useState(false);
   const [saving, save] = useState(false);
   const positions = user?.permissions.includes("position.share") ?? false;
   const enabled = user?.permissions.includes("sos.raise") ?? false;
@@ -43,13 +44,13 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore }: Pro
       <Text accessibilityRole="alert" className="text-fg">{t("sosPurgeWarning")}</Text>
       <Action label={t("cancel")} variant="secondary" onPress={() => { queue.warn(false); }} />
     </>}
-    <Action label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || saving || changing || queue.busy}
+    <Action label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || saving || progress || changing || queue.busy}
       onPress={() => { stopRestore(); leave(true); queue.logout(logout).finally(() => { leave(false); }).catch(() => { fail(true); }); }} />
     {user && (enabled || positions) && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
       <SosPanel saving={save} client={session.client} user={user} locale={locale} queue={queue} />
     </RecoveryBoundary>}
-    {user && <RecoveryBoundary locale={locale}>
-      <MyMissions client={session.client} user={user} locale={locale} />
+    {user && !busy && !leaving && !queue.warning && <RecoveryBoundary locale={locale}>
+      <MyMissions key={user.agency?.id} saving={savingProgress} client={session.client} user={user} locale={locale} />
     </RecoveryBoundary>}
     {user && !busy && <RecoveryBoundary locale={locale}>
       <MobileInbox key={user.agency?.id} client={session.client} user={user} locale={locale} />

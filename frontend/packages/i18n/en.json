@@ -564,5 +564,17 @@
   "routeLayer": "Active route",
   "routeMapHint": "Inspect the active route of an open mission to show it here.",
   "routeMapUnknown": "This route includes unverified segments. Check the list before travel.",
-  "showRouteList": "Go to ordered segments"
+  "showRouteList": "Go to ordered segments",
+  "missionProgress": "Mission progress",
+  "hideProgress": "Hide progress",
+  "missionStart": "Start mission",
+  "missionFinish": "Complete mission",
+  "startWarning": "Starting ends the opportunity to accept or decline this assignment.",
+  "progressStorage": "Cannot read or save progress. Check saved work before trying again.",
+  "progressRemove": "I checked mission status. Remove this saved decision.",
+  "progressFull": "The field queue is full. Your change was not saved.",
+  "progressReview": "Check mission history before deciding whether to remove the saved update.",
+  "progressRetry": "Retry the saved update",
+  "progressLocked": "Progress changes are unavailable for this mission.",
+  "progressHold": "Mission status changed. Set the saved update aside for review."
 }
