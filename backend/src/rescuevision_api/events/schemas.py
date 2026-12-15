@@ -140,3 +140,27 @@ class ZoneChanged(EventPayload):
     event_type: ClassVar[str] = "zone.changed"
     zone_id: UUID
     action: Literal["created", "updated", "deleted"]
+
+
+class MissionCreated(EventPayload):
+    event_type: ClassVar[str] = "mission.created"
+    mission_id: UUID
+
+
+class MissionUpdated(EventPayload):
+    event_type: ClassVar[str] = "mission.updated"
+    mission_id: UUID
+    status: Literal["PLANNED", "ASSIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]
+
+
+class AssignmentCreated(EventPayload):
+    event_type: ClassVar[str] = "assignment.created"
+    mission_id: UUID
+    assignment_id: UUID
+
+
+class AssignmentResponded(EventPayload):
+    event_type: ClassVar[str] = "assignment.responded"
+    mission_id: UUID
+    assignment_id: UUID
+    response: Literal["ACCEPTED", "DECLINED"]

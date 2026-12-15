@@ -167,3 +167,17 @@ Private quarantine, server-generated keys, real-type checks, pixel and size limi
 - Cross-site request forgery: a form on another site posts to the API with the console's cookie: refused because `Origin` and `Sec-Fetch-Site` do not match (a request with neither header is also refused for cookie writes).
 - A utility feed call with an old timestamp, a replayed signature or another operator's asset: refused.
 - A suspended user's existing session, web and mobile: 401 on the next request, at both walls (OD-08).
+
+### Mission commands (3.4)
+
+Incident membership precedes mission lookup. The owning agency edits, assigns
+and releases under the incident write lock. A responder can answer their own
+pending assignment, or a team assignment as its current leader. A declined or
+released assignment grants no write access under OD-43. A replay of an accepted
+command can return its stored receipt without repeating the change. Historical
+incidents refuse all commands. OD-43 remains open for database enforcement.
+Only the owning command staff can cancel. Cancelling during work needs a
+reason, passed through MIG-21 to history in the same transaction.
+
+The read bucket covers lists, detail and history. All commands use the write
+bucket. Mission status and assignment response require Idempotency-Key.
