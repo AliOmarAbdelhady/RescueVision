@@ -1,3 +1,4 @@
+import { RequestHistory } from "../citizen/history";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, ScrollView, Text, View } from "react-native";
 import { ApiError, type citizenStore, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
@@ -9,6 +10,7 @@ type Verify = Awaited<ReturnType<CitizenSession["request"]>>;
 interface Props { local?: Pick<ReturnType<typeof citizenStore>, "pending" | "proof" | "discard">; session: CitizenSession; locale: ReturnType<typeof language>; leave: () => void }
 
 export function Citizen({ session, locale, leave, local }: Props) {
+  const [history, browse] = useState(false);
   const [tag, choose] = useState(locale.locale);
   const selected = language(tag);
   const { t } = selected;
@@ -43,6 +45,7 @@ export function Citizen({ session, locale, leave, local }: Props) {
       if (!mounted.current) return;
       const issue = error instanceof ApiError ? error : new ApiError(0);
       report(issue);
+      browse(false);
       if (logout) { show(undefined); warn(true); }
       else if (session.expiresAt()) { proof(undefined); show(undefined); }
       else if (issue.code !== "invalid_token" && (issue.status === 401 || issue.status === 403)) {
@@ -104,6 +107,9 @@ export function Citizen({ session, locale, leave, local }: Props) {
       return null;
     }, true);
   }
+  if (history && profile && !busy && !discard) {
+    return <RequestHistory session={session} locale={selected} close={() => { browse(false); }} />;
+  }
   const fail = () => { report(new ApiError(0)); };
   return <ScrollView className="px-6" keyboardShouldPersistTaps="handled">
     <View className="gap-4 py-6">
@@ -128,6 +134,7 @@ export function Citizen({ session, locale, leave, local }: Props) {
       </> : !busy && <>
         {profile && <>
           <Text className="text-fg">{t(profile.phone_verified_at ? "citizenVerified" : "citizenUnverified")}</Text>
+          <Action label={t("citizenRequests")} onPress={() => { browse(true); }} />
           <Action variant="secondary" label={t("language")} onPress={() => { void run(() => session.preference(next)); }} />
         </>}
         {!logoutFailed && <>

@@ -1,3 +1,4 @@
+import { citizenRequests } from "./citizen-requests";
 import { z } from "zod";
 import { gateway } from "./client";
 import {
@@ -21,6 +22,7 @@ export function citizenSession(baseUrl: string, store: CredentialStore,
   let current: Model["Session"] | undefined;
   let authorized: ReturnType<typeof gateway> | undefined;
   let generation = 0;
+  let verified: number | undefined;
   let writes = Promise.resolve();
   function serialize(operation: () => Promise<void>) {
     writes = writes.then(operation, operation);
@@ -52,6 +54,7 @@ export function citizenSession(baseUrl: string, store: CredentialStore,
       check(version);
       const result = checked(citizenProfile, data);
       if (preferred_language && result.preferred_language !== preferred_language) throw new ApiError(0);
+      verified = version;
       return result;
     } catch (error) {
       if (version === generation && error instanceof ApiError && (error.status === 401 || error.code === "citizen_blocked")) {
@@ -62,6 +65,21 @@ export function citizenSession(baseUrl: string, store: CredentialStore,
   }
   return {
     expiresAt: () => current?.expires_at,
+    requests() {
+      const version = generation;
+      const client = gateway({ baseUrl, bearer: () => {
+        check(version);
+        if (!current || verified !== version || Date.parse(current.expires_at) <= Date.now()) {
+          throw new ApiError(401, "unauthenticated");
+        }
+        return current.access_token;
+      }, send: async request => {
+        const response = await send(request);
+        check(version);
+        return response;
+      } });
+      return citizenRequests(client, version);
+    },
     profile: () => read(),
     preference: (language: Language) => read(language),
     async restore() {

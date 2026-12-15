@@ -13,7 +13,7 @@ function setup(overrides: Partial<CitizenSession> = {}) {
   const request = jest.fn(() => Promise.resolve(verify));
   const logout = jest.fn(() => Promise.resolve());
   const session: CitizenSession = {
-    restore: () => Promise.resolve(null), request,
+    requests: jest.fn(), restore: () => Promise.resolve(null), request,
     profile: () => Promise.resolve(profile), expiresAt: () => undefined, logout,
     preference: jest.fn(preferred_language => Promise.resolve({ ...profile, preferred_language })), ...overrides,
   };
@@ -92,7 +92,7 @@ test("pending help requires explicit discard and never purges another proof", as
   const logout = jest.fn(() => Promise.resolve());
   const local = { proof: () => "first", pending: () => Promise.resolve(true), discard: jest.fn(() => Promise.resolve()) };
   const session: CitizenSession = {
-    restore: () => Promise.resolve(profile), request: jest.fn(), logout, profile: jest.fn(), expiresAt: expiry, preference: jest.fn(),
+    requests: jest.fn(), restore: () => Promise.resolve(profile), request: jest.fn(), logout, profile: jest.fn(), expiresAt: expiry, preference: jest.fn(),
   };
   const view = await render(<Citizen session={session} locale={locale} local={local} leave={jest.fn()} />);
   await fireEvent.press(await view.findByText(t("logout")));
