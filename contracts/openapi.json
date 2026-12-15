@@ -3008,6 +3008,35 @@
         "title": "Page[Observation]",
         "type": "object"
       },
+      "Page_Rule_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Rule"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Rule]",
+        "type": "object"
+      },
       "Page_Sample_": {
         "properties": {
           "items": {
@@ -3810,6 +3839,352 @@
           "permissions"
         ],
         "title": "RolesOut",
+        "type": "object"
+      },
+      "Rule": {
+        "additionalProperties": false,
+        "properties": {
+          "closes_roads": {
+            "title": "Closes Roads",
+            "type": "boolean"
+          },
+          "code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "title": "Code",
+            "type": "string"
+          },
+          "danger_buffer_m": {
+            "maximum": 5000.0,
+            "minimum": 0.0,
+            "title": "Danger Buffer M",
+            "type": "number"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_active": {
+            "title": "Is Active",
+            "type": "boolean"
+          },
+          "max_distance_m": {
+            "maximum": 5000.0,
+            "minimum": 0.0,
+            "title": "Max Distance M",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 480,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "primary_hazard_type": {
+            "enum": [
+              "FLOOD_WATER",
+              "FIRE",
+              "SMOKE",
+              "DOWNED_POWER_LINE",
+              "GAS_LEAK",
+              "COLLAPSE_RISK",
+              "DEBRIS",
+              "SINKHOLE",
+              "CHEMICAL_SPILL"
+            ],
+            "title": "Primary Hazard Type",
+            "type": "string"
+          },
+          "resulting_severity": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Resulting Severity",
+            "type": "integer"
+          },
+          "secondary_kind": {
+            "enum": [
+              "ASSET",
+              "HAZARD",
+              "ROAD"
+            ],
+            "title": "Secondary Kind",
+            "type": "string"
+          },
+          "secondary_types": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Secondary Types",
+            "type": "array"
+          },
+          "warning_template": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Warning Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "description",
+          "primary_hazard_type",
+          "secondary_kind",
+          "secondary_types",
+          "max_distance_m",
+          "danger_buffer_m",
+          "resulting_severity",
+          "closes_roads",
+          "warning_template",
+          "id",
+          "is_active"
+        ],
+        "title": "Rule",
+        "type": "object"
+      },
+      "RuleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "closes_roads": {
+            "title": "Closes Roads",
+            "type": "boolean"
+          },
+          "code": {
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "title": "Code",
+            "type": "string"
+          },
+          "danger_buffer_m": {
+            "maximum": 5000.0,
+            "minimum": 0.0,
+            "title": "Danger Buffer M",
+            "type": "number"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Description",
+            "type": "string"
+          },
+          "max_distance_m": {
+            "maximum": 5000.0,
+            "minimum": 0.0,
+            "title": "Max Distance M",
+            "type": "number"
+          },
+          "name": {
+            "maxLength": 480,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "primary_hazard_type": {
+            "enum": [
+              "FLOOD_WATER",
+              "FIRE",
+              "SMOKE",
+              "DOWNED_POWER_LINE",
+              "GAS_LEAK",
+              "COLLAPSE_RISK",
+              "DEBRIS",
+              "SINKHOLE",
+              "CHEMICAL_SPILL"
+            ],
+            "title": "Primary Hazard Type",
+            "type": "string"
+          },
+          "resulting_severity": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Resulting Severity",
+            "type": "integer"
+          },
+          "secondary_kind": {
+            "enum": [
+              "ASSET",
+              "HAZARD",
+              "ROAD"
+            ],
+            "title": "Secondary Kind",
+            "type": "string"
+          },
+          "secondary_types": {
+            "items": {
+              "maxLength": 40,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Secondary Types",
+            "type": "array"
+          },
+          "warning_template": {
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Warning Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "description",
+          "primary_hazard_type",
+          "secondary_kind",
+          "secondary_types",
+          "max_distance_m",
+          "danger_buffer_m",
+          "resulting_severity",
+          "closes_roads",
+          "warning_template"
+        ],
+        "title": "RuleInput",
+        "type": "object"
+      },
+      "RulePatch": {
+        "additionalProperties": false,
+        "properties": {
+          "closes_roads": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closes Roads"
+          },
+          "danger_buffer_m": {
+            "anyOf": [
+              {
+                "maximum": 5000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Danger Buffer M"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          },
+          "max_distance_m": {
+            "anyOf": [
+              {
+                "maximum": 5000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Distance M"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 480,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "resulting_severity": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resulting Severity"
+          },
+          "secondary_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 10,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secondary Types"
+          },
+          "warning_template": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 1,
+                "pattern": "\\S",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning Template"
+          }
+        },
+        "title": "RulePatch",
         "type": "object"
       },
       "Sample": {
@@ -7148,6 +7523,100 @@
         ]
       }
     },
+    "/api/v1/admin/hazard-rules": {
+      "post": {
+        "operationId": "create_hazard_rule_api_v1_admin_hazard_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Hazard Rule",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
+    "/api/v1/admin/hazard-rules/{rule_id}": {
+      "patch": {
+        "operationId": "edit_hazard_rule_api_v1_admin_hazard_rules__rule_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rule Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Rule"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Edit Hazard Rule",
+        "tags": [
+          "hazards"
+        ]
+      }
+    },
     "/api/v1/agencies": {
       "get": {
         "operationId": "list_agencies_api_v1_agencies_get",
@@ -7584,6 +8053,112 @@
         "summary": "Refresh",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/hazard-rules": {
+      "get": {
+        "operationId": "list_hazard_rules_api_v1_hazard_rules_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_active",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Active"
+            }
+          },
+          {
+            "in": "query",
+            "name": "primary_hazard_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "FLOOD_WATER",
+                    "FIRE",
+                    "SMOKE",
+                    "DOWNED_POWER_LINE",
+                    "GAS_LEAK",
+                    "COLLAPSE_RISK",
+                    "DEBRIS",
+                    "SINKHOLE",
+                    "CHEMICAL_SPILL"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Primary Hazard Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Rule_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Hazard Rules",
+        "tags": [
+          "hazards"
         ]
       }
     },

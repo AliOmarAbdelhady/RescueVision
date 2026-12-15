@@ -437,6 +437,9 @@ ROUTE_BUCKETS = {
     "GET /api/v1/incidents/{incident_id}/routes": "read",
     "GET /api/v1/incidents/{incident_id}/routes/{route_id}": "read",
     "GET /api/v1/me/missions/{mission_id}/route": "read",
+    "GET /api/v1/hazard-rules": "read",
+    "POST /api/v1/admin/hazard-rules": "admin",
+    "PATCH /api/v1/admin/hazard-rules/{rule_id}": "admin",
     "GET /api/v1/admin/audit-log": "admin",
 }
 

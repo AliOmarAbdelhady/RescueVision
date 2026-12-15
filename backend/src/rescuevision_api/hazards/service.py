@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rescuevision_api.core import access
@@ -207,3 +208,41 @@ class Operations:
                 status="FALSE_ALARM" if body.false_alarm else "RESOLVED",
                 reopened=count,
             )
+
+    async def rules(self, query: m.RuleQuery) -> Page[m.Rule]:
+        scope = query.scope("hazard_rules.list", actor=self.actor.user_id)
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            rows = await repo.rules(session, query, position(query, scope, self.codec))
+        return page_of(
+            rows,
+            query=query,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda r: Position(r.id, r.id),
+        )
+
+    def _admin(self) -> None:
+        if self.actor.role_code != "PLATFORM_ADMIN" or not self.actor.can("rule.manage"):
+            raise ForbiddenError("permission_denied")
+
+    async def create_rule(self, body: m.RuleInput) -> m.Rule:
+        self._admin()
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            row = await repo.create_rule(session, body)
+            if row is None:
+                raise ConflictError("hazard_rule_exists")
+            return row
+
+    async def update_rule(self, identifier: UUID, body: m.RulePatch) -> m.Rule:
+        self._admin()
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            current = await repo.lock_rule(session, identifier)
+            if current is None:
+                raise NotFoundError("hazard_rule_missing")
+            try:
+                next_rule = m.Rule.model_validate(
+                    {**current.model_dump(), **body.model_dump(exclude_unset=True)}
+                )
+            except ValidationError as exc:
+                raise InvalidInputError from exc
+            return await repo.save_rule(session, next_rule)
