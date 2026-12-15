@@ -42,6 +42,13 @@
       404
     ]
   },
+  "agency_not_invitable": {
+    "meaning": "The agency cannot be invited to this incident.",
+    "message_key": "errors.agency_not_invitable",
+    "statuses": [
+      409
+    ]
+  },
   "agency_not_managed": {
     "meaning": "You may manage only your own agency and its users.",
     "message_key": "errors.agency_not_managed",
@@ -71,7 +78,7 @@
     ]
   },
   "agency_team_manager_required": {
-    "meaning": "Only managers of the owning agency can change teams or vehicles.",
+    "meaning": "Platform management of team resources awaits owner decision OD-10.",
     "message_key": "errors.agency_team_manager_required",
     "statuses": [
       403
@@ -207,6 +214,20 @@
       409
     ]
   },
+  "incident_closed": {
+    "meaning": "This incident is closed.",
+    "message_key": "errors.incident_closed",
+    "statuses": [
+      409
+    ]
+  },
+  "incident_lead_required": {
+    "meaning": "Lead agency required. Support withdrawal awaits owner decision OD-11.",
+    "message_key": "errors.incident_lead_required",
+    "statuses": [
+      403
+    ]
+  },
   "incident_not_found": {
     "meaning": "No such incident, or you do not take part in it.",
     "message_key": "errors.incident_not_found",
@@ -214,11 +235,25 @@
       404
     ]
   },
+  "incident_overlap": {
+    "meaning": "Confirm the overlap with a visible incident.",
+    "message_key": "errors.incident_overlap",
+    "statuses": [
+      409
+    ]
+  },
   "incident_read_only": {
     "meaning": "You can see this incident but not act in it (historical, or platform admin).",
     "message_key": "errors.incident_read_only",
     "statuses": [
       403
+    ]
+  },
+  "incident_status_unchanged": {
+    "meaning": "This incident already has the requested status.",
+    "message_key": "errors.incident_status_unchanged",
+    "statuses": [
+      409
     ]
   },
   "internal_error": {
@@ -261,6 +296,13 @@
     "message_key": "errors.invalid_token",
     "statuses": [
       401
+    ]
+  },
+  "invitation_not_open": {
+    "meaning": "There is no pending invitation.",
+    "message_key": "errors.invitation_not_open",
+    "statuses": [
+      409
     ]
   },
   "membership_inactive": {
@@ -403,6 +445,13 @@
       503
     ]
   },
+  "support_not_participating": {
+    "meaning": "No open or active support participation exists.",
+    "message_key": "errors.support_not_participating",
+    "statuses": [
+      409
+    ]
+  },
   "team_name_taken": {
     "meaning": "This agency already has a team with this name.",
     "message_key": "errors.team_name_taken",
@@ -485,6 +534,20 @@
     "message_key": "errors.vehicle_not_found",
     "statuses": [
       404
+    ]
+  },
+  "zone_not_found": {
+    "meaning": "No such zone in this incident.",
+    "message_key": "errors.zone_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "zone_outside_incident": {
+    "meaning": "The geometry must be valid and inside the incident.",
+    "message_key": "errors.zone_outside_incident",
+    "statuses": [
+      422
     ]
   }
 }

@@ -63,6 +63,10 @@ Only the user, a manager in scope or a platform admin can see contact details an
 
 The API enforces the existing OD-10 boundary. A user must have `team.manage` and an agency to make changes. Shared incident participation allows reads of partner resources. Managers cannot attach a partner team to a vehicle or add a partner responder to their team. A hidden resource yields 404. A visible team or vehicle owned by another agency yields 403 on writes. Lists use the read bucket and writes use the admin bucket.
 
+### Incident writes (step 3.3)
+
+OD-43 remains open at the database layer. The API checks live participation and rejects historical writes. Only an agency commander can declare an incident for their own agency. An invitation response checks the invitation itself because the agency has yet to join. A participating lead may invite or withdraw support. OD-11 still prevents a support agency from withdrawing itself. Zone mutations include the incident ID in their predicates and require valid geometry covered by the incident area.
+
 ## CSRF and browser rules
 
 Cookie-authenticated writes (POST, PATCH, DELETE) must carry an `Origin` that matches the configured console origin and a `Sec-Fetch-Site` of `same-origin`; otherwise 403. Bearer-token requests are not cookie-based and skip this check. CORS allows only the configured origins. Caddy sets HSTS, a strict CSP, `X-Content-Type-Options: nosniff`, a frame policy and `Cache-Control: no-store` on API responses (B14).
