@@ -1,4 +1,4 @@
-"""EV-01: the event log through the API (step 2.7, B12, C2, docs/backend-plan/05).
+"""EV-01: the event log through the API (step 2.7, B12, C2, docs/BACKEND.md, "Events and live updates").
 
 JSON catch-up runs through httpx. The stream runs through an ASGI driver that
 hands over each frame as it is sent (tests/fixtures/sse.py), with short

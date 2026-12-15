@@ -14,7 +14,7 @@ Build a web command console and one Expo development build with separate staff a
 
 ## Source key · 14 December 2026
 
-Frontend baseline **b76bf53** on dev. Follow [architecture](../ARCHITECTURE.md), [decisions](../DECISIONS.md), [frontend rules](../FRONTEND.md) and the [backend plan](../backend-plan/README.md). The existing feature READMEs describe intended structure. Use SSE and the generated gateway even where an old example mentions a socket or a prediction call.
+Frontend baseline **b76bf53** on dev. Follow [architecture](../ARCHITECTURE.md), [decisions](../DECISIONS.md), [frontend rules](../FRONTEND.md) and the [backend rules](../BACKEND.md). The existing feature READMEs describe intended structure. Use SSE and the generated gateway even where an old example mentions a socket or a prediction call.
 
 The latest published backend snapshot inspected is [PR #43](https://github.com/AliOmarAbdelhady/RescueVision/pull/43) at `42be92c`. [01](01-operations.md) cites the introducing published snapshot for each of its 75 operations. Additional worktrees contain cumulative unpublished edits on **b635121f7c490165cf46c9fd5cc8551f8c5b2920**. That base commit alone cannot reproduce the drafts. The table pins their contents by Git blob ID. S is RescueVision-backend-similar. M is RescueVision-backend-sos-media, including the newer MFA changes and optional SOS media. The budgets worktree had the same OpenAPI snapshot. M contains 193 operations across 159 paths, with 28 key headers. Use M for the register and newer auth and SOS behavior. S supplies the underlying implementation references. Neither draft is a dependency to import.
 

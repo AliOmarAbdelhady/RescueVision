@@ -1,6 +1,6 @@
 # RescueVision backend
 
-The FastAPI app and worker, package `rescuevision_api`. Rules: [docs/BACKEND.md](../docs/BACKEND.md). Build plan: [docs/backend-plan](../docs/backend-plan/README.md).
+The FastAPI app and worker, package `rescuevision_api`. Rules: [docs/BACKEND.md](../docs/BACKEND.md). Open owner decisions and the endpoint catalogue: [docs/backend-plan](../docs/backend-plan/00-owner-decisions.md).
 
 ## Run the gates
 

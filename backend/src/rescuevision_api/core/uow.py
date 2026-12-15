@@ -1,5 +1,4 @@
-"""Units of work and the RLS identity (B1, B8; docs/backend-plan/02, "Database
-session and RLS identity").
+"""Units of work and the RLS identity (B1, B8; docs/BACKEND.md, "How one request flows").
 
 A unit of work is one ``AsyncSession`` in one transaction whose first statement
 sets the Row-Level Security identity (``app.set_session_user`` or

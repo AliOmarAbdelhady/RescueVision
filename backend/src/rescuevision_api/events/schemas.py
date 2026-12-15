@@ -4,7 +4,7 @@ Every payload is an ``EventPayload`` subclass that names its ``event_type`` and
 ``schema_version``; ``rescuevision-events`` exports them with the envelope to
 ``contracts/events/`` so the web and mobile clients replay the same fixtures.
 Payloads carry IDs and a few display fields, never names, phone numbers or
-free text (docs/backend-plan/05).
+free text (docs/BACKEND.md, "Events and live updates").
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ class EventPayload(BaseModel):
             raise TypeError(msg)
 
 
-# --- audiences (docs/backend-plan/05, "Audience"; platform.is_valid_audience) ---
+# --- audiences (docs/BACKEND.md, "Events and live updates"; platform.is_valid_audience) ---
 
 
 class ToEveryone(BaseModel):

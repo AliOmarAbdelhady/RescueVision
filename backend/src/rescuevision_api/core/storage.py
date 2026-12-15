@@ -1,4 +1,4 @@
-"""Object storage (SeaweedFS S3) client settings (docs/backend-plan/06).
+"""Object storage (SeaweedFS S3) client settings (docs/BACKEND.md, "Jobs, uploads and AI").
 
 SeaweedFS needs path-style addressing and signature v4, and does not support the
 newer default request checksums, so they are sent only when an operation requires

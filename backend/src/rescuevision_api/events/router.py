@@ -1,4 +1,6 @@
-"""EV-01: ``GET /incidents/{incident_id}/events`` (step 2.7, docs/backend-plan/05).
+"""EV-01: ``GET /incidents/{incident_id}/events`` (step 2.7).
+
+See docs/BACKEND.md, "Events and live updates".
 
 One route, two answers: ``?since=`` gives the JSON catch-up whatever the
 ``Accept`` header says; otherwise ``Accept: text/event-stream`` opens the live

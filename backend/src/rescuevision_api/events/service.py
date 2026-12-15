@@ -1,4 +1,4 @@
-"""Appending events and reading them back (step 2.7, docs/backend-plan/05).
+"""Appending events and reading them back (step 2.7, docs/BACKEND.md, "Events and live updates").
 
 ``append`` is what every domain service calls, inside its own unit of work, as
 the last statement before commit (the counter row stays locked until then).
