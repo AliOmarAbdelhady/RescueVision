@@ -87,6 +87,7 @@ _ENTRIES: dict[str, Problem] = {
     "support_not_participating": Problem((409,), "No open or active support participation exists."),
     "zone_outside_incident": Problem((422,), "The geometry must be valid and inside the incident."),
     "zone_not_found": Problem((404,), "No such zone in this incident."),
+    "sos_transition": Problem((409,), "This SOS cannot make that transition."),
     "mission_transition": Problem((409,), "This mission status change is not allowed."),
     "assignment_unavailable": Problem((409,), "The assignment is unavailable or already exists."),
     "assignment_not_pending": Problem(

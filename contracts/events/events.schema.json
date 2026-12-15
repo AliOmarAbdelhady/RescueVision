@@ -310,6 +310,82 @@
       "schema_version": 1,
       "type": "participation.changed"
     },
+    "position.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "PositionUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "position.updated"
+    },
+    "sos.acknowledged@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "sos_id": {
+            "format": "uuid",
+            "title": "Sos Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sos_id"
+        ],
+        "title": "SosAcknowledged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "sos.acknowledged"
+    },
+    "sos.raised@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "sos_id": {
+            "format": "uuid",
+            "title": "Sos Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sos_id"
+        ],
+        "title": "SosRaised",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "sos.raised"
+    },
+    "sos.resolved@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "sos_id": {
+            "format": "uuid",
+            "title": "Sos Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sos_id"
+        ],
+        "title": "SosResolved",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "sos.resolved"
+    },
     "zone.changed@1": {
       "schema": {
         "additionalProperties": false,
