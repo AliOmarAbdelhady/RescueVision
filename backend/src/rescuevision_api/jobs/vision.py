@@ -49,7 +49,7 @@ class Frame:
         )
 
 
-async def _frames(conn: Connection, job: Job) -> list[Frame]:
+async def frames_for(conn: Connection, job: Job, *, embedding: bool = False) -> list[Frame]:
     cursor = await conn.execute(
         """
        SELECT f.id,f.storage_key,f.sha256,f.gsd_cm::float8/100,s.id,m.id,m.name,m.version,
@@ -61,14 +61,21 @@ async def _frames(conn: Connection, job: Job) -> list[Frame]:
        JOIN role_permissions p ON p.role_code=u.role_code AND p.permission_code='analysis.run'
        JOIN ai_models m ON m.id::text=j.payload->>'model_id'
        WHERE j.incident_id=%s AND i.id=j.incident_id AND j.id=%s AND j.lease_token=%s
-         AND j.job_type='ANALYZE' AND j.status='RUNNING' AND j.lease_expires_at>now()
+         AND j.job_type=%s AND j.status='RUNNING' AND j.lease_expires_at>now()
          AND i.status<>'CLOSED' AND NOT i.is_historical AND a.status='ACTIVE'
-         AND u.status='ACTIVE' AND m.task='PERSON_DETECTION' AND m.is_active
-         AND NOT f.excluded AND f.gsd_cm>0 AND f.gsd_cm<=5 AND f.footprint IS NOT NULL
+         AND u.status='ACTIVE' AND m.task=%s AND m.is_active
+         AND NOT f.excluded AND f.gsd_cm>0 AND (%s OR f.gsd_cm<=5) AND f.footprint IS NOT NULL
          AND f.captured_at IS NOT NULL AND j.correlation_id IS NOT NULL
        ORDER BY f.captured_at,f.id LIMIT 513
     """,
-        (job.incident, job.id, job.token),
+        (
+            job.incident,
+            job.id,
+            job.token,
+            "EMBED" if embedding else "ANALYZE",
+            "IMAGE_EMBEDDING" if embedding else "PERSON_DETECTION",
+            embedding,
+        ),
     )
     rows = [Frame(*row) for row in await cursor.fetchall()]
     if not 1 <= len(rows) <= MAX_IMAGES:
@@ -109,7 +116,7 @@ async def _install(
     source = frames[0]
     async with conn.transaction():
         await conn.execute("SELECT id FROM processing_jobs WHERE id=%s FOR UPDATE", (job.id,))
-        if await _frames(conn, job) != frames:
+        if await frames_for(conn, job) != frames:
             raise InvalidAnalysisError
         run = await (
             await conn.execute(
@@ -148,7 +155,7 @@ async def _install(
 
 async def detect(pool: Pool, client: ai.Client, job: Job) -> None:
     async with pool.connection() as conn, conn.transaction():
-        frames = await _frames(conn, job)
+        frames = await frames_for(conn, job)
         if await (
             await conn.execute(
                 "SELECT 1 FROM inference_runs WHERE job_id=%s AND status='SUCCEEDED'", (job.id,)

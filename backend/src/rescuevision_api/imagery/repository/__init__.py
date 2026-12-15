@@ -445,3 +445,20 @@ async def vision_input(
         )
     ).one()
     return row[0], row[1], row[2]
+
+
+async def embedding_input(
+    session: AsyncSession, incident: UUID, capture: UUID
+) -> tuple[UUID | None, int]:
+    row = (
+        await session.execute(
+            text("""
+       SELECT (SELECT id FROM ai_models WHERE task='IMAGE_EMBEDDING' AND is_active),count(*)
+       FROM images f JOIN capture_sessions s ON s.id=f.session_id
+       WHERE s.id=:id AND s.incident_id=:incident AND NOT f.excluded
+         AND f.gsd_cm>0 AND f.footprint IS NOT NULL AND f.captured_at IS NOT NULL
+    """),
+            {"id": capture, "incident": incident},
+        )
+    ).one()
+    return row[0], row[1]
