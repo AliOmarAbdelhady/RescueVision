@@ -133,6 +133,6 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     if (token) await revoke.POST("/api/v1/auth/logout", { body: { all_sessions: false } });
   }
 
-  return { login, logout, restore, refreshProfile: () => profile(client) };
+  return { login, logout, restore, refreshProfile: () => profile(client), client };
 }
 export type StaffSession = ReturnType<typeof staffSession>;

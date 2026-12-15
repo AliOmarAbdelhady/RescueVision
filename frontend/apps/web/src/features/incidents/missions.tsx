@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { z } from "zod";
-import { ApiError, lifecycle, missions, zones, type Missions as Api } from "@rescuevision/api";
+import { intent, lifecycle, missions, zones, type Missions as Api } from "@rescuevision/api";
 import { Action, Command, Invalid, type Input } from "@rescuevision/ui";
 import { fill, Results, text, useCommand, value } from "../common";
 import { Assignments } from "./assignments";
@@ -11,7 +11,6 @@ type State = Mission["status"];
 const types = ["SEARCH_RESCUE", "MEDICAL_EVACUATION", "FIRE_SUPPRESSION", "ROAD_SECURITY", "DAMAGE_SURVEY", "DRONE_SURVEY", "EVACUATION"] as const;
 const progress: Partial<Record<State, "IN_PROGRESS" | "COMPLETED">> = { ASSIGNED: "IN_PROGRESS", IN_PROGRESS: "COMPLETED" };
 const open: readonly State[] = ["PLANNED", "ASSIGNED", "IN_PROGRESS"];
-const fresh: readonly (string | undefined)[] = ["idempotency_key_reused", "idempotency_key_expired"];
 
 function priority(locale: Locale, initial = "3"): Input {
   return { key: "priority", label: locale.t("priority"), initial, limit: 1, schema: z.enum(["1", "2", "3", "4"]),
@@ -41,8 +40,7 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail }) {
   const { t } = locale;
   const [changes] = useState(() => lifecycle(props.client, props.scope));
   const command = useCommand({ api: changes, locale });
-  // One key per intended change: the same body reuses it on retry, a different body gets a new one (B5).
-  const key = useRef<{ body: string; value: string }>(undefined);
+  const [attempt] = useState(() => intent());
   const query = api.useMission(id);
   const found = query.data;
   const writable = !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE";
@@ -68,15 +66,7 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail }) {
             throw new Invalid({ note: t("errors.cancellation_note_required") });
           }
           const body = { status, note: reason || null };
-          const intent = JSON.stringify(body);
-          if (key.current?.body !== intent) key.current = { body: intent, value: crypto.randomUUID() };
-          try {
-            await api.status(id, body, key.current.value);
-          } catch (error) {
-            if (error instanceof ApiError && fresh.includes(error.code)) key.current = undefined;
-            throw error;
-          }
-          key.current = undefined;
+          await attempt.send(body, key => api.status(id, body, key));
           return t("done");
         }} />}
       <History api={api} locale={locale} id={id} />
