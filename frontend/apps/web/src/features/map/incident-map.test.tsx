@@ -7,7 +7,7 @@ import { gateway, type Layout, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test } from "vitest";
 import { incidentSearch } from "../incidents/search";
-import { collection } from "./features";
+import { collection, roadLines } from "./features";
 import { MapContent, MapPlacement, MapSlot } from "./slot";
 import { ZoneMap } from "./incident-map";
 
@@ -85,4 +85,29 @@ test("invalid longitude and excessive geometry never reach the renderer", () => 
   for (const row of [invalid, oversized]) {
     expect(collection([row] as Parameters<typeof collection>[0])).toBeUndefined();
   }
+});
+
+test("the roads preset never starts a zone read and switching away removes the zone view", async () => {
+  const only = setup(["roads"]);
+  await only.view.findByText(t("roadMapHint"));
+  expect(only.seen).toHaveLength(0);
+  cleanup();
+  const { view } = setup(["zones", "roads"]);
+  await view.findByText(point.name);
+  const actions = userEvent.setup();
+  await actions.click(view.getByRole("button", { name: t("roads") }));
+  expect(view.queryByText(point.name)).toBeNull();
+  await actions.click(view.getByRole("button", { name: t("zones") }));
+  expect(await view.findByText(point.name)).toBeTruthy();
+});
+
+test("road features carry only IDs and two-way closures and respect geometry budgets", () => {
+  const segment = { id: 91, name: "Street", road_class: "SERVICE", coordinates: [[31, 30], [31.01, 30.01]],
+    condition: "UNKNOWN", length_m: 40, cost: -1, reverse_cost: -1, water_depth_cm: null, distance_m: null } as const;
+  const closed = { ...segment, coordinates: [[31, 30], [31.01, 30.01]] };
+  const data = roadLines([closed, { ...closed, id: 92, reverse_cost: 2 }]);
+  expect(data?.features.map(feature => feature.properties)).toEqual([{ id: "91", closed: true }, { id: "92", closed: false }]);
+  expect(data?.features[0]?.geometry).toEqual({ type: "LineString", coordinates: closed.coordinates });
+  expect(roadLines([{ ...closed, coordinates: Array.from({ length: 10001 }, () => [31, 30]) }])).toBeUndefined();
+  expect(roadLines(Array.from({ length: 5001 }, () => closed))).toBeUndefined();
 });

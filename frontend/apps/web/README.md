@@ -13,3 +13,9 @@ the screen clears local data and warns that the server session may persist.
 Account requests use the generated client in packages/api. Tests cover both
 interface languages, account denial, validation and cookie transport options.
 Run `make check-ui` at the repository root.
+
+The map slot follows the dashboard preset. Switch between zones and roads
+when both are available. Choose an area in Road segments before drawing its
+loaded pages. Dashed lines match the server closed-only filter. Solid lines
+do not assert safe travel. The road list remains usable without WebGL or when
+geometry exceeds the map budget. Selection works from either representation.
