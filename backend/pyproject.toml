@@ -21,6 +21,8 @@ dependencies = [
   "rasterio>=1.5.2",
   "fpdf2>=2.8.4",
   "uharfbuzz>=0.50",
+  "cryptography>=46",
+  "pyotp>=2.9",
 ]
 
 [dependency-groups]

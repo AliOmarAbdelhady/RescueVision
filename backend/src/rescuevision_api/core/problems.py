@@ -212,6 +212,9 @@ _ENTRIES: dict[str, Problem] = {
         (403,), "Draft changes for this role await owner decision OD-03."
     ),
     "embedding_missing": Problem((404,), "An eligible embedding was not found."),
+    "mfa_code_invalid": Problem((409,), "The authenticator code is not current."),
+    "mfa_setup_unavailable": Problem((409,), "Enrollment is unavailable or expired."),
+    "mfa_enrollment_required": Problem((403,), "Complete authenticator enrollment first."),
     "report_missing": Problem((404,), "The report was not found."),
     "report_pdf_missing": Problem((404,), "The report PDF is unavailable."),
     "report_scope_missing": Problem((404,), "The zone or mission was not found."),

@@ -56,6 +56,9 @@ STAFF_PRE_IDENTITY_FUNCTIONS: Final = frozenset(
     {
         "app.get_login",
         "platform.login_state",
+        "platform.mfa_enabled",
+        "platform.mfa_open",
+        "platform.mfa_advance",
         "platform.record_login_result",
         "platform.create_session",
         "platform.resolve_session",
