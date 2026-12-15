@@ -234,6 +234,10 @@ class UserQuery(PageQuery):
     agency_id: UUID | None = None
     role_code: Code | None = None
     status: UserStatus | None = None
+    on_team: bool | None = Field(
+        default=None,
+        description="true: only users on an active team; false: only users on none.",
+    )
     sort: UserSort = "-created_at"
 
 
@@ -247,7 +251,7 @@ async def list_users(
             repo.USER_SORTS[query.sort],
             position(query, scope, codec),
             query.limit,
-            repo.UserFilter(query.agency_id, query.role_code, query.status),
+            repo.UserFilter(query.agency_id, query.role_code, query.status, query.on_team),
         )
     return page_of(
         rows,
