@@ -1,8 +1,11 @@
 import { z } from "zod";
 import type { Gateway } from "./client";
-import { routeDetail, routeSummary } from "./generated/directory.gen";
+import { ApiError } from "./problem";
+import { useScopeChanges } from "./lifecycle";
+import type { components } from "./generated/openapi";
+import { routeRequest, routePlan, routeSave, routeDetail, routeSummary } from "./generated/directory.gen";
 import type { Scope } from "./pages";
-import { scoped, uuid } from "./rows";
+import { checked, scoped, uuid } from "./rows";
 
 const metrics = z.object({
   rank: z.int().min(1).max(3), length_m: z.number().nonnegative(), est_travel_s: z.number().nonnegative(),
@@ -16,12 +19,37 @@ const pathData = metrics.extend({
   return row.unverified.every(id => segments.has(id));
 });
 
+type Model = components["schemas"];
+const option = pathData.and(z.object({ reversed_edges: z.array(z.boolean()) }))
+  .refine(row => row.reversed_edges.length === row.segment_ids.length);
+const planShape = z.object({ options: z.array(option).max(3), blocking_segments: z.array(z.int().positive()) })
+  .refine(plan => new Set(plan.options.map(row => row.rank)).size === plan.options.length);
+
 export function routes(client: Gateway, scope: Scope, incident: string, mission: string) {
   const path = { incident_id: uuid(incident) };
   const mission_id = uuid(mission);
   const matching = z.object({ mission_id: z.literal(mission_id) });
   const { useRows, useOne } = scoped([{ ...scope, incident }, "routes", mission_id]);
   return {
+    useChanges: () => useScopeChanges(scope),
+    async plan(request: Model["Request"]) {
+      const body = checked(routeRequest.and(matching), request);
+      if ([body.destination, body.destination_case_id, body.destination_facility_id].filter(Boolean).length !== 1) {
+        throw new ApiError(422, "invalid_input");
+      }
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/routes/plan", { params: { path }, body });
+      return checked(routePlan.and(planShape), data);
+    },
+    async save(request: Model["Request"], rank: number, segment_ids: number[]) {
+      const body = checked(routeSave.and(matching), { ...request, rank, segment_ids });
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/routes", { params: { path }, body });
+      const saved = checked(routeDetail.and(pathData).and(matching), data);
+      if (saved.status !== "ACTIVE" || saved.rank !== rank || saved.algorithm !== body.algorithm ||
+        saved.segment_ids.length !== segment_ids.length || saved.segment_ids.some((id, index) => id !== segment_ids[index])) {
+        throw new ApiError(409, "route_changed");
+      }
+      return saved;
+    },
     useRoutes: () => useRows("all", routeSummary.and(metrics).and(matching), (query, signal) =>
       client.GET("/api/v1/incidents/{incident_id}/routes", { params: { path, query: { ...query, mission_id } }, signal })),
     useDetail: (id: string) => useOne("detail", id, routeDetail.and(pathData).and(matching), (route_id, signal) =>
