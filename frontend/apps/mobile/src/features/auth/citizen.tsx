@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, ScrollView, Text, View } from "react-native";
-import { ApiError, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
+import { ApiError, type citizenStore, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
 import { PhoneProof } from "./phone";
 
 type Verify = Awaited<ReturnType<CitizenSession["request"]>>;
-interface Props { session: CitizenSession; locale: ReturnType<typeof language>; leave: () => void }
+interface Props { local?: Pick<ReturnType<typeof citizenStore>, "pending" | "proof" | "discard">; session: CitizenSession; locale: ReturnType<typeof language>; leave: () => void }
 
-export function Citizen({ session, locale, leave }: Props) {
+export function Citizen({ session, locale, leave, local }: Props) {
   const [tag, choose] = useState(locale.locale);
   const selected = language(tag);
   const { t } = selected;
@@ -18,6 +18,7 @@ export function Citizen({ session, locale, leave }: Props) {
   const [problem, report] = useState<ApiError>();
   const [busy, loading] = useState(true);
   const [hidden, hide] = useState(AppState.currentState === "background");
+  const [warning, confirm] = useState<string>();
   const [logoutFailed, warn] = useState(false);
   const mounted = useRef(false);
   const lock = useRef(false);
@@ -87,13 +88,34 @@ export function Citizen({ session, locale, leave }: Props) {
   }, [profile, session, run, busy]);
 
   if (hidden) return null;
+  const abandoned = profile === null ? local?.proof() : undefined;
+  const discard = warning ?? abandoned;
+  function signOut() {
+    void run(async () => {
+      const id = local?.proof();
+      if (local && id && !discard && await local.pending()) {
+        confirm(id);
+        return profile ?? null;
+      }
+      if (discard && id !== discard) throw new ApiError(0);
+      await session.logout();
+      if (local && discard && local.proof() === discard) await local.discard(discard);
+      confirm(undefined);
+      return null;
+    }, true);
+  }
   const fail = () => { report(new ApiError(0)); };
   return <ScrollView className="px-6" keyboardShouldPersistTaps="handled">
     <View className="gap-4 py-6">
       <Text accessibilityRole="header" className="text-3xl text-fg">{t(profile ? "citizenProfile" : "citizenEntry")}</Text>
       {busy && <Text className="text-fg">{t("loading")}</Text>}
       {problem && <Text accessibilityRole="alert" className="text-fg">{t(logoutFailed ? "citizenLogoutFailure" : problem.key)}</Text>}
-      {profile === null ? <>
+      {discard ? <>
+        <Text accessibilityRole="alert" className="text-fg">{t("helpPurgeWarning")}</Text>
+        <Action label={t("helpPurge")} disabled={busy} onPress={signOut} />
+        {abandoned ? <Action variant="secondary" disabled={busy} label={t("staffEntry")} onPress={leave} /> :
+          <Action variant="secondary" disabled={busy} label={t("cancel")} onPress={() => { confirm(undefined); }} />}
+      </> : profile === null ? <>
         <PhoneProof key={String(Boolean(verify))} locale={selected} sent={Boolean(verify)} busy={busy} fail={fail}
           invalid={Boolean(problem?.validationFor(["phone", "code"]).fields.size)}
           submit={text => run(() => verify ? verify(text) : session.request(text, tag))} />
@@ -112,9 +134,7 @@ export function Citizen({ session, locale, leave }: Props) {
           {!profile && <Text className="text-fg">{t("stale")}</Text>}
           <Action label={t(profile ? "refresh" : "retry")} onPress={() => { void run(() => session.restore()); }} />
         </>}
-        <Action label={t("logout")} variant="secondary" onPress={() => {
-          void run(async () => { await session.logout(); return null; }, true);
-        }} />
+        <Action label={t("logout")} variant="secondary" onPress={signOut} />
       </>}
     </View>
   </ScrollView>;

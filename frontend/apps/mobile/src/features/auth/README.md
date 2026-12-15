@@ -20,3 +20,9 @@ queue, notification tap or route parameters. Phone and SMS code stay out of
 storage. Returning to the foreground rechecks the citizen account. Sign out
 before returning to staff sign-in. A production SMS adapter and OD-09 new
 account approval remain external dependencies.
+
+The device stores a random queue namespace alongside each verified citizen
+session in one SecureStore entry. The same proof can recover its own SQLite
+requests after restart. Expiry strips the credentials and preserves only the
+namespace when work remains. No new proof can adopt those requests. Confirm
+removal before deleting pending work, or leave without discarding it.
