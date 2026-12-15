@@ -46,3 +46,8 @@ resubmit with confirm_overlap.
 
 zones(client, scope, incident) covers INC-09 to INC-12. Its keys sit under
 the incident scope, so live events refresh zones and a lost scope drops them.
+
+missions(client, scope, incident) covers INC-13 and INC-15 to INC-19 under
+the incident scope. A status change takes an Idempotency-Key that the screen
+keeps for one intended change, reuses on retry, and replaces only after
+success or a reused or expired key.

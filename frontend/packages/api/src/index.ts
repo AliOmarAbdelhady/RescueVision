@@ -9,3 +9,4 @@ export { directory, type Directory } from "./directory";
 export { teams, type Teams } from "./teams";
 export { lifecycle, type Lifecycle } from "./lifecycle";
 export { zones, type Zones } from "./zones";
+export { missions, type Missions } from "./missions";

@@ -82,6 +82,11 @@ export function text(key: string, label: string, initial = "", limit = 120): Inp
   return { key, label, initial, limit, schema: z.string().trim().min(1).max(limit) };
 }
 
+// Fill {name} placeholders of a translated template.
+export function fill(template: string, values: Record<string, string>) {
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
+}
+
 // Accept Arabic-Indic digits as typed and send ASCII on the wire.
 export function ascii(input: string | undefined) {
   return (input ?? "").replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 0x0660));
