@@ -33,7 +33,7 @@ function Agency(props: AdminProps & { id: string }) {
   </Results>;
 }
 
-function Agencies(props: AdminProps) {
+export function Agencies(props: AdminProps) {
   const { api, locale, user } = props;
   const { t } = locale;
   const [selected, select] = useState<string>();
@@ -58,7 +58,7 @@ function Agencies(props: AdminProps) {
   </>;
 }
 
-function Audit({ locale, api }: AdminProps) {
+export function Audit({ locale, api }: AdminProps) {
   const query = api.useAudit();
   const rows = query.data?.pages.flatMap(page => page.items);
   return <Results locale={locale} query={query} empty={!rows?.length}>

@@ -64,3 +64,11 @@ mine(client, scope) lists the signed-in responder's missions (GET
 /api/v1/me/missions) and sends an accept or decline response for one
 assignment. useScopeChanges(scope) refreshes every cached read of that actor
 after a write.
+
+## View presets
+
+usePreset(client, scope) reads the ID-14 layout for the user's agency type
+and role. Beyond the generated contract check, placed() refuses a layout
+whose widgets share a position or repeat, or whose filters have unsafe names
+or values (InvalidPreset). Widgets come back ordered by row, then column.
+A preset only arranges the screen: the server still authorizes every call.

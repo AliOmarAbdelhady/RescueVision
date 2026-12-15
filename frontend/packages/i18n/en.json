@@ -317,5 +317,11 @@
   "acceptAssignment": "Accept assignment",
   "declineAssignment": "Decline assignment",
   "declineNote": "Reason for declining (optional, up to 300 characters)",
-  "noPendingAssignment": "No assignment is waiting for your answer."
+  "noPendingAssignment": "No assignment is waiting for your answer.",
+  "incidentMap": "Incident map",
+  "assessments": "Damage assessments",
+  "widgetLater": "This view is not available in this version of the console yet.",
+  "widgetMobile": "This view is in the RescueVision field app.",
+  "presetInvalid": "Your dashboard layout could not be shown. The standard console is shown instead.",
+  "noWidgets": "Your dashboard has no views for your permissions."
 }
