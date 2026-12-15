@@ -109,3 +109,22 @@ test("a reader sees missions but no commands", async () => {
   expect(view.queryByRole("button", { name: t("addMission") })).toBeNull();
   expect(view.queryByRole("button", { name: t("changeStatus") })).toBeNull();
 });
+
+test("changing the intended status or note after a failure sends with a new key", async () => {
+  const user = userEvent.setup();
+  const { view, writes } = setup(commander, "IN_PROGRESS", (_, count) => count === 1
+    ? new Response(null, { status: 502 }) : Response.json({ mission_id: missionId, status: "CANCELLED" }));
+  await user.click(await view.findByRole("button", { name: "بحث" }));
+  await user.click(await view.findByRole("button", { name: t("changeStatus") }));
+  await user.selectOptions(view.getByRole("combobox", { name: t("status") }), "CANCELLED");
+  await user.type(view.getByRole("textbox", { name: t("note") }), "الطريق مغلق");
+  await confirm(user, view);
+  expect(await view.findByText(t("errors.unknown"))).toBeTruthy();
+  await user.type(view.getByRole("textbox", { name: t("note") }), " تمامًا");
+  await confirm(user, view);
+  expect(await view.findByText(t("done"))).toBeTruthy();
+  const [first, second] = writes.map(request => request.headers.get("Idempotency-Key"));
+  expect(first).toBeTruthy();
+  expect(second).toBeTruthy();
+  expect(second).not.toBe(first);
+});
