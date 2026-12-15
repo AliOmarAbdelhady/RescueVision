@@ -2237,3 +2237,16 @@ BEGIN
   END IF;
 END $$;
 ROLLBACK;
+
+-- MIG-08. OD-07 remains pending. No update policy was introduced for the API.
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM pg_constraint WHERE conrelid='public.person_detections'::regclass
+      AND conname IN ('detection_review_actor','detection_review_fields') AND convalidated)<>2 THEN
+    RAISE EXCEPTION 'MIG-08: unvalidated detection review fields';
+  END IF;
+  IF EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='person_detections'
+      AND 'rescuevision_app'=ANY(roles) AND cmd IN ('UPDATE','ALL')) THEN
+    RAISE EXCEPTION 'MIG-08: review write requires owner approval under OD-07';
+  END IF;
+END $$;
