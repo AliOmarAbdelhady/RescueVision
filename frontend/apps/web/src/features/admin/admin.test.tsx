@@ -209,3 +209,60 @@ test("own agency edits omit unchanged fields, exclude self and clear parent expl
   await waitFor(() => { expect(writes()).toHaveLength(1); });
   expect(await writes()[0]?.json()).toEqual({ phone: null, parent_agency_id: null });
 });
+
+const area = { type: "MultiPolygon", coordinates: [[[[31, 30], [32, 30], [31, 31], [31, 30]]]] };
+async function agencyView(id: string, current: unknown, reject = false) {
+  const user = userEvent.setup();
+  const row = { ...agency, id, jurisdiction: current };
+  const { view, writes } = setup(admin, request => {
+    if (path(request).endsWith("/agencies")) return Response.json({ items: [row], next_cursor: null });
+    if (request.method === "PATCH" && reject) return problem("invalid_geometry", 422);
+    return Response.json(row);
+  });
+  await user.click(view.getByRole("button", { name: t("agencies") }));
+  await user.click(await view.findByRole("button", { name: agency.name }));
+  await view.findByRole("region", { name: t("jurisdiction") });
+  return { user, view, writes };
+}
+
+test("a local boundary preview preserves holes and requires explicit confirmation", async () => {
+  const { user, view, writes } = await agencyView(own, null);
+  const shape = { ...area, coordinates: [[...area.coordinates.flat(), [[31.1, 30.1], [31.2, 30.1], [31.1, 30.2], [31.1, 30.1]]]] };
+  await user.upload(view.getByLabelText(t("jurisdictionFile")), new File([JSON.stringify(shape)], "area.geojson"));
+  await view.findByText(t("jurisdictionPreview"));
+  expect(view.getAllByRole("listitem")).toHaveLength(8);
+  await user.click(view.getByRole("button", { name: t("jurisdictionReplace") }));
+  expect(writes()).toHaveLength(0);
+  await user.click(view.getByRole("button", { name: t("continueAction") }));
+  await waitFor(() => { expect(writes()).toHaveLength(1); });
+  expect(await writes()[0]?.json()).toEqual({ jurisdiction: shape });
+});
+
+test("invalid file replaces a draft without sending it and invalid topology preserves the preview", async () => {
+  const { user, view, writes } = await agencyView(own, null, true);
+  const upload = (body: unknown) => user.upload(view.getByLabelText(t("jurisdictionFile")), new File([JSON.stringify(body)], "area.json"));
+  await upload(area);
+  await view.findByText(t("jurisdictionPreview"));
+  await upload({ ...area, coordinates: [[[[31, 30], [32, 30], [31, 31], [31, 32]]]] });
+  await view.findByText(t("errors.invalid_geometry"));
+  expect(view.queryByText(t("jurisdictionReplace"))).toBeNull();
+  expect(writes()).toHaveLength(0);
+  await upload(area);
+  await user.click(await view.findByRole("button", { name: t("jurisdictionReplace") }));
+  await user.click(view.getByRole("button", { name: t("continueAction") }));
+  await view.findByText(t("errors.invalid_geometry"));
+  expect(view.getByText(t("jurisdictionPreview"))).toBeTruthy();
+});
+
+test("a different agency is read-only and clearing the owned area sends only null", async () => {
+  const foreign = await agencyView(other, area);
+  expect(foreign.view.queryByLabelText(t("jurisdictionFile"))).toBeNull();
+  expect(foreign.view.queryByText(t("jurisdictionClear"))).toBeNull();
+  foreign.view.unmount();
+  const { user, view, writes } = await agencyView(own, area);
+  await user.click(view.getByRole("button", { name: t("jurisdictionClear") }));
+  expect(writes()).toHaveLength(0);
+  await user.click(view.getByRole("button", { name: t("continueAction") }));
+  await waitFor(() => { expect(writes()).toHaveLength(1); });
+  expect(await writes()[0]?.json()).toEqual({ jurisdiction: null });
+});

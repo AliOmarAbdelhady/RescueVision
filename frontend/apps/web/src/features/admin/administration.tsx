@@ -1,3 +1,4 @@
+import { Jurisdiction } from "./jurisdiction";
 import { useState } from "react";
 import { z } from "zod";
 import { directory, teams, type Gateway } from "@rescuevision/api";
@@ -45,6 +46,7 @@ function Agency(props: AdminProps & { id: string; parents: { id: string; name: s
           });
           return t("done");
         }} />}
+      {!query.isFetching && <Jurisdiction {...props} current={agency.jurisdiction} editable={platform || user.agency?.id === id} />}
       {platform && <Command {...command} label={t(agency.is_active ? "deactivateAgency" : "activateAgency")}
         run={async () => {
           await api.update(id, { is_active: !agency.is_active });

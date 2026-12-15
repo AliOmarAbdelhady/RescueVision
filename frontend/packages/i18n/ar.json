@@ -587,5 +587,13 @@
   "agencyChoice": "الجهة",
   "parentAgency": "الجهة الأم",
   "clearParent": "إزالة الجهة الأم",
-  "keepParent": "الإبقاء على الجهة الأم الحالية"
+  "keepParent": "الإبقاء على الجهة الأم الحالية",
+  "jurisdiction": "نطاق اختصاص الجهة",
+  "jurisdictionFile": "ملف GeoJSON من نوع MultiPolygon (حتى ١ ميبيبايت)",
+  "jurisdictionPreview": "نطاق الاختصاص المقترح",
+  "jurisdictionReplace": "استبدال نطاق الاختصاص",
+  "jurisdictionClear": "إزالة نطاق الاختصاص",
+  "jurisdictionVertex": "مضلع {polygon} · حلقة {ring} · خط الطول {lon} · خط العرض {lat}",
+  "nextVertices": "الإحداثيات التالية",
+  "previousVertices": "الإحداثيات السابقة"
 }
