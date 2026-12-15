@@ -147,3 +147,21 @@ test("an unreadable saved version and a clock rollback are held for review", asy
   expect(await box.take(actor, "sos")).toBeUndefined();
   expect((await box.list(actor)).find(row => row.id === ahead)).toMatchObject({ state: "review", last_error: "clock_rollback" });
 });
+
+test("the SOS screen sees pending work ahead of old receipts and purge affects only this actor", async () => {
+  const { box, client, raw, tick } = setup(receipt);
+  await box.migrate();
+  await box.enqueue(actor, "sos.raise", incident, savedV1);
+  await box.drain(client, actor, "sos");
+  raw.exec(`INSERT INTO outbox SELECT printf('old-%d', value), actor, lane, incident, operation, version,
+    path, body, printf('key-%d', value), queued_at, expires_at, attempts, lease_until, next_at, last_error, state, receipt
+    FROM outbox CROSS JOIN (WITH RECURSIVE n(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM n WHERE value < 201)
+    SELECT value FROM n)`);
+  tick(1000);
+  const id = await box.enqueue(actor, "sos.raise", incident, savedV1);
+  await box.enqueue(sosId, "sos.raise", incident, savedV1);
+  expect((await box.list(actor)).map(row => row.id)).toContain(id);
+  await box.purge(actor);
+  expect(await box.list(actor)).toEqual([]);
+  expect(await box.pending(sosId)).toBe(1);
+});
