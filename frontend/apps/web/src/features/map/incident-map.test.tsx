@@ -7,7 +7,7 @@ import { gateway, type Layout, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test } from "vitest";
 import { incidentSearch } from "../incidents/search";
-import { collection, roadLines } from "./features";
+import { collection, roadLines, routeLine } from "./features";
 import { MapContent, MapPlacement, MapSlot } from "./slot";
 import { ZoneMap } from "./incident-map";
 
@@ -65,7 +65,7 @@ test("no incident or no drawable layer asks rather than loading anything", async
   expect(await none.view.findByText(t("chooseIncidentForMap"))).toBeTruthy();
   expect(none.seen).toHaveLength(0);
   cleanup();
-  const layers = setup(["cases", "routes"]);
+  const layers = setup(["cases", "damage"]);
   expect(await layers.view.findByText(t("noMapLayers"))).toBeTruthy();
   expect(layers.seen).toHaveLength(0);
 });
@@ -110,4 +110,18 @@ test("road features carry only IDs and two-way closures and respect geometry bud
   expect(data?.features[0]?.geometry).toEqual({ type: "LineString", coordinates: closed.coordinates });
   expect(roadLines([{ ...closed, coordinates: Array.from({ length: 10001 }, () => [31, 30]) }])).toBeUndefined();
   expect(roadLines(Array.from({ length: 5001 }, () => closed))).toBeUndefined();
+});
+
+test("route-only presets ask for inspection without reading zones or roads", async () => {
+  const { view, seen } = setup(["cases", "routes"]);
+  await view.findByText(t("routeMapHint"));
+  expect(seen).toHaveLength(0);
+  expect(view.queryByRole("button", { name: t("zones") })).toBeNull();
+});
+
+test("the active route is one bounded line with no invented segment boundaries", () => {
+  const coordinates = [[31, 30], [31.01, 30.1]];
+  expect(routeLine(incident, coordinates)?.features).toEqual([{ type: "Feature",
+    geometry: { type: "LineString", coordinates }, properties: { id: incident, route: true } }]);
+  expect(routeLine(incident, Array.from({ length: 10001 }, () => [31, 30]))).toBeUndefined();
 });

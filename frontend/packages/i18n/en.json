@@ -560,5 +560,9 @@
   "planReverse": "Reverse direction",
   "nextSegments": "Next segments",
   "previousSegments": "Previous segments",
-  "hideRoute": "Hide route"
+  "hideRoute": "Hide route",
+  "routeLayer": "Active route",
+  "routeMapHint": "Inspect the active route of an open mission to show it here.",
+  "routeMapUnknown": "This route includes unverified segments. Check the list before travel.",
+  "showRouteList": "Go to ordered segments"
 }

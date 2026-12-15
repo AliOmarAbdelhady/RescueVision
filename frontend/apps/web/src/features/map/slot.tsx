@@ -6,8 +6,10 @@ import type { Layout } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { incidentSearch } from "../incidents/search";
 
-type Layer = "zones" | "roads";
-const options = ["zones", "roads"] as const;
+const options = ["zones", "roads", "routes"] as const;
+type Layer = typeof options[number];
+const labels = { zones: "zones", roads: "roads", routes: "routeLayer" } as const;
+const hints = { zones: "mapNeedsDetails", roads: "roadMapHint", routes: "routeMapHint" } as const;
 type Target = { element: HTMLDivElement; layer: Layer } | null;
 const Destination = createContext<Target>(null);
 const Register = createContext<(target: Target) => void>(() => undefined);
@@ -21,23 +23,28 @@ export function MapPlacement({ children }: { children: ReactNode }) {
   </Register.Provider>;
 }
 
-export function MapSlot({ locale, layers }: { locale: ReturnType<typeof language>; layers: Layout["layers"] }) {
+function Surface({ layer }: { layer: Layer }) {
   const register = useContext(Register);
-  const { incident } = useSearch({ strict: false, select: incidentSearch });
-  const [choice, choose] = useState<Layer>("zones");
-  const layer = layers.includes(choice) ? choice : layers.includes("roads") ? "roads" : "zones";
   const attach = useCallback((element: HTMLDivElement | null) => {
     register(element && { element, layer });
   }, [register, layer]);
-  if (!layers.includes(layer)) return <p role="status">{locale.t("noMapLayers")}</p>;
+  return <div ref={attach} className="peer grid min-inline-0 gap-3" />;
+}
+
+export function MapSlot({ locale, layers }: { locale: ReturnType<typeof language>; layers: Layout["layers"] }) {
+  const { incident } = useSearch({ strict: false, select: incidentSearch });
+  const [choice, choose] = useState<Layer>("zones");
+  const available = options.filter(name => layers.includes(name));
+  const layer = available.includes(choice) ? choice : available[0];
+  if (!layer) return <p role="status">{locale.t("noMapLayers")}</p>;
   if (!incident) return <p role="status">{locale.t("chooseIncidentForMap")}</p>;
   return <>
-    {layers.includes("roads") && layers.includes("zones") && <div className="flex flex-wrap gap-2">
-      {options.map(name => <Action key={name} label={locale.t(name)}
+    {available.length > 1 && <div className="flex flex-wrap gap-2">
+      {available.map(name => <Action key={name} label={locale.t(labels[name])}
         variant={name === layer ? "primary" : "secondary"} onPress={() => { choose(name); }} />)}
     </div>}
-    <div ref={attach} className="peer grid min-inline-0 gap-3" />
-    <p className="hidden peer-empty:block" role="status">{locale.t(layer === "roads" ? "roadMapHint" : "mapNeedsDetails")}</p>
+    <Surface layer={layer} />
+    <p className="hidden peer-empty:block" role="status">{locale.t(hints[layer])}</p>
   </>;
 }
 
