@@ -6,10 +6,10 @@ import type { Layout } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { incidentSearch } from "../incidents/search";
 
-const options = ["zones", "roads", "routes"] as const;
+const options = ["zones", "roads", "routes", "hazards"] as const;
 type Layer = typeof options[number];
-const labels = { zones: "zones", roads: "roads", routes: "routeLayer" } as const;
-const hints = { zones: "mapNeedsDetails", roads: "roadMapHint", routes: "routeMapHint" } as const;
+const labels = { zones: "zones", roads: "roads", routes: "routeLayer", hazards: "hazards" } as const;
+const hints = { zones: "mapNeedsDetails", roads: "roadMapHint", routes: "routeMapHint", hazards: "hazardMapHint" } as const;
 type Target = { element: HTMLDivElement; layer: Layer } | null;
 const Destination = createContext<Target>(null);
 const Register = createContext<(target: Target) => void>(() => undefined);
