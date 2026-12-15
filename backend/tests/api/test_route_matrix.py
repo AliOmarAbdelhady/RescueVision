@@ -581,6 +581,12 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="ANALYST",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/view-presets/current"): RouteCases(
+        allowed=("any active staff user",),
+        denied=("covered by the standard denials",),
+        call=lambda _w: Call("/api/v1/view-presets/current"),
+        ok_status=200,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),

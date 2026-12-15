@@ -533,3 +533,11 @@ async def list_audit(
         codec=codec,
         position_of=lambda row: Position(row.id, row.id),
     )
+
+
+async def current_preset(services: AuthServices, principal: Principal) -> dict[str, Any]:
+    async with services.db.as_user(principal.user_id) as session:
+        preset = await repo.current_preset(session)
+    if preset is None:
+        raise NotFoundError("preset_not_found")
+    return preset
