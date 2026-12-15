@@ -491,5 +491,21 @@
   "hazardAccuracy": "Location uncertainty in metres",
   "hazardWater": "Water depth in cm (optional for floods)",
   "hazardChange": "Review hazard status",
-  "hazardNote": "Review note (optional, up to 500 characters)"
+  "hazardNote": "Review note (optional, up to 500 characters)",
+  "assetOperator": "Operator (optional)",
+  "assetKv": "Voltage in kV (optional)",
+  "assetKind": "Asset type",
+  "assetPoint": "Add a point asset",
+  "assetLine": "Add a straight asset line",
+  "assetArea": "Add a rectangular asset",
+  "assetMovePoint": "Replace geometry with a point",
+  "assetMoveLine": "Replace geometry with a straight line",
+  "assetMoveArea": "Replace geometry with a rectangle",
+  "endLatitude": "End latitude",
+  "endLongitude": "End longitude",
+  "assetEdit": "Edit operator and voltage",
+  "assetSetPower": "Record a manual power state",
+  "assetPower": "Power state",
+  "assetNote": "Power update note (optional, up to 300 characters)",
+  "manageAsset": "Manage this asset"
 }
