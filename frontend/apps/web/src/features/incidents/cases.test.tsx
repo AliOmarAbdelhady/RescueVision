@@ -23,16 +23,16 @@ const row: AssistanceCase = {
   inside_danger_zone: true, last_seen_at: null, is_outdated: true,
 };
 const page = (items: unknown[], next_cursor: string | null = null) => Response.json({ items, next_cursor });
-function setup(reply: (url: URL) => Response | Promise<Response>, caseId?: string, user = viewer, cache = new QueryClient()) {
+function setup(reply: (url: URL, request: Request) => Response | Promise<Response>, caseId?: string, user = viewer, cache = new QueryClient(), writable = true) {
   const hits: URL[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     const url = new URL(request.url);
     hits.push(url);
-    return Promise.resolve(reply(url));
+    return Promise.resolve(reply(url, request));
   } });
   function Screen() {
     const [selection, select] = useState<Selection>(incidentSearch({ incident, caseId }));
-    return <CasePanel client={client} incident={incident} scope={{ channel: "web", actor: id }} user={user}
+    return <CasePanel writable={writable} client={client} incident={incident} scope={{ channel: "web", actor: id }} user={user}
       locale={locale} navigation={{ selection, select }} />;
   }
   const view = render(<QueryClientProvider client={cache}><Screen /></QueryClientProvider>);
@@ -145,4 +145,67 @@ test("reopening a cached timeline requires new authorization before showing note
   pending.resolve(new Response(null, { status: 403 }));
   await view.findByRole("alert");
   expect(view.queryByText("سري")).toBeNull();
+});
+
+const verifier = { ...viewer, permissions: ["incident.view", "case.verify"] };
+const dispatcher = { ...viewer, permissions: [...verifier.permissions, "mission.assign"] };
+const mission = { id: incident, incident_id: incident, agency_id: id, code: "MSN-1", title: "بحث",
+  mission_type: "SEARCH_RESCUE", priority: 2, status: "ASSIGNED", target_zone_id: null, target_geom: null,
+  started_at: null, completed_at: null };
+
+test("human review and assignment each require explicit confirmation and a fresh status", async () => {
+  const writes: Request[] = [];
+  const { view, actions } = setup((url, request) => {
+    if (url.pathname.endsWith("/missions")) return page([
+      { ...mission, id, status: "COMPLETED", code: "OLD" }, { ...mission, id, incident_id: id, code: "OTHER" }, mission,
+    ]);
+    if (request.method === "POST") {
+      writes.push(request);
+      return Response.json({ case_id: id, event_id: null });
+    }
+    return Response.json({ ...row, status: ["DETECTED", "VERIFIED", "ASSIGNED"][writes.length] });
+  }, id, dispatcher);
+  await actions.click(await view.findByText(t("caseVerify")));
+  await actions.type(view.getByLabelText(t("caseVerifyNote")), "تمت المراجعة");
+  expect(writes).toHaveLength(0);
+  await actions.click(view.getByText(t("continueAction")));
+  await actions.click(await view.findByText(t("caseAssign")));
+  expect(writes[0]?.url).toContain("/cases/" + id + "/verify");
+  expect(await writes[0]?.json()).toEqual({ note: "تمت المراجعة" });
+  expect(view.getAllByRole("option")).toHaveLength(2);
+  await actions.selectOptions(view.getByRole("combobox"), incident);
+  expect(writes).toHaveLength(1);
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(new RegExp(t("ASSIGNED")));
+  expect(writes[1]?.url).toContain("/cases/" + id + "/assign");
+  expect(await writes[1]?.json()).toEqual({ mission_id: incident });
+  expect(view.queryByText(t("caseAssign"))).toBeNull();
+});
+
+test.each([false, true])("a stale transition or mismatched receipt requires a fresh read (%s)", async mismatch => {
+  const { view, actions, hits } = setup((_, request) => request.method === "GET" ? Response.json(row) : mismatch
+    ? Response.json({ case_id: incident })
+    : Response.json({ status: 409, code: "case_transition_invalid", message_key: "errors.case_transition_invalid" },
+      { status: 409, headers: { "content-type": "application/problem+json" } }), id, verifier);
+  await actions.click(await view.findByText(t("caseVerify")));
+  await actions.click(view.getByText(t("continueAction")));
+  const message = await view.findByRole("alert");
+  expect(message.textContent).toContain(t(mismatch ? "errors.unknown" : "errors.case_transition_invalid"));
+  expect(view.queryByText(t("caseVerify"))).toBeNull();
+  expect(hits).toHaveLength(2);
+  await actions.click(view.getByText(t("refresh")));
+  await view.findByText(t("caseVerify"));
+  expect(hits).toHaveLength(3);
+});
+
+test("historical, closed and view-only cases offer no decisions and assignment needs both permissions", async () => {
+  for (const [user, writable, status, closed] of [[dispatcher, false, "DETECTED", null], [viewer, true, "DETECTED", null],
+    [dispatcher, true, "DETECTED", row.created_at], [verifier, true, "VERIFIED", null]] as const) {
+    const { view, hits } = setup(() => Response.json({ ...row, status, closed_at: closed }), id, user, new QueryClient(), writable);
+    await view.findByText(row.code);
+    expect(view.queryByText(t("caseVerify"))).toBeNull();
+    expect(view.queryByText(t("caseAssign"))).toBeNull();
+    expect(hits).toHaveLength(1);
+    view.unmount();
+  }
 });

@@ -1,3 +1,4 @@
+import { Decisions } from "./case-decisions";
 import { useState } from "react";
 import { cases, type AssistanceCase, type Cases } from "@rescuevision/api";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
@@ -38,7 +39,7 @@ function Timeline({ api, id, locale }: Panel & { id: string }) {
   </Results>;
 }
 
-function Detail({ api, id, locale }: Panel & { id: string }) {
+function Detail({ api, id, locale, writer }: Panel & { id: string; writer?: Props["user"] }) {
   const { t } = locale;
   const [history, toggle] = useState(false);
   const query = api.useCase(id);
@@ -56,6 +57,8 @@ function Detail({ api, id, locale }: Panel & { id: string }) {
         {row.assigned_mission_id && <p>{t("caseMission")} <bdi>{row.assigned_mission_id}</bdi></p>}
         {row.building_id && <p>{t("caseBuilding")} <bdi>{row.building_id}</bdi></p>}
         {row.transported_to_facility_id && <p>{t("planFacility")} <bdi>{row.transported_to_facility_id}</bdi></p>}
+        {writer && !query.isFetching && !row.closed_at && writer.permissions.includes("case.verify") &&
+          <Decisions key={query.dataUpdatedAt} api={api} locale={locale} row={row} assign={writer.permissions.includes("mission.assign")} />}
         {query.isSuccess && <>
           <Action variant="secondary" label={t(history ? "caseTimelineHide" : "caseTimeline")} onPress={() => { toggle(!history); }} />
           {history && <Timeline api={api} locale={locale} id={id} />}
@@ -87,7 +90,7 @@ function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
   </>;
 }
 
-export function CasePanel({ client, scope, user, incident, locale, navigation }: Props & { incident: string; navigation: Navigation }) {
+export function CasePanel({ client, scope, user, incident, locale, navigation, writable }: Props & { writable?: boolean; incident: string; navigation: Navigation }) {
   const { selection, select } = navigation;
   const { t } = locale;
   const [api] = useState(() => cases(client, scope, incident));
@@ -99,7 +102,7 @@ export function CasePanel({ client, scope, user, incident, locale, navigation }:
     {selection.caseId ? <>
       <Action label={t("caseBack")} variant="secondary" onPress={() => { toggle(true); select({ ...selection, caseId: undefined }); }} />
       <RecoveryBoundary locale={locale}>
-        <Detail key={selection.caseId} api={api} locale={locale} id={selection.caseId} />
+        <Detail writer={writable ? user : undefined} key={selection.caseId} api={api} locale={locale} id={selection.caseId} />
       </RecoveryBoundary>
     </> : <>
       <Action label={t(open ? "caseHide" : "cases")} variant="secondary" onPress={() => { toggle(!open); }} />
