@@ -317,5 +317,16 @@
   "acceptAssignment": "Accept assignment",
   "declineAssignment": "Decline assignment",
   "declineNote": "Reason for declining (optional, up to 300 characters)",
-  "noPendingAssignment": "No assignment is waiting for your answer."
+  "noPendingAssignment": "No assignment is waiting for your answer.",
+  "sosAlerts": "SOS alerts",
+  "TRIGGERED": "Raised, no responder yet",
+  "ACKNOWLEDGED": "Acknowledged by a responder",
+  "RESOLVED": "Resolved",
+  "sosPlace": "Latitude {lat}, longitude {lon}, accurate to {error} m",
+  "sosRaisedAt": "Raised {time}",
+  "sosAcknowledgedAt": "Acknowledged {time}",
+  "sosResolvedAt": "Resolved {time}",
+  "acknowledgeSos": "Acknowledge this SOS",
+  "resolveSos": "Resolve this SOS",
+  "resolutionNote": "Resolution note (optional, up to 500 characters)"
 }

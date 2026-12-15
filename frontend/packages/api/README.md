@@ -78,3 +78,8 @@ command expires seven days after it was first queued and is never replayed
 after that. Rejections, an unreadable saved version and a clock rollback go
 to review, and a lost sign-in pauses the lane. Only sos.raise (INC-26) is on
 the replay allowlist so far.
+
+sos(client, scope, incident) lists an incident's SOS alerts newest first
+(INC-27) and acknowledges or resolves one (INC-28, INC-29). Those two writes
+carry no Idempotency-Key: a repeat is refused as sos_transition and is never
+applied twice.

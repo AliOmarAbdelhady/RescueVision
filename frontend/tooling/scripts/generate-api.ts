@@ -45,6 +45,7 @@ async function generate() {
     raiseAlert: schemas.RaiseAlert,
     receipt: schemas.rescuevision_api__incidents__mission_models__Receipt,
     role: schemas.RoleOut,
+    sosAlert: schemas.rescuevision_api__incidents__field_models__Alert,
     sosReceipt: schemas.rescuevision_api__incidents__field_models__Receipt,
     team: schemas.Team,
     vehicle: schemas.Vehicle,
