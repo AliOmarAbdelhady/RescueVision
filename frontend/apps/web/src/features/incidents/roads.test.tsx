@@ -174,3 +174,23 @@ test("an active closure displays the hazard refusal even to an analyst", async (
   await view.findByText(t("errors.road_hazard_closed"));
   expect(view.queryByText(t("roadReport"))).toBeNull();
 });
+
+test("a direct segment link checks scope again and cannot reuse denied detail or history", async () => {
+  const cache = new QueryClient();
+  const scope = { channel: "web" as const, actor };
+  cache.setQueryData([{ ...scope, incident }, "roads", 91, "detail"], { ...segment, closing_alerts: [actor] });
+  const paths: string[] = [];
+  const client = gateway({ baseUrl: "https://console.example", send: request => {
+    paths.push(new URL(request.url).pathname);
+    return Promise.resolve(denied());
+  } });
+  const view = render(<QueryClientProvider client={cache}>
+    <RoadPanel user={viewer} client={client} incident={incident} scope={scope} locale={locale} writable
+      navigation={{ selection: { incident, segment: 91, closed: true }, select: () => undefined }} />
+  </QueryClientProvider>);
+  expect(view.queryByText(actor)).toBeNull();
+  await view.findByText(t("errors.permission_denied"));
+  expect(view.queryByText(actor)).toBeNull();
+  expect(view.queryByText(t("roadHistory"))).toBeNull();
+  expect(paths).toEqual(["/api/v1/incidents/" + incident + "/roads/91"]);
+});
