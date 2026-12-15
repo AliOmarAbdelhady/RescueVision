@@ -96,7 +96,7 @@ Numbers are starting budgets. They are measured on the real server before they a
 | `make check-static` | Ruff lint and format with the locked `ruff.toml` | exists |
 | `make check-api` | `mypy --strict`, `lint-imports`, `pytest` (unit, db, api, events, jobs) with at least 80% branch coverage (T2) | step 1.1 (OD-14) |
 | `make check-db` | schema, migrations, seeds, `checks.sql` in a throwaway PostGIS | exists; extended in 1.3 and 1.4 |
-| contract gate | OpenAPI drift, `oasdiff breaking`, TypeScript client generation | step 1.5 |
+| contract gate | OpenAPI drift, `oasdiff breaking` against `contracts/released/openapi.json`, TypeScript client generation under `tsc --strict`; runs inside `check-api` as `tests/contract` (OD-39) | built in step 1.5 |
 | `make check-auth` | every OpenAPI operation has allowed and denied cases; the probes `/healthz`, `/readyz` and `/metrics` (outside `/api/v1`, `/metrics` private network only) are an explicit, tested exemption list | step 2.3 (OD-14) |
 | flows | the three flows and their failure variants | steps 5.7, 7.2, 8.8 |
 
