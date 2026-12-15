@@ -399,6 +399,10 @@ ROUTE_BUCKETS = {
     "GET /api/v1/incidents/{incident_id}/sos": "read",
     "POST /api/v1/incidents/{incident_id}/sos/{sos_id}/acknowledge": "sos",
     "POST /api/v1/incidents/{incident_id}/sos/{sos_id}/resolve": "sos",
+    "POST /api/v1/me/devices": "write",
+    "DELETE /api/v1/me/devices/{device_id}": "write",
+    "GET /api/v1/me/notifications": "read",
+    "POST /api/v1/me/notifications/read": "write",
     "GET /api/v1/admin/audit-log": "admin",
 }
 
