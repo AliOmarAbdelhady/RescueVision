@@ -21,7 +21,7 @@
   },
   "ROUTE_CHANGED": {
     "body_key": "notifications.route_changed.body",
-    "meaning": "A closed road cut the recipient's active route.",
+    "meaning": "A new route was created for the mission or a road closure invalidated an active route. Check the current mission and route status before travel.",
     "title_key": "notifications.route_changed.title"
   },
   "SOS": {
