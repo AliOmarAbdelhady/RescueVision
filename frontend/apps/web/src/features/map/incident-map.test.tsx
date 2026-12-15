@@ -65,7 +65,7 @@ test("no incident or no drawable layer asks rather than loading anything", async
   expect(await none.view.findByText(t("chooseIncidentForMap"))).toBeTruthy();
   expect(none.seen).toHaveLength(0);
   cleanup();
-  const layers = setup(["cases", "damage"]);
+  const layers = setup(["damage"]);
   expect(await layers.view.findByText(t("noMapLayers"))).toBeTruthy();
   expect(layers.seen).toHaveLength(0);
 });
@@ -136,4 +136,12 @@ test("hazards preset waits for disclosure and bounded geometry excludes metadata
   expect(result?.features.map(feature => feature.properties)).toEqual([{ id: incident }, { id: incident }]);
   expect(areaFeatures([{ id: incident, geom: { type: "LineString", coordinates: Array.from({ length: 10001 }, () => [0, 0]) } }])).toBeUndefined();
   expect(areaFeatures([{ id: incident, geom: { type: "Polygon", coordinates: [[...ring, [1, 1]]] } }])).toBeUndefined();
+});
+
+
+test("case presets require explicit queue access without unrelated reads", async () => {
+  const { view, seen } = setup(["cases", "damage"]);
+  await view.findByText(t("caseMapHint"));
+  expect(view.queryByText(t("noMapLayers"))).toBeNull();
+  expect(seen).toHaveLength(0);
 });
