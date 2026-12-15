@@ -4,16 +4,35 @@ object storage that are down, so no test needs the network (T3)."""
 from __future__ import annotations
 
 import io
+import random
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
+from functools import partial
 
 import httpx
 import pytest
 from asgi_lifespan import LifespanManager
 from fastapi import FastAPI
+from rescuevision_api.core.clock import FixedClock
+from rescuevision_api.core.db import Engines, create_engines, ping_all
 from rescuevision_api.core.logging import configure_logging
 from rescuevision_api.core.settings import Settings
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from tests.fixtures.app import build_app, make_settings, ok_probe
+from tests.fixtures.database import (
+    TEMPLATE_DB,
+    IsolatedDatabase,
+    PostgresServer,
+    new_database_name,
+    server_session,
+)
+from tests.fixtures.factories import Factory
+
+# The fixed "now" for every test that takes the clock fixture (T3).
+FIXED_NOW = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
 
 
 @pytest.fixture(autouse=True)
@@ -44,3 +63,91 @@ async def client(app: FastAPI) -> AsyncIterator[httpx.AsyncClient]:
         ) as http,
     ):
         yield http
+
+
+@pytest.fixture(autouse=True)
+def _fixed_seed() -> None:
+    """Any test that uses ``random`` gets the same sequence every run (T3)."""
+    random.seed(20261214)
+
+
+@pytest.fixture
+def clock() -> FixedClock:
+    return FixedClock(FIXED_NOW)
+
+
+@pytest.fixture(scope="session")
+def postgres_server() -> Iterator[PostgresServer]:
+    """One PostGIS container for the whole session (only for tests that ask for it)."""
+    yield from server_session()
+
+
+@pytest.fixture
+async def database(postgres_server: PostgresServer) -> AsyncIterator[IsolatedDatabase]:
+    """A fresh copy of the template database for this test only."""
+    db = IsolatedDatabase(server=postgres_server, name=new_database_name())
+    admin = create_async_engine(
+        postgres_server.admin_url("postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool
+    )
+    try:
+        async with admin.connect() as conn:
+            await conn.execute(
+                text(f'CREATE DATABASE "{db.name}" TEMPLATE {TEMPLATE_DB} STRATEGY FILE_COPY')
+            )
+        try:
+            yield db
+        finally:
+            # Also when the test is cancelled or interrupted.
+            async with admin.connect() as conn:
+                await conn.execute(text(f'DROP DATABASE IF EXISTS "{db.name}" WITH (FORCE)'))
+    finally:
+        await admin.dispose()
+
+
+@pytest.fixture
+async def owner(database: IsolatedDatabase) -> AsyncIterator[AsyncEngine]:
+    """The table owner. Only for arranging data; never for the code under test."""
+    engine = create_async_engine(database.owner_url, poolclass=NullPool)
+    try:
+        yield engine
+    finally:
+        await engine.dispose()
+
+
+@pytest.fixture
+def factory(owner: AsyncEngine) -> Factory:
+    return Factory.for_engine(owner)
+
+
+@pytest.fixture
+async def db_client(
+    database: IsolatedDatabase, engines: Engines, clock: FixedClock
+) -> AsyncIterator[httpx.AsyncClient]:
+    """The app against this test's database (real logins), with a fixed clock.
+    Object storage is not part of the harness, so its probe is a stub."""
+    settings = database.settings()
+    app = build_app(
+        settings,
+        {
+            "database": partial(ping_all, (engines.app, engines.citizen), 10),
+            "storage": ok_probe,
+        },
+        clock=clock,
+    )
+    async with (
+        LifespanManager(app) as manager,
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=manager.app), base_url="https://test"
+        ) as http,
+    ):
+        yield http
+
+
+@pytest.fixture
+async def engines(database: IsolatedDatabase) -> AsyncIterator[Engines]:
+    """The application's three engines, logging in as the real roles."""
+    built = create_engines(database.settings())
+    try:
+        yield built
+    finally:
+        await built.dispose()

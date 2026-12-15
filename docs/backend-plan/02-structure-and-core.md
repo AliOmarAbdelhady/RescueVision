@@ -81,7 +81,7 @@ The service owns the transaction (B1), so the commit happens before the response
 
 ## Database session and RLS identity
 
-- **Three engines**, each with its own login role that is a member of one group role from `15_security.sql`: `rv_api` (in `rescuevision_app`), `rv_citizen_api` (in `rescuevision_citizen`), `rv_worker` (in `rescuevision_worker`). No application login has `BYPASSRLS` or owns tables (B8). Migrations run with a separate owner credential.
+- **Three engines**, each with its own login role that is a member of one group role from `15_security.sql`: `rv_api` (in `rescuevision_app`), `rv_citizen_api` (in `rescuevision_citizen`), `rv_worker` (in `rescuevision_worker`). No application login has `BYPASSRLS` or owns tables (B8). Migrations run with a separate owner credential. Since step 1.2 every new connection runs a check (`core/db.py`) and is refused if the login, or the role it starts as, is or inherits from a superuser or `BYPASSRLS` role, or owns any table in any non-system schema. Readiness pings the staff and the citizen login.
 - **Unit of work** (sketch):
 
 ```python
