@@ -42,10 +42,19 @@ async def _promote(conn: Connection, storage: Quarantine, row: dict[str, Any], p
     duplicate = await (
         await conn.execute(
             """
-        SELECT 1 FROM images WHERE sha256=%s UNION ALL
-        SELECT 1 FROM media_files WHERE sha256=%s LIMIT 1
+        SELECT 1 FROM images WHERE sha256=%s AND session_id=%s UNION ALL
+        SELECT 1 FROM media_files WHERE sha256=%s AND %s::uuid IS NULL
+          AND uploaded_by_user IS NOT DISTINCT FROM %s
+          AND uploaded_by_citizen IS NOT DISTINCT FROM %s LIMIT 1
     """,
-            (verified.digest, verified.digest),
+            (
+                verified.digest,
+                row["session_id"],
+                verified.digest,
+                row["session_id"],
+                row["owner_user_id"],
+                row["owner_citizen_id"],
+            ),
         )
     ).fetchone()
     if duplicate:

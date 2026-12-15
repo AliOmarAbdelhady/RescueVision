@@ -509,3 +509,17 @@ async def test_a_new_owner_function_is_not_executable_until_granted(
     finally:
         await engine.dispose()
         await owner.dispose()
+
+
+def test_session_key_upgrade_preserves_the_schema_with_a_renamed_checksum(
+    postgres_container: RunningServer, baseline: str, built_schema: str, fresh: list[str]
+) -> None:
+    database = _copy(postgres_container, baseline, fresh)
+    _sql(
+        postgres_container,
+        database,
+        "ALTER TABLE images RENAME CONSTRAINT images_sha256_key TO legacy_checksum",
+    )
+    code, output = _dbmate(postgres_container, database, "up")
+    assert code == 0, output
+    assert _schema_dump(postgres_container, database) == built_schema

@@ -289,3 +289,8 @@ Add a nullable WGS84 point to case_events and a concurrent GiST index in a secon
 migration. Existing events retain their notes. A LOCATION append now records its point
 without embedding coordinates in text. Roll back the application independently and
 retain both additive changes. The OD-33 composite building constraint remains an owner item.
+
+MIG-17 builds a concurrent unique (session_id, sha256) index before swapping constraints
+and adding exclusion fields. The migration matches the original one-column unique key by its exact column set and aborts if the key is missing or ambiguous. Deploy the matching upload worker after the migration.
+A rollback to a global checksum constraint would require reconciling legitimate duplicate
+files across sessions. Retain the new index on application rollback.

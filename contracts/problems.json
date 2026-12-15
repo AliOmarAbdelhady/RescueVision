@@ -175,6 +175,13 @@
       409
     ]
   },
+  "capture_missing": {
+    "meaning": "The capture session was not found.",
+    "message_key": "errors.capture_missing",
+    "statuses": [
+      404
+    ]
+  },
   "case_missing": {
     "meaning": "The assistance case was not found.",
     "message_key": "errors.case_missing",
@@ -422,6 +429,20 @@
     "message_key": "errors.idempotency_request_in_progress",
     "statuses": [
       409
+    ]
+  },
+  "image_missing": {
+    "meaning": "The image was not found.",
+    "message_key": "errors.image_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "image_update_owner_required": {
+    "meaning": "Image changes await owner approval under OD-25.",
+    "message_key": "errors.image_update_owner_required",
+    "statuses": [
+      403
     ]
   },
   "incident_closed": {
