@@ -2029,3 +2029,16 @@ BEGIN
   END;
 END $$;
 ROLLBACK;
+
+-- MIG-22. Mark read is the only application update to a notification.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT FROM pg_attribute WHERE attrelid='public.notifications'::regclass
+      AND attnum>0 AND NOT attisdropped AND
+      has_column_privilege('rescuevision_app',attrelid,attname,'UPDATE')<>(attname='read_at')
+  ) THEN RAISE EXCEPTION 'MIG-22: notification update privileges differ from read_at only'; END IF;
+  IF NOT has_column_privilege('rescuevision_worker','notifications','delivered_at','UPDATE') THEN
+    RAISE EXCEPTION 'MIG-22: worker cannot record delivery';
+  END IF;
+END $$;
