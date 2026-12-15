@@ -525,6 +525,12 @@ ROUTE_BUCKETS = {
     "GET /api/v1/incidents/{incident_id}/reports/{report_id}": "read",
     "GET /api/v1/incidents/{incident_id}/reports/{report_id}/pdf": "read",
     "POST /api/v1/incidents/{incident_id}/reports/{report_id}/export-pdf": "write",
+    "PATCH /api/v1/incidents/{incident_id}/reports/{report_id}": "write",
+    "POST /api/v1/incidents/{incident_id}/reports/{report_id}/submit": "write",
+    "POST /api/v1/incidents/{incident_id}/reports/{report_id}/approve": "write",
+    "POST /api/v1/incidents/{incident_id}/reports/{report_id}/return": "write",
+    "POST /api/v1/incidents/{incident_id}/reports/{report_id}/publish": "write",
+    "POST /api/v1/incidents/{incident_id}/reports/{report_id}/shares": "write",
     "GET /api/v1/admin/audit-log": "admin",
 }
 

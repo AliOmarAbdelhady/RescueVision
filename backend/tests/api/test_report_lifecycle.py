@@ -1,0 +1,57 @@
+"""OD-03, OD-27 and OD-36. Draft changes, approval and sharing."""
+
+import httpx
+
+from tests.fixtures.factories import Factory
+from tests.fixtures.staff import signed_in
+
+
+async def test_only_authoring_commanders_publish_and_share(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    home = await factory.agency()
+    partner = await factory.agency()
+    recipient = await factory.agency()
+    incident = await factory.incident(lead_agency_id=home)
+    await factory.join(incident, partner)
+    analyst = await signed_in(db_client, factory, agency_id=home, role="ANALYST")
+    commander = await signed_in(db_client, factory, agency_id=home, role="COMMANDER")
+    guest = await signed_in(db_client, factory, agency_id=partner, role="COMMANDER")
+    reader = await signed_in(db_client, factory, agency_id=recipient, role="ANALYST")
+    root = f"/api/v1/incidents/{incident}/reports"
+    created = await db_client.post(
+        root, headers=analyst.headers, json={"report_type": "SITUATION_REPORT", "title": "Initial"}
+    )
+    assert created.status_code == 201, created.text
+    path = root + "/" + created.json()["id"]
+    for response in (
+        await db_client.patch(path, headers=analyst.headers, json={"title": "Revised"}),
+        await db_client.post(path + "/submit", headers=analyst.headers),
+    ):
+        assert response.status_code == 403, response.text
+        assert response.json()["code"] == "report_draft_owner_required"
+    db_client.headers.update(commander.headers)
+    targets = {"agency_ids": [str(recipient)]}
+    assert (await db_client.post(path + "/shares", json=targets)).status_code == 409
+    assert (await db_client.post(path + "/submit")).status_code == 200
+    assert (await db_client.post(path + "/return", json={})).status_code == 422
+    returned = await db_client.post(path + "/return", json={"review_note": "Clarify the cause"})
+    assert returned.status_code == 200, returned.text
+    assert returned.json()["status"] == "DRAFT"
+    edit = await db_client.patch(path, json={"commentary": "Awaiting inspection."})
+    assert edit.json()["stats_snapshot"] == created.json()["stats_snapshot"]
+    assert (await db_client.post(path + "/submit")).status_code == 200
+    assert (
+        await db_client.post(path + "/approve", headers=guest.headers, json={})
+    ).status_code == 404
+    approved = await db_client.post(path + "/approve", json={})
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["approved_at"]
+    assert (await db_client.post(path + "/publish", headers=guest.headers)).status_code == 403
+    assert (await db_client.get(path, headers=reader.headers)).status_code == 404
+    assert (await db_client.post(path + "/publish")).status_code == 200
+    shared = await db_client.post(path + "/shares", json=targets)
+    assert shared.status_code == 201, shared.text
+    assert shared.json()["shares"] == [str(recipient)]
+    assert (await db_client.get(path, headers=reader.headers)).status_code == 200
+    assert (await db_client.patch(path, json={"title": "Changed"})).status_code == 409

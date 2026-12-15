@@ -679,3 +679,7 @@ IMG-11 queues a hash check against the requesting analyst's accepted upload. A G
 RP-02 takes a single PostgreSQL snapshot. Its building inventory includes unclassified footprints and separates pending proposals from current human decisions. The period filters assessment and case creation times. Zone filters apply to buildings and cases. Mission reports add mission status to the incident totals. Costs use the latest estimate per current assessment, grouped by currency. Models are incident-wide within the period, limited to the first 100 distinct versions in name order.
 
 RP-10 uses the account write budget and the shared queue limit. Until OD-06 changes processing_jobs_request, only a participating report generator with analysis.run can enqueue. Other participating report generators receive 403 report_queue_owner_required. The worker requires DejaVu Sans on Linux. It renders summary bars, figures, model versions, commentary and the review disclaimer. Geographic map rendering remains outstanding. RP-11 signs only a key scoped to the incident and report for 60 seconds.
+
+### Report decisions and sharing
+
+Only participating commanders of the authoring agency can change a draft under the current grants. RP-04 and RP-05 return 403 report_draft_owner_required to authors who need OD-03. Edits, submission, return, approval and publication invalidate the prior PDF. Return requires a review note. Sharing accepts up to 20 distinct active agencies after publication. Recipients can read the shared report without joining the incident.

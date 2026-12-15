@@ -83,3 +83,38 @@ class Accepted(BaseModel):
 class Download(BaseModel):
     download_url: str = Field(repr=False)
     expires_in: int = 60
+
+
+class Edit(StrictInput):
+    title: Title | None = None
+    commentary: Annotated[str, Field(max_length=10000)] | None = None
+
+    @model_validator(mode="after")
+    def changed(self) -> Self:
+        if not self.model_fields_set or ("title" in self.model_fields_set and self.title is None):
+            msg = "provide a title or commentary"
+            raise ValueError(msg)
+        return self
+
+
+class Return(StrictInput):
+    review_note: Annotated[str, Field(min_length=3, max_length=2000, pattern=r"\S")]
+
+
+class Approval(StrictInput):
+    review_note: Annotated[str, Field(max_length=2000)] | None = None
+
+
+class Share(StrictInput):
+    agency_ids: Annotated[list[UUID], Field(min_length=1, max_length=20)]
+
+    @model_validator(mode="after")
+    def unique(self) -> Self:
+        if len(set(self.agency_ids)) != len(self.agency_ids):
+            msg = "each agency must be distinct"
+            raise ValueError(msg)
+        return self
+
+
+Action = Literal["edit", "submit", "return", "approve", "publish", "share"]
+Payload = Edit | Return | Approval | Share | None

@@ -1867,6 +1867,74 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("PATCH", "/api/v1/incidents/{incident_id}/reports/{report_id}"): RouteCases(
+        allowed=("authoring commander",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/reports/{w.report}", {"title": "Review"}
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="report.generate",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/reports/{report_id}/submit"): RouteCases(
+        allowed=("authoring commander",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/reports/{w.report}/submit"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="report.generate",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/reports/{report_id}/approve"): RouteCases(
+        allowed=("authoring commander",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/reports/{w.report}/approve", {}),
+        ok_status=200,
+        role="COMMANDER",
+        permission="report.approve",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/reports/{report_id}/return"): RouteCases(
+        allowed=("authoring commander",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/reports/{w.report}/return",
+            {"review_note": "More detail needed"},
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="report.approve",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/reports/{report_id}/publish"): RouteCases(
+        allowed=("authoring commander",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/reports/{w.report}/publish"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="report.approve",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/reports/{report_id}/shares"): RouteCases(
+        allowed=("authoring commander",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/reports/{w.report}/shares",
+            {"agency_ids": [str(w.guest)]},
+        ),
+        ok_status=201,
+        role="COMMANDER",
+        permission="report.share",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -2564,14 +2632,25 @@ async def _credentials(
 async def _report_world(owner: AsyncEngine, w: World, operation: tuple[str, str]) -> None:
     if "{report_id}" not in operation[1]:
         return
+    stage = {
+        "approve": "PENDING_APPROVAL",
+        "return": "PENDING_APPROVAL",
+        "publish": "APPROVED",
+        "shares": "PUBLISHED",
+    }.get(operation[1].split("/")[-1], "DRAFT")
     async with owner.begin() as conn:
         await conn.execute(
             text("""
-           INSERT INTO reports(id,incident_id,report_type,title,generated_by,pdf_storage_key)
-           VALUES (:id,:incident,'FULL_INCIDENT','Overview',:user,:key)
+           INSERT INTO reports(id,incident_id,report_type,title,generated_by,pdf_storage_key,
+                               status,approved_by,approved_at)
+           VALUES (:id,:incident,'FULL_INCIDENT','Overview',:user,:key,:stage,
+                   CASE WHEN :approved THEN CAST(:user AS uuid) ELSE NULL END,
+                   CASE WHEN :approved THEN now() ELSE NULL END)
         """),
             {
                 "id": w.report,
+                "stage": stage,
+                "approved": stage in ("PUBLISHED", "APPROVED"),
                 "incident": w.incident,
                 "user": w.member,
                 "key": f"incidents/{w.incident}/reports/{w.report}/{w.intent}.pdf",
