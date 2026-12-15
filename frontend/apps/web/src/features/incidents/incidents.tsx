@@ -1,0 +1,104 @@
+import { useState } from "react";
+import { useNavigate, useSearch } from "@tanstack/react-router";
+import { ApiError, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
+import type { language } from "@rescuevision/i18n";
+import { Action } from "@rescuevision/ui";
+import { incidentSearch, statuses, type Selection } from "./search";
+
+interface Props {
+  client: Gateway;
+  locale: ReturnType<typeof language>;
+  scope: Scope;
+  selection: Selection;
+  select: (selection: Selection) => void;
+}
+
+type Pages = ReturnType<typeof useIncident> | ReturnType<typeof useIncidents>;
+function Controls({ query, locale }: { query: Pages; locale: Props["locale"] }) {
+  const { t } = locale;
+  const [failed, setFailed] = useState(false);
+  function run(promise: Promise<unknown>) {
+    setFailed(false);
+    promise.catch(() => { setFailed(true); });
+  }
+  if (query.isPending) return <p role="status">{t("loading")}</p>;
+  const error = query.error;
+  const hidden = error instanceof ApiError && [401, 403, 404].includes(error.status);
+  const stamp = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
+  return <>
+    {query.dataUpdatedAt > 0 && !hidden && <p className="text-sm text-fg-muted">{stamp}</p>}
+    {(failed || error) && <p role="alert">{hidden ? t("noAccess") : query.data ? t("stale") : t("errors.unknown")}
+      {error instanceof ApiError && <span> {t(error.key)}</span>}
+    </p>}
+    <Action variant="secondary" label={t(error ? "retry" : "refresh")} disabled={query.isFetching}
+      onPress={() => { run(query.refetch()); }} />
+    {!error && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
+      onPress={() => { run(query.fetchNextPage()); }} />}
+  </>;
+}
+
+export function IncidentList({ client, scope, locale, selection, select }: Props) {
+  const { t } = locale;
+  const query = useIncidents(client, scope, { status: selection.status });
+  const items = query.data?.pages.flatMap(page => page.items);
+  return <>
+    <h2 className="text-2xl font-semibold">{t("incidents")}</h2>
+    <div className="flex flex-wrap gap-2">
+      {[undefined, ...statuses].map(status => <Action key={status ?? "all"} label={t(status ?? "all")}
+        variant={status === selection.status ? "primary" : "secondary"}
+        onPress={() => { select({ status }); }} />)}
+    </div>
+    {query.isSuccess && items?.length === 0 && <p role="status">{t("noIncidents")}</p>}
+    {query.isSuccess && <ul className="grid gap-3">
+      {items?.map(item => <li key={item.id} className="grid gap-2 rounded-lg bg-surface-raised p-4">
+        <bdi className="wrap-anywhere font-mono">{item.code}</bdi>
+        <Action variant="secondary" label={item.name} onPress={() => { select({ ...selection, incident: item.id }); }} />
+        <p>{t(item.disaster_type)} · {t(item.status)}</p>
+        {item.is_historical && <p>{t("historical")}</p>}
+      </li>)}
+    </ul>}
+    <Controls query={query} locale={locale} />
+  </>;
+}
+
+export function IncidentDetail({ client, scope, locale, selection, select, id }: Props & { id: string }) {
+  const { t } = locale;
+  const query = useIncident(client, scope, id);
+  const item = query.data?.pages[0];
+  const agencies = query.data?.pages.flatMap(page => page.agencies);
+  return <>
+    <Action label={t("back")} variant="secondary" onPress={() => { select({ status: selection.status }); }} />
+    <h2 className="text-2xl font-semibold">{t("incidentDetails")}</h2>
+    {query.isSuccess && item && <>
+      <h3 className="wrap-anywhere text-xl"><bdi>{item.name}</bdi></h3>
+      <bdi>{item.code}</bdi>
+      <p>{t(item.disaster_type)} · {t(item.status)}</p>
+      <p>{t("severity")} {item.severity.toLocaleString(locale.locale)}</p>
+      <p>{t("started")} {new Date(item.started_at).toLocaleString(locale.locale)}</p>
+      {item.is_historical && <p>{t("historical")}</p>}
+      <h3>{t("participants")}</h3>
+      {agencies?.length === 0 && <p>{t("noAgencies")}</p>}
+      <ul>{agencies?.map(agency => <li key={agency.agency_id}>
+        <bdi className="wrap-anywhere">{agency.agency_id}</bdi>
+        <p>{t(agency.participation)} · {t(agency.status)}</p>
+      </li>)}</ul>
+    </>}
+    <Controls query={query} locale={locale} />
+  </>;
+}
+
+export function Incidents({ client, user, locale }: Pick<Props, "client" | "locale"> & { user: Profile }) {
+  const selection = useSearch({ strict: false, select: incidentSearch });
+  const navigate = useNavigate();
+  const [failed, fail] = useState(false);
+  const scope: Scope = { channel: "web", actor: user.id, agency: user.agency?.id };
+  function select(next: Selection) {
+    fail(false);
+    navigate({ to: "/", search: next }).catch(() => { fail(true); });
+  }
+  const props = { client, locale, selection, scope, select };
+  return <section className="grid min-inline-0 gap-4">
+    {failed && <p role="alert">{locale.t("errors.unknown")}</p>}
+    {selection.incident ? <IncidentDetail {...props} id={selection.incident} /> : <IncidentList {...props} />}
+  </section>;
+}

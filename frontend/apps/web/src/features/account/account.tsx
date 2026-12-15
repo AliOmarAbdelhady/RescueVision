@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "@tanstack/react-form";
@@ -86,7 +87,7 @@ function Form({ client, locale, user, complete, mode, select }: FormProps) {
   );
 }
 
-export function Account({ client, locale }: Props) {
+export function Account({ client, locale, children }: Props & { children?: (user: Profile) => ReactNode }) {
   const { t } = locale;
   const cache = useQueryClient();
   const [mode, setMode] = useState<Mode>();
@@ -137,6 +138,7 @@ export function Account({ client, locale }: Props) {
         logout().catch(() => { notify("signoutFailed"); setLeaving(false); });
       }} />
     </>}
+    {user && children?.(user)}
     <Form key={(user?.id ?? "") + active} client={client} locale={locale} mode={active} user={user}
       complete={complete} select={next => { setMode(next); notify(undefined); }} />
   </>;
