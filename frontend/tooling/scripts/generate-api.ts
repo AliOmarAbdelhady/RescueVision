@@ -39,6 +39,7 @@ async function generate() {
     assignment: schemas.Assignment,
     history: schemas.History,
     marked: schemas.Marked,
+    deviceReceipt: schemas.DeviceReceipt,
     member: schemas.Member,
     mission: schemas.Mission,
     missionDetail: schemas.rescuevision_api__incidents__mission_models__Detail,

@@ -1,3 +1,4 @@
+import { register, unregister, type Registration } from "./devices";
 import { z } from "zod";
 import { ApiError } from "./problem";
 import { gateway } from "./client";
@@ -26,6 +27,7 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
   const anonymous = gateway({ baseUrl, send, bearer: () => undefined });
   let current: Pair | undefined;
   let actor: string | undefined;
+  let device: string | undefined;
   let generation = 0;
   let refreshing: Promise<void> | undefined;
   let writes = Promise.resolve();
@@ -43,12 +45,13 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     generation++;
     current = undefined;
     actor = undefined;
+    device = undefined;
     refreshing = undefined;
     await serialize(store.remove);
   }
 
   function persist(pair: Pair, owner: string | undefined) {
-    return serialize(() => store.write(JSON.stringify({ ...pair, queue_actor: owner })));
+    return serialize(() => store.write(JSON.stringify({ ...pair, queue_actor: owner, device_id: actor === owner ? device : undefined })));
   }
 
   async function identify(version: number) {
@@ -59,6 +62,7 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     if (actor !== owner) {
       await persist(current, owner);
       check(version);
+      device = undefined;
       actor = owner;
     }
     return user;
@@ -124,7 +128,11 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     if (!saved) return null;
     try {
       const parsed: unknown = JSON.parse(saved);
-      const savedActor = z.object({ queue_actor: z.uuid().optional() }).parse(parsed);
+      const savedActor = z.object({ queue_actor: z.uuid().optional(), device_id: z.uuid().optional() }).parse(parsed);
+      if (!current && savedActor.queue_actor) {
+        actor = savedActor.queue_actor;
+        device = savedActor.device_id;
+      }
       await install(parsed, version, savedActor.queue_actor);
     } catch (error) {
       if (generation === version) await clear();
@@ -147,13 +155,31 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     return user;
   }
 
+  async function setDevice(owner: string, input?: Registration) {
+    const version = generation;
+    if (actor !== owner || !current) throw new ApiError(401, "unauthenticated");
+    if (input && device) throw new ApiError(409, "device_unavailable");
+    if (!input && device) await unregister(client, device);
+    const next = input ? await register(client, input) : undefined;
+    check(version);
+    if (actor !== owner) throw new ApiError(401, "unauthenticated");
+    device = next;
+    await persist(current, owner);
+    check(version);
+  }
+
   async function logout() {
+    const registered = device;
     const token = current?.access_token;
     const revoke = gateway({ baseUrl, send, bearer: () => token });
     await clear();
-    if (token) await revoke.POST("/api/v1/auth/logout", { body: { all_sessions: false } });
+    try {
+      if (token && registered) await unregister(revoke, registered);
+    } finally {
+      if (token) await revoke.POST("/api/v1/auth/logout", { body: { all_sessions: false } });
+    }
   }
 
-  return { login, logout, restore, queueActor: () => actor, refreshProfile: () => profile(client), client };
+  return { login, logout, restore, setDevice, registered: () => Boolean(device), queueActor: () => actor, refreshProfile: () => profile(client), client };
 }
 export type StaffSession = ReturnType<typeof staffSession>;

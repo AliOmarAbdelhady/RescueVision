@@ -8,6 +8,7 @@ import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
 import { useQueue } from "../sos/queue";
+import { Device } from "../inbox/device";
 import { MyMissions } from "../missions/mine";
 
 interface Props {
@@ -27,6 +28,8 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore }: Pro
 }) {
   const [cache] = useState(() => new QueryClient());
   useEffect(() => () => { cache.clear(); }, [cache]);
+  const [leaving, leave] = useState(false);
+  const [changing, lock] = useState(false);
   const [saving, save] = useState(false);
   const positions = user?.permissions.includes("position.share") ?? false;
   const enabled = user?.permissions.includes("sos.raise") ?? false;
@@ -39,13 +42,16 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore }: Pro
       <Text accessibilityRole="alert" className="text-fg">{t("sosPurgeWarning")}</Text>
       <Action label={t("cancel")} variant="secondary" onPress={() => { queue.warn(false); }} />
     </>}
-    <Action label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || saving || queue.busy}
-      onPress={() => { stopRestore(); queue.logout(logout).catch(() => { fail(true); }); }} />
+    <Action label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || saving || changing || queue.busy}
+      onPress={() => { stopRestore(); leave(true); queue.logout(logout).finally(() => { leave(false); }).catch(() => { fail(true); }); }} />
     {user && (enabled || positions) && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
       <SosPanel saving={save} client={session.client} user={user} locale={locale} queue={queue} />
     </RecoveryBoundary>}
     {user && <RecoveryBoundary locale={locale}>
       <MyMissions client={session.client} user={user} locale={locale} />
+    </RecoveryBoundary>}
+    {user && !leaving && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
+      <Device session={session} locale={locale} actor={actor} lock={lock} />
     </RecoveryBoundary>}
   </QueryClientProvider>;
 }

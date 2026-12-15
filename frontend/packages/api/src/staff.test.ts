@@ -85,3 +85,62 @@ test("offline restore identifies only the last verified actor for queue removal"
   expect(offline.queueActor()).toBeUndefined();
   expect(await store.read()).toBeNull();
 });
+
+const command = { platform: "ANDROID", token: "native-value", key: "01939a00-0000-7000-8000-000000000003" } as const;
+const receipt = { device_id: "01939a00-0000-7000-8000-000000000004" };
+
+test("native token is sent once, only the receipt survives restart, and removal precedes sign-out", async () => {
+  const store = memory();
+  const writes: string[] = [];
+  const send = async (request: Request) => {
+    if (request.method === "GET") return Response.json(user);
+    writes.push(request.method + " " + new URL(request.url).pathname);
+    expect(request.headers.get("Authorization")).toBe("Bearer first");
+    if (request.url.endsWith("/devices")) {
+      expect(request.headers.get("Idempotency-Key")).toBe(command.key);
+      expect(await request.json()).toEqual({ platform: "ANDROID", push_token: command.token });
+      return Response.json(receipt, { status: 201 });
+    }
+    return Response.json(receipt);
+  };
+  const session = staffSession(base, store, send);
+  await session.restore();
+  await session.setDevice(user.id, command);
+  expect(await store.read()).not.toContain(command.token);
+  const restored = staffSession(base, store, send);
+  await restored.restore();
+  expect(restored.registered()).toBe(true);
+  await restored.logout();
+  expect(writes).toEqual(["POST /api/v1/me/devices", "DELETE /api/v1/me/devices/" + receipt.device_id, "POST /api/v1/auth/logout"]);
+  expect(await store.read()).toBeNull();
+});
+
+test("failed device revocation still clears local credentials and attempts server logout", async () => {
+  const store = memory();
+  let signedOut = false;
+  const session = staffSession(base, store, request => {
+    if (request.method === "DELETE") return Promise.resolve(new Response(null, { status: 503 }));
+    if (request.url.endsWith("/logout")) signedOut = true;
+    return Promise.resolve(Response.json(request.method === "GET" ? user : receipt));
+  });
+  await session.restore();
+  await session.setDevice(user.id, command);
+  await expect(session.logout()).rejects.toMatchObject({ status: 503 });
+  expect(signedOut).toBe(true);
+  expect(session.registered()).toBe(false);
+  expect(await store.read()).toBeNull();
+});
+
+test("registration rejects stale actors and malformed tokens before sending and checks removal receipts", async () => {
+  const store = memory();
+  const send = vi.fn((request: Request) => Promise.resolve(Response.json(request.method === "GET" ? user :
+    request.method === "DELETE" ? { device_id: user.id } : receipt)));
+  const session = staffSession(base, store, send);
+  await session.restore();
+  await expect(session.setDevice(receipt.device_id, command)).rejects.toMatchObject({ status: 401 });
+  for (const token of ["", "two words", "a".repeat(513)]) await expect(session.setDevice(user.id, { ...command, token })).rejects.toThrow();
+  expect(send).toHaveBeenCalledTimes(1);
+  await session.setDevice(user.id, command);
+  await expect(session.setDevice(user.id)).rejects.toThrow();
+  expect(session.registered()).toBe(true);
+});
