@@ -22,6 +22,7 @@ REQUIRED = (
     "S3_BUCKET",
     "S3_ACCESS_KEY_ID",
     "S3_SECRET_ACCESS_KEY",
+    "CONSOLE_ORIGIN",
 )
 GOOD_ENV = {
     "RV_ENVIRONMENT": "test",
@@ -35,6 +36,7 @@ GOOD_ENV = {
     "RV_S3_BUCKET": "rescuevision",
     "RV_S3_ACCESS_KEY_ID": "AKIAEXAMPLEKEY01",
     "RV_S3_SECRET_ACCESS_KEY": "a-real-looking-secret-0123456789",
+    "RV_CONSOLE_ORIGIN": "https://console.rescuevision.test",
 }
 
 
@@ -188,3 +190,23 @@ def test_database_time_limits_are_bounded(field: str, low: int, high: int) -> No
     for refused in (0, -1, low - 1, high + 1):
         with pytest.raises(ValidationError):
             make_settings(**{field: refused})
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://console.rescuevision.test",
+        "https://console.rescuevision.test/",
+        "https://console.rescuevision.test/path",
+        "https://user@console.rescuevision.test",
+        "*",
+        "",
+    ],
+)
+def test_refuses_a_console_origin_that_is_not_a_bare_https_origin(origin: str) -> None:
+    with pytest.raises(ValidationError):
+        make_settings(console_origin=origin)
+
+
+def test_accepts_a_local_development_origin() -> None:
+    assert make_settings(console_origin="http://localhost:5173").console_origin

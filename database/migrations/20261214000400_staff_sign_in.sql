@@ -175,11 +175,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = platform, public, pg_temp
   LEFT JOIN platform.user_security s ON s.user_id = k.user_id;
 $$;
 
+-- just_locked: this call set the lock. It is decided under the user lock, so
+-- two failures racing at the tenth attempt report (and audit) one lock.
 CREATE FUNCTION platform.record_login_result(p_user uuid, p_ok boolean)
-RETURNS TABLE (failed_logins bigint, locked_until timestamptz)
+RETURNS TABLE (failed_logins bigint, locked_until timestamptz, just_locked boolean)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = platform, public, pg_temp AS $$
 DECLARE
   v_locked timestamptz;
+  v_just   boolean := false;
+  v_rows   bigint;
 BEGIN
   IF p_user IS NULL OR p_ok IS NULL THEN
     RAISE EXCEPTION USING ERRCODE = '22004', MESSAGE = 'record_login_result: user and result are required';
@@ -206,8 +210,10 @@ BEGIN
     UPDATE platform.user_security AS s
        SET locked_until = now() + interval '15 minutes', failed_logins = 0
      WHERE s.user_id = p_user AND s.failed_logins >= 10;
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    v_just := v_rows > 0;
   END IF;
-  RETURN QUERY SELECT * FROM platform.login_state(p_user);
+  RETURN QUERY SELECT l.failed_logins, l.locked_until, v_just FROM platform.login_state(p_user) AS l;
 END $$;
 
 ------------------------------------------------------------------------------

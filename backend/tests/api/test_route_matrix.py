@@ -25,6 +25,12 @@ PUBLIC: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/readyz"),
         ("GET", "/api/v1/openapi.json"),
         ("GET", "/api/v1/docs"),
+        # Sign-in and the e-mailed single-use tokens (step 2.2): the credential is the body.
+        ("POST", "/api/v1/auth/login"),
+        ("POST", "/api/v1/auth/refresh"),
+        ("POST", "/api/v1/auth/invitations/accept"),
+        ("POST", "/api/v1/auth/password-reset/request"),
+        ("POST", "/api/v1/auth/password-reset/confirm"),
     }
 )
 
@@ -35,7 +41,22 @@ class RouteCases:
     denied: tuple[str, ...]
 
 
-MATRIX: dict[tuple[str, str], RouteCases] = {}
+# Allowed and denied cases, named after the tests in tests/api/test_sign_in.py
+# that prove them; step 2.3 runs every case from this table.
+MATRIX: dict[tuple[str, str], RouteCases] = {
+    ("POST", "/api/v1/auth/logout"): RouteCases(
+        allowed=("own web session from the console", "own mobile session by bearer"),
+        denied=("no session", "cookie write from another origin", "revoked or expired session"),
+    ),
+    ("GET", "/api/v1/me"): RouteCases(
+        allowed=("any active staff user",),
+        denied=("no session", "suspended user", "idle web session", "wrong credential kind"),
+    ),
+    ("PATCH", "/api/v1/me"): RouteCases(
+        allowed=("own name, phone and password",),
+        denied=("no session", "wrong current password", "role or other columns"),
+    ),
+}
 
 
 def _operations(environment: str) -> set[tuple[str, str]]:
