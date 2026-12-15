@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import type { components, Profile, Teams } from "@rescuevision/api";
 import { Action, Command, type Input } from "@rescuevision/ui";
-import { type AdminProps, ascii, Results, text, useCommand, value } from "./shared";
+import { type AdminProps, ascii, Results, text, useCommand, value } from "../common";
 
 type Team = components["schemas"]["Team"];
 interface Props { api: Teams; user: Profile; locale: AdminProps["locale"] }

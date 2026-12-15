@@ -249,5 +249,19 @@
   "BOAT": "Boat",
   "DRONE": "Drone",
   "IN_USE": "In use",
-  "OUT_OF_SERVICE": "Out of service"
+  "OUT_OF_SERVICE": "Out of service",
+  "declareIncident": "Declare incident",
+  "disasterType": "Disaster type",
+  "west": "West edge longitude",
+  "south": "South edge latitude",
+  "east": "East edge longitude",
+  "north": "North edge latitude",
+  "confirmOverlap": "Declare even if it overlaps a visible incident",
+  "manageIncident": "Manage incident",
+  "acceptInvitation": "Accept invitation",
+  "declineInvitation": "Decline invitation",
+  "editIncident": "Edit incident",
+  "changeStatus": "Change status",
+  "inviteAgency": "Invite agency",
+  "withdrawAgency": "Withdraw agency {agency}"
 }

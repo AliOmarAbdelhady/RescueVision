@@ -249,5 +249,19 @@
   "BOAT": "قارب",
   "DRONE": "طائرة مسيّرة",
   "IN_USE": "قيد الاستخدام",
-  "OUT_OF_SERVICE": "خارج الخدمة مؤقتًا"
+  "OUT_OF_SERVICE": "خارج الخدمة مؤقتًا",
+  "declareIncident": "إعلان حادث",
+  "disasterType": "نوع الكارثة",
+  "west": "خط طول الحد الغربي",
+  "south": "خط عرض الحد الجنوبي",
+  "east": "خط طول الحد الشرقي",
+  "north": "خط عرض الحد الشمالي",
+  "confirmOverlap": "الإعلان حتى لو تداخل مع حادث ظاهر",
+  "manageIncident": "إدارة الحادث",
+  "acceptInvitation": "قبول الدعوة",
+  "declineInvitation": "رفض الدعوة",
+  "editIncident": "تعديل الحادث",
+  "changeStatus": "تغيير الحالة",
+  "inviteAgency": "دعوة جهة",
+  "withdrawAgency": "سحب الجهة {agency}"
 }
