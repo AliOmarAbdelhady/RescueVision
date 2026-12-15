@@ -1,3 +1,6 @@
+import { AppState, type AppStateStatus } from "react-native";
+import { act } from "@testing-library/react-native";
+import { Citizen } from "../src/features/auth/citizen";
 import { fireEvent, render } from "@testing-library/react-native";
 import { citizenSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
@@ -61,4 +64,48 @@ test("expired submissions require explicit removal and cannot be retried", async
   expect(mockQueue.discard).toHaveBeenCalledWith("citizen." + id, "saved");
   await view.findByText(t("helpSend"));
   expect(mockQueue.sendHelp).not.toHaveBeenCalled();
+});
+
+afterEach(() => { jest.restoreAllMocks(); });
+
+test.each([true, false])("a deferred fix survives the permission prompt only with renewed access (%s)", async allowed => {
+  const listeners = new Set<(state: AppStateStatus) => void>();
+  jest.spyOn(AppState, "addEventListener").mockImplementation((event, listener) => {
+    if (event === "change") listeners.add(listener);
+    return { remove: () => { listeners.delete(listener); } };
+  });
+  const change = (state: AppStateStatus) => act(() => { for (const listener of listeners) listener(state); });
+  const fix = Promise.withResolvers<Awaited<ReturnType<typeof mockFix>>>();
+  const refresh = Promise.withResolvers<Response>();
+  const profile = () => Response.json({ preferred_language: "ar", phone_verified_at: null });
+  let first = true;
+  const session = citizenSession("https://example.org", {
+    proof: () => id, write: jest.fn(), remove: () => Promise.resolve(),
+    read: () => Promise.resolve(JSON.stringify({ access_token: "fixture", expires_at: "2099-01-01T00:00:00Z" })),
+  }, () => {
+    if (!first) return refresh.promise;
+    first = false;
+    return Promise.resolve(profile());
+  });
+  mockQueue.list.mockResolvedValue([]);
+  mockFix.mockReturnValue(fix.promise);
+  const view = await render(<Citizen session={session} locale={locale} leave={jest.fn()} />);
+  await fireEvent.press(await view.findByText(t("helpStart")));
+  await fireEvent.changeText(await view.findByLabelText(t("helpNotes")), "عند الباب");
+  await fireEvent.press(view.getByText(t("sosLocate")));
+  await change("inactive");
+  expect(view.queryByLabelText(t("helpNotes"))).toBeNull();
+  await change("active");
+  await act(() => { fix.resolve({ lat: 30, lon: 31, accuracy: 4, timestamp: Date.now() }); });
+  expect(view.queryByText(t("helpSend"))).toBeNull();
+  await act(() => { refresh.resolve(allowed ? profile() : new Response(null, { status: 401 })); });
+  if (allowed) {
+    await view.findByDisplayValue("عند الباب");
+    expect(view.getByDisplayValue("30")).toBeTruthy();
+    expect(view.getByDisplayValue("31")).toBeTruthy();
+  } else {
+    await view.findByLabelText(t("citizenPhone"));
+    expect(view.queryByDisplayValue("عند الباب", { includeHiddenElements: true })).toBeNull();
+  }
+  expect(mockQueue.enqueue).not.toHaveBeenCalled();
 });
