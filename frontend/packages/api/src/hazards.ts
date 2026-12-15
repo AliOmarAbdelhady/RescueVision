@@ -1,3 +1,4 @@
+import { viewport } from "./positions";
 import { z } from "zod";
 import type { Gateway } from "./client";
 import type { components } from "./generated/openapi";
@@ -34,10 +35,10 @@ export function hazards(client: Gateway, scope: Scope, incident: string) {
       });
       return checked(hazardReceipt.and(z.object({ hazard_id: z.literal(id) })), result.data);
     },
-    useHazards() {
-      const { useRows } = scoped(base);
+    useHazards(bbox?: string) {
+      const { useRows } = scoped(bbox ? [...base, bbox] : base);
       return useRows("reports", hazard.and(shape), (query, signal) => client.GET("/api/v1/incidents/{incident_id}/hazards",
-        { params: { path, query }, signal }));
+        { params: { path, query: { ...query, bbox: viewport.optional().parse(bbox) } }, signal }));
     },
     useDetail(id: string) {
       return useOne("detail", id, hazardDetail.and(shape), (hazard_id, signal) =>
@@ -61,10 +62,10 @@ export function hazards(client: Gateway, scope: Scope, incident: string) {
       });
       return checked(asset.and(shape).and(z.object({ id: z.literal(id), power_state: z.literal(body.power_state) })), result.data);
     },
-    useAssets() {
-      const { useRows } = scoped(base);
+    useAssets(bbox?: string) {
+      const { useRows } = scoped(bbox ? [...base, bbox] : base);
       return useRows("assets", asset.and(shape), (query, signal) => client.GET("/api/v1/incidents/{incident_id}/infrastructure-assets",
-        { params: { path, query }, signal }));
+        { params: { path, query: { ...query, bbox: viewport.optional().parse(bbox) } }, signal }));
     },
   };
 }

@@ -231,3 +231,20 @@ test("a viewer or a historical scope gets no asset commands", async () => {
     view.unmount();
   }
 });
+
+test("Arabic area selection sends one CSV bbox for each list and clearing starts unbounded reads", async () => {
+  const { open, view, hits, actions } = setup(url => page(url.pathname.endsWith("/hazards") ? [hazard] : [asset]));
+  await open();
+  await view.findByText(asset.operator);
+  await actions.click(view.getByText(t("hazardBounds")));
+  for (const [key, value] of [["west", "٣١"], ["south", "٣٠"], ["east", "٣١.٠١"], ["north", "٣٠.٠١"]] as const) {
+    await actions.type(view.getByLabelText(t(key)), value);
+  }
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("removeBounds"));
+  expect(hits).toHaveLength(4);
+  for (const url of hits.slice(2)) expect(url.searchParams.getAll("bbox")).toEqual(["31,30,31.01,30.01"]);
+  await actions.click(view.getByText(t("removeBounds")));
+  expect(hits).toHaveLength(6);
+  expect(hits.slice(4).every(url => !url.searchParams.has("bbox"))).toBe(true);
+});

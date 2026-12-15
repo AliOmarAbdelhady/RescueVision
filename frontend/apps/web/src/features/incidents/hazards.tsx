@@ -1,14 +1,17 @@
+import { Area } from "./area";
+import { HazardMap } from "../map/hazard-map";
+import { MapContent } from "../map/slot";
+import type { AreaGeometry as Geometry } from "../map/features";
 import { AssetActions, AssetShape } from "./asset-actions";
 import { Report, Review } from "./hazard-actions";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { hazards, type Hazards } from "@rescuevision/api";
-import { Action } from "@rescuevision/ui";
+import { Action, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import type { Locale, Props } from "./manage";
 
 interface Panel { locale: Locale; api: Hazards; writer?: Props["user"] }
-type Geometry = { type: "Point"; coordinates: number[] } | { type: "LineString"; coordinates: number[][] }
-  | { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
+interface Layer extends Panel { bbox?: string; mapped: boolean }
 
 function Location({ geom, locale }: { geom: Geometry; locale: Locale }) {
   const pair = geom.type === "Point" ? geom.coordinates : geom.type === "LineString" ? geom.coordinates[0] :
@@ -36,15 +39,20 @@ function Detail({ api, locale, id, writer }: Panel & { id: string }) {
   </Results>;
 }
 
-function Reports({ api, locale, writer }: Panel) {
-  const query = api.useHazards();
+function Reports({ api, locale, writer, mapped, bbox }: Layer) {
+  const query = api.useHazards(bbox);
   const [selected, select] = useState<string>();
   const { t } = locale;
-  const rows = query.data?.pages.flatMap(page => page.items);
+  const rows = useMemo(() => query.data?.pages.flatMap(page => page.items), [query.data]);
   return <section className="grid gap-2" aria-label={t("hazards")}>
     <h3 className="text-xl">{t("hazards")}</h3>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
+      {mapped && rows && query.isSuccess && <MapContent layer="hazards">
+        <RecoveryBoundary locale={locale}>
+          <HazardMap layer="hazards" locale={locale} rows={rows} selected={selected} select={select} />
+        </RecoveryBoundary>
+      </MapContent>}
+      {rows?.map(row => <article tabIndex={-1} id={"hazards-" + row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
         <Action label={t(row.hazard_type)} variant="secondary"
           onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         <p>{t("severity")} {row.severity.toLocaleString(locale.locale)}</p>
@@ -56,17 +64,22 @@ function Reports({ api, locale, writer }: Panel) {
   </section>;
 }
 
-function Assets({ api, locale, writer }: Panel) {
+function Assets({ api, locale, writer, mapped, bbox }: Layer) {
   const [selected, select] = useState<string>();
   const allowed = writer?.permissions.some(value => value === "analysis.run" || value === "alert.resolve");
-  const query = api.useAssets();
+  const query = api.useAssets(bbox);
   const { t } = locale;
-  const rows = query.data?.pages.flatMap(page => page.items);
+  const rows = useMemo(() => query.data?.pages.flatMap(page => page.items), [query.data]);
   return <section className="grid gap-2" aria-label={t("assets")}>
     <h3 className="text-xl">{t("assets")}</h3>
     {allowed && query.isSuccess && <AssetShape api={api} locale={locale} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
+      {mapped && rows && query.isSuccess && <MapContent layer="hazards">
+        <RecoveryBoundary locale={locale}>
+          <HazardMap layer="assets" locale={locale} rows={rows} selected={selected} select={select} />
+        </RecoveryBoundary>
+      </MapContent>}
+      {rows?.map(row => <article tabIndex={-1} id={"assets-" + row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
         <h4>{t(row.asset_type)}</h4>
         <bdi className="wrap-anywhere">{row.id}</bdi>
         {row.operator && <bdi className="wrap-anywhere">{row.operator}</bdi>}
@@ -86,14 +99,22 @@ function Assets({ api, locale, writer }: Panel) {
 
 export function HazardPanel({ client, user, scope, locale, incident, writable }: Props & { incident: string; writable: boolean }) {
   const [api] = useState(() => hazards(client, scope, incident));
+  const [bbox, apply] = useState<string>();
+  const [assets, switchLayer] = useState(false);
   const [open, toggle] = useState(false);
   if (!user.permissions.includes("incident.view")) return null;
   return <section className="grid gap-3" aria-label={locale.t("hazardArea")}>
     <Action variant="secondary" label={locale.t(open ? "hideHazards" : "hazardArea")} onPress={() => { toggle(!open); }} />
     {open && <>
       {writable && <Report api={api} locale={locale} user={user} />}
-      <Reports writer={writable ? user : undefined} api={api} locale={locale} />
-      <Assets writer={writable ? user : undefined} api={api} locale={locale} />
+      <Area locale={locale} label={locale.t("hazardBounds")} apply={apply} />
+      {bbox && <><bdi>{bbox}</bdi><Action variant="secondary" label={locale.t("removeBounds")} onPress={() => { apply(undefined); }} /></>}
+      <MapContent layer="hazards">
+        <Action variant="secondary" label={locale.t(assets ? "showHazardMap" : "showAssetMap")}
+          onPress={() => { switchLayer(!assets); }} />
+      </MapContent>
+      <Reports key={"reports-" + (bbox ?? "")} bbox={bbox} mapped={!assets} writer={writable ? user : undefined} api={api} locale={locale} />
+      <Assets key={"assets-" + (bbox ?? "")} bbox={bbox} mapped={assets} writer={writable ? user : undefined} api={api} locale={locale} />
     </>}
   </section>;
 }
