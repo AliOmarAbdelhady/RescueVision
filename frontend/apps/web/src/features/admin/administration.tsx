@@ -2,7 +2,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { directory, teams, type Gateway } from "@rescuevision/api";
 import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
-import { type AdminProps, Results, text, useCommand, value } from "./shared";
+import { type AdminProps, Results, text, useCommand, value } from "../common";
 import { People } from "./people";
 import { TeamsPanel, VehiclesPanel } from "./resources";
 

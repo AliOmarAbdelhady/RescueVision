@@ -38,3 +38,8 @@ decides who may manage whom.
 teams(client, profile) covers ID-25 to ID-34 with the same checks. Team,
 member and vehicle writes need team.manage and an agency (OD-10). Screens
 explain that refusal instead of sending a request that will be denied.
+
+lifecycle(client, scope) covers INC-02 and INC-04 to INC-08. A confirmed
+write invalidates every incident list and detail held for the same actor.
+Overlap is never confirmed automatically: the person must choose to
+resubmit with confirm_overlap.

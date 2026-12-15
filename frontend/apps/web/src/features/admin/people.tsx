@@ -2,7 +2,7 @@ import { useState } from "react";
 import { z } from "zod";
 import type { components } from "@rescuevision/api";
 import { Action, Command, Invalid, type Input } from "@rescuevision/ui";
-import { type AdminProps, manages, Results, roleLabel, text, useCommand, value } from "./shared";
+import { type AdminProps, manages, Results, roleLabel, text, useCommand, value } from "../common";
 
 type Role = components["schemas"]["RoleOut"];
 type Person = components["schemas"]["UserOut"];

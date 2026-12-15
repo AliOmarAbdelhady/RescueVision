@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { gateway } from "@rescuevision/api";
+import { gateway, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test, vi } from "vitest";
 import { IncidentDetail, IncidentList } from "./incidents";
@@ -14,10 +14,13 @@ const item = {
   lead_agency_id: id, started_at: "2026-12-14T09:21:07Z", closed_at: null,
   is_historical: false, participation_status: "ACTIVE",
 };
+const viewer: Profile = {
+  id, email: "viewer@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST", agency: null, permissions: [],
+};
 function setup(send: (request: Request) => Promise<Response>) {
   const cache = new QueryClient();
   const props = {
-    client: gateway({ baseUrl: "https://console.example", send }),
+    client: gateway({ baseUrl: "https://console.example", send }), user: viewer,
     locale: language("ar"), scope: { actor: "staff", channel: "web" as const },
     selection: incidentSearch({}), select: vi.fn(),
   };
