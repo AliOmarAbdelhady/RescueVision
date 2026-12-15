@@ -52,6 +52,7 @@ from tests.fixtures.app import build_app, make_settings, ok_probe
 from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory, RoleCode
 from tests.fixtures.incidents import CREATE, ZONE
+from tests.fixtures.rules import RULE
 from tests.fixtures.staff import signed_in
 
 pytestmark = pytest.mark.authz
@@ -96,6 +97,7 @@ class World:
     sos: UUID
     device: UUID
     capture: UUID
+    rule: UUID
     route: UUID
     alert: UUID
     hazard: UUID
@@ -1011,6 +1013,30 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/hazard-rules"): RouteCases(
+        allowed=("signed in",),
+        denied=("invalid session",),
+        call=lambda _w: Call("/api/v1/hazard-rules"),
+        ok_status=200,
+    ),
+    ("POST", "/api/v1/admin/hazard-rules"): RouteCases(
+        allowed=("platform",),
+        denied=("agency",),
+        call=lambda _w: Call("/api/v1/admin/hazard-rules", dict(RULE)),
+        ok_status=201,
+        role="PLATFORM_ADMIN",
+        permission="rule.manage",
+        denied_role="COMMANDER",
+    ),
+    ("PATCH", "/api/v1/admin/hazard-rules/{rule_id}"): RouteCases(
+        allowed=("platform",),
+        denied=("agency",),
+        call=lambda w: Call(f"/api/v1/admin/hazard-rules/{w.rule}", {"is_active": False}),
+        ok_status=200,
+        role="PLATFORM_ADMIN",
+        permission="rule.manage",
+        denied_role="COMMANDER",
+    ),
     ("GET", "/api/v1/roles"): RouteCases(
         allowed=("any active staff user",),
         denied=("covered by the standard denials",),
@@ -1376,6 +1402,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "agency_id": {str(world.guest)}
         if "/withdraw" in operation[1]
         else {str(world.home_agency)},
+        "rule_id": {str(world.rule)},
         "route_id": {str(world.route)},
         "alert_id": {str(world.alert)},
         "hazard_id": {str(world.hazard)},
@@ -1508,6 +1535,18 @@ async def _prepare_route(operation: tuple[str, str], world: World, owner: AsyncE
 
 
 async def _prepare_hazards(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
+    if "{rule_id}" in operation[1]:
+        async with owner.begin() as conn:
+            await conn.execute(
+                text("""
+                INSERT INTO hazard_rules(id,code,name,description,primary_hazard_type,
+                   secondary_kind,secondary_types,max_distance_m,danger_buffer_m,
+                   resulting_severity,closes_roads,warning_template)
+                VALUES(:id,'TEST_RULE','Test','Example','FIRE','HAZARD',ARRAY['SMOKE'],
+                       1,1,1,false,'Look out')
+            """),
+                {"id": world.rule},
+            )
     if "{alert_id}" in operation[1]:
         async with owner.begin() as conn:
             await conn.execute(
@@ -1581,6 +1620,7 @@ async def _run(
         sos=uuid4(),
         device=uuid4(),
         capture=uuid4(),
+        rule=uuid4(),
         route=uuid4(),
         alert=uuid4(),
         hazard=uuid4(),
@@ -1890,6 +1930,7 @@ def test_a_case_must_call_the_tests_own_incident() -> None:
         sos=UUID(int=14),
         device=UUID(int=15),
         capture=UUID(int=16),
+        rule=UUID(int=23),
         route=UUID(int=22),
         alert=UUID(int=21),
         hazard=UUID(int=19),

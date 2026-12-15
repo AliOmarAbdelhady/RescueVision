@@ -340,3 +340,84 @@ async def resolve(session: AsyncSession, alert: UUID, body: m.Resolution) -> int
         )
     ).scalar_one()
     return count
+
+
+async def rules(session: AsyncSession, q: m.RuleQuery, after: Position | None) -> list[m.Rule]:
+    rows = await session.execute(
+        text("""
+        SELECT id,code,name,description,primary_hazard_type,secondary_kind,secondary_types,
+               max_distance_m,danger_buffer_m,resulting_severity,closes_roads,warning_template,
+               is_active FROM hazard_rules
+        WHERE (CAST(:active AS boolean) IS NULL OR is_active=:active)
+          AND (CAST(:kind AS hazard_type) IS NULL OR primary_hazard_type=:kind)
+          AND (CAST(:after AS uuid) IS NULL OR id>:after)
+        ORDER BY id LIMIT :size
+    """),
+        {
+            "active": q.is_active,
+            "kind": q.primary_hazard_type,
+            "after": after.last_id if after else None,
+            "size": q.limit + 1,
+        },
+    )
+    return [m.Rule.model_validate(row) for row in rows.mappings()]
+
+
+async def create_rule(session: AsyncSession, body: m.RuleInput) -> m.Rule | None:
+    row = (
+        (
+            await session.execute(
+                text("""
+        INSERT INTO hazard_rules(code,name,description,primary_hazard_type,secondary_kind,
+             secondary_types,max_distance_m,danger_buffer_m,resulting_severity,
+             closes_roads,warning_template)
+        VALUES (:code,:name,:description,:primary_hazard_type,:secondary_kind,
+             :secondary_types,:max_distance_m,:danger_buffer_m,:resulting_severity,
+             :closes_roads,:warning_template)
+        ON CONFLICT (code) DO NOTHING RETURNING *
+    """),
+                body.model_dump(),
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return m.Rule.model_validate(row) if row else None
+
+
+async def lock_rule(session: AsyncSession, identifier: UUID) -> m.Rule | None:
+    row = (
+        (
+            await session.execute(
+                text("""
+        SELECT id,code,name,description,primary_hazard_type,secondary_kind,secondary_types,
+               max_distance_m,danger_buffer_m,resulting_severity,closes_roads,warning_template,
+               is_active FROM hazard_rules WHERE id=:id FOR UPDATE
+    """),
+                {"id": identifier},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return m.Rule.model_validate(row) if row else None
+
+
+async def save_rule(session: AsyncSession, rule: m.Rule) -> m.Rule:
+    row = (
+        (
+            await session.execute(
+                text("""
+        UPDATE hazard_rules SET name=:name,description=:description,
+          secondary_types=:secondary_types,max_distance_m=:max_distance_m,
+          danger_buffer_m=:danger_buffer_m,resulting_severity=:resulting_severity,
+          closes_roads=:closes_roads,warning_template=:warning_template,is_active=:is_active
+        WHERE id=:id RETURNING *
+    """),
+                rule.model_dump(),
+            )
+        )
+        .mappings()
+        .one()
+    )
+    return m.Rule.model_validate(row)
