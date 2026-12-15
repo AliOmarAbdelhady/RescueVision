@@ -55,6 +55,7 @@ Grants for `platform`: `rescuevision_app` and `rescuevision_worker` get only wha
 | MIG-16 | Missing columns | 1.4 |
 | MIG-17 | Image exclusion and per-session checksum | 8.1 |
 | MIG-18 | Utility feed operators and replay guard | 5.3 |
+| MIG-19 | Read-only session check for live streams | 2.7 |
 
 ### MIG-01 Event log and per-incident cursor
 Built in step 1.4 (`20261214000200`). As planned, with these details: the audience is checked by `platform.is_valid_audience()` (PL/pgSQL, so a value of the wrong shape is refused rather than raising; a SQL version let `[{"all": false}]` through because of a `NULL`); the API appends through `platform.append_event()` (actor = the signed-in user), the worker through `platform.append_event_worker()` (no actor), and both call the private `platform.append_event_system()`; payloads are at most 16 KiB.
@@ -170,6 +171,10 @@ Columns the screens and use cases need that the schema lacks:
 - **RLS and grants:** RLS enabled on all three tables; no grants for `rescuevision_app`, `rescuevision_citizen` or `rescuevision_readonly` (only the function touches them). `rescuevision_worker` gets `SELECT, DELETE` on `utility_feed_replays` plus a policy `FOR DELETE TO rescuevision_worker USING (seen_at < now() - interval '10 minutes')` (and the matching `SELECT` policy), because the worker has no `BYPASSRLS`.
 - `platform.apply_utility_power_states(p_key_id text, p_signature text, p_correlation uuid, p_updates jsonb) RETURNS jsonb`, `SECURITY DEFINER SET search_path = platform, public, pg_temp`, granted to `rescuevision_app` only. In one transaction, as the owner: refuses an unknown or inactive operator; inserts the replay row (a conflict means replay, refused); refuses the whole batch if any asset is not owned by the operator; for each update, sets `power_state` and `state_updated_at = observed_at`, ignoring an update older than the stored `state_updated_at`; for each distinct `incident_id` of the changed assets, calls `evaluate_hazard_rules(incident)` directly (not `app.evaluate_hazards_for()`, which needs a user); appends `asset.updated` and any `alert.raised`, `roads.closed`, `route.invalidated` events through `platform.append_event_system()`; and inserts outbox `PUSH` rows for raised alerts. It returns the accepted count and the raised alert IDs. The API maps its refusals to 401 (unknown or inactive key, replay) and 403 (asset not owned).
 - **Checks:** another operator's asset is refused and nothing changes; a replayed signature is refused; an inactive operator is refused; an older `observed_at` does not overwrite a newer state; an energised line next to a flood raises one alert with its events and outbox rows; unknown power state stays unknown and counts as energised (NFR-SF-02); no application role can read the three tables.
+
+### MIG-19 Read-only session check for live streams (step 2.7)
+- `platform.session_is_live(p_session uuid) RETURNS boolean`, `LANGUAGE sql STABLE SECURITY DEFINER SET search_path = platform, public, pg_temp`, `REVOKE EXECUTE ... FROM PUBLIC`, granted to `rescuevision_app` only. True when the session belongs to the signed-in user (`app.current_user_id()`), is not revoked, is within its access and absolute expiry (and, for the web, its idle window), and the user is still active. It only reads: `resolve_session` cannot be used by an open stream, because it slides the web idle window, so a console left open would never time out (NFR-SC-04).
+- **Checks** (`checks.sql`): true for the caller's own live session; false for another user's session, a revoked one, an expired one, an idle web one, a suspended user, and without an identity; granted to no other role.
 
 ## Operations the deploy area needs
 

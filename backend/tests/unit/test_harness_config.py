@@ -17,7 +17,9 @@ from tests.fixtures.database import PostgresServer, point_ryuk_at_the_vm_socket
 def ryuk_socket(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE", "RYUK_DOCKER_SOCKET"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.setattr(testcontainers_config, "ryuk_docker_socket", "")
+    # The backing field, not the property: reading the property while it is
+    # empty makes testcontainers ask Docker and leak that client's socket.
+    monkeypatch.setattr(testcontainers_config, "_ryuk_docker_socket", "")
 
 
 @pytest.mark.usefixtures("ryuk_socket")

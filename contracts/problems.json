@@ -172,6 +172,13 @@
       422
     ]
   },
+  "not_acceptable": {
+    "meaning": "Ask for text/event-stream, or send ?since= to catch up as JSON.",
+    "message_key": "errors.not_acceptable",
+    "statuses": [
+      406
+    ]
+  },
   "not_authoring_agency": {
     "meaning": "Only the agency that wrote this record may change it.",
     "message_key": "errors.not_authoring_agency",
@@ -238,6 +245,20 @@
   "rate_limited": {
     "meaning": "Too many requests: wait for Retry-After.",
     "message_key": "errors.rate_limited",
+    "statuses": [
+      429
+    ]
+  },
+  "streams_full": {
+    "meaning": "The server has no room for another live stream right now.",
+    "message_key": "errors.streams_full",
+    "statuses": [
+      503
+    ]
+  },
+  "too_many_streams": {
+    "meaning": "You already have the most live streams allowed: close one first.",
+    "message_key": "errors.too_many_streams",
     "statuses": [
       429
     ]

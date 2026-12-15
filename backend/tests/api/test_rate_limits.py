@@ -344,6 +344,7 @@ ROUTE_BUCKETS = {
     "POST /api/v1/auth/password-reset/confirm": "auth_token",
     "GET /api/v1/me": "read",
     "PATCH /api/v1/me": "write",
+    "GET /api/v1/incidents/{incident_id}/events": "read",
 }
 
 # The rates of OD-21 as (per address, per account, reserved), written out by hand (P5).

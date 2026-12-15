@@ -72,6 +72,11 @@ class PayloadTooLargeError(AppError):
     code = "payload_too_large"
 
 
+class NotAcceptableError(AppError):
+    status = HTTPStatus.NOT_ACCEPTABLE
+    code = "not_acceptable"
+
+
 class RateLimitedError(AppError):
     status = HTTPStatus.TOO_MANY_REQUESTS
     code = "rate_limited"

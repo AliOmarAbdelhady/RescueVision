@@ -147,6 +147,19 @@ class Settings(BaseSettings):
         default=(), max_length=16
     )
 
+    # Live updates (step 2.7, B12, B6). A stream sends a heartbeat and checks
+    # the session and the membership again at least this often.
+    sse_heartbeat_s: float = Field(default=15.0, gt=0, le=60)
+    # A client that takes longer than this to accept one frame is disconnected.
+    sse_send_timeout_s: float = Field(default=10.0, gt=0, le=60)
+    # A stream reads at most this often, however many wake-ups arrive.
+    sse_min_read_interval_s: float = Field(default=0.25, ge=0, le=5)
+    sse_max_streams_per_user: int = Field(default=5, ge=1, le=50)
+    sse_max_streams: int = Field(default=200, ge=1, le=10_000)
+    # On stop, Uvicorn waits this long for open requests (streams) before
+    # cancelling them; clients then resume with Last-Event-ID.
+    shutdown_grace_s: float = Field(default=10.0, gt=0, le=120)
+
 
 def load_settings(secrets_dir: Path | None = None) -> Settings:
     """Load and validate settings, or raise ``SettingsError`` naming what is wrong.

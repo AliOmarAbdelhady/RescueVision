@@ -1,0 +1,125 @@
+"""The event envelope, audiences, payloads and the catch-up answer (C2, step 2.7).
+
+Every payload is an ``EventPayload`` subclass that names its ``event_type`` and
+``schema_version``; ``rescuevision-events`` exports them with the envelope to
+``contracts/events/`` so the web and mobile clients replay the same fixtures.
+Payloads carry IDs and a few display fields, never names, phone numbers or
+free text (docs/backend-plan/05).
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime
+from typing import Annotated, Any, ClassVar, Final, Literal
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
+
+# The same rule as the incident_events_type_format constraint (MIG-01).
+EVENT_TYPE: Final = re.compile(r"^[a-z][a-z_]{0,31}(\.[a-z][a-z_]{0,31}){1,2}$")
+# The largest cursor PostgreSQL's bigint can hold.
+MAX_SEQ: Final = 2**63 - 1
+
+
+class EventPayload(BaseModel):
+    """The payload of one event type. Subclasses set ``event_type``."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    event_type: ClassVar[str]
+    schema_version: ClassVar[int] = 1
+
+    @classmethod
+    def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:
+        super().__pydantic_init_subclass__(**kwargs)
+        event_type = cls.__dict__.get("event_type")
+        if not isinstance(event_type, str) or EVENT_TYPE.fullmatch(event_type) is None:
+            msg = f"{cls.__name__}.event_type must match {EVENT_TYPE.pattern}"
+            raise TypeError(msg)
+        # The database allows versions 1 to 100.
+        if not 1 <= cls.schema_version <= 100:
+            msg = f"{cls.__name__}.schema_version must be between 1 and 100"
+            raise TypeError(msg)
+
+
+# --- audiences (docs/backend-plan/05, "Audience"; platform.is_valid_audience) ---
+
+
+class ToEveryone(BaseModel):
+    """Every user whose agency actively takes part in the incident."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    all: Literal[True] = True
+
+
+class ToAgency(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    agency: UUID
+
+
+class ToUsers(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    users: Annotated[tuple[UUID, ...], Field(min_length=1, max_length=200)]
+
+
+class ToPermission(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    permission: Annotated[str, Field(pattern=r"^[a-z_]{1,32}\.[a-z_]{1,32}$")]
+
+
+AudienceEntry = ToEveryone | ToAgency | ToUsers | ToPermission
+Audience = Annotated[tuple[AudienceEntry, ...], Field(min_length=1, max_length=16)]
+
+
+class NewEvent(BaseModel):
+    """One event to append: what, for whom, and the request it came from."""
+
+    model_config = ConfigDict(frozen=True)
+
+    incident_id: UUID
+    payload: EventPayload
+    audience: Audience
+    correlation_id: UUID
+    # Positions expire after 24 hours (OD-20); most events never do.
+    expires_at: datetime | None = None
+
+
+# --- what clients receive ---
+
+
+class EventOut(BaseModel):
+    """The envelope of one event, as sent on the stream and in a catch-up."""
+
+    id: int = Field(
+        ge=1, le=MAX_SEQ, description="The per-incident cursor, gap-free in commit order."
+    )
+    schema_version: int = Field(ge=1, le=100)
+    incident_id: UUID
+    type: str = Field(pattern=EVENT_TYPE.pattern)
+    occurred_at: datetime
+    correlation_id: UUID
+    payload: dict[str, JsonValue]
+
+
+class ResyncOut(BaseModel):
+    """The ``resync.required`` frame of a stream whose cursor is older than the
+    retained events (or newer than the log). Reload the incident, then continue
+    from ``next_since``; the frame's ``id`` is set to it. Never stored."""
+
+    type: Literal["resync.required"] = "resync.required"
+    incident_id: UUID
+    next_since: int = Field(ge=0, le=MAX_SEQ)
+
+
+class CatchUpOut(BaseModel):
+    """Missed events after ``since``, filtered exactly like the stream."""
+
+    events: list[EventOut]
+    next_since: int = Field(
+        ge=0, le=MAX_SEQ, description="Send as ?since= next time; moves past filtered events."
+    )
+    resync_required: bool = Field(
+        description="The cursor is older than the retained events: reload the incident, "
+        "then continue from next_since."
+    )
