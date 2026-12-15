@@ -20,7 +20,8 @@ function Summary({ row, locale }: { row: AssistanceCase; locale: Locale }) {
 function Timeline({ api, id, locale }: Panel & { id: string }) {
   const { t } = locale;
   const query = api.useTimeline(id);
-  const rows = query.data?.pages.flatMap(page => page.items);
+  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
+  const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={!rows?.length}>
     <ol className="grid gap-2">
       {rows?.map(row => <li key={row.id} className="grid gap-1 wrap-anywhere">
@@ -41,7 +42,8 @@ function Detail({ api, id, locale }: Panel & { id: string }) {
   const { t } = locale;
   const [history, toggle] = useState(false);
   const query = api.useCase(id);
-  const row = query.data;
+  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
+  const row = query.isSuccess ? query.data : undefined;
   return <section aria-label={t("caseDetail")} className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
     <Results query={query} locale={locale}>
       {row && <>
@@ -69,7 +71,8 @@ function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
 }) {
   const { t } = locale;
   const query = api.useCases(open, bbox);
-  const rows = query.isFetchedAfterMount ? query.data?.pages.flatMap(page => page.items) : undefined;
+  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
+  const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <>
     <Action label={t(open ? "caseAll" : "caseOpen")} variant="secondary" onPress={() => { filter(!open); }} />
     <Area locale={locale} label={t("positionArea")} apply={apply} />
