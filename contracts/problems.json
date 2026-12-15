@@ -326,6 +326,13 @@
       409
     ]
   },
+  "job_not_failed": {
+    "meaning": "Only a failed job can be retried.",
+    "message_key": "errors.job_not_failed",
+    "statuses": [
+      409
+    ]
+  },
   "membership_inactive": {
     "meaning": "The responder has no active membership in this team.",
     "message_key": "errors.membership_inactive",
@@ -450,6 +457,13 @@
     "message_key": "errors.preset_not_found",
     "statuses": [
       404
+    ]
+  },
+  "queue_full": {
+    "meaning": "The heavy job queue is full.",
+    "message_key": "errors.queue_full",
+    "statuses": [
+      503
     ]
   },
   "rate_limited": {
