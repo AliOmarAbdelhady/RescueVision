@@ -9,7 +9,7 @@ The interfaces between the parts of RescueVision. Rules C1 to C4: [docs/ARCHITEC
 | `released/openapi.json` | The baseline for `oasdiff breaking` (C4). | Copied from `openapi.json` at a release. Before the first release, a PR that must break the contract updates it in the same PR, so the break is reviewed (OD-39). |
 | `tools/` | The pinned image the gate runs in: oasdiff (SHA-256), openapi-typescript and TypeScript (`package-lock.json`), Node by digest, and `severity-levels.txt`. The image tag is a hash of every file in the folder. | Changed only to update a tool or a severity |
 | `events/` | Event envelope, catch-up, `resync.required` and payload schemas, and fixtures the clients replay (C2). | `uv run rescuevision-events ../contracts/events` from `backend/`; a contract test fails when it is stale |
-| `ai/` | The AI service contract and golden requests (C3). | Step 4.3 |
+| `ai/` | The AI service contract and golden requests (C3). | Step 8.3 |
 
 ## The gate
 
