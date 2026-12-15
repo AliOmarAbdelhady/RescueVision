@@ -41,3 +41,6 @@ and description. Save CIT-08 to SQLite before sending. Reopen Request help
 to inspect and retry an unconfirmed submission under the same proof. Check
 My help requests before removing a failed or expired copy. A receipt confirms
 submission only. Photos are a separate step.
+A system location prompt can make the app inactive. Hide and disable the
+in-memory form until the same proof passes foreground revalidation. A new
+proof, denial or session expiry discards the draft.

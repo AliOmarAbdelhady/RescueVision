@@ -59,12 +59,13 @@ function HelpForm({ locale, submit, busy }: { locale: Locale; submit: (body: Bod
   </>;
 }
 
-export function Help({ session, locale, close }: { session: CitizenSession; locale: Locale; close: () => void }) {
+export function Help({ session, locale, close, paused = false }: { paused?: boolean; session: CitizenSession; locale: Locale; close: () => void }) {
   const { t } = locale;
   const [api] = useState(() => session.requests());
   const [row, show] = useState<Command | null>();
   const [failure, report] = useState<string>();
-  const [busy, lock] = useState(true);
+  const [working, lock] = useState(true);
+  const busy = working || paused;
   const [discard, confirm] = useState(false);
   const running = useRef<AbortController | undefined>(undefined);
   useEffect(() => {
@@ -74,7 +75,7 @@ export function Help({ session, locale, close }: { session: CitizenSession; loca
     return () => { active = false; running.current?.abort(); };
   }, [api, t]);
   async function run(work?: Work) {
-    if (running.current) return;
+    if (paused || running.current) return;
     const controller = new AbortController();
     running.current = controller;
     lock(true);

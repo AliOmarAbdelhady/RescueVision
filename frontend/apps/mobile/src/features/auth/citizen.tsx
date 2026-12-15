@@ -1,6 +1,6 @@
 import { Help } from "../citizen/help";
 import { RequestHistory } from "../citizen/history";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, ScrollView, Text, View } from "react-native";
 import { ApiError, type citizenStore, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
@@ -13,7 +13,7 @@ interface Props { local?: Pick<ReturnType<typeof citizenStore>, "pending" | "pro
 export function Citizen({ session, locale, leave, local }: Props) {
   const [history, browse] = useState<"help" | "requests">();
   const [tag, choose] = useState(locale.locale);
-  const selected = language(tag);
+  const selected = useMemo(() => language(tag), [tag]);
   const { t } = selected;
   const next = tag === "ar" ? "en" : "ar";
   const [profile, show] = useState<CitizenProfile | null>();
@@ -74,7 +74,6 @@ export function Citizen({ session, locale, leave, local }: Props) {
     const listener = AppState.addEventListener("change", state => {
       hide(state !== "active");
       if (state === "active" && session.expiresAt() && !lock.current) {
-        show(undefined);
         void run(() => session.profile());
       }
     });
@@ -91,6 +90,16 @@ export function Citizen({ session, locale, leave, local }: Props) {
     return () => { clearTimeout(timer); };
   }, [profile, session, run, busy]);
 
+  if (history === "help" && profile && !warning) {
+    const paused = hidden || busy;
+    return <>
+      {busy && !hidden && <Text className="text-fg">{t("loading")}</Text>}
+      <View className={paused ? "hidden" : "flex-1"} pointerEvents={paused ? "none" : "auto"}
+        accessibilityElementsHidden={paused} importantForAccessibility={paused ? "no-hide-descendants" : "auto"}>
+        <Help key={local?.proof()} session={session} locale={selected} paused={paused} close={() => { browse(undefined); }} />
+      </View>
+    </>;
+  }
   if (hidden) return null;
   const abandoned = profile === null ? local?.proof() : undefined;
   const discard = warning ?? abandoned;
@@ -109,7 +118,6 @@ export function Citizen({ session, locale, leave, local }: Props) {
     }, true);
   }
   if (history && profile && !busy && !discard) {
-    if (history === "help") return <Help session={session} locale={selected} close={() => { browse(undefined); }} />;
     return <RequestHistory session={session} locale={selected} close={() => { browse(undefined); }} />;
   }
   const fail = () => { report(new ApiError(0)); };
