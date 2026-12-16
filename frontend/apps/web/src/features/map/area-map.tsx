@@ -5,7 +5,7 @@ import { areaFeatures, type AreaGeometry } from "./features";
 
 export function AreaMap({ locale, rows, selected, select, layer }: {
   locale: ReturnType<typeof language>; rows: { id: string; geom: AreaGeometry }[];
-  selected?: string; select: (id: string) => void; layer: "hazards" | "assets" | "cases";
+  selected?: string; select: (id: string) => void; layer: "hazards" | "assets" | "cases" | "buildings";
 }) {
   const [drawn] = useState(webgl);
   const data = useMemo(() => areaFeatures(rows), [rows]);

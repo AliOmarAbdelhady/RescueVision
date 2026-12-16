@@ -66,3 +66,5 @@ box on JPEG and PNG originals. TIFF uses a file download and the numeric
 box. Release the preview on close, denial or selection change.
 
 CS-06 requires a current, eligible track and an active verifier. Compare all pages of existing cases, enter the observed count and confirm creation of a verified case. A conflict refreshes the comparison before a separate override decision. Existing links remain blocked. Both decisions recheck the selected evidence. The server enforces eligibility and duplicates at write time. No automated retry, detection review or mission assignment is implied.
+
+BLD-01/04/12 load the paged inventory and incident-wide damage totals independently. Area filters affect footprints only. The damage preset draws validated footprints with list selection and no grade inferred from colour. Only a freshly authorized selected detail reveals the address. Pending grades stay distinct from confirmed counts.
