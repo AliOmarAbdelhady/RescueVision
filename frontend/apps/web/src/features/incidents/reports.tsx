@@ -1,0 +1,84 @@
+import { useState } from "react";
+import { z } from "zod";
+import { reports, snapshot, type Reports } from "@rescuevision/api/src/reports";
+import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
+import { describe, fill, Results } from "../common";
+import type { Locale, Props } from "./manage";
+
+interface Panel { locale: Locale; api: Reports }
+type Source = Omit<Props, "user">;
+const grades = ["NO_DAMAGE", "MINOR", "MAJOR", "DESTROYED", "UNCLASSIFIED"] as const;
+function Figures({ data, locale }: { data: z.infer<typeof snapshot>; locale: Locale }) {
+  const { t } = locale;
+  const number = (n: number) => n.toLocaleString(locale.locale);
+  return <>
+    <h4>{t("reportFrozen")}</h4>
+    <p>{t("buildings")} · {fill(t("damageCounts"), { total: number(data.buildings), confirmed: number(data.confirmed), pending: number(data.pending) })}</p>
+    <p>{t("reportGaps")} · {number(data.coverage_gaps)}</p>
+    {grades.map(key => data.grades[key] !== undefined && <p key={key}>{t(key)} · {number(data.grades[key])}</p>)}
+    <p>{t("cases")} · {number(data.cases)}</p>
+    {data.mission_id && <p>{t("reportMission")} · <bdi>{data.mission_id}</bdi> · {t(data.mission_status ?? "UNKNOWN")}</p>}
+    <h4>{t("reportCosts")}</h4>
+    {!data.costs.length && <p>{t("noRecords")}</p>}
+    {data.costs.map(cost => <bdi key={cost.currency}>{cost.low} – {cost.high} {cost.currency}</bdi>)}
+    <h4>{t("reportModels")}</h4>
+    {!data.models.length && <p>{t("noRecords")}</p>}
+    {data.models.map(model => <bdi key={JSON.stringify(model)}>{model.name} · {model.version}</bdi>)}
+  </>;
+}
+
+function Detail({ api, locale, id }: Panel & { id: string }) {
+  const query = api.useDetail(id);
+  const row = query.isSuccess && query.isFetchedAfterMount && query.data;
+  const { t } = locale;
+  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
+  return <Results query={query} locale={locale}>
+    {row && <>
+      <h3><bdi>{row.title}</bdi></h3>
+      <p>{t(row.report_type)} · {t(row.status)}</p>
+      <bdi>{row.id}</bdi>
+      <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+      {row.scope_zone_id && <p>{t("reportScope")} · <bdi>{row.scope_zone_id}</bdi></p>}
+      {row.period_from && <p>{t("reportStart")} · {new Date(row.period_from).toLocaleString(locale.locale)}</p>}
+      {row.period_to && <p>{t("reportEnd")} · {new Date(row.period_to).toLocaleString(locale.locale)}</p>}
+      <Figures data={snapshot.parse(row.stats_snapshot)} locale={locale} />
+      <bdi>{row.disclaimer}</bdi>
+      {row.commentary && <p>{t("reportCommentary")} · <bdi>{row.commentary}</bdi></p>}
+      {row.review_note && <p>{t("reportReviewNote")} · <bdi>{row.review_note}</bdi></p>}
+    </>}
+  </Results>;
+}
+
+function List({ api, locale }: Panel) {
+  const [id, select] = useState<string>();
+  const query = api.useList();
+  const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
+  return <Results query={query} locale={locale} empty={rows?.length === 0}>
+    {rows?.map(row => <article key={row.id}>
+      <Action label={row.title} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+      {id === row.id ? <Detail id={id} locale={locale} api={api} /> : <p>{locale.t(row.report_type)} · {locale.t(row.status)}</p>}
+    </article>)}
+  </Results>;
+}
+
+function Shared({ client, scope, locale }: Source) {
+  const [reference, set] = useState<{ incident: string; id: string }>();
+  const { t } = locale;
+  return reference ? <>
+    <Action variant="secondary" label={t("back")} onPress={() => { set(undefined); }} />
+    <Detail api={reports(client, scope, reference.incident)} id={reference.id} locale={locale} />
+  </> : <Command locale={locale} label={t("reports")} inputs={[
+    { key: "incident", label: t("reportIncident"), limit: 36, schema: z.uuid() },
+    { key: "report", label: t("reportId"), limit: 36, schema: z.uuid() },
+  ]} describe={error => describe(locale, error)} after={() => Promise.resolve()} run={values => {
+    set({ incident: z.uuid().parse(values.incident), id: z.uuid().parse(values.report) });
+    return Promise.resolve(t("done"));
+  }} />;
+}
+export default function ReportPanel({ incident, client, locale, scope }: Source & { incident?: string }) {
+  return <section className="grid min-inline-0 gap-2 wrap-anywhere" aria-label={locale.t("reports")}>
+    <RecoveryBoundary locale={locale}>
+      {incident ? <List api={reports(client, scope, incident)} locale={locale} /> : <Shared client={client} scope={scope} locale={locale} />}
+    </RecoveryBoundary>
+  </section>;
+}
