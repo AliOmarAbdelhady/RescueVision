@@ -818,5 +818,11 @@
   "FIRE_STATION": "محطة إطفاء",
   "POLICE_STATION": "قسم شرطة",
   "fieldFacility": "اختر المنشأة التي استقبلت المصاب",
-  "facilityAvailable": "السعة المتاحة: {count}"
+  "facilityAvailable": "السعة المتاحة: {count}",
+  "fieldNote": "إضافة ملاحظة للحالة",
+  "fieldNoteText": "الملاحظة (١–١٠٠٠ حرف)",
+  "fieldLocation": "تسجيل موقع مشاهدة في السجل",
+  "fieldCorrectPoint": "تصحيح موقع الحالة",
+  "fieldCorrectCount": "تصحيح عدد الأشخاص",
+  "fieldReview": "مراجعة هذا التغيير"
 }

@@ -1,3 +1,4 @@
+import { CaseEntry, entry, EntrySummary } from "./entry";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -15,14 +16,20 @@ interface Props {
 }
 const categories = ["IMMEDIATE", "DELAYED", "MINOR", "EXPECTANT"] as const;
 const transitions = ["EN_ROUTE", "ON_SCENE", "RESCUED", "DECEASED"] as const;
-const decision = z.union([z.strictObject({ triage: z.enum(categories) }), z.strictObject({ status: z.enum(transitions) }),
+const decision = z.union([entry, z.strictObject({ triage: z.enum(categories) }), z.strictObject({ status: z.enum(transitions) }),
   z.strictObject({ status: z.literal("TRANSPORTED"), transported_to_facility_id: z.uuid() })]);
 type Decision = z.infer<typeof decision>;
+
+function operation(change: Decision) {
+  if ("triage" in change) return "case.triage";
+  if ("status" in change) return "case.status";
+  return "event_type" in change ? "case.event" : "case.edit";
+}
 
 function saved(command: Command) {
   try {
     const change = decision.parse(JSON.parse(command.body));
-    return command.operation === ("triage" in change ? "case.triage" : "case.status") ? change : undefined;
+    return command.operation === operation(change) ? change : undefined;
   } catch {
     return undefined;
   }
@@ -60,7 +67,7 @@ function Controls({ row, scope, locale, client, user, saving }: Props) {
   const transport = change && "transported_to_facility_id" in change ? change.transported_to_facility_id : undefined;
   const destination = destinations.find(facility => facility.id === transport);
   const valid = change && ("triage" in change ? triage.includes(change.triage)
-    : change.status === "TRANSPORTED" ? Boolean(destination) : statuses.includes(change.status));
+    : !("status" in change) ? !rescued : change.status === "TRANSPORTED" ? Boolean(destination) : statuses.includes(change.status));
 
   async function run(cleanup: boolean) {
     if (current.current) return;
@@ -76,7 +83,7 @@ function Controls({ row, scope, locale, client, user, saving }: Props) {
         if (review) await box.removeCase(actor, incident, id, pending.id);
         else await box.reviewCase(actor, incident, id, pending.id);
       } else if (ready && change && valid) {
-        const key = pending?.id ?? await box.enqueue(actor, "triage" in change ? "case.triage" : "case.status", incident, change, id);
+        const key = pending?.id ?? await box.enqueue(actor, operation(change), incident, change, id);
         choose(undefined);
         await box.sendCase(client, actor, incident, id, key, controller.signal);
       }
@@ -97,7 +104,9 @@ function Controls({ row, scope, locale, client, user, saving }: Props) {
     {queue.isError && <Status query={queue} locale={locale} />}
     {problem && <Text accessibilityRole="alert" className="text-fg">{problem}</Text>}
     {access.isSuccess && access.isFetchedAfterMount && !access.isFetching && !writable && <Text className="text-fg">{t("fieldLocked")}</Text>}
-    {change && <Text className="text-fg">{t("triage" in change ? change.triage : change.status)}</Text>}
+    {change && writable && ("triage" in change || "status" in change
+      ? <Text className="text-fg">{t("triage" in change ? change.triage : change.status)}</Text>
+      : <EntrySummary locale={locale} item={change} />)}
     {rescued && writable && <>
       <Status query={facilities} locale={locale} />
       {facilities.isSuccess && !facilities.isFetching && !destinations.length && <Text className="text-fg">{t("noRecords")}</Text>}
@@ -128,6 +137,7 @@ function Controls({ row, scope, locale, client, user, saving }: Props) {
       <Action label={t("continueAction")} disabled={!valid} onPress={() => { submit(); }} />
       <Action label={t("cancel")} variant="secondary" onPress={() => { choose(undefined); }} />
     </> : <>
+      {!rescued && <CaseEntry locale={locale} row={row} choose={choose} />}
       {!!triage.length && <Text className="text-fg">{t("fieldTriage")}</Text>}
       {triage.map(value => <Action key={value} label={t(value)} onPress={() => { choose({ triage: value }); }} />)}
       {!!statuses.length && <Text className="text-fg">{t("fieldStatus")}</Text>}
