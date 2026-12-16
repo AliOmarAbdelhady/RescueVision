@@ -16,6 +16,7 @@ import { RoadPanel } from "./roads";
 import { Zones } from "./zones";
 import { incidentSearch, statuses, type Selection } from "./search";
 
+const Layers = lazy(() => import("./layers"));
 const Captures = lazy(() => import("./captures"));
 const Intake = lazy(() => import("./intake"));
 
@@ -79,6 +80,7 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
 
 export function IncidentDetail({ client, scope, user, locale, selection, select, id }: Props & { id: string }) {
   const { t } = locale;
+  const [products, toggleProducts] = useState(false);
   const [inventory, toggleInventory] = useState(false);
   const live = useLiveIncident(client, scope, id);
   const query = useIncident(client, scope, id);
@@ -131,6 +133,12 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
             navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>
+      {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
+        <Action variant="secondary" label={t("mapProducts")} onPress={() => { toggleProducts(!products); }} />
+        {products && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <Layers key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
+        </Suspense>}
+      </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
         <Action variant="secondary" label={t("captureSessions")} onPress={() => { toggleInventory(!inventory); }} />
         {inventory && <Suspense fallback={<p role="status">{t("loading")}</p>}>

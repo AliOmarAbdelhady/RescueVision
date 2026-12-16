@@ -2,3 +2,4 @@
 export { captures, type Captures } from "./captures";
 export { captureUpload, type CaptureSpec } from "./capture-upload";
 export { models, digest, scores, datasets, type Model } from "./models";
+export { mapProducts, layers } from "./layers";
