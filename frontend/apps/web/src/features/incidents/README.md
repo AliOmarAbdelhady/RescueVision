@@ -80,3 +80,5 @@ BLD-08 requires an active assessment reviewer, a fresh pending assessment and a 
 BLD-10/11 keep estimate history independent of grade review. For current classified confirmed or corrected grades, choose a price profile and inspect its rates. Missing floors require an explicit assumption. Show the returned interval, currency, rates, area, ratio, source, effective date and default flag. Missing inputs never undo a grade or imply zero cost.
 
 RP-01/03 show the frozen snapshot, grade gaps, pending count, model versions and separate currency ranges. No live building or case totals are substituted. A known shared reference outside the incident workspace uses only the supplied incident and report IDs, entered locally. No shared-report discovery route exists.
+
+RP-02 creates a draft only. RP-04–07 require separate decisions and a matching fresh read. A return requires a review note. A participating commander still needs server authorization from the authoring agency. The analyst draft refusal remains visible under OD-03. Any conflict requires refresh before another decision.
