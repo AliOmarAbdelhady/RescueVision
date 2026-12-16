@@ -11,7 +11,7 @@ import type { Locale, Props } from "./manage";
 import type { Navigation } from "./search";
 
 interface Panel { locale: Locale; api: Cases }
-function Summary({ row, locale }: { row: AssistanceCase; locale: Locale }) {
+export function CaseSummary({ row, locale }: { row: AssistanceCase; locale: Locale }) {
   const { t } = locale;
   return <>
     {row.inside_danger_zone && <strong>{t("caseDanger")}</strong>}
@@ -53,7 +53,7 @@ function Detail({ api, id, locale, writer }: Panel & { id: string; writer?: Prop
     <Results query={query} locale={locale}>
       {row && <>
         <h4><bdi>{row.code}</bdi></h4>
-        <Summary row={row} locale={locale} />
+        <CaseSummary row={row} locale={locale} />
         <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
         {row.location_error_m !== null && <p>{fill(t("caseAccuracy"), { distance: row.location_error_m.toLocaleString(locale.locale) })}</p>}
         {row.last_seen_at && <p>{fill(t("caseSeen"), { time: new Date(row.last_seen_at).toLocaleString(locale.locale) })}</p>}
@@ -102,7 +102,7 @@ function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
       </MapContent>}
       {rows?.map(row => <article key={row.id} id={"cases-" + row.id} tabIndex={-1} className="grid gap-2 rounded-lg bg-surface-raised p-3">
         <Action label={row.code} variant="secondary" onPress={() => { select(row.id); }} />
-        <Summary row={row} locale={locale} />
+        <CaseSummary row={row} locale={locale} />
         <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
       </article>)}
     </Results>

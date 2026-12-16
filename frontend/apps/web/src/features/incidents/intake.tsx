@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { intake, type Intake, type components } from "@rescuevision/api";
+import { CompareCases } from "./intake-cases";
+import { cases, type Cases, intake, type Intake, type components } from "@rescuevision/api";
 import { requestStates } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui";
 import { fill, Results } from "../common";
@@ -30,7 +31,22 @@ function Queue({ api, locale, choose }: Panel & { choose: (id: string) => void }
   </Results>;
 }
 
-function Detail({ api, locale, id }: Panel & { id: string }) {
+function Compare({ api, locale, candidates, records }: Panel & { candidates: string[]; records?: Cases }) {
+  const { t } = locale;
+  const [target, select] = useState<string>();
+  return <section className="grid gap-2">
+    {target ? <>
+      <Action variant="secondary" label={t("compareStop")} onPress={() => { select(undefined); }} />
+      {target === "cases" && records && <CompareCases api={records} locale={locale} />}
+      {candidates.includes(target) && <Detail key={target} id={target} api={api} locale={locale} />}
+    </> : <>
+      {records && <Action variant="secondary" label={t("compareCases")} onPress={() => { select("cases"); }} />}
+      {candidates.map(id => <Action key={id} variant="secondary" label={id} onPress={() => { select(id); }} />)}
+    </>}
+  </section>;
+}
+
+function Detail({ api, locale, id, primary, records }: Panel & { id: string; primary?: boolean; records?: Cases }) {
   const { t } = locale;
   const query = api.useRequest(id);
   if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
@@ -45,6 +61,7 @@ function Detail({ api, locale, id }: Panel & { id: string }) {
       {row.status === "REJECTED" && <bdi>{row.rejection_reason ?? t("citizenNoReason")}</bdi>}
       {!!row.media_ids.length && <p>{t("intakeMedia")} · {row.media_ids.length.toLocaleString(locale.locale)}</p>}
       {!!row.candidates.length && <p>{t("intakeCandidates")} · {row.candidates.length.toLocaleString(locale.locale)}</p>}
+      {primary && <Compare api={api} locale={locale} records={records} candidates={row.candidates.filter(candidate => candidate !== id)} />}
     </article>}
   </Results>;
 }
@@ -55,12 +72,13 @@ export default function IntakePanel({ client, scope, incident, user, locale, nav
   const { t } = locale;
   const { selection, select } = navigation;
   const [api] = useState(() => intake(client, scope, incident));
+  const [records] = useState(() => cases(client, scope, incident));
   const [open, toggle] = useState(Boolean(selection.intakeId));
   if (!user.permissions.includes("case.verify")) return null;
   return <section aria-label={t("intakeQueue")} className="grid gap-3">
     {selection.intakeId ? <>
       <Action variant="secondary" label={t("intakeBack")} onPress={() => { toggle(true); select({ ...selection, intakeId: undefined }); }} />
-      <Detail key={selection.intakeId} api={api} locale={locale} id={selection.intakeId} />
+      <Detail primary records={user.permissions.includes("incident.view") ? records : undefined} key={selection.intakeId} api={api} locale={locale} id={selection.intakeId} />
     </> : <>
       <Action variant="secondary" label={t(open ? "intakeHide" : "intakeQueue")} onPress={() => { toggle(!open); }} />
       {open && <Queue api={api} locale={locale} choose={intakeId => { select({ ...selection, intakeId }); }} />}
