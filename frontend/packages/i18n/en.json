@@ -801,5 +801,7 @@
   "intakeReject": "Reject report",
   "intakeReason": "Reason for rejection (3–500 characters)",
   "intakeTriage": "Triage priority",
-  "intakeRecheck": "Refresh the report and check its status before trying again."
+  "intakeRecheck": "Refresh the report and check its status before trying again.",
+  "myCases": "My assigned cases",
+  "caseMoved": "The assignment changed. Refresh your assigned cases."
 }
