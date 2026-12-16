@@ -259,6 +259,9 @@ test("the signed list bounds inbox rows while keeping the pending SOS and return
   });
   for (let n = 0; n < 4; n++) {
     await view.findByText("dispatch-" + String(n));
+    expect(view.getByText(t("myCases"))).toBeTruthy();
+    expect(view.getByText(t("backToSos"))).toBeTruthy();
+    expect(view.getByText(new RegExp(t("sosUnconfirmed")))).toBeTruthy();
     await fireEvent.press(view.getByText(t("more")));
   }
   await view.findByText("dispatch-4");

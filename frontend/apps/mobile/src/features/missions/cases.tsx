@@ -61,8 +61,8 @@ export function useCaseRows(props: Props) {
     }} />
     {selected === row.id ? <Inspect {...props} scope={scope} row={row} /> :
       <Text className="text-fg">{t(row.status)} · {t(row.triage)}</Text>}
-  </View>), <View key="case-footer">
-    {open && query.hasNextPage && !query.error && <Action label={t("more")} disabled={query.isFetching}
-      onPress={() => { query.fetchNextPage().catch(report); }} />}
-  </View>];
+  </View>), ...(open && query.hasNextPage && !query.error ? [<View key="case-footer">
+    <Action label={t("more")} disabled={query.isFetching}
+      onPress={() => { query.fetchNextPage().catch(report); }} />
+  </View>] : [])];
 }
