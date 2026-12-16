@@ -413,3 +413,69 @@ test("invalid coordinates, count and excess media stay local, denial keeps the s
   await box.sendHelp(client, actor, id, new AbortController().signal);
   expect((await box.list(scope))[0]).toMatchObject({ state: "review", last_error: "citizen_blocked" });
 });
+
+test("case changes replay by insertion order across operations, restart and a lost receipt", async () => {
+  const { box, client, db, seen, tick } = setup((request, n) => n === 1 ? new Response(null, { status: 502 })
+    : Response.json({ case_id: sosId, event_id: request.url.endsWith("/events") ? 123 : null }));
+  await box.migrate();
+  const signal = new AbortController().signal;
+  const triage = await box.enqueue(actor, "case.triage", incident, { triage: "IMMEDIATE", note: "أولوية" }, sosId);
+  const status = await box.enqueue(actor, "case.status", incident, { status: "ON_SCENE" }, sosId);
+  const edit = await box.enqueue(actor, "case.edit", incident, { people_count: 4 }, sosId);
+  const note = await box.enqueue(actor, "case.event", incident, { event_type: "NOTE", note: "عند الجسر" }, sosId);
+  await box.sendCase(client, actor, incident, sosId, status, signal);
+  await box.sendCase(client, incident, incident, sosId, triage, signal);
+  await box.sendCase(client, actor, sosId, incident, triage, signal);
+  await box.sendCase(client, actor, incident, incident, triage, signal);
+  expect(seen).toHaveLength(0);
+  await box.sendCase(client, actor, incident, sosId, triage, signal);
+  expect(await box.caseHead(actor, incident, sosId)).toMatchObject({ id: triage, state: "unconfirmed" });
+  await box.sendCase(client, actor, incident, sosId, status, signal);
+  expect(seen).toHaveLength(1);
+  tick(2000);
+  const restored = outbox(db, { now: () => Date.parse("2026-12-15T09:00:02Z") });
+  await restored.migrate();
+  for (const key of [triage, status, edit, note]) {
+    expect((await restored.caseHead(actor, incident, sosId))?.id).toBe(key);
+    await restored.sendCase(client, actor, incident, sosId, key, signal);
+  }
+  expect(await restored.caseHead(actor, incident, sosId)).toBeUndefined();
+  expect(seen.map(r => r.method)).toEqual(["POST", "POST", "POST", "PATCH", "POST"]);
+  expect(seen.map(r => new URL(r.url).pathname.split("/").at(-1))).toEqual(["triage", "triage", "status", sosId, "events"]);
+  expect(await seen[0]?.text()).toBe(await seen[1]?.text());
+  expect(seen[0]?.headers.get("Idempotency-Key")).toBe(seen[1]?.headers.get("Idempotency-Key"));
+  expect((await restored.list(actor)).every(c => c.state === "confirmed" && c.body === "")).toBe(true);
+});
+
+test("case validation, receipt binding and terminal review prevent overtaking", async () => {
+  const { box, client, seen, tick } = setup((_, count) => count === 1 ? Response.json({ case_id: actor })
+    : problem("case_transition_invalid", 409));
+  await box.migrate();
+  for (const [name, body] of [
+    ["case.triage", { triage: "UNTRIAGED" }], ["case.status", { status: "TRANSPORTED" }],
+    ["case.edit", {}], ["case.event", { event_type: "LOCATION", location: { lon: 0, lat: 91 } }],
+    ["case.event", { event_type: "NOTE", note: "   " }],
+  ] as const) await expect(box.enqueue(actor, name, incident, body, sosId)).rejects.toThrow();
+  const signal = new AbortController().signal;
+  const id = await box.enqueue(actor, "case.status", incident, { status: "EN_ROUTE" }, sosId);
+  const next = await box.enqueue(actor, "case.event", incident, { event_type: "PHOTO", media_id: actor }, sosId);
+  await box.sendCase(client, actor, incident, sosId, id, signal);
+  expect(await box.caseHead(actor, incident, sosId)).toMatchObject({ state: "unconfirmed" });
+  tick(2000);
+  await box.sendCase(client, actor, incident, sosId, id, signal);
+  expect(await box.caseHead(actor, incident, sosId)).toMatchObject({ state: "review", last_error: "case_transition_invalid" });
+  await box.sendCase(client, actor, incident, sosId, next, signal);
+  expect(seen).toHaveLength(2);
+});
+
+test("same-millisecond case notes keep insertion order despite reverse random identifiers", async () => {
+  const { db, client, seen } = setup(() => Response.json({ case_id: sosId, event_id: 1 }));
+  let n = 10;
+  const box = outbox(db, { now: () => 1, random: () => "row-" + String(--n) });
+  await box.migrate();
+  const first = await box.enqueue(actor, "case.event", incident, { event_type: "NOTE", note: "first" }, sosId);
+  await box.enqueue(actor, "case.event", incident, { event_type: "NOTE", note: "second" }, sosId);
+  await box.sendCase(client, actor, incident, sosId, first, new AbortController().signal);
+  expect(seen).toHaveLength(1);
+  expect(await seen[0]?.json()).toMatchObject({ note: "first" });
+});
