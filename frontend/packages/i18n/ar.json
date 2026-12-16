@@ -1096,5 +1096,8 @@
   "reportRecipients": "الجهات التي تتمتع بحق الوصول",
   "reportShare": "المشاركة مع الجهات المختارة",
   "reportSelected": "الجهات المختارة (حتى ٢٠)",
-  "reportRemove": "إزالة جهة مستلمة"
+  "reportRemove": "إزالة جهة مستلمة",
+  "reportExport": "طلب ملف PDF باللغة المختارة",
+  "reportDownload": "حفظ ملف PDF الحالي",
+  "reportCheckFile": "حدّث التقرير بعد المعالجة للتحقق من توفر ملف PDF."
 }

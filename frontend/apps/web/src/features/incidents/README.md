@@ -84,3 +84,5 @@ RP-01/03 show the frozen snapshot, grade gaps, pending count, model versions and
 RP-02 creates a draft only. RP-04–07 require separate decisions and a matching fresh read. A return requires a review note. A participating commander still needs server authorization from the authoring agency. The analyst draft refusal remains visible under OD-03. Any conflict requires refresh before another decision.
 
 RP-08 publishes only after approval. RP-09 is a separate decision for published reports. Choose up to twenty distinct active ID-16 recipients. Already shared agencies stay excluded. Changing the recipient list resets confirmation. The server rechecks authoring agency, report state and recipient eligibility.
+
+RP-10 requires report.generate plus analysis.run. OD-06 stays visible to blocked generators. Follow the keyed REPORT job without auto-publication. RP-11 resolves a fresh PDF only from a ready report. Recheck the snapshot on both sides of a credential-free signed transfer, restrict the origin and report path, and discard the object URL after saving. The browser reader caps PDFs at 32 MiB. Live storage CORS still needs deployment verification.
