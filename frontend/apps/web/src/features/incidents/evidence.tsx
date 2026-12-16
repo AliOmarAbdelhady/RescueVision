@@ -1,3 +1,5 @@
+import { cases, type Cases } from "@rescuevision/api";
+import { Conversion, snapshot } from "./conversion";
 import { Original } from "./original";
 import { useEffect, useState } from "react";
 import { evidence, type Evidence } from "@rescuevision/api/src/imagery";
@@ -6,7 +8,7 @@ import { fill, Results } from "../common";
 import { Area } from "./area";
 import type { Locale, Props } from "./manage";
 
-interface Panel { api: Evidence; locale: Locale }
+interface Panel { compare?: Cases; api: Evidence; locale: Locale }
 const reviews = { PENDING: "detectionPending", CONFIRMED: "CONFIRMED", REJECTED: "detectionRejected" } as const;
 const percent = (n: number, locale: Locale) => n.toLocaleString(locale.locale, { style: "percent", maximumFractionDigits: 2 });
 
@@ -33,7 +35,7 @@ function Detection({ api, locale, id }: Panel & { id: number }) {
   </Results>;
 }
 
-function Track({ api, locale, id }: Panel & { id: string }) {
+function Track({ compare, api, locale, id }: Panel & { id: string }) {
   const { t } = locale;
   const query = api.useTrack(id);
   const row = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
@@ -61,6 +63,8 @@ function Track({ api, locale, id }: Panel & { id: string }) {
         <Action label={String(detection)} variant="secondary" onPress={() => { inspect(detection); }} />
         <bdi>{row.path[i]?.lat} · {row.path[i]?.lon}</bdi>
       </li>)}</ol>
+      {compare && !stale && row.detection_ids.length > 0 &&
+        <Conversion key={snapshot(row)} api={api} compare={compare} locale={locale} row={row} refresh={query.refetch} />}
       {sample && row.detection_ids.includes(sample) && <Detection key={sample} api={api} locale={locale} id={sample} />}
     </>}
   </Results>;
@@ -79,7 +83,7 @@ function Detections({ api, locale, area }: Panel & { area?: string }) {
   </Results>;
 }
 
-function Tracks({ api, locale, area }: Panel & { area?: string }) {
+function Tracks({ compare, api, locale, area }: Panel & { area?: string }) {
   const query = api.useTracks(area);
   const [id, select] = useState<string>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
@@ -87,12 +91,12 @@ function Tracks({ api, locale, area }: Panel & { area?: string }) {
     {rows?.map(row => <article key={row.id} className="grid gap-2">
       <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
       <time dateTime={row.last_seen_at}>{new Date(row.last_seen_at).toLocaleString(locale.locale)}</time>
-      {id === row.id && <Track api={api} locale={locale} id={row.id} />}
+      {id === row.id && <Track compare={compare} api={api} locale={locale} id={row.id} />}
     </article>)}
   </Results>;
 }
 
-export default function EvidencePanel({ client, scope, incident, locale }: Omit<Props, "user"> & { incident: string }) {
+export default function EvidencePanel({ writable, client, scope, incident, locale }: Omit<Props, "user"> & { incident: string; writable?: boolean }) {
   const { t } = locale;
   const api = evidence(client, scope, incident);
   const [area, apply] = useState<string>();
@@ -102,7 +106,7 @@ export default function EvidencePanel({ client, scope, incident, locale }: Omit<
     {area && <><bdi>{area}</bdi><Action label={t("removeBounds")} onPress={() => { apply(undefined); }} /></>}
     <Action label={t(tracks ? "detections" : "tracks")} onPress={() => { toggle(!tracks); }} />
     <RecoveryBoundary key={area} locale={locale}>
-      {tracks ? <Tracks api={api} locale={locale} area={area} /> : <Detections api={api} locale={locale} area={area} />}
+      {tracks ? <Tracks compare={writable ? cases(client, scope, incident) : undefined} api={api} locale={locale} area={area} /> : <Detections api={api} locale={locale} area={area} />}
     </RecoveryBoundary>
   </section>;
 }
