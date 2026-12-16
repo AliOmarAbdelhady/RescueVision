@@ -15,17 +15,17 @@ const building = { id, incident_id: incident, address: "Chosen address", source:
   floors: 2, height_m: null, est_occupants: 0, assessment_id: id, damage_grade: "MAJOR", review_status: "PENDING" };
 const cache = new QueryClient();
 afterEach(() => { cleanup(); cache.clear(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
-function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined) {
+function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined, writable = false) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     seen.push(request);
     const url = new URL(request.url);
-    return Promise.resolve(reply?.(url) ?? (url.pathname.endsWith("/damage-summary") ?
+    return Promise.resolve(reply?.(url) ?? (request.method === "POST" ? Response.json(building) : url.pathname.endsWith("/damage-summary") ?
       Response.json([{ damage_grade: "MAJOR", count: 2, confirmed: 1, pending: 1 }]) :
       url.pathname.endsWith(id) ? Response.json(building) : Response.json({ items: [building], next_cursor: null })));
   } });
   const view = render(<QueryClientProvider client={cache}>
-    <BuildingPanel client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
+    <BuildingPanel writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
   </QueryClientProvider>);
   const person = userEvent.setup();
   return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
@@ -97,4 +97,41 @@ test("wrong capture session prevents original storage read", async () => {
   await click(t("detectionOriginal"));
   await view.findByRole("alert");
   expect(read).not.toHaveBeenCalled();
+});
+
+test("an observer cannot edit or add a building", async () => {
+  const { view, t, click } = setup();
+  await click(id);
+  await view.findByText(building.address);
+  expect(view.queryByText(t("buildingAdd"))).toBeNull();
+  expect(view.queryByText(t("buildingEdit"))).toBeNull();
+});
+test("Arabic bounds produce a closed footprint and invalid floors block creation", async () => {
+  const { click, view, seen, t } = setup(language("ar"), undefined, true);
+  const person = userEvent.setup();
+  await click(t("buildingAdd"));
+  for (const [key, value] of [["west", "٣٠"], ["south", "٣١"], ["east", "٣٠.٠٠١"], ["north", "٣١.٠٠١"]] as const) {
+    await person.type(view.getByLabelText(t(key)), value);
+  }
+  const field = view.getByLabelText(t("buildingFloors"));
+  await person.type(field, "٢٠١");
+  await click(t("continueAction"));
+  await view.findByText(t("invalidField"));
+  expect(seen.every(r => r.method === "GET")).toBe(true);
+  await person.clear(field);
+  await person.type(field, "٢");
+  await person.selectOptions(view.getByLabelText(t("buildingMaterial")), "REINFORCED_CONCRETE");
+  await click(t("continueAction"));
+  expect(await seen.find(r => r.method === "POST")?.json()).toEqual({ floors: 2, construction: "REINFORCED_CONCRETE",
+    footprint: { type: "Polygon", coordinates: [[[30, 31], [30.001, 31], [30.001, 31.001], [30, 31.001], [30, 31]]] } });
+});
+test("only entered building attributes are patched", async () => {
+  const { click, view, seen, t } = setup(language("en"), undefined, true);
+  await click(id);
+  await click(t("buildingEdit"));
+  await click(t("continueAction"));
+  await view.findByText(t("caseUnchanged"));
+  await userEvent.type(view.getByLabelText(t("buildingOccupants")), "0");
+  await click(t("continueAction"));
+  expect(await seen.find(r => r.method === "PATCH")?.json()).toEqual({ est_occupants: 0 });
 });
