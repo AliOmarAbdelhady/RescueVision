@@ -794,5 +794,12 @@
   "intakePhoto": "View report photo {number}",
   "intakePhotoAlt": "Photo submitted with this citizen report",
   "intakePhotoClose": "Close photo",
-  "intakePhotoUnavailable": "Photo storage is unavailable."
+  "intakePhotoUnavailable": "Photo storage is unavailable.",
+  "intakeNew": "Create a verified case",
+  "intakeLink": "Link to this open case",
+  "intakeDuplicate": "Mark as a duplicate of this earlier report",
+  "intakeReject": "Reject report",
+  "intakeReason": "Reason for rejection (3–500 characters)",
+  "intakeTriage": "Triage priority",
+  "intakeRecheck": "Refresh the report and check its status before trying again."
 }
