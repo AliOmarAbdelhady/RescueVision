@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Gateway } from "./client";
-import { caseLocation, caseNote, casePatch, casePhoto, caseProgress, caseReceipt, caseTriage } from "./generated/directory.gen";
+import { caseLocation, caseNote, casePatch, casePhoto, caseProgress, caseReceipt, caseTriage, fieldReport } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
 import type { Command } from "./outbox";
 import { checked, uuid } from "./rows";
@@ -63,3 +63,28 @@ export const caseCommands = {
     return receipt(command, data, true);
   }),
 };
+
+const report = fieldReport.and(z.object({ location: point, location_error_m: z.number().positive().max(10000),
+  people_count: z.int().min(1).max(500) }));
+
+export const createCase = {
+  lane: "field" as const, version: 1,
+  readers: { 1: (body: unknown) => checked(report, body) } as Record<number, (body: unknown) => unknown>,
+  path: (incident: string) => `/api/v1/incidents/${uuid(incident)}/cases`,
+  async send(client: Gateway, command: Command, signal: AbortSignal) {
+    const { data } = await client.POST("/api/v1/incidents/{incident_id}/cases", {
+      signal, params: { path: { incident_id: command.incident }, header: { "Idempotency-Key": command.key } },
+      body: JSON.parse(command.body) as Model["CaseReport"], bodySerializer: () => command.body,
+    });
+    return checked(caseReceipt.and(z.object({ case_id: z.uuid(), event_id: z.null().optional() })), data);
+  },
+};
+
+export function reportBody(command: Command) {
+  if (command.operation !== "case.report" || command.version !== 1 || command.path !== createCase.path(command.incident)) return;
+  try {
+    return checked(report, JSON.parse(command.body) as Model["CaseReport"]);
+  } catch {
+    return undefined;
+  }
+}
