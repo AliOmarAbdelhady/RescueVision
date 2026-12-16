@@ -1,6 +1,4 @@
-import { CasePanel } from "./cases";
 import { AlertBanner } from "./alerts";
-import { HazardPanel } from "./hazards";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ApiError, useLiveIncident, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
@@ -12,10 +10,13 @@ import { Declare, Manage } from "./manage";
 import { MissionsPanel } from "./missions";
 import { SosPanel } from "./sos";
 import { PositionPanel } from "./positions";
-import { RoadPanel } from "./roads";
 import { Zones } from "./zones";
 import { incidentSearch, statuses, type Selection } from "./search";
 
+const CasePanel = lazy(async () => ({ default: (await import("./cases")).CasePanel }));
+const HazardPanel = lazy(async () => ({ default: (await import("./hazards")).HazardPanel }));
+const RoadPanel = lazy(async () => ({ default: (await import("./roads")).RoadPanel }));
+const EvidencePanel = lazy(() => import("./evidence"));
 const Layers = lazy(() => import("./layers"));
 const Captures = lazy(() => import("./captures"));
 const Intake = lazy(() => import("./intake"));
@@ -80,6 +81,7 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
 
 export function IncidentDetail({ client, scope, user, locale, selection, select, id }: Props & { id: string }) {
   const { t } = locale;
+  const [proof, toggleProof] = useState(false);
   const [products, toggleProducts] = useState(false);
   const [inventory, toggleInventory] = useState(false);
   const live = useLiveIncident(client, scope, id);
@@ -134,6 +136,12 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
         </Suspense>}
       </RecoveryBoundary>
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
+        <Action variant="secondary" label={t("evidencePanel")} onPress={() => { toggleProof(!proof); }} />
+        {proof && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <EvidencePanel key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
+        </Suspense>}
+      </RecoveryBoundary>}
+      {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
         <Action variant="secondary" label={t("mapProducts")} onPress={() => { toggleProducts(!products); }} />
         {products && <Suspense fallback={<p role="status">{t("loading")}</p>}>
           <Layers key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
@@ -147,16 +155,22 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
         </Suspense>}
       </RecoveryBoundary>}
       <RecoveryBoundary locale={locale}>
+        <Suspense fallback={<p role="status">{t("loading")}</p>}>
         <CasePanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
           navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+        </Suspense>
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
+        <Suspense fallback={<p role="status">{t("loading")}</p>}>
         <HazardPanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
           client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+        </Suspense>
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
+        <Suspense fallback={<p role="status">{t("loading")}</p>}>
         <RoadPanel navigation={{ selection, select }} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
           client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+        </Suspense>
       </RecoveryBoundary>
     </>}
     <Controls query={query} locale={locale} />

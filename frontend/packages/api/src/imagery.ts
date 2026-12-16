@@ -6,3 +6,4 @@ export { mapProducts, layers } from "./layers";
 export { rasters } from "./rasters";
 export { rasterUpload, type Registration } from "./register";
 export { analysis, analysisTasks } from "./analysis";
+export { evidence, type Evidence } from "./evidence";
