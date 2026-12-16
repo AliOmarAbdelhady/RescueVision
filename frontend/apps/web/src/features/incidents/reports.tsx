@@ -49,6 +49,8 @@ function Detail({ actor, api, locale, id }: Panel & { id: string }) {
       <bdi>{row.disclaimer}</bdi>
       {row.commentary && <p>{t("reportCommentary")} · <bdi>{row.commentary}</bdi></p>}
       {row.review_note && <p>{t("reportReviewNote")} · <bdi>{row.review_note}</bdi></p>}
+      {row.approved_at && <p>{t("APPROVED")} · {new Date(row.approved_at).toLocaleString(locale.locale)}</p>}
+      {row.shares.length > 0 && <p>{t("reportRecipients")} · <bdi>{row.shares.join(", ")}</bdi></p>}
       {actor && !query.isFetching && <ReportActions rejectRead={reason => { hide({ at: query.dataUpdatedAt, reason }); }} key={query.dataUpdatedAt} api={api} actor={actor} locale={locale} row={row} />}
     </>}
   </Results>;

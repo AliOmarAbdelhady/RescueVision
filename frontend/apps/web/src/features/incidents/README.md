@@ -82,3 +82,5 @@ BLD-10/11 keep estimate history independent of grade review. For current classif
 RP-01/03 show the frozen snapshot, grade gaps, pending count, model versions and separate currency ranges. No live building or case totals are substituted. A known shared reference outside the incident workspace uses only the supplied incident and report IDs, entered locally. No shared-report discovery route exists.
 
 RP-02 creates a draft only. RP-04–07 require separate decisions and a matching fresh read. A return requires a review note. A participating commander still needs server authorization from the authoring agency. The analyst draft refusal remains visible under OD-03. Any conflict requires refresh before another decision.
+
+RP-08 publishes only after approval. RP-09 is a separate decision for published reports. Choose up to twenty distinct active ID-16 recipients. Already shared agencies stay excluded. Changing the recipient list resets confirmation. The server rechecks authoring agency, report state and recipient eligibility.

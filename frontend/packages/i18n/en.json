@@ -1090,5 +1090,11 @@
   "reportSubmit": "Submit this draft for review",
   "reportReturn": "Return for changes",
   "reportApprove": "Approve this snapshot",
-  "reportRecheck": "Refresh and review the latest report before another decision."
+  "reportRecheck": "Refresh and review the latest report before another decision.",
+  "reportPublish": "Publish the approved report",
+  "reportChoose": "Choose receiving agencies",
+  "reportRecipients": "Agencies with access",
+  "reportShare": "Share with the selected agencies",
+  "reportSelected": "Selected recipients (up to 20)",
+  "reportRemove": "Remove recipient"
 }
