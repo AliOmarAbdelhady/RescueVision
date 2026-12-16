@@ -1,4 +1,4 @@
-import { caseCommands, casePath } from "./case-commands";
+import { caseCommands, casePath, createCase } from "./case-commands";
 import { problems, type ProblemCode } from "@rescuevision/contracts";
 import { z } from "zod";
 import type { Gateway } from "./client";
@@ -82,6 +82,7 @@ function assignmentId(path: string) {
 const help = citizenHelp.and(z.object({ location: point }));
 const operations = {
   ...caseCommands,
+  "case.report": createCase,
   "citizen.help": {
     lane: "citizen", version: 1, readers: { 1: (body: unknown) => checked(help, body) } as Record<number, (body: unknown) => unknown>,
     path: () => "/api/v1/citizen/requests",
@@ -222,6 +223,8 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
   async function take(actor: string, lane: Lane, incident?: string, target?: string, path?: string) {
     let claimed: Command | "waiting" | undefined;
     // Case commands share the insertion order of caseHead even when phone timestamps tie.
+    // Each CS-09 submission creates a separate record with no dependency on a different report.
+    const independent = incident && path === createCase.path(incident) ? target ?? null : null;
     const order = path?.includes("/cases/") ? "rowid" : "queued_at, id";
     await db.transaction(async sql => {
       const at = now();
@@ -231,8 +234,9 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
         WHERE actor = ? AND state IN ${replayable} AND queued_at > ?`, [actor, at + limits.skew]);
       for (;;) {
         const [next] = await sql.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND lane = ?
-          AND (? IS NULL OR incident = ?) AND (? IS NULL OR path = ?) AND state IN ${replayable} ORDER BY ${order} LIMIT 1`,
-        [actor, lane, incident ?? null, incident ?? null, path ?? null, path ?? null]);
+          AND (? IS NULL OR incident = ?) AND (? IS NULL OR path = ?)
+          AND (? IS NULL OR id = ?) AND state IN ${replayable} ORDER BY ${order} LIMIT 1`,
+        [actor, lane, incident ?? null, incident ?? null, path ?? null, path ?? null, independent, independent]);
         if (!next) return;
         if ((target !== undefined && next.id !== target) || next.next_at > at) {
           claimed = "waiting";
@@ -305,6 +309,21 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
   }
 
   return {
+    reports: (actor: string, incident: string) => db.all<Command>(`SELECT * FROM outbox
+      WHERE actor = ? AND incident = ? AND operation = 'case.report' AND path = ?
+      ORDER BY state IN ${open} DESC, rowid DESC LIMIT 200`, [actor, incident, createCase.path(incident)]),
+    reviewReport: (actor: string, incident: string, id: string) => db.run(
+      `UPDATE outbox SET state = 'review' WHERE actor = ? AND incident = ? AND id = ? AND operation = 'case.report'
+        AND state IN ('queued','unconfirmed')`, [actor, incident, id]),
+    removeReport: (actor: string, incident: string, id: string) => db.run(
+      `DELETE FROM outbox WHERE actor = ? AND incident = ? AND id = ? AND operation = 'case.report'
+        AND state IN ('review','expired','confirmed')`, [actor, incident, id]),
+    async sendReport(client: Gateway, actor: string, incident: string, id: string, signal: AbortSignal): Promise<Drain> {
+      if (signal.aborted) return "paused";
+      const command = await take(actor, "field", incident, id, createCase.path(incident));
+      if (!command || command === "waiting") return command ?? "idle";
+      return await transmit(client, command, signal) ?? "idle";
+    },
     caseHead,
     async reviewCase(actor: string, incident: string, id: string, expected: string) {
       const head = await caseHead(actor, incident, id);
