@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 export RV_BACKEND_IMAGE=rv-backend:local RV_CADDY_IMAGE=rv-edge:local RV_DATABASE_IMAGE=rv-db:local
+export RV_WEB_ROOT=/test/web
 export RV_SECRET_ROOT=/run/test RV_STORAGE_DATA=/test/storage RV_CADDY_DATA=/test/edge
 export RV_CONSOLE_ORIGIN=https://localhost:8443 RV_TRUSTED_PROXIES='[]'
 docker compose --profile dev config -q
