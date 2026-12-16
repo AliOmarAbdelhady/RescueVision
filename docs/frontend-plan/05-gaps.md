@@ -32,6 +32,7 @@ The backend worker answered the screen and event questions in `msg_1241e089c7e2`
 | Screen need | Backend answer and frontend consequence |
 |---|---|
 | w0 / m0 second factor | Merged #90 added ID-02/10/11 and changed login. Implement the [challenge flow](03-client.md) (M identity/router/__init__.py:235–236,334–360) |
+| w9 model activation | IMG-19 accepts only the model ID (imagery/router/__init__.py:264–266). The console rechecks the reviewed IMG-16 record before submitting. A concurrent edit can still land between that read and the server lock. A conditional activation bound to the reviewed digest and metrics would close this gap. |
 | w1 overlapping incident | No join request. Use invitation and response only, INC-06/07 (S `incidents/router/__init__.py:66–71`, catalogue:529) |
 | w2 / m2 offline packs, tile streaming and shifts | No pack or shift API. IMG-10 signs packaged products including 3D. Restrict to bounded approved downloads and foreground location until shift authority exists (S `imagery/router/__init__.py:306–315`, catalogue:673) |
 | w2 / w7 hazard, asset and alert bounds | #116 and #135 publish CSV bbox. HZ-01 and HZ-05 now share optional bounds on the hazards panel. HZ-10 offers read-only area results beside incident-wide warnings. |
