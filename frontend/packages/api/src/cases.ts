@@ -12,11 +12,20 @@ export type AssistanceCase = components["schemas"]["Case"];
 const location = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
 const event = caseEvent.and(z.object({ id: z.int().positive(), location: location.nullable() }));
 
+export function assignedCases(client: Gateway, scope: Scope) {
+  const { useRows } = scoped([scope, "assignedCases"], 0, true);
+  const row = assistanceCase.and(z.object({ assigned_mission_id: z.uuid(), location, people_count: z.int().positive() }));
+  return {
+    useAssigned: (enabled: boolean) => useRows("mine", row, (query, signal) =>
+      client.GET("/api/v1/me/cases", { params: { query }, signal }), enabled),
+  };
+}
+
 export function cases(client: Gateway, scope: Scope, incident: string) {
   const path = { incident_id: uuid(incident) };
   const item = (id: string) => ({ ...path, case_id: uuid(id) });
   const row = assistanceCase.and(z.object({ incident_id: z.literal(incident), location, people_count: z.int().positive() }));
-  const { useOne, useRows } = scoped([{ ...scope, incident }, "cases"]);
+  const { useOne, useRows } = scoped([{ ...scope, incident }, "cases"], undefined, scope.channel === "mobile");
   const receipt = (id: string) => caseReceipt.and(z.object({ case_id: z.literal(id), event_id: z.null().optional() }));
   return {
     useChanges: () => useScopeChanges(scope),
