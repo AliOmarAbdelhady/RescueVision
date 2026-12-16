@@ -835,5 +835,13 @@
   "fieldReceipt": "تم استلام الحالة · {id}",
   "fieldOlder": "بلاغ أقدم",
   "fieldNewer": "بلاغ أحدث",
-  "fieldDeleteReport": "تحققت من التسليم. إزالة هذا البلاغ من الجهاز."
+  "fieldDeleteReport": "تحققت من التسليم. إزالة هذا البلاغ من الجهاز.",
+  "facilities": "المنشآت",
+  "addFacility": "إضافة منشأة",
+  "editFacility": "تعديل المنشأة",
+  "facilityType": "نوع المنشأة",
+  "capacityAvailable": "السعة المتاحة",
+  "capacityTotal": "السعة الإجمالية",
+  "capacityHint": "اترك السعة المجهولة فارغة. الحقل الفارغ يحتفظ بالقيمة السابقة.",
+  "unchangedAdmin": "أجرِ تغييرًا قبل الحفظ."
 }
