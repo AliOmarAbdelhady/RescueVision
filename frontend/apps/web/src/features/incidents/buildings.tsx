@@ -1,3 +1,4 @@
+import { BuildingEvidence } from "./building-evidence";
 import { useMemo, useState } from "react";
 import { buildings, type Buildings } from "@rescuevision/api/src/buildings";
 import type { components } from "@rescuevision/api";
@@ -37,6 +38,7 @@ function Description({ row, locale }: { row: Omit<Building, "footprint">; locale
 
 function Detail({ api, locale, id }: Panel & { id: string }) {
   const query = api.useBuilding(id);
+  const [inspect, toggle] = useState(false);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
   const { t } = locale;
   return <Results query={query} locale={locale}>
@@ -48,6 +50,8 @@ function Detail({ api, locale, id }: Panel & { id: string }) {
       <p>{t("buildingFloors")} · {row.floors?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
       <p>{t("buildingHeight")} · {row.height_m?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
       <p>{t("buildingOccupants")} · {row.est_occupants?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
+      <Action label={t("buildingEvidence")} onPress={() => { toggle(!inspect); }} />
+      {inspect && <BuildingEvidence api={api} locale={locale} id={row.id} />}
     </>}
   </Results>;
 }
