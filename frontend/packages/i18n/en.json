@@ -982,5 +982,10 @@
   "STATIONARY": "Stationary at observation",
   "detectionOriginal": "Inspect original image",
   "detectionOverlay": "Original image with the proposed detection outlined",
-  "detectionDownload": "Save original image"
+  "detectionDownload": "Save original image",
+  "trackCheck": "Compare existing cases",
+  "trackConfirm": "I checked the evidence and cases. Create a verified case",
+  "trackOverride": "Create a separate verified case despite the nearby case",
+  "trackLinked": "This track is already linked to a case.",
+  "trackConflict": "Review open cases within 50 metres again. Only override for different people."
 }

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { row as existing } from "./case-fixture";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -21,7 +22,7 @@ const history = { ...track, detection_ids: [23], path: [location], nearby_reques
 const cache = new QueryClient();
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
 afterEach(() => { cleanup(); cache.clear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
-function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined) {
+function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined, writable = false) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     seen.push(request);
@@ -30,7 +31,7 @@ function setup(locale = language("ar"), reply?: (url: URL) => Response | undefin
       url.pathname.endsWith(id) ? Response.json(history) : url.pathname.endsWith("/23") ? Response.json(detail) : page([detection])));
   } });
   const view = render(<QueryClientProvider client={cache}>
-    <EvidencePanel client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
+    <EvidencePanel writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
   </QueryClientProvider>);
   const person = userEvent.setup();
   return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
@@ -100,4 +101,64 @@ test.each(["allowed", "wrong image", "wrong path", "overrun"])("original evidenc
     expect(read).not.toHaveBeenCalled();
   }
   expect(JSON.stringify(cache.getQueryCache().getAll().map(q => q.state.data))).not.toContain("X-Amz");
+});
+
+const recent = { ...history, age_seconds: 4, is_outdated: false };
+test.each([
+  [recent, false], [history, true], [{ ...recent, path: [], detection_ids: [] }, true],
+] as const)("only fresh eligible writable tracks allow comparison %j %s", async (data, write) => {
+  const { click, t, view } = setup(language("en"), url => url.pathname.endsWith(id) ? Response.json(data) : undefined, write);
+  await click(t("tracks"));
+  await click(id);
+  await view.findByText(incident);
+  expect(view.queryByText(t("trackCheck"))).toBeNull();
+});
+test("a linked case prevents conversion", async () => {
+  const { click, t, view } = setup(language("en"), url => url.pathname.endsWith(id) ? Response.json(recent) :
+    url.pathname.endsWith("/cases") ? page([existing]) : undefined, true);
+  await click(t("tracks"));
+  await click(id);
+  await click(t("trackCheck"));
+  await view.findByText(t("trackLinked"));
+  expect(view.queryByText(t("trackConfirm"))).toBeNull();
+});
+test("duplicate override needs another human decision after a fresh comparison", async () => {
+  let tries = 0;
+  const { click, t, view, seen } = setup(language("ar"), url => {
+    if (url.pathname.endsWith(id)) return Response.json(recent);
+    if (url.pathname.endsWith("/cases")) return page([{ ...existing, track_id: null }]);
+    if (url.pathname.endsWith("/convert-to-case")) return ++tries === 1 ?
+      Response.json({ code: "case_track_conflict", message_key: "errors.case_track_conflict", status: 409 },
+        { status: 409, headers: { "content-type": "application/problem+json" } }) :
+      Response.json({ case_id: id, event_id: null }, { status: 201 });
+    return undefined;
+  }, true);
+  await click(t("tracks"));
+  await click(id);
+  await click(t("trackCheck"));
+  await click(t("trackConfirm"));
+  await userEvent.type(await view.findByLabelText(t("casePeople")), "٣");
+  await click(t("continueAction"));
+  await view.findByText(t("trackConflict"));
+  expect(tries).toBe(1);
+  expect(seen.filter(req => req.url.includes("/cases?"))).toHaveLength(2);
+  await click(t("trackOverride"));
+  await click(t("continueAction"));
+  await view.findByText(new RegExp(t("VERIFIED")));
+  expect(await Promise.all(seen.filter(req => req.method === "POST").map(req => req.json()))).toEqual([
+    { people_count: 3, force_create: false }, { people_count: 3, force_create: true },
+  ]);
+});
+test("stale track at confirmation blocks the write", async () => {
+  let reads = 0;
+  const { click, t, view, seen } = setup(language("en"), url => url.pathname.endsWith(id) ?
+    Response.json(++reads === 1 ? recent : history) : url.pathname.endsWith("/cases") ? page([]) : undefined, true);
+  await click(t("tracks"));
+  await click(id);
+  await click(t("trackCheck"));
+  await click(t("trackConfirm"));
+  await userEvent.type(await view.findByLabelText(t("casePeople")), "1");
+  await click(t("continueAction"));
+  await view.findByText(new RegExp(t("caseOld")));
+  expect(seen.every(request => request.method === "GET")).toBe(true);
 });
