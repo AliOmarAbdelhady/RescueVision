@@ -156,3 +156,11 @@ Report photos require VITE_STORAGE_ORIGIN and an explicit selection.
 CIT-13 authorizes each view. The reader validates the citizen object path
 and selected media ID, then renders only a local object URL. Closing,
 leaving or refreshing the report cancels the transfer and revokes the URL.
+
+Only active participants with case.verify can decide a received or
+verifying report in an open incident. Confirm a new case with headcount
+and triage, link an inspected open unlinked case, mark a suggested
+earlier report as the original, or give a reason for rejection. An
+uncertain response requires a fresh read. Hazard and road conversion
+remain unavailable under OD-31.
+The platform admin queue explains OD-04 and OD-05 without calling the blocked CIT-19 through CIT-23 operations.
