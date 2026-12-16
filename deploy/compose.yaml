@@ -14,15 +14,33 @@ services:
   api:
     extends: {file: compose.backend.yaml, service: api}
     depends_on:
+      bucket: {condition: service_completed_successfully}
       db: {condition: service_healthy}
       seaweedfs: {condition: service_healthy}
   worker:
     extends: {file: compose.backend.yaml, service: worker}
     depends_on:
+      bucket: {condition: service_completed_successfully}
       db: {condition: service_healthy}
       seaweedfs: {condition: service_healthy}
   seaweedfs:
     extends: {file: compose.backend.yaml, service: seaweedfs}
+  bucket:
+    <<: *hardening
+    image: ${RV_BACKEND_IMAGE:?}
+    user: "10001:10001"
+    networks: [private]
+    cpus: 0.5
+    mem_limit: 256m
+    depends_on:
+      seaweedfs: {condition: service_healthy}
+    environment:
+      RV_S3_BUCKET: ${RV_S3_BUCKET:-rescuevision}
+    volumes:
+      - ./scripts/bucket.py:/bucket.py:ro
+      - ${RV_SECRET_ROOT:?}/bucket:/run/bucket:ro
+    command: ["python", "/bucket.py"]
+    healthcheck: {disable: true}
   db:
     <<: *hardening
     image: ${RV_DATABASE_IMAGE:?Set the database image}
@@ -36,13 +54,15 @@ services:
     tmpfs: ["/tmp:mode=1777", "/var/run/postgresql:uid=999,gid=999,mode=3775"]
     environment:
       POSTGRES_DB: rescuevision
-      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_PASSWORD_FILE: /run/db/password
     volumes:
       - pg:/var/lib/postgresql
       - ../database:/database:ro
-      - ${RV_SECRET_ROOT:?}/db/password:/run/secrets/db_password:ro
+      - ${RV_SECRET_ROOT:?}/db:/run/db:ro
+      - ./scripts/first-start.sh:/docker-entrypoint-initdb.d/20-init.sh:ro
     healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "rescuevision"]
+      test: ["CMD-SHELL", "test -f $$PGDATA/rv-initialized && pg_isready -h 127.0.0.1 -U postgres -d rescuevision"]
+      start_period: 120s
       interval: 5s
       timeout: 4s
       retries: 12
