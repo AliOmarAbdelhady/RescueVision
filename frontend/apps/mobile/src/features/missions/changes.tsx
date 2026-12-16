@@ -1,3 +1,4 @@
+import { Photo, type CasePhoto } from "../sos/photo";
 import { CaseEntry, entry, EntrySummary } from "./entry";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
@@ -11,7 +12,7 @@ import { deviceQueue } from "../services";
 import { report, Status } from "../status";
 
 interface Props {
-  row: AssistanceCase; client: Gateway; user: Profile; scope: Scope;
+  photo: CasePhoto; row: AssistanceCase; client: Gateway; user: Profile; scope: Scope;
   locale: ReturnType<typeof language>; saving?: (active: boolean) => void;
 }
 const categories = ["IMMEDIATE", "DELAYED", "MINOR", "EXPECTANT"] as const;
@@ -35,7 +36,7 @@ function saved(command: Command) {
   }
 }
 
-function Controls({ row, scope, locale, client, user, saving }: Props) {
+function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
   const { t } = locale;
   const { actor } = scope;
   const { id, incident_id: incident } = row;
@@ -47,6 +48,7 @@ function Controls({ row, scope, locale, client, user, saving }: Props) {
   useEffect(() => () => { current.current?.abort(); }, []);
   const [busy, lock] = useState(false);
   const [problem, fail] = useState("");
+  const [picture, display] = useState(false);
   const [confirm, choose] = useState<Decision>();
   const item = access.data?.pages[0];
   const writable = access.isSuccess && access.isFetchedAfterMount && !access.isFetching &&
@@ -137,6 +139,12 @@ function Controls({ row, scope, locale, client, user, saving }: Props) {
       <Action label={t("continueAction")} disabled={!valid} onPress={() => { submit(); }} />
       <Action label={t("cancel")} variant="secondary" onPress={() => { choose(undefined); }} />
     </> : <>
+      {!rescued && (picture || photo.draft ? <Photo casePhoto={photo} client={client} scope={scope} incident={incident}
+        locale={locale} attach={media => {
+          photo.stage();
+          display(false);
+          if (media) choose({ event_type: "PHOTO", media_id: media });
+        }} /> : <Action variant="secondary" label={t("casePhotoEvent")} onPress={() => { display(true); }} />)}
       {!rescued && <CaseEntry locale={locale} row={row} choose={choose} />}
       {!!triage.length && <Text className="text-fg">{t("fieldTriage")}</Text>}
       {triage.map(value => <Action key={value} label={t(value)} onPress={() => { choose({ triage: value }); }} />)}

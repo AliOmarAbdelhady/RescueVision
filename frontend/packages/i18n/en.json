@@ -824,5 +824,8 @@
   "fieldLocation": "Record a sighting in the timeline",
   "fieldCorrectPoint": "Correct the case location",
   "fieldCorrectCount": "Correct the number of people",
-  "fieldReview": "Review this change"
+  "fieldReview": "Review this change",
+  "casePhotoHelp": "Choose a case photo up to 15 MiB (JPEG, PNG or WebP). If the picker closes this case, reopen it to continue the upload.",
+  "casePhotoAttach": "Review this verified case photo",
+  "casePhotoEvent": "Add a photo to the case timeline"
 }
