@@ -31,7 +31,7 @@ The five core services start without a profile. Run `docker compose -f deploy/co
 
 The [backend runtime](../deploy/backend.md) provides an API and worker image and a private Compose fragment for those processes and authenticated storage. The full layout above is the target. The following work remains before a public release.
 
-- **O1 and O2.** Finish migration and login provisioning, the compiled web console and SPA fallback, and private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
+- **O1 and O2.** Finish migration and login provisioning and private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
 - **O3.** Provision service credentials, SOPS and age material and a private bucket. Separate the shared settings requirements by process and rehearse rotation.
 - **O4.** Add scheduled encrypted off-host database and object backups, manifest verification and the combined restore drill. The database test alone does not prove the recovery targets.
 - **O5.** Complete external uptime checks, operational dashboards and alerts for latency, queue and outbox age, SSE lag, resources, disk and backup freshness. Test provider delivery and fault handling.
@@ -58,11 +58,17 @@ The [backend runtime](../deploy/backend.md) provides an API and worker image and
 
 The rest of RescueVision keeps working: reports, alerts, routing and SOS do not depend on AI. The UI shows "AI unavailable" on affected views; queued analysis resumes when the service returns (B10).
 
+## Console and TLS
+
+Build with `VITE_STORAGE_ORIGIN=https://localhost:8443 pnpm --filter web build` in frontend after a frozen install. Set RV_WEB_ROOT to the absolute frontend/apps/web/dist directory and RV_CONSOLE_ORIGIN to https://localhost:8443. The default RV_TLS_MODE=local uses Caddy's private CA. Use `deploy/tests/console.sh` to verify the certificate, page headers, SPA navigation, private routes and readiness without changing system trust. RV_CADDY_DATA contains private key material. Never publish this directory.
+
+For a production release set RV_TLS_MODE=public, RV_EDGE_ADDRESS to the DNS hostname and RV_HTTP_PORT and RV_HTTPS_PORT to 80 and 443. Adjust the loopback bind address only on the target host with approval. Use that HTTPS origin for the console and storage settings. Caddy obtains its certificate via ACME. Only HTML navigations fall back to the SPA. API, storage and asset misses remain errors. The console permits same-origin scripts and connections, inline styles for map rendering and blob workers. API and storage retain a restrictive policy.
+
 ## API edge
 
 `deploy/Caddyfile` is the API host configuration. Set RV_EDGE_ADDRESS to the deployment hostname for automatic HTTPS. RV_API_UPSTREAM defaults to api:8000. Bind only Caddy publicly. Configure RV_TRUSTED_PROXIES in the API for the proxy's private address and keep Uvicorn access logs off. The application handles explicit CORS origins. Raw HTTP access logs are discarded and HTTP runtime logs are excluded from the default sink because request URLs may include precise coordinates. Keep route-level counters and redacted application logs for operations.
 
-The edge regression runs the same file with loopback HTTP and a test-only upstream. Verify production DNS and certificate issuance separately. Static frontend hosting and the backup destination remain deployment work.
+The edge regression runs the same file with loopback HTTP and a test-only upstream. Verify production DNS and certificate issuance separately. The backup destination remains deployment work.
 
 ## Signed objects
 
