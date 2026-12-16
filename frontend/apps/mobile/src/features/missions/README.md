@@ -48,3 +48,8 @@ triage or reporting en route, on scene, rescued or deceased. Confirm
 explicitly. Save to the case queue before transmission and check the
 refreshed case after delivery. Retry a pending change with its original
 key or hold for review. Review removal is limited to the selected case.
+
+RESCUED remains closed except for reporting TRANSPORTED. Select the
+facility that actually received the patient from CS-18 and confirm
+its name and ID. Available capacity is informational. An unconfirmed
+transport can only retry against its original listed facility.
