@@ -32,7 +32,7 @@ const raised = { id, user_id: id, location: { lat: 30, lon: 31 }, location_error
   message: "SOS", status: "TRIGGERED", triggered_at: item.started_at, acknowledged_at: null,
   acknowledged_by: null, resolved_at: null, resolution_note: null };
 
-function setup(name: string, allowed: boolean) {
+function setup(name: string, allowed: boolean, cache = new QueryClient(), detail?: Promise<Response>) {
   failure.panel = name;
   const locale = language(allowed ? "ar" : "en");
   const user: Profile = { id, email: "viewer@example.org", full_name: "Viewer", phone: null,
@@ -40,6 +40,7 @@ function setup(name: string, allowed: boolean) {
   const writes: string[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     const path = new URL(request.url).pathname;
+    if (detail && path.endsWith("/" + id)) return detail;
     if (path.endsWith("/events")) return Promise.resolve(new Response("", { headers: { "Content-Type": "text/event-stream" } }));
     if (request.method !== "GET") {
       writes.push(path);
@@ -48,7 +49,7 @@ function setup(name: string, allowed: boolean) {
     return Promise.resolve(Response.json(path.endsWith("/" + id) ? item :
       { items: path.endsWith("/sos") ? [raised] : [], next_cursor: null }));
   } });
-  const view = render(<QueryClientProvider client={new QueryClient()}>
+  const view = render(<QueryClientProvider client={cache}>
     <IncidentDetail id={id} client={client} user={user} locale={locale} scope={{ actor: id, channel: "web", agency: id }}
       selection={{ incident: id }} select={vi.fn()} />
   </QueryClientProvider>, { onCaughtError: error => { expect(error).toMatchObject({ message: name }); } });
@@ -83,4 +84,21 @@ test("a failed SOS panel recovers independently and grants no action to a reader
   expect(view.getByText("missions")).toBe(sibling);
   expect(view.queryByRole("button", { name: t("acknowledgeSos") })).toBeNull();
   expect(writes).toHaveLength(0);
+});
+
+test("reopening waits for current participation before mounting the dispatch panels", async () => {
+  const cache = new QueryClient();
+  const initial = setup("", true, cache);
+  await initial.view.findByRole("button", { name: initial.t("acknowledgeSos") });
+  initial.view.unmount();
+  let finish!: (response: Response) => void;
+  const detail = new Promise<Response>(resolve => { finish = resolve; });
+  const { view, t } = setup("", true, cache, detail);
+  expect(view.queryByText(item.name)).toBeNull();
+  expect(view.queryByText("missions")).toBeNull();
+  finish(Response.json({ ...item, participation_status: null }));
+  await view.findByText(t("TRIGGERED"));
+  expect(view.queryByRole("button", { name: t("acknowledgeSos") })).toBeNull();
+  view.unmount();
+  cache.clear();
 });
