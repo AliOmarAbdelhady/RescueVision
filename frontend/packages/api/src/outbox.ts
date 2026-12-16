@@ -306,6 +306,18 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
 
   return {
     caseHead,
+    async reviewCase(actor: string, incident: string, id: string, expected: string) {
+      const head = await caseHead(actor, incident, id);
+      if (head?.id !== expected) return 0;
+      return db.run(`UPDATE outbox SET state = 'review' WHERE actor = ? AND incident = ? AND id = ?
+        AND path = ? AND state IN ('queued','unconfirmed')`, [actor, incident, expected, head.path]);
+    },
+    async removeCase(actor: string, incident: string, id: string, expected: string) {
+      const head = await caseHead(actor, incident, id);
+      if (head?.id !== expected) return 0;
+      return db.run(`DELETE FROM outbox WHERE actor = ? AND incident = ? AND id = ?
+        AND path = ? AND state IN ('review','expired')`, [actor, incident, expected, head.path]);
+    },
     async sendCase(client: Gateway, actor: string, incident: string, id: string, expected: string, signal: AbortSignal): Promise<Drain> {
       if (signal.aborted) return "paused";
       const row = await caseHead(actor, incident, id);

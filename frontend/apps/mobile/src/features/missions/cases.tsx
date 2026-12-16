@@ -1,3 +1,4 @@
+import { Changes } from "./changes";
 import { Timeline } from "./timeline";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
@@ -6,9 +7,9 @@ import type { language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
 
-interface Props { client: Gateway; locale: ReturnType<typeof language>; user: Profile }
+interface Props { saving?: (active: boolean) => void; client: Gateway; locale: ReturnType<typeof language>; user: Profile }
 
-function Inspect({ client, scope, row, locale }: Props & { scope: Scope; row: AssistanceCase }) {
+function Inspect({ client, scope, row, locale, user, saving }: Props & { scope: Scope; row: AssistanceCase }) {
   const { t } = locale;
   const [api] = useState(() => cases(client, scope, row.incident_id));
   const query = api.useCase(row.id);
@@ -28,6 +29,8 @@ function Inspect({ client, scope, row, locale }: Props & { scope: Scope; row: As
       <Text className="text-fg">{location}</Text>
       {accuracy && <Text className="text-fg">{accuracy}</Text>}
       {seen && <Text className="text-fg">{seen}</Text>}
+      {(user.permissions.includes("case.update") || user.permissions.includes("case.verify")) &&
+        <Changes row={current} locale={locale} scope={scope} client={client} user={user} saving={saving} />}
       <Timeline api={api} id={current.id} locale={locale} />
     </> : <Text accessibilityRole="alert" className="text-fg">{t("caseMoved")}</Text>)}
   </View>;

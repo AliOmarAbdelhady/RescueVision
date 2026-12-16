@@ -803,5 +803,13 @@
   "intakeTriage": "Triage priority",
   "intakeRecheck": "Refresh the report and check its status before trying again.",
   "myCases": "My assigned cases",
-  "caseMoved": "The assignment changed. Refresh your assigned cases."
+  "caseMoved": "The assignment changed. Refresh your assigned cases.",
+  "fieldChanges": "Update this case",
+  "hideFieldChanges": "Close case updates",
+  "fieldTriage": "Select a new START category",
+  "fieldStatus": "Update case status",
+  "fieldStorage": "Cannot read or save the case update. Check saved work before trying again.",
+  "fieldRemove": "I checked the case history. Remove this saved change.",
+  "fieldHold": "Set aside this saved change for review",
+  "fieldLocked": "This case cannot be updated now."
 }
