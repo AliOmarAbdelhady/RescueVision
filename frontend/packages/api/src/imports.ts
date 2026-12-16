@@ -4,7 +4,7 @@ export { storageOrigin } from "./objects";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Gateway } from "./client";
-import { importJob, uploadAccepted, uploadGrant, uploadState } from "./generated/directory.gen";
+import { buildingJob, importJob, uploadAccepted, uploadGrant, uploadState } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
 import type { Scope } from "./pages";
 import { ApiError } from "./problem";
@@ -52,6 +52,12 @@ export function imports(client: Gateway, scope: Scope, incident: string) {
           return Math.min(30000, 1000 * 2 ** Math.min(state.dataUpdateCount, 5));
         },
       });
+    },
+    async footprints(id: string, source: components["schemas"]["BuildingImport"]["source"], command: string) {
+      const result = await client.POST("/api/v1/incidents/{incident_id}/buildings/import", {
+        params: { path, header: key(command) }, body: { intent_id: uuid(id), source },
+      });
+      return checked(buildingJob, result.data).job_id;
     },
     async enqueue(id: string, source: components["schemas"]["ImportInput"]["source"], command: string) {
       const result = await client.POST("/api/v1/incidents/{incident_id}/roads/import", {

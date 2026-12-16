@@ -72,3 +72,5 @@ BLD-01/04/12 load the paged inventory and incident-wide damage totals independen
 BLD-06/07 compare the latest matching pre-event and post-event images independently of the paged assessment history. Missing imagery stays explicit. IMG-07 resolves only on request, checks the selected capture session and image, and disposes previews when the selection closes. An inference run ID identifies provenance when supplied. BLD-07 provides no model version or confidence.
 
 BLD-02/05 require analysis.run and active participation outside historical or closed incidents. Create rectangular footprints in longitude/latitude order. The service checks containment and area. Only specified attributes are patched. Blank fields never clear stored values. No automatic retries.
+
+BLD-03 shares the verified base-map upload flow with roads. Submit unique polygon features from OSM or Overture. Only the selected accepted intent can enqueue an IMPORT_BUILDINGS job. Track it separately from upload acceptance and retry a failed job explicitly.

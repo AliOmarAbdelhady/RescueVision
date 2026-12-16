@@ -1,3 +1,4 @@
+import { MapImport } from "./road-import";
 import { BuildingForm } from "./building-form";
 import { BuildingEvidence } from "./building-evidence";
 import { useMemo, useState } from "react";
@@ -81,6 +82,8 @@ export default function BuildingPanel({ writable, client, scope, incident, local
   const [area, apply] = useState<string>();
   return <section aria-label={locale.t("buildings")} className="grid min-inline-0 gap-3 wrap-anywhere">
     <RecoveryBoundary locale={locale}><Summary api={api} locale={locale} /></RecoveryBoundary>
+    {writable && <MapImport buildings client={client} scope={scope} incident={incident} locale={locale}
+      origin={import.meta.env.VITE_STORAGE_ORIGIN as unknown} />}
     {writable && <BuildingForm api={api} locale={locale} />}
     <Area locale={locale} label={locale.t("positionArea")} apply={apply} />
     {area && <><bdi>{area}</bdi><Action label={locale.t("removeBounds")} onPress={() => { apply(undefined); }} /></>}
