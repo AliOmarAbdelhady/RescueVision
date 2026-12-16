@@ -96,7 +96,8 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
     <Action label={t("back")} variant="secondary" onPress={() => { select({ status: selection.status }); }} />
     <h2 className="text-2xl font-semibold">{t("incidentDetails")}</h2>
     <p role="status">{t(live)}</p>
-    {live !== "denied" && query.isSuccess && item && <>
+    {live !== "denied" && query.isSuccess && !query.isFetchedAfterMount && <p role="status">{t("loading")}</p>}
+    {live !== "denied" && query.isSuccess && query.isFetchedAfterMount && item && <>
       <h3 className="wrap-anywhere text-xl"><bdi>{item.name}</bdi></h3>
       <bdi>{item.code}</bdi>
       <p>{t(item.disaster_type)} · {t(item.status)}</p>
