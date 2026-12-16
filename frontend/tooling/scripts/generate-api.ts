@@ -120,12 +120,19 @@ async function generate() {
     vehicle: schemas.Vehicle,
     zone: schemas.rescuevision_api__incidents__schemas__Zone,
   };
-  const directory = ['import { z } from "zod";', ...Object.entries(models).map(([name, schema]) =>
+  const imagery = {
+    captureSession: schemas.CaptureSession,
+    captureSummary: schemas.CaptureSummary,
+    captureImage: schemas.CaptureImage,
+    imageDetail: schemas.ImageDetail,
+  };
+  const emit = (models: Record<string, unknown>) => ['import { z } from "zod";', ...Object.entries(models).map(([name, schema]) =>
     "export const " + name + " = z.fromJSONSchema(" + JSON.stringify(inline(schema, schemas)) + ");"), ""].join("\n");
   return {
     api: {
       "summary.gen.ts": 'import { z } from "zod";\nexport const summary = z.fromJSONSchema(' + JSON.stringify(summaries) + ");\n",
-      "directory.gen.ts": directory,
+      "directory.gen.ts": emit(models),
+      "imagery.gen.ts": emit(imagery),
       "openapi.ts": "// Contract SHA256 " + hash + "\n" + types,
     },
     contracts: {

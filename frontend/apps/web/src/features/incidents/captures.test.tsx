@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { gateway, type Profile } from "@rescuevision/api";
+import { language } from "@rescuevision/i18n";
+import { afterEach, expect, test } from "vitest";
+import Inventory from "./captures";
+
+const incident = "01939a00-0000-7000-8000-0000000000f1";
+const id = "01939a00-0000-7000-8000-0000000000a1";
+const image = "01939a00-0000-7000-8000-0000000000a2";
+const viewer: Profile = { id, email: "v@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST",
+  agency: null, mfa_enabled: false, permissions: ["incident.view", "imagery.upload"] };
+const session = { id, incident_id: incident, provider: "صور", phase: "POST_EVENT", source_type: "DRONE",
+  created_at: "2026-12-14T09:21:07Z", status: "UPLOADING", mission_id: null, captured_from: null, captured_to: null };
+const summary = { ...session, valid: 1, own_duplicates: 2, missing_gps: 1, excluded: 0, raster_count: 0 };
+const photo = { id: image, session_id: id, media_kind: "PHOTO", frame_index: null, width_px: 320, height_px: 240,
+  spectral_band: "RGB", captured_at: null, camera_position: null, altitude_agl_m: null, gps_accuracy_m: null,
+  gimbal_pitch: null, gimbal_yaw: null, gimbal_roll: null, gsd_cm: null, excluded: false, excluded_reason: null };
+const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
+const cache = new QueryClient();
+afterEach(() => { cleanup(); cache.clear(); });
+function setup(reply: (url: URL, req: Request) => Response | undefined, writable = true, locale = language("ar")) {
+  const seen: Request[] = [];
+  const client = gateway({ baseUrl: "https://console.example", send: req => {
+    const url = new URL(req.url);
+    seen.push(req);
+    return Promise.resolve(reply(url, req) ?? (url.pathname.endsWith("/images") ? page([photo]) :
+      url.pathname.endsWith(id) ? Response.json(summary) : url.pathname.endsWith(image) ? Response.json(photo) : page([session])));
+  } });
+  const view = render(<QueryClientProvider client={cache}>
+    <Inventory client={client} scope={{ actor: id, channel: "web" }} incident={incident} user={viewer} locale={locale} writable={writable} />
+  </QueryClientProvider>);
+  const person = userEvent.setup();
+  return { view, seen, person, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
+}
+test.each(["ar", "en"] as const)("read one image without a download, show OD-25, clear on GPS filter (%s)", async lang => {
+  const { view, seen, t, click } = setup(() => undefined, false, language(lang));
+  await click(id);
+  await view.findByText(t("captureDuplicates") + " · 2");
+  await view.findByText(image);
+  expect(seen).toHaveLength(3);
+  expect(view.queryByText(t("captureAdd"))).toBeNull();
+  await click(image);
+  await view.findByText(t("errors.image_update_owner_required"));
+  expect(seen.at(-1)?.url).toContain("include_download_url=false");
+  await click(t("captureMissing"));
+  await view.findByText(image);
+  expect(seen.at(-1)?.url).toContain("needs_geolocation=true");
+  expect(view.queryByText(t("errors.image_update_owner_required"))).toBeNull();
+});
+test.each([{ session_id: incident }, { download_url: "https://objects.example/private" }])("reject foreign or signed detail %j", async wrong => {
+  const { click, view, t } = setup(url => url.pathname.endsWith(image) ? Response.json({ ...photo, ...wrong }) : undefined);
+  await click(id);
+  await click(image);
+  await view.findByRole("alert");
+  expect(view.queryByText(t("errors.image_update_owner_required"))).toBeNull();
+  expect(JSON.stringify(cache.getQueryCache().getAll().map(q => q.state.data))).not.toContain("objects.example");
+});
+test("authorization loss clears open metadata", async () => {
+  let denied = false;
+  const { view, click, person, t } = setup(() => denied ? Response.json({ status: 403, code: "permission_denied",
+    message_key: "errors.permission_denied" }, { status: 403 }) : undefined);
+  await click(id);
+  await view.findByText(session.provider);
+  denied = true;
+  const refresh = view.getAllByRole("button", { name: t("refresh") }).at(-1);
+  if (!refresh) throw new Error("No refresh");
+  await person.click(refresh);
+  await view.findByRole("alert");
+  expect(view.queryByText(session.provider)).toBeNull();
+});
+test("empty inventory validates the capture interval and posts only entered metadata", async () => {
+  const { click, view, t, seen, person } = setup((_, req) => req.method === "GET" ? page([]) : Response.json(session, { status: 201 }));
+  await view.findByText(t("noRecords"));
+  await click(t("captureAdd"));
+  await person.selectOptions(view.getByLabelText(t("captureSource")), "DRONE");
+  await person.selectOptions(view.getByLabelText(t("capturePhase")), "POST_EVENT");
+  await person.type(view.getByLabelText(t("captureFrom")), session.created_at);
+  await person.type(view.getByLabelText(t("captureTo")), "2026-12-01T03:00:00Z");
+  await click(t("continueAction"));
+  expect(seen).toHaveLength(1);
+  await person.clear(view.getByLabelText(t("captureTo")));
+  await click(t("continueAction"));
+  await view.findByText(new RegExp(id));
+  expect(await seen[1]?.json()).toEqual({ source_type: "DRONE", phase: "POST_EVENT", captured_from: session.created_at });
+});

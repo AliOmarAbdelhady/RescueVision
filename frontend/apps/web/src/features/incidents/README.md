@@ -19,3 +19,9 @@ and devices without WebGL use the list alone.
 INC-16 follows the server assignment cursor on request in both clients.
 A partial page cannot establish absence. Reject foreign assignments, duplicate
 IDs or changes in mission authority between pages and request a refresh.
+
+Capture inventory loads on demand (IMG-01–03,06–07). Use the session
+summary for duplicate and GPS counts. Read a single image only after
+selection, without requesting a signed URL. IMG-08 and IMG-09 remain
+blocked by OD-25. An active participant with imagery.upload can create
+sessions. Dates require an explicit time zone.

@@ -16,6 +16,7 @@ import { RoadPanel } from "./roads";
 import { Zones } from "./zones";
 import { incidentSearch, statuses, type Selection } from "./search";
 
+const Captures = lazy(() => import("./captures"));
 const Intake = lazy(() => import("./intake"));
 
 interface Props {
@@ -78,6 +79,7 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
 
 export function IncidentDetail({ client, scope, user, locale, selection, select, id }: Props & { id: string }) {
   const { t } = locale;
+  const [inventory, toggleInventory] = useState(false);
   const live = useLiveIncident(client, scope, id);
   const query = useIncident(client, scope, id);
   const item = query.data?.pages[0];
@@ -129,6 +131,13 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
             navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>
+      {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
+        <Action variant="secondary" label={t("captureSessions")} onPress={() => { toggleInventory(!inventory); }} />
+        {inventory && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <Captures key={item.id} client={client} scope={scope} user={user} locale={locale} incident={item.id}
+            writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />
+        </Suspense>}
+      </RecoveryBoundary>}
       <RecoveryBoundary locale={locale}>
         <CasePanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
           navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
