@@ -13,6 +13,16 @@ deploy/
   runbooks/              restore, rollback, degraded service (one page each)
 ```
 
+## Deployment status
+
+The [backend runtime](../deploy/backend.md) provides an API and worker image and a private Compose fragment for those processes and authenticated storage. The full layout above is the target. The following work remains before a public release.
+
+- **O1 and O2.** Assemble the top-level Compose file and profiles, including PostgreSQL 18 with extensions, migration and login provisioning, Caddy with persistent TLS data, the compiled web console and SPA fallback, and private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
+- **O3.** Provision service credentials, SOPS and age material and a private bucket. Separate the shared settings requirements by process and rehearse rotation.
+- **O4.** Add scheduled encrypted off-host database and object backups, manifest verification and the combined restore drill. The database test alone does not prove the recovery targets.
+- **O5.** Complete external uptime checks, operational dashboards and alerts for latency, queue and outbox age, SSE lag, resources, disk and backup freshness. Test provider delivery and fault handling.
+- **O6.** Produce release digests, provenance, compatible rollback records, deployment and rollback scripts and operational runbooks. Rehearse rollback and degraded service. Confirm the server plan with the owner.
+
 ## Rules
 
 | ID | Rule | Gate |

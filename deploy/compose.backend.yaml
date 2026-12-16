@@ -1,0 +1,112 @@
+# Combine with the deployment's Caddy, database and model services.
+# The database and Caddy must join the private network defined here.
+x-controls: &controls
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  networks: [private]
+  logging:
+    driver: local
+    options: {max-size: "10m", max-file: "3"}
+  stop_grace_period: 45s
+
+x-runtime: &runtime
+  <<: *controls
+  image: ${RV_BACKEND_IMAGE:?Set the API and worker release image}
+  environment:
+    RV_ENVIRONMENT: production
+    RV_BIND_HOST: 0.0.0.0
+    RV_CONSOLE_ORIGIN: ${RV_CONSOLE_ORIGIN:?Set the HTTPS console origin}
+    RV_TRUSTED_PROXIES: ${RV_TRUSTED_PROXIES:?Set the Caddy address as a JSON array}
+    RV_S3_BUCKET: ${RV_S3_BUCKET:-rescuevision}
+    RV_S3_ENDPOINT_URL: http://seaweedfs:8333
+  user: "10001:10001"
+  pids_limit: 128
+  depends_on:
+    seaweedfs:
+      condition: service_healthy
+
+services:
+  api:
+    <<: *runtime
+    command: ["rescuevision-api"]
+    cpus: 2
+    mem_limit: 1536m
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    volumes:
+      - type: bind
+        source: ${RV_SECRET_ROOT:?Set the decrypted secret directory}/api
+        target: /run/secrets
+        read_only: true
+        bind: {create_host_path: false}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=5).close()"]
+      interval: 20s
+      timeout: 8s
+      retries: 3
+      start_period: 30s
+  worker:
+    <<: *runtime
+    command: ["rescuevision-worker"]
+    cpus: 2
+    mem_limit: 4096m
+    tmpfs: ["/tmp:size=3072m,mode=1777"]
+    volumes:
+      - type: bind
+        source: ${RV_SECRET_ROOT:?Set the decrypted secret directory}/worker
+        target: /run/secrets
+        read_only: true
+        bind: {create_host_path: false}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - |
+          import sys
+          import psycopg
+          from sqlalchemy.engine import make_url
+          from rescuevision_api.core.settings import load_settings
+          url = make_url(load_settings().database_url_worker.get_secret_value())
+          dsn = url.set(drivername="postgresql").render_as_string(hide_password=False)
+          with psycopg.connect(dsn, connect_timeout=3) as db:
+              active = db.execute(
+                  "SELECT EXISTS (SELECT FROM procrastinate.procrastinate_workers "
+                  "WHERE last_heartbeat > now() - interval '60 seconds')"
+              ).fetchone()
+              sys.exit(active != (True,))
+      start_period: 30s
+      interval: 20s
+      timeout: 5s
+      retries: 3
+  seaweedfs:
+    <<: *controls
+    image: chrislusf/seaweedfs:3.97@sha256:bb05d66d2963b1cc48073190781c3dd29e2c4c88a2ae2986bf58e38c86d89c6e
+    user: "10001:10001"
+    entrypoint: ["weed"]
+    command: ["server", "-dir=/data", "-s3", "-s3.config=/run/secrets/s3.json", "-ip=127.0.0.1", "-ip.bind=0.0.0.0"]
+    cpus: 1
+    mem_limit: 1024m
+    pids_limit: 128
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    volumes:
+      - type: bind
+        source: ${RV_STORAGE_DATA:?Set the persistent storage directory}
+        target: /data
+        bind: {create_host_path: false}
+      - type: bind
+        source: ${RV_SECRET_ROOT:?Set the decrypted secret directory}/seaweedfs/s3.json
+        target: /run/secrets/s3.json
+        read_only: true
+        bind: {create_host_path: false}
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z -w 3 127.0.0.1 8333"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 45s
+
+networks:
+  private:
+    internal: true
