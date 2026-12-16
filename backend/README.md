@@ -32,6 +32,8 @@ uv run rescuevision-api
 
 `GET /healthz` answers when the process is alive; `GET /readyz` answers 200 only when the database and object storage both respond, and 503 otherwise.
 
+See the [backend image and private Compose services](../deploy/backend.md) for container builds and runtime checks.
+
 ## Run the worker
 
 With the same release and environment, run `uv run rescuevision-worker` in a separate process. Provide private object storage and the worker database login. Install DejaVu Sans in the Linux worker image for report rendering. Keep the owner DSN out of both runtime environments.
