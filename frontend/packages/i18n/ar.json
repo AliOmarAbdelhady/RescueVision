@@ -1047,5 +1047,13 @@
   "gradeReject": "رفض هذا التقييم",
   "gradeReason": "سبب المراجعة (٣–٥٠٠ حرف)",
   "gradeResult": "حُفظت المراجعة. حساب التكلفة خطوة منفصلة.",
-  "gradeChange": "اختيار قرار آخر"
+  "gradeChange": "اختيار قرار آخر",
+  "estimateHistory": "سجل تقديرات الإصلاح",
+  "estimatePrepare": "اختيار أسعار الدرجة الحالية",
+  "estimateCompute": "حساب تقدير إصلاح جديد",
+  "estimateDefault": "عدد الطوابق المفترض (١–٢٠٠)",
+  "estimateArea": "إجمالي مساحة الطوابق (م²)",
+  "estimateRates": "أسعار المتر المربع",
+  "estimateRatios": "نسب الإصلاح",
+  "estimatePast": "تقييم سابق"
 }
