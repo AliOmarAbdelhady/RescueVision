@@ -1027,5 +1027,18 @@
   "buildingImport": "Import building footprints",
   "buildingFile": "Building GeoJSON file (up to 32 MiB)",
   "buildingFileHelp": "Supply a FeatureCollection of polygons within this incident, each with a unique string ID.",
-  "buildingSource": "Building data source"
+  "buildingSource": "Building data source",
+  "costProfiles": "Repair cost profiles",
+  "profileCreate": "Create cost profile",
+  "profileEdit": "Update profile details",
+  "region": "Region",
+  "priceSource": "Pricing source",
+  "currency": "Currency (three uppercase letters)",
+  "validFrom": "Effective date (YYYY-MM-DD)",
+  "damageGrade": "Damage grade",
+  "priceRate": "Set or replace unit price per m²",
+  "priceRatio": "Set or replace repair ratio (0–1)",
+  "priceLow": "Lower bound",
+  "priceHigh": "Upper bound",
+  "priceOrder": "Upper bound must be at least the lower bound."
 }
