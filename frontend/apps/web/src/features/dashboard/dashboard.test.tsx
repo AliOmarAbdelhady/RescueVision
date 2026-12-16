@@ -88,8 +88,15 @@ test("a valid preset keeps permitted facility and rule administration reachable 
   const { view, seen } = setup(answer, { ...commander, role_code: "PLATFORM_ADMIN",
     permissions: ["incident.view", "team.manage", "rule.manage"] });
   await view.findByRole("heading", { name: t("incidents") });
-  expect(view.getByRole("button", { name: t("facilities") })).toBeTruthy();
+  expect(await view.findByRole("button", { name: t("facilities") })).toBeTruthy();
   expect(view.getByRole("button", { name: t("hazardRules") })).toBeTruthy();
   expect(view.queryByRole("button", { name: t("teams") })).toBeNull();
   expect(seen.some(path => /facilities|hazard-rules/.test(path))).toBe(false);
+});
+
+test("the fallback loads administration independently from incident access", async () => {
+  const { view } = setup(() => problem("preset_not_found", 404), { ...commander, permissions: ["team.manage"] });
+  await view.findByRole("button", { name: t("facilities") });
+  expect(view.getByRole("button", { name: t("teams") })).toBeTruthy();
+  expect(view.queryByRole("button", { name: t("hazardRules") })).toBeNull();
 });

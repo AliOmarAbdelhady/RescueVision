@@ -1,17 +1,25 @@
-import { useState } from "react";
-import { ApiError, directory, InvalidPreset, teams, usePreset, type Gateway, type Layout, type Profile, type Widget } from "@rescuevision/api";
+import { lazy, Suspense } from "react";
+import { ApiError, InvalidPreset, usePreset, type Gateway, type Layout, type Profile, type Widget } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { RecoveryBoundary } from "@rescuevision/ui";
 import { describe } from "../common";
-import { Administration, Agencies, Audit } from "../admin/administration";
-import { People } from "../admin/people";
-import { TeamsPanel, VehiclesPanel } from "../admin/resources";
 import { Incidents } from "../incidents/incidents";
 import { MapPlacement, MapSlot } from "../map/slot";
 
 type Locale = ReturnType<typeof language>;
 type Key = Widget["key"];
 interface Props { client: Gateway; user: Profile; locale: Locale }
+
+const DirectoryWidget = lazy(() => import("../admin/widget"));
+const Menu = lazy(async () => ({ default: (await import("../admin/administration")).Administration }));
+
+function Administration(props: Props & { supplemental?: boolean }) {
+  const allowed = props.user.permissions.some(permission => permission === "team.manage" || permission === "rule.manage" ||
+    (!props.supplemental && (permission === "agency.manage" || permission === "user.manage")));
+  return allowed ? <Suspense fallback={<p role="status">{props.locale.t("loading")}</p>}>
+    <Menu {...props} />
+  </Suspense> : null;
+}
 
 // Widget registry (W12). A widget the user lacks the permission for is skipped; hiding is
 // presentation only, because the server authorizes every call the widget makes.
@@ -35,19 +43,15 @@ const columns: Record<number, string> = {
 };
 
 function Body({ name, client, user, locale, layers }: Props & { name: Key; layers: Layout["layers"] }) {
-  const [api] = useState(() => directory(client, user));
-  const [resources] = useState(() => teams(client, user));
-  const props = { user, locale, api };
   const note = unavailable[name];
   if (note) return <p role="status">{locale.t(note)}</p>;
   switch (name) {
-    case "agencies": return <Agencies {...props} />;
-    case "audit_log": return <Audit {...props} />;
-    case "users": return <People {...props} />;
-    case "teams": return <>
-      <TeamsPanel user={user} locale={locale} api={resources} />
-      <VehiclesPanel user={user} locale={locale} api={resources} />
-    </>;
+    case "agencies":
+    case "audit_log":
+    case "users":
+    case "teams": return <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+      <DirectoryWidget name={name} client={client} user={user} locale={locale} />
+    </Suspense>;
     case "incident_map": return <MapSlot locale={locale} layers={layers} />;
     default: return <Incidents client={client} user={user} locale={locale} />;
   }
@@ -65,7 +69,9 @@ export function Dashboard({ client, user, locale }: Props) {
       <p role="alert">{message}</p>
       {!denied && <>
         <Incidents client={client} user={user} locale={locale} />
-        <Administration client={client} user={user} locale={locale} />
+        <RecoveryBoundary locale={locale}>
+          <Administration client={client} user={user} locale={locale} />
+        </RecoveryBoundary>
       </>}
     </>;
   }
