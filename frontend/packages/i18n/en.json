@@ -1010,5 +1010,11 @@
   "REJECTED": "Rejected",
   "gradePending": "Pending human review",
   "damageTotals": "Incident damage totals across all areas",
-  "damageCounts": "Total {total} · confirmed {confirmed} · pending {pending}"
+  "damageCounts": "Total {total} · confirmed {confirmed} · pending {pending}",
+  "buildingEvidence": "Compare imagery and assessment history",
+  "buildingPhaseGap": "No matching image for this phase",
+  "buildingCurrent": "Current assessment",
+  "AI_BEFORE_AFTER": "AI comparison of before and after images",
+  "AI_POST_ONLY": "AI analysis of a post-event image",
+  "FIELD_INSPECTION": "Field inspection"
 }

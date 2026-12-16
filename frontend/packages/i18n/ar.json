@@ -1010,5 +1010,11 @@
   "REJECTED": "مرفوض",
   "gradePending": "بانتظار المراجعة البشرية",
   "damageTotals": "إجمالي أضرار الحادث في كل المناطق",
-  "damageCounts": "الإجمالي {total} · مؤكد {confirmed} · قيد المراجعة {pending}"
+  "damageCounts": "الإجمالي {total} · مؤكد {confirmed} · قيد المراجعة {pending}",
+  "buildingEvidence": "مقارنة الصور وسجل التقييمات",
+  "buildingPhaseGap": "لا توجد صورة مطابقة لهذه المرحلة",
+  "buildingCurrent": "التقييم الحالي",
+  "AI_BEFORE_AFTER": "مقارنة صور ما قبل الحادث وما بعده بالذكاء الاصطناعي",
+  "AI_POST_ONLY": "تحليل صورة ما بعد الحادث بالذكاء الاصطناعي",
+  "FIELD_INSPECTION": "معاينة ميدانية"
 }

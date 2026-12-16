@@ -1,3 +1,5 @@
+import { evidence } from "./evidence";
+import { assessmentRow, buildingImage } from "./generated/imagery.gen";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Gateway } from "./client";
@@ -19,6 +21,20 @@ export function buildings(client: Gateway, scope: Scope, incident: string) {
     est_occupants: number.max(1000000).nullable(), height_m: z.number().positive().max(1000).nullable() }));
   const { useRows, useOne } = scoped(base, 0);
   return {
+    original: evidence(client, scope, incident).original,
+    useImagery: (id: string) => useQuery({ queryKey: [...base, "images", id], retry: false, gcTime: 0,
+      queryFn: async ({ signal }) => {
+        const { data } = await client.GET("/api/v1/incidents/{incident_id}/buildings/{building_id}/imagery", {
+          params: { path: { ...path, building_id: uuid(id) } }, signal,
+        });
+        return checked(z.array(buildingImage.and(z.object({ phase: z.string() }))).max(2)
+          .refine(rows => new Set(rows.map(i => i.phase)).size === rows.length), data);
+      } }),
+    useAssessments: (id: string) => useRows("assessment:" + id,
+      assessmentRow.and(z.object({ building_id: z.literal(id) })), (query, signal) =>
+        client.GET("/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments", {
+          params: { path: { ...path, building_id: uuid(id) }, query }, signal,
+        })),
     useBuildings: (area?: string) => useRows("list:" + (area ?? ""), row, (query, signal) =>
       client.GET("/api/v1/incidents/{incident_id}/buildings", {
         params: { path, query: { ...query, bbox: viewport.optional().parse(area) } }, signal,
