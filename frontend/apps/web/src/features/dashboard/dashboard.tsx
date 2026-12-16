@@ -89,5 +89,8 @@ export function Dashboard({ client, user, locale }: Props) {
         </section>)}
       </div>;
     })}
+    <RecoveryBoundary locale={locale}>
+      <Administration supplemental client={client} user={user} locale={locale} />
+    </RecoveryBoundary>
   </div></MapPlacement>;
 }

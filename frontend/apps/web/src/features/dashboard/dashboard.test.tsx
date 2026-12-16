@@ -82,3 +82,14 @@ test("an analyst can open an inbox incident without a dispatch widget, but a den
     window.history.replaceState(null, "", "/");
   }
 });
+
+test("a valid preset keeps permitted facility and rule administration reachable without duplicate widgets", async () => {
+  const answer = () => Response.json(preset([{ key: "dispatch", row: 1, column: 1 }]));
+  const { view, seen } = setup(answer, { ...commander, role_code: "PLATFORM_ADMIN",
+    permissions: ["incident.view", "team.manage", "rule.manage"] });
+  await view.findByRole("heading", { name: t("incidents") });
+  expect(view.getByRole("button", { name: t("facilities") })).toBeTruthy();
+  expect(view.getByRole("button", { name: t("hazardRules") })).toBeTruthy();
+  expect(view.queryByRole("button", { name: t("teams") })).toBeNull();
+  expect(seen.some(path => /facilities|hazard-rules/.test(path))).toBe(false);
+});
