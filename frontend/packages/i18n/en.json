@@ -782,5 +782,10 @@
   "caseFacilityId": "Destination facility ID",
   "caseUnchanged": "Enter a change before confirming.",
   "caseMapHint": "Open assistance cases to display loaded locations.",
-  "caseMapLayer": "Case locations"
+  "caseMapLayer": "Case locations",
+  "intakeQueue": "Citizen reports",
+  "intakeHide": "Hide citizen reports",
+  "intakeBack": "Back to citizen reports",
+  "intakeCandidates": "Possible duplicates",
+  "intakeMedia": "Attached media"
 }

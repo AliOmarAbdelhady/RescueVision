@@ -1,7 +1,7 @@
 import { CasePanel } from "./cases";
 import { AlertBanner } from "./alerts";
 import { HazardPanel } from "./hazards";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ApiError, useLiveIncident, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
@@ -15,6 +15,8 @@ import { PositionPanel } from "./positions";
 import { RoadPanel } from "./roads";
 import { Zones } from "./zones";
 import { incidentSearch, statuses, type Selection } from "./search";
+
+const Intake = lazy(() => import("./intake"));
 
 interface Props {
   client: Gateway;
@@ -120,6 +122,11 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         <PositionPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+      </RecoveryBoundary>
+      <RecoveryBoundary locale={locale}>
+        {user.permissions.includes("case.verify") && <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+          <Intake navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+        </Suspense>}
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         <CasePanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
