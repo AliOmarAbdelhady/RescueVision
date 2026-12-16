@@ -1,3 +1,4 @@
+import { assetsForRules as kinds } from "@rescuevision/api";
 import { z } from "zod";
 import type { Hazards, components } from "@rescuevision/api";
 import { Command, Invalid, type Input } from "@rescuevision/ui";
@@ -9,7 +10,6 @@ type Shape = Model["AssetCreate"]["geom"];
 type Values = Record<string, string>;
 interface Props { api: Hazards; locale: Locale }
 type Row = Pick<Model["Asset"], "id" | "operator" | "voltage_kv">;
-const kinds = ["POWER_LINE", "TRANSFORMER", "SUBSTATION", "GAS_PIPELINE", "FUEL_STATION"] as const;
 const power = ["UNKNOWN", "ENERGIZED", "DE_ENERGIZED"] as const;
 const voltage = z.preprocess(ascii, z.string().regex(/^(?:\d{1,4}(?:\.\d{1,5})?)?$/).refine(value => Number(value) <= 1500));
 

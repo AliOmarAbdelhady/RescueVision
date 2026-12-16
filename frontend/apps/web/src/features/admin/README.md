@@ -17,3 +17,9 @@ landmark names in English and Arabic.
 Facilities (CS-18–20) use team.manage. Creation uses the server's agency
 default. Only platform administrators and the owning agency may edit.
 Blank capacity fields preserve stored values. Submit changed fields only.
+
+Hazard rules (HZ-14–16) require platform administration and rule.manage.
+Use the translated code legend. A road accepts ANY alone. Asset and hazard
+codes must match the operand and cannot repeat. Only {street} may appear
+as a substitution. Changes affect server evaluation. The console never
+executes rules or changes road state itself.
