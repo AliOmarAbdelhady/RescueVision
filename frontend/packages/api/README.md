@@ -184,3 +184,11 @@ incident column (the server matches incidents) and one unresolved submission
 at a time. A retry targets the selected command within that proof. Its body
 and idempotency key remain unchanged. Only a valid request ID confirms
 submission. Confirmation says nothing about verification or dispatch.
+
+Capture uploads (IMG-04,05,20) bind one file to separate creation and
+completion keys for the open panel. Resume pending multipart transfers
+using a fresh grant for the same intent. Only completed parts with valid
+ETags are skipped. After an interrupted completion repeat just that
+command. Keep the file, keys and ETags in memory and never persist signed
+addresses. Closing the panel ends local retry. Only the status read can
+confirm acceptance. Browser storage CORS must expose ETag.

@@ -32,4 +32,5 @@ export async function put(origin: string, address: string, file: Blob | ArrayBuf
     credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
   }).catch(() => { throw new ApiError(0); });
   if (!response.ok) throw new ApiError(response.status);
+  return response.headers.get("ETag");
 }
