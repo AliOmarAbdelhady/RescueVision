@@ -34,12 +34,12 @@ function FieldList({ session, locale, user, header, saving, footer, sos }: Props
   const props = { client: session.client, locale, user };
   const missions = useMissionRows({ ...props, saving });
   const inbox = useInboxRows(props);
-  const assigned = useCaseRows(props);
+  const [caseHeader, ...assigned] = useCaseRows(props);
   return <View className="flex-1">
     {sos && <Action variant="secondary" label={locale.t("backToSos")}
       onPress={() => { ref.current?.scrollToOffset({ offset: 0, animated: false }); }} />}
     <FlatList ref={ref} keyboardShouldPersistTaps="handled" className="flex-1 px-6"
-      ListHeaderComponent={header} ListFooterComponent={footer}
+      ListHeaderComponent={<>{header}<RecoveryBoundary locale={locale}>{caseHeader}</RecoveryBoundary></>} ListFooterComponent={footer}
       data={[...assigned, ...missions, ...inbox]} keyExtractor={row => String(row.key)} windowSize={5} initialNumToRender={6}
       renderItem={({ item }) => <View className="py-2"><RecoveryBoundary locale={locale}>{item}</RecoveryBoundary></View>} />
   </View>;

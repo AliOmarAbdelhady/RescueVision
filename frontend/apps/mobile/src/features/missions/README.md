@@ -28,3 +28,7 @@ My assigned cases uses CS-08 on demand with at most two pages in the
 field list. Selection refreshes membership before a single CS-10 read.
 A removed assignment or changed mission hides the location. Leaving the
 foreground closes the list and selection.
+
+The case toggle shares the signed list header with the SOS panel. The
+collapsed section consumes no virtual rows. Only render a case footer
+when another page is available, preserving the six-row initial window.
