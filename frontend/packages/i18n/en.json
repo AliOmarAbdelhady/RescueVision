@@ -818,5 +818,11 @@
   "FIRE_STATION": "Fire station",
   "POLICE_STATION": "Police station",
   "fieldFacility": "Select the facility that received the patient",
-  "facilityAvailable": "Available capacity: {count}"
+  "facilityAvailable": "Available capacity: {count}",
+  "fieldNote": "Add a case note",
+  "fieldNoteText": "Note (1–1,000 characters)",
+  "fieldLocation": "Record a sighting in the timeline",
+  "fieldCorrectPoint": "Correct the case location",
+  "fieldCorrectCount": "Correct the number of people",
+  "fieldReview": "Review this change"
 }
