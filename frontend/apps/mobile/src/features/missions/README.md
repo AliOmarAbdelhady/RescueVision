@@ -53,3 +53,8 @@ RESCUED remains closed except for reporting TRANSPORTED. Select the
 facility that actually received the patient from CS-18 and confirm
 its name and ID. Available capacity is informational. An unconfirmed
 transport can only retry against its original listed facility.
+
+For open assigned cases, review a headcount or location correction before
+confirming a CS-11 patch. A CS-17 note or location sighting instead appends
+to the timeline. Enter coordinates manually for a reported sighting.
+The exact pending choice is displayed before a retry.

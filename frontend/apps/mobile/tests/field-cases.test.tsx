@@ -184,7 +184,7 @@ describe("queued case changes", () => {
   async function controls(permissions = ["incident.view", "case.update", "case.triage"], active = true, receiving?: () => Response) {
     const sent: Request[] = [];
     const { view } = await setup((url, request) => {
-      if (request.method === "POST") {
+      if (request.method === "POST" || request.method === "PATCH") {
         sent.push(request);
         return sent.length === 1 ? new Response(null, { status: 502 }) : Response.json({ case_id: id, event_id: null });
       }
@@ -275,4 +275,37 @@ describe("queued case changes", () => {
     expect(view.queryByText(t("continueAction"))).toBeNull();
     expect(sent).toHaveLength(0);
   });
+
+  test.each(["fieldNote", "fieldLocation", "fieldCorrectCount", "fieldCorrectPoint"] as const)(
+    "review and queue %s with the right verb and only the selected change", async mode => {
+      const { view, sent } = await controls();
+      await fireEvent.press(await view.findByText(t(mode)));
+      await fireEvent.press(view.getByText(t("fieldReview")));
+      expect(sent).toHaveLength(0);
+      if (mode === "fieldNote") await fireEvent.changeText(view.getByLabelText(t("fieldNoteText")), " عند الباب ");
+      else if (mode === "fieldCorrectCount") {
+        await fireEvent.changeText(view.getByLabelText(t("casePeople")), "٢");
+        await fireEvent.press(view.getByText(t("fieldReview")));
+        await view.findByText(t("caseUnchanged"));
+        await fireEvent.changeText(view.getByLabelText(t("casePeople")), "٤");
+      } else {
+        await fireEvent.changeText(view.getByLabelText(t("latitude")), "٣٠٫٥");
+        await fireEvent.changeText(view.getByLabelText(t("longitude")), "٣١");
+        if (mode === "fieldCorrectPoint") await fireEvent.changeText(view.getByLabelText(t("sosAccuracy")), "٥");
+      }
+      await fireEvent.press(view.getByText(t("fieldReview")));
+      const button = await view.findByText(t("continueAction"));
+      expect(sent).toHaveLength(0);
+      await fireEvent.press(button);
+      await view.findByText(t("sosUnconfirmed"));
+      const append = mode === "fieldLocation" || mode === "fieldNote";
+      expect(sent[0]?.method).toBe(append ? "POST" : "PATCH");
+      expect(sent[0]?.url.endsWith(append ? "/events" : "/" + id)).toBe(true);
+      expect(await sent[0]?.json()).toEqual({
+        fieldNote: { event_type: "NOTE", note: "عند الباب" },
+        fieldLocation: { event_type: "LOCATION", location: { lat: 30.5, lon: 31 } },
+        fieldCorrectCount: { people_count: 4 },
+        fieldCorrectPoint: { location: { lat: 30.5, lon: 31 }, location_error_m: 5 },
+      }[mode]);
+    });
 });
