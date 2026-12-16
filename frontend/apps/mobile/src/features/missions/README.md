@@ -64,3 +64,10 @@ CASE_PHOTO purpose. Hold one draft in the signed actor and agency view
 for its incident and case. After a picker interruption, reopen the same
 case and resume explicitly. Only a verified upload can be attached.
 The queued CS-17 event stores the media ID, never file contents.
+
+CS-09 field reports use the active incident selector and require both
+incident.view and hazard.report. Save a count, point, accuracy and optional
+note locally. Review one saved report at a time and explicitly send that
+record. Closing the panel drops unsaved input. Reopen it to recover saved
+work for the same actor and incident. Only a server receipt identifies the
+created case. Set an unresolved report aside before removing it locally.
