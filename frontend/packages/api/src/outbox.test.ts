@@ -1,3 +1,4 @@
+import { reportBody } from "./case-commands";
 import { rmSync } from "node:fs";
 import { sqlite } from "./test-sqlite";
 import { expect, test, vi } from "vitest";
@@ -493,4 +494,48 @@ test("case review and removal affect only the expected oldest change in the acto
   expect(await box.removeCase(actor, actor, sosId, first)).toBe(0);
   expect(await box.removeCase(actor, incident, sosId, first)).toBe(1);
   expect(await box.caseHead(actor, incident, sosId)).toMatchObject({ id: second, state: "queued" });
+});
+
+test("independent responder reports survive restart and only send the chosen exact payload", async () => {
+  const { box, client, seen, db } = setup((_, count) => count === 1 ? new Response(null, { status: 502 }) :
+    Response.json({ case_id: sosId }, { status: 201 }));
+  await box.migrate();
+  const body = { people_count: 3, location: { lat: 30, lon: 31 }, location_error_m: 8, note: "بالقرب من الجسر" };
+  const first = await box.enqueue(actor, "case.report", incident, body);
+  const second = await box.enqueue(actor, "case.report", incident, { ...body, people_count: 8 });
+  const signal = new AbortController().signal;
+  await box.sendReport(client, incident, incident, first, signal);
+  await box.sendReport(client, actor, actor, first, signal);
+  expect(seen).toHaveLength(0);
+  await box.sendReport(client, actor, incident, second, signal);
+  await box.sendReport(client, actor, incident, first, signal);
+  expect(await seen[0]?.clone().json()).toEqual({ ...body, people_count: 8 });
+  expect(await seen[1]?.json()).toEqual(body);
+  expect(seen[0]?.url).toBe("https://api.example/api/v1/incidents/" + incident + "/cases");
+  const restarted = outbox(db, { now: () => Date.parse("2026-12-15T09:00:02Z") });
+  await restarted.migrate();
+  const [saved] = await restarted.reports(actor, incident);
+  if (!saved) throw new Error("Missing queued report");
+  expect(reportBody(saved)).toEqual({ ...body, people_count: 8 });
+  expect(await restarted.reports(actor, actor)).toEqual([]);
+  await restarted.sendReport(client, actor, incident, second, signal);
+  expect(await seen[2]?.text()).toEqual(await seen[0]?.text());
+  expect(seen[2]?.headers.get("Idempotency-Key")).toBe(seen[0]?.headers.get("Idempotency-Key"));
+  expect((await restarted.reports(actor, incident)).every(item => item.body === "" && item.receipt?.includes(sosId))).toBe(true);
+});
+
+test("invalid report coordinates and unbound receipts fail closed, review cleanup stays scoped", async () => {
+  const { box, client } = setup(() => Response.json({ case_id: actor, event_id: 3 }));
+  await box.migrate();
+  const body = { people_count: 1, location: { lat: 30, lon: 31 }, location_error_m: 1 };
+  await expect(box.enqueue(actor, "case.report", incident, { ...body, location: { lat: 95, lon: 0 } })).rejects.toThrow();
+  await expect(box.enqueue(actor, "case.report", incident, { ...body, location_error_m: 0 })).rejects.toThrow();
+  const id = await box.enqueue(actor, "case.report", incident, body);
+  await box.sendReport(client, actor, incident, id, new AbortController().signal);
+  expect((await box.reports(actor, incident))[0]?.state).toBe("unconfirmed");
+  expect(await box.removeReport(actor, incident, id)).toBe(0);
+  expect(await box.reviewReport(incident, incident, id)).toBe(0);
+  expect(await box.reviewReport(actor, incident, id)).toBe(1);
+  expect(await box.removeReport(actor, actor, id)).toBe(0);
+  expect(await box.removeReport(actor, incident, id)).toBe(1);
 });
