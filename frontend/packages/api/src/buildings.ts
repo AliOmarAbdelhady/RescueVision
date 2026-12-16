@@ -1,3 +1,4 @@
+import { assessmentReview, assessmentResult } from "./generated/imagery.gen";
 import { useScopeChanges } from "./lifecycle";
 import { buildingCreate, buildingEdit } from "./generated/imagery.gen";
 import type { components } from "./generated/openapi";
@@ -45,6 +46,16 @@ export function buildings(client: Gateway, scope: Scope, incident: string) {
         return checked(z.array(buildingImage.and(z.object({ phase: z.string() }))).max(2)
           .refine(rows => new Set(rows.map(i => i.phase)).size === rows.length), data);
       } }),
+    async review(id: string, assessment: string, input: components["schemas"]["AssessmentReview"]) {
+      const { data } = await client.POST(
+        "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/{assessment_id}/review", {
+          params: { path: { ...path, building_id: uuid(id), assessment_id: uuid(assessment) } }, body: checked(assessmentReview, input),
+        });
+      return checked(assessmentResult.and(z.object({ assessment: z.object({ id: z.literal(assessment),
+        building_id: z.literal(id), review_status: z.literal(input.decision), is_current: z.literal(input.decision !== "REJECTED"),
+        damage_grade: input.damage_grade ? z.literal(input.damage_grade) : z.string(),
+      }) })), data);
+    },
     useAssessments: (id: string) => useRows("assessment:" + id,
       assessmentRow.and(z.object({ building_id: z.literal(id) })), (query, signal) =>
         client.GET("/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments", {
