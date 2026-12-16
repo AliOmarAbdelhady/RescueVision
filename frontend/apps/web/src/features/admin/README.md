@@ -37,3 +37,5 @@ Register an inactive version first. Supply evaluation metrics and the paired
 ONNX path and digest separately. Check the version and digest and explicitly
 confirm the metrics before activation. A fresh read must match the reviewed
 record. See the concurrency limitation in docs/frontend-plan/05-gaps.md.
+
+BLD-13–16 expose cost profiles under cost.edit_profile. Create metadata first, then set one occupancy and construction price or one grade repair ratio at a time. These keyed updates replace only the chosen entry. Currency is immutable. Decimal strings preserve the submitted precision. A profile has at most 40 unit prices and five ratios.

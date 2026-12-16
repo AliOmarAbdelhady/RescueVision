@@ -1027,5 +1027,18 @@
   "buildingImport": "استيراد حدود المباني",
   "buildingFile": "ملف مبانٍ بصيغة GeoJSON حتى ٣٢ ميبيبايت",
   "buildingFileHelp": "قدّم مجموعة معالم FeatureCollection من مضلعات داخل هذه الحادثة، لكل منها معرّف نصي فريد.",
-  "buildingSource": "مصدر بيانات المباني"
+  "buildingSource": "مصدر بيانات المباني",
+  "costProfiles": "ملفات تكاليف الإصلاح",
+  "profileCreate": "إنشاء ملف تكاليف",
+  "profileEdit": "تعديل بيانات ملف التكاليف",
+  "region": "المنطقة",
+  "priceSource": "مصدر الأسعار",
+  "currency": "العملة (ثلاثة أحرف لاتينية كبيرة)",
+  "validFrom": "تاريخ بدء السريان (YYYY-MM-DD)",
+  "damageGrade": "درجة الضرر",
+  "priceRate": "إضافة أو استبدال سعر المتر المربع",
+  "priceRatio": "إضافة أو استبدال نسبة الإصلاح (٠–١)",
+  "priceLow": "الحد الأدنى",
+  "priceHigh": "الحد الأعلى",
+  "priceOrder": "يجب ألا يقل الحد الأعلى عن الحد الأدنى."
 }
