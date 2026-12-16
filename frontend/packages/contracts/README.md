@@ -7,3 +7,8 @@ The generic example fixture is intentionally absent from the payload register.
 
 Generate from the repository contract files with `pnpm generate:api`. Test
 with `pnpm --filter @rescuevision/contracts test` from frontend.
+
+The register test compares every OpenAPI method and path, Idempotency-Key header
+and line reference with docs/frontend-plan/01-operations.md. Refresh that register
+and its merged revision when a contract changes. The check covers declared
+operations only. Authorization and refusal behavior require separate evidence.

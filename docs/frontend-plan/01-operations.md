@@ -2,7 +2,7 @@
 
 Every path below follows `/api/v1`. IDs are shorthand for these exact operations throughout the plan. ID-A and ID-B are local aliases for two additional operations. Ranges include both ends.
 
-- **Merged** means the exact method and path exist at `9b13b4e`. All 193 match across 159 paths. Recheck request variants, roles and event versions independently after each rebase.
+- **Merged** means the exact method and path exist at `efc077e`. The register covers 193 operations across 159 paths. 28 operations declare an Idempotency-Key header. Recheck request variants, roles and event versions independently after each rebase.
 - **#** cites an introducing PR where recorded. **R** denotes a refusal for the action or a subset of callers. See [05](05-gaps.md) for owner decisions including OD-43.
 - **O** and **Key** point to the method and Idempotency-Key in merged OpenAPI. A dash excludes automatic replay. Human decisions always require explicit interaction.
 
