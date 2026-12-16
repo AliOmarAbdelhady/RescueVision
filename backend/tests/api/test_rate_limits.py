@@ -283,6 +283,30 @@ async def test_a_spoofed_forwarded_for_from_a_stranger_is_ignored(probe_app: ASG
     assert statuses == [200] * 10 + [429]
 
 
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "/api/v1/_limits/auth_login/",
+        "/api/v1/_limits/AUTH_LOGIN",
+        "/api/v1/_LIMITS/auth_login",
+        "/API/V1/_limits/auth_login",
+        "/api/v1/_limits/auth_login%2F",
+        "/api/v1//_limits/auth_login",
+    ],
+)
+async def test_another_spelling_of_a_limited_path_never_reaches_the_route(
+    probe_app: ASGIApp, variant: str
+) -> None:
+    # A different spelling must not be a second budget: it either is refused
+    # without running the route, or it counts against the same limit.
+    async with _client(probe_app) as client:
+        assert await _spend(client, "auth_login", 10) == [200] * 10
+        for _ in range(3):
+            response = await client.post(variant)
+            assert response.status_code != 200, variant
+        assert await _spend(client, "auth_login", 1) == [429]
+
+
 async def test_the_trusted_proxy_forwarded_for_names_the_client(probe_app: ASGIApp) -> None:
     async with _client(probe_app, CADDY) as caddy:
         first = "198.51.100.1"
