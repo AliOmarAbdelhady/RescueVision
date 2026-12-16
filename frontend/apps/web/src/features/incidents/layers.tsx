@@ -1,3 +1,5 @@
+import { download } from "./download";
+import { Rasters } from "./rasters";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { layers, mapProducts } from "@rescuevision/api/src/imagery";
@@ -5,16 +7,6 @@ import { Action, Command } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { Area } from "./area";
 import { pick, type Props } from "./manage";
-
-export function download(blob: Blob, name: string) {
-  const link = document.createElement("a");
-  const url = URL.createObjectURL(blob);
-  try {
-    link.href = url;
-    link.download = name;
-    link.click();
-  } finally { URL.revokeObjectURL(url); }
-}
 
 type Api = ReturnType<typeof mapProducts>;
 function Export({ api, locale, names }: Pick<Props, "locale"> & { api: Api; names: (typeof layers[number])[] }) {
@@ -41,6 +33,7 @@ function Export({ api, locale, names }: Pick<Props, "locale"> & { api: Api; name
 
 export default function Layers({ client, scope, incident, locale }: Omit<Props, "user"> & { incident: string }) {
   const { t } = locale;
+  const [open, toggle] = useState(false);
   const api = mapProducts(client, scope, incident);
   const query = api.useLayers();
   const data = query.isSuccess && query.isFetchedAfterMount && query.data;
@@ -52,6 +45,10 @@ export default function Layers({ client, scope, incident, locale }: Omit<Props, 
       {data.layers.map(row => <p key={row.layer}>{t(row.layer)} · {row.count.toLocaleString(locale.locale)}
         {row.updated_at && <time className="ms-2" dateTime={row.updated_at}>{new Date(row.updated_at).toLocaleString(locale.locale)}</time>}
       </p>)}
+      {data.layers.some(row => row.layer === "rasters") && <>
+        <Action label={t("rasters")} variant="secondary" onPress={() => { toggle(!open); }} />
+        {open && <Rasters client={client} scope={scope} incident={incident} locale={locale} />}
+      </>}
       {names.length > 0 && <Export api={api} locale={locale} names={names} />}
     </>}
   </Results>;
