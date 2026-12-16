@@ -1,7 +1,7 @@
 import { Timeline } from "./timeline";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
-import { assignedCases, cases, type AssistanceCase, type Gateway, type Profile, type Scope } from "@rescuevision/api";
+import { useLiveIncident, assignedCases, cases, type AssistanceCase, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
@@ -42,6 +42,10 @@ export function useCaseRows(props: Props) {
   const [selected, select] = useState<string>();
   const allowed = user.permissions.includes("incident.view");
   const query = api.useAssigned(allowed && open);
+  const current = allowed && open && query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
+  const target = current?.find(item => item.id === selected);
+  const live = useLiveIncident(client, scope, target?.incident_id ?? "", Boolean(target));
+  if (selected && (!allowed || (!target && !query.isFetching))) select(undefined);
   useEffect(() => {
     const subscription = AppState.addEventListener("change", state => {
       if (state !== "active") { toggle(false); select(undefined); }
@@ -49,9 +53,10 @@ export function useCaseRows(props: Props) {
     return () => { subscription.remove(); };
   }, []);
   if (!allowed) return [];
-  const rows = open && query.isSuccess && !query.isFetching ? query.data.pages.flatMap(page => page.items) : undefined;
+  const rows = live !== "denied" && !query.isFetching ? current : undefined;
   return [<View key="case-header" className="gap-2">
     <Action variant="secondary" label={t(open ? "caseHide" : "myCases")} onPress={() => { select(undefined); toggle(!open); }} />
+    {target && <Text className="text-fg">{t(live)}</Text>}
     {open && <Status locale={locale} query={query} />}
     {rows && !rows.length && <Text className="text-fg">{t("noRecords")}</Text>}
     {open && query.shifted && <Action variant="secondary" label={t("firstPage")} disabled={query.isFetching}
