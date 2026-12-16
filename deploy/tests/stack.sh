@@ -10,7 +10,7 @@ docker compose config --format json | python3 -c '
 import json, sys
 config = json.load(sys.stdin)
 services = config["services"]
-if set(services) != {"api","worker","caddy","db","seaweedfs"}:
+if set(services) != {"api","worker","caddy","db","seaweedfs","bucket"}:
     raise SystemExit("Missing a core service")
 for name, service in services.items():
     if bool(service.get("ports")) != (name=="caddy"):
