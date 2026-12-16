@@ -25,3 +25,9 @@ summary for duplicate and GPS counts. Read a single image only after
 selection, without requesting a signed URL. IMG-08 and IMG-09 remain
 blocked by OD-25. An active participant with imagery.upload can create
 sessions. Dates require an explicit time zone.
+
+IMG-04,05,20 accept a JPEG, PNG or TIFF up to 500 MiB in an UPLOADING
+or READY session. A frame index is required only for VIDEO_FRAME. Keep
+the selected session open for local retry and check the server status
+before choosing another file. VERIFYING is not acceptance. Storage needs
+a configured HTTPS origin and CORS access to multipart ETags.
