@@ -5,7 +5,7 @@ import { ascii, useCommand } from "../common";
 import { degrees, point, type Locale } from "./manage";
 
 const optional = (schema: z.ZodType) => z.union([z.literal(""), schema]);
-const count = z.preprocess(ascii, z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.int().min(1).max(500)));
+export const count = z.preprocess(ascii, z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.int().min(1).max(500)));
 const accuracy = z.preprocess(ascii, z.string().regex(/^\d{1,5}(\.\d{1,6})?$/).transform(Number).pipe(z.number().positive().max(10000)));
 
 export function Correction({ api, locale, row, attempt }: {

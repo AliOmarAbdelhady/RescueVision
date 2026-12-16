@@ -794,5 +794,12 @@
   "intakePhoto": "عرض صورة البلاغ رقم {number}",
   "intakePhotoAlt": "صورة مرفقة ببلاغ المواطن",
   "intakePhotoClose": "إغلاق الصورة",
-  "intakePhotoUnavailable": "خدمة تخزين الصور غير متاحة."
+  "intakePhotoUnavailable": "خدمة تخزين الصور غير متاحة.",
+  "intakeNew": "إنشاء حالة مؤكدة",
+  "intakeLink": "ربط البلاغ بهذه الحالة المفتوحة",
+  "intakeDuplicate": "اعتبار البلاغ مكرراً لهذا البلاغ السابق",
+  "intakeReject": "رفض البلاغ",
+  "intakeReason": "سبب الرفض (٣–٥٠٠ حرف)",
+  "intakeTriage": "أولوية الفرز",
+  "intakeRecheck": "حدّث البلاغ وتحقق من حالته قبل المحاولة مجدداً."
 }
