@@ -787,5 +787,8 @@
   "intakeHide": "Hide citizen reports",
   "intakeBack": "Back to citizen reports",
   "intakeCandidates": "Possible duplicates",
-  "intakeMedia": "Attached media"
+  "intakeMedia": "Attached media",
+  "compareCases": "Compare with open cases",
+  "compareStop": "Stop comparing",
+  "compareLinked": "Already linked to a report"
 }

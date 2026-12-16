@@ -787,5 +787,8 @@
   "intakeHide": "إخفاء بلاغات المواطنين",
   "intakeBack": "العودة إلى بلاغات المواطنين",
   "intakeCandidates": "بلاغات قد تكون مكررة",
-  "intakeMedia": "الوسائط المرفقة"
+  "intakeMedia": "الوسائط المرفقة",
+  "compareCases": "مقارنة بالحالات المفتوحة",
+  "compareStop": "إنهاء المقارنة",
+  "compareLinked": "مرتبطة ببلاغ بالفعل"
 }

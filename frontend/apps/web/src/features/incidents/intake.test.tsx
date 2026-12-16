@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { row as example } from "./case-fixture";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -80,4 +81,37 @@ test("a mismatched report ID fails closed", async () => {
   const { view } = setup(() => Response.json({ ...row, id: incident }), id);
   await view.findByRole("alert");
   expect(view.queryByText(row.description)).toBeNull();
+});
+
+test("only an explicitly chosen earlier report loads, without recursive suggestions", async () => {
+  const { view, hits, actions } = setup(url => Response.json(url.pathname.endsWith(id) ? row
+    : { ...row, id: incident, candidates: [id], description: "بلاغ سابق" }), id);
+  await actions.click(await view.findByText(incident));
+  await view.findByText("بلاغ سابق");
+  expect(view.getByText(row.description)).toBeTruthy();
+  expect(hits).toHaveLength(2);
+  expect(view.queryByRole("button", { name: id })).toBeNull();
+  await actions.click(view.getByText(t("compareStop")));
+  expect(view.queryByText("بلاغ سابق")).toBeNull();
+});
+
+test("compare an open case against the visible report and show the refreshed link", async () => {
+  const { view, hits, actions } = setup(url => {
+    if (url.pathname.endsWith("/cases")) return page([example]);
+    if (url.pathname.includes("/cases/")) return Response.json({ ...example, citizen_request_id: incident });
+    return Response.json(row);
+  }, id);
+  await actions.click(await view.findByText(t("compareCases")));
+  await actions.click(await view.findByText(example.code));
+  await view.findByText(t("compareLinked"));
+  expect(view.getByText(row.description)).toBeTruthy();
+  expect(hits[1]?.searchParams.get("open_only")).toBe("true");
+  expect(hits).toHaveLength(3);
+});
+
+test("denied candidate stays hidden while the current report remains visible", async () => {
+  const { view, actions } = setup(url => url.pathname.endsWith(id) ? Response.json(row) : new Response(null, { status: 403 }), id);
+  await actions.click(await view.findByText(incident));
+  await view.findByRole("alert");
+  expect(view.getByText(row.description)).toBeTruthy();
 });

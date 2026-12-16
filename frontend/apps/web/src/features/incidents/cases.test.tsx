@@ -2,10 +2,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { gateway, type AssistanceCase, type Profile } from "@rescuevision/api";
+import { gateway, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test } from "vitest";
 import { useState } from "react";
+import { row } from "./case-fixture";
 import { CasePanel } from "./cases";
 import { incidentSearch, type Selection } from "./search";
 
@@ -15,13 +16,6 @@ const locale = language("ar");
 const { t } = locale;
 const viewer: Profile = { id, email: "v@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST",
   agency: null, mfa_enabled: false, permissions: ["incident.view"] };
-const row: AssistanceCase = {
-  id, incident_id: incident, code: "CASE-1", source: "AI_DETECTION", track_id: id, citizen_request_id: null, reported_by: null,
-  location: { lat: 30, lon: 31 }, location_error_m: 5, people_count: 2, building_id: null, assigned_mission_id: null,
-  transported_to_facility_id: null, triage: "UNTRIAGED", triage_colour: "UNKNOWN", status: "DETECTED",
-  verified_by: null, verified_at: null, closed_at: null, created_at: "2026-12-15T09:00:00Z",
-  inside_danger_zone: true, last_seen_at: null, is_outdated: true,
-};
 const page = (items: unknown[], next_cursor: string | null = null) => Response.json({ items, next_cursor });
 function setup(reply: (url: URL, request: Request) => Response | Promise<Response>, caseId?: string, user = viewer, cache = new QueryClient(), writable = true) {
   const hits: URL[] = [];
