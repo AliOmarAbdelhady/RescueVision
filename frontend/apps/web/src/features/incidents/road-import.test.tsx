@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { gateway } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test, vi } from "vitest";
-import { RoadImport } from "./road-import";
+import { MapImport } from "./road-import";
 
 const locale = language("ar");
 const { t } = locale;
@@ -17,23 +17,23 @@ const origin = "https://objects.example";
 const state = { intent_id: id, expires_at: "2099-01-01T00:00:00Z", status: "ACCEPTED", reject_code: null, result_id: incident };
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-function setup(status: () => Response, storage = origin) {
+function setup(status: () => Response, storage = origin, buildings = false) {
   const writes: Request[] = [];
   vi.stubGlobal("fetch", () => Promise.resolve(new Response(null)));
   const client = gateway({ baseUrl: "https://api.example", send: request => {
     if (request.method === "GET") return Promise.resolve(status());
     writes.push(request);
-    if (request.url.endsWith("/roads/import")) return Promise.resolve(Response.json({ job_id: incident, status_url: "/job" }));
+    if (request.url.endsWith("/roads/import") || request.url.endsWith("/buildings/import")) return Promise.resolve(Response.json({ job_id: incident, status_url: "/job" }));
     if (request.url.endsWith("/complete")) return Promise.resolve(Response.json({ intent_id: id, status_url: "/status" }));
     return Promise.resolve(Response.json({ intent_id: id, expires_at: state.expires_at, part_size: null,
       put_urls: [origin + "/bucket/quarantine/" + id + "?X-Amz-Signature=test"] }));
   } });
   const view = render(<QueryClientProvider client={new QueryClient()}>
-    <RoadImport scope={{ channel: "web", actor: id }} client={client} locale={locale} incident={incident} origin={storage} />
+    <MapImport buildings={buildings} scope={{ channel: "web", actor: id }} client={client} locale={locale} incident={incident} origin={storage} />
   </QueryClientProvider>);
   const actions = userEvent.setup();
   async function upload() {
-    await actions.upload(view.getByLabelText(t("roadFile")), new File(["{}"], "network.geojson"));
+    await actions.upload(view.getByLabelText(t(buildings ? "buildingFile" : "roadFile")), new File(["{}"], "network.geojson"));
     await actions.click(view.getByText(t("roadUpload")));
   }
   return { view, actions, writes, upload };
@@ -118,4 +118,25 @@ test.each([403, 404, 200])("denied, missing and cross-incident jobs cannot enabl
   await view.findByRole("alert");
   expect(view.queryByText(t("jobRetry"))).toBeNull();
   expect(view.queryByText("invalid_geojson")).toBeNull();
+});
+
+test("building imports bind a separate keyed command to an accepted upload", async () => {
+  const { view, actions, upload, writes } = setup(() => Response.json(state), origin, true);
+  await upload();
+  await actions.click(await view.findByRole("button", { name: t("buildingImport") }));
+  await actions.selectOptions(view.getByRole("combobox"), "OVERTURE");
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(t("processingJob").replace("{id}", incident));
+  expect(writes[2]?.url).toBe("https://api.example/api/v1/incidents/" + incident + "/buildings/import");
+  expect(await writes[2]?.json()).toEqual({ intent_id: id, source: "OVERTURE" });
+  expect(new Set(writes.map(request => request.headers.get("Idempotency-Key"))).size).toBe(3);
+  expect(writes.every(request => request.headers.has("Idempotency-Key"))).toBe(true);
+});
+
+test("denied building upload status offers no import", async () => {
+  const { view, upload, writes } = setup(() => new Response(null, { status: 403 }), origin, true);
+  await upload();
+  await view.findByText(t("retry"));
+  expect(view.queryByRole("button", { name: t("buildingImport") })).toBeNull();
+  expect(writes).toHaveLength(2);
 });
