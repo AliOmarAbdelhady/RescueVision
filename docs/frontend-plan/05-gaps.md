@@ -31,19 +31,19 @@ The backend worker answered the screen and event questions in `msg_1241e089c7e2`
 
 | Screen need | Backend answer and frontend consequence |
 |---|---|
-| w0 / m0 second factor | Merged #90 added ID-02/10/11 and changed login. Implement the [challenge flow](03-client.md) (M identity/router/__init__.py:235–236,334–360) |
-| w9 model activation | IMG-19 accepts only the model ID (imagery/router/__init__.py:264–266). The console rechecks the reviewed IMG-16 record before submitting. A concurrent edit can still land between that read and the server lock. A conditional activation bound to the reviewed digest and metrics would close this gap. |
+| w0 / m0 second factor | Merged #90 added ID-02/10/11 and changed login. #138, #139 and #140 implemented the [challenge flow](03-client.md) (M identity/router/__init__.py:235–236,334–360) |
+| w9 model activation | IMG-19 accepts only the model ID (imagery/router/__init__.py:264–266). In #190 the console rechecks the reviewed IMG-16 record before submitting. A concurrent edit can still land between that read and the server lock. A conditional activation bound to the reviewed digest and metrics would close this gap. |
 | w1 overlapping incident | No join request. Use invitation and response only, INC-06/07 (S `incidents/router/__init__.py:66–71`, catalogue:529) |
 | w2 / m2 offline packs, tile streaming and shifts | No pack or shift API. IMG-10 signs packaged products including 3D. Restrict to bounded approved downloads and foreground location until shift authority exists (S `imagery/router/__init__.py:306–315`, catalogue:673) |
-| w2 / w7 hazard, asset and alert bounds | #116 and #135 publish CSV bbox. HZ-01 and HZ-05 now share optional bounds on the hazards panel. HZ-10 offers read-only area results beside incident-wide warnings. |
-| w2 road imports | Merged #82 provides IMG-14 and IMG-15. Read the scoped job after RD-05 and follow a confirmed retry to its linked replacement. Verify HTTPS storage reachability and cross-origin PUT through Caddy. |
-| w4 case notes | CS-16 has no discriminator for system notes. cases/service.py:236 writes case.details_updated as an ordinary NOTE. Preserve supplied text to avoid translating an identical authored note. |
-| w3 detection crops and stationary event | No crop delivery or stationary classification/event. Inspect authorized original and box, refetch on layer.available and focus (S catalogue:591–595, `jobs/vision.py:149–150`) |
-| m1 / w9 route notifications | The catalogue covers both route creation and invalidation by a road closure. Both publish ROUTE_CHANGED with the same keys. Use neutral guidance and refresh current mission and route status before travel. |
+| w2 / w7 hazard, asset and alert bounds | #116 and #135 publish CSV bbox. In #149 HZ-01 and HZ-05 share optional bounds on the hazards panel. In #150 HZ-10 offers read-only area results beside incident-wide warnings. |
+| w2 road imports | Merged #82 provides IMG-14 and IMG-15. #115 and #148 cover RD-05, scoped job status and the replacement after a confirmed retry. Verify HTTPS storage reachability and cross-origin PUT through Caddy. |
+| w4 case notes | CS-16 has no discriminator for system notes. cases/service.py:236 writes case.details_updated as an ordinary NOTE. #161 preserves supplied text to avoid translating an identical authored note. |
+| w3 detection crops and stationary event | No crop delivery or stationary classification/event. #196 and #197 show the authorized original and box. Refetch on layer.available and focus (S catalogue:591–595, `jobs/vision.py:149–150`) |
+| m1 / w9 route notifications | The catalogue covers both route creation and invalidation by a road closure. Both publish ROUTE_CHANGED with the same keys. #152 and #153 use neutral guidance. Refresh current mission and route status before travel. |
 | w6 / w9 roster and m1 inbox | No dedicated change events. Refresh on focus, command or relevant mission invalidation. Production delivery unconfigured, so no guaranteed push (S `jobs/worker.py:364–369`) |
-| c1 offline ownership | CIT-02 returns only a bearer and expiry. CIT-04 returns language and verification time without an opaque citizen ID. Isolate each proof and never derive an actor from a phone number. Keep cross-proof replay unavailable until a stable identity contract exists. |
-| c0 / c2 verification and status | No production SMS adapter or citizen SSE. Production phone proof blocked. Refresh CIT-09/10 on foreground and explicit request. No promised rejection message (S `main.py:78,119`, `citizens/service.py:64–77`, catalogue:606–608) |
-| m4 / m5 media | Merged #91 allows an already accepted SOS_PHOTO at creation only. No post-send attachment route. OD-12 still blocks hazard photos (M `incidents/field_models.py:78–83,98–100`, `incidents/repository/field.py:130–146`). Worker corrected initial renewal advice. Replay pending creation, GET status only (`imagery/service/__init__.py:94–119`) |
+| c1 offline ownership | CIT-02 returns only a bearer and expiry. CIT-04 returns language and verification time without an opaque citizen ID. #155, #157 and #159 isolate work by proof without using the phone number as an actor ID. Keep cross-proof replay unavailable until a stable identity contract exists. |
+| c0 / c2 verification and status | No production SMS adapter or citizen SSE. Production phone proof blocked. #158 refreshes CIT-09/10 on foreground and explicit request. No promised rejection message (S `main.py:78,119`, `citizens/service.py:64–77`, catalogue:606–608) |
+| m4 / m5 media | Merged #91 allows an already accepted SOS_PHOTO at creation only. #146 and #147 cover creation. No post-send attachment route. OD-12 still blocks hazard photos (M `incidents/field_models.py:78–83,98–100`, `incidents/repository/field.py:130–146`). Worker corrected initial renewal advice. Replay pending creation, GET status only (`imagery/service/__init__.py:94–119`) |
 | w8 recipients and PDF | No global discovery for shared reports outside an incident. Open only a known authorized reference. No geographic PDF map rendering yet (S `reports/router.py:18–21,45–63`, `jobs/pdf.py:34–74`, catalogue:679–683) |
 | w2 similar results | RP-12 returns matches synchronously. Feature off by default, 409 `task_disabled`. EMBED uses regular jobs, scene vectors only. Keep building-crop search unavailable until supported (S `reports/router.py:114–116`, `reports/service.py:38–43`, catalogue:687) |
 
@@ -51,13 +51,13 @@ Recheck each dependency when its backend PR merges. Do not translate a permissio
 
 ## Frontend follow-ups from shipped slices
 
-These are screen gaps against merged operations. None of them needs a backend change, and none should be hidden behind a flag.
+The remaining work depends on native verification, deployment or new contract support.
 
 | Slice | Gap | Next step |
 |---|---|---|
-| 14b | Explicit sign-out warns about pending work and purges the actor’s queue. The device outbox is still plain SQLite in the app sandbox. Cold start needs a successful profile and incident read before a new SOS can be queued. | Verify a native build and design a bounded offline incident cache with reauthorization. Encrypt with SQLCipher (`useSQLCipher` and a SecureStore key) once a device build can verify it. |
-| 16b | The web incident map has no basemap: zones are drawn on a token-coloured background (lead decision, no third-party tiles). The preset can switch between zones, roads, inspected active routes, hazards (including assets) and case locations. | Self-hosted PMTiles basemap from SeaweedFS through Caddy as a deploy item; SOS layer with their slices. |
-| 17 | ID-14 Layout.layers excludes positions and no position seed is planned (identity/router/admin.py lines 401–410). There is no shift authority. | Keep INC-23 user-initiated in the foreground. Use an incident panel for bounded INC-24 and INC-25 reads. Keep map positions and background tracking unavailable. |
+| 14b | In #66 and #107 explicit sign-out warns about pending work and purges the actor’s queue. The device outbox is still plain SQLite in the app sandbox. Cold start needs a successful profile and incident read before a new SOS can be queued. | Verify a native build and design a bounded offline incident cache with reauthorization. Encrypt with SQLCipher (`useSQLCipher` and a SecureStore key) once a device build can verify it. |
+| 16b | The map supports zones, roads, active routes, hazards, cases and building damage (#106, #113, #124, #149, #164, #201). ID-14 has no SOS layer. | Deployment needs a self-hosted PMTiles basemap through Caddy. Keep SOS in the dispatch panel until the preset supports it. |
+| 17 | ID-14 Layout.layers excludes positions and no position seed is planned (identity/router/admin.py lines 401–410). There is no shift authority. | #108 keeps INC-23 user-initiated in the foreground. #109 provides bounded INC-24 and INC-25 reads in the incident panel. Keep map positions and background tracking unavailable. |
 
 ### Report decision preconditions
 
