@@ -940,5 +940,11 @@
   "MESH_3D_TILES": "3D mesh tiles",
   "DAMAGE_MASK": "Damage mask",
   "CHANGE_MASK": "Change mask",
-  "FLOOD_MASK": "Flood mask"
+  "FLOOD_MASK": "Flood mask",
+  "rasterFile": "GeoTIFF or 3D tile ZIP (up to 2 GiB)",
+  "rasterSend": "Upload a precomputed product",
+  "rasterType": "Product type",
+  "rasterDigest": "Expected file SHA-256 digest",
+  "rasterRegister": "Register the accepted file for this capture session",
+  "processingJob": "Processing job {id}"
 }

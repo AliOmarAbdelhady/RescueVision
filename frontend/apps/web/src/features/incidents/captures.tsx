@@ -1,3 +1,4 @@
+import { RasterRegistration } from "./register";
 import { CaptureUpload } from "./capture-upload";
 import { useState } from "react";
 import { z } from "zod";
@@ -66,7 +67,7 @@ function Images({ api, locale, session }: Panel & { session: string }) {
   </>;
 }
 
-function Summary({ api, locale, id, upload }: Panel & { id: string; upload?: Pick<Props, "client" | "scope"> & { incident: string } }) {
+function Summary({ api, locale, id, upload, registration }: Panel & { id: string; registration?: Pick<Props, "client" | "scope"> & { incident: string }; upload?: Pick<Props, "client" | "scope"> & { incident: string } }) {
   const { t } = locale;
   const query = api.useSummary(id);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
@@ -79,6 +80,9 @@ function Summary({ api, locale, id, upload }: Panel & { id: string; upload?: Pic
       <p>{t("captureRasters")} · {row.raster_count}</p>
       {row.provider && <bdi>{row.provider}</bdi>}
       {row.mission_id && <bdi>{row.mission_id}</bdi>}
+      {registration && <RecoveryBoundary locale={locale}>
+        <RasterRegistration {...registration} session={id} locale={locale} />
+      </RecoveryBoundary>}
       {upload && (row.status === "UPLOADING" || row.status === "READY") && <RecoveryBoundary locale={locale}>
         <CaptureUpload {...upload} session={id} locale={locale} />
       </RecoveryBoundary>}
@@ -101,6 +105,7 @@ export default function Inventory({ client, scope, incident, user, locale, writa
         <p>{t(row.source_type)} · {t(row.phase)} · {t(row.status)}</p>
         <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
         {id === row.id && <Summary api={api} locale={locale} id={id}
+          registration={writable && user.permissions.includes("analysis.run") ? { client, scope, incident } : undefined}
           upload={writable && user.permissions.includes("imagery.upload") ? { client, scope, incident } : undefined} />}
       </article>)}
     </Results>
