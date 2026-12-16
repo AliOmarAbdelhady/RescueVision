@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { gateway, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import Inventory from "./captures";
 
 const incident = "01939a00-0000-7000-8000-0000000000f1";
@@ -20,7 +20,7 @@ const photo = { id: image, session_id: id, media_kind: "PHOTO", frame_index: nul
   gimbal_pitch: null, gimbal_yaw: null, gimbal_roll: null, gsd_cm: null, excluded: false, excluded_reason: null };
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
 const cache = new QueryClient();
-afterEach(() => { cleanup(); cache.clear(); });
+afterEach(() => { cleanup(); cache.clear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 function setup(reply: (url: URL, req: Request) => Response | undefined, writable = true, locale = language("ar")) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: req => {
@@ -85,4 +85,47 @@ test("empty inventory validates the capture interval and posts only entered meta
   await click(t("continueAction"));
   await view.findByText(new RegExp(id));
   expect(await seen[1]?.json()).toEqual({ source_type: "DRONE", phase: "POST_EVENT", captured_from: session.created_at });
+});
+
+test("frame zero requires video, then only status acceptance exposes the image ID", async () => {
+  const origin = "https://objects.example";
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  const put = vi.fn().mockResolvedValue(new Response(null));
+  vi.stubGlobal("fetch", put);
+  const expires_at = "2099-01-01T00:00:00Z";
+  const result = "01939a00-0000-7000-8000-000000000033";
+  let accepted = false;
+  const { click, view, t, seen, person } = setup(url => {
+    if (url.pathname.endsWith("/upload-intents")) return Response.json({ intent_id: image, expires_at, part_size: null,
+      put_urls: [origin + "/bucket/quarantine/" + image + "?X-Amz-Signature=test"] }, { status: 201 });
+    if (url.pathname.endsWith("/complete")) return Response.json({ intent_id: image, status_url: "/status" }, { status: 202 });
+    if (url.pathname.endsWith("/upload-intents/" + image)) return Response.json({ intent_id: image, expires_at,
+      status: accepted ? "ACCEPTED" : "VERIFYING", result_id: accepted ? result : null, reject_code: null });
+    return undefined;
+  });
+  await click(id);
+  await person.upload(await view.findByLabelText(t("captureFile")), new File(["image"], "capture.png", { type: "image/png" }));
+  await click(t("captureUpload"));
+  await person.selectOptions(view.getByLabelText(t("captureKind")), "PHOTO");
+  await person.selectOptions(view.getByLabelText(t("captureBand")), "THERMAL");
+  await person.type(view.getByLabelText(t("captureFrame")), "٠");
+  await click(t("continueAction"));
+  expect(put).not.toHaveBeenCalled();
+  await person.selectOptions(view.getByLabelText(t("captureKind")), "VIDEO_FRAME");
+  await click(t("continueAction"));
+  await view.findByText(t("uploadChecking"));
+  expect(view.queryByText(result)).toBeNull();
+  expect(put).toHaveBeenCalledTimes(1);
+  expect(await seen.find(req => req.method === "POST")?.json()).toMatchObject({ frame_index: 0, media_kind: "VIDEO_FRAME" });
+  accepted = true;
+  const area = view.getByRole("region", { name: t("captureUpload") });
+  await person.click(within(area).getByRole("button", { name: t("refresh") }));
+  await view.findByText(result);
+});
+test("closed scope never offers upload despite an open session", async () => {
+  vi.stubEnv("VITE_STORAGE_ORIGIN", "https://objects.example");
+  const { view, click, t } = setup(() => undefined, false);
+  await click(id);
+  await view.findByText(session.provider);
+  expect(view.queryByLabelText(t("captureFile"))).toBeNull();
 });
