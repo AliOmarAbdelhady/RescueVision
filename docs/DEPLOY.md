@@ -25,14 +25,20 @@ deploy/tests/stack.sh
 
 Set RV_DATABASE_IMAGE and RV_CADDY_IMAGE to these images locally and immutable digests for releases. Supply RV_CADDY_DATA as a persistent directory writable by UID 10001, and RV_SECRET_ROOT/db/password as a private PostgreSQL initialization password readable by the postgres container user. Use db:5432/rescuevision in the application DSNs. PostgreSQL uses its own persistent volume and normal durability settings. Only Caddy publishes ports, on loopback by default. Never use the test database image in this stack.
 
-The five core services start without a profile. Run `docker compose -f deploy/compose.yaml up -d --wait` after provisioning the schema, logins and bucket. The dev profile adds a disposable readiness probe with `docker compose -f deploy/compose.yaml --profile dev run --rm check`. Use `docker compose -f deploy/compose.yaml down` to stop without deleting the database. AI services remain separate until the AI team supplies approved images.
+The five core services start without a profile. Run `docker compose -f deploy/compose.yaml up -d --wait` after preparing the secret files below. The dev profile adds a disposable readiness probe with `docker compose -f deploy/compose.yaml --profile dev run --rm check`. Use `docker compose -f deploy/compose.yaml down` to stop without deleting the database. AI services remain separate until the AI team supplies approved images.
+
+## First start
+
+Under RV_SECRET_ROOT/db supply password for postgres and four separate login passwords in rv_api, rv_citizen_api, rv_worker and rv_bi. Use 32 to 128 random URL-safe letters, digits, underscores or hyphens for each login. Match the API and worker DSNs to these files. Restrict this directory to the database user. An empty PostgreSQL volume initializes the schema, ordered migrations and reference data, then creates each login in its corresponding existing app, citizen, worker or readonly group. No demo users are created. A missing completion marker blocks readiness. Investigate an interrupted bootstrap before recovering a volume. Never remove persistent data to retry. Existing volumes skip initialization, so changing a file alone does not rotate a password.
+
+Supply bucket/access and bucket/secret readable by UID 10001 for a dedicated provisioning identity defined in seaweedfs/s3.json. Allow it to check and create the named bucket. Configure no anonymous identity. The one-shot bucket service checks for anonymous listing and gates both runtime processes. To check a disposable stack run `deploy/tests/provision.sh` with COMPOSE_FILE set to the absolute deploy/compose.yaml path.
 
 ## Deployment status
 
 The [backend runtime](../deploy/backend.md) provides an API and worker image and a private Compose fragment for those processes and authenticated storage. The full layout above is the target. The following work remains before a public release.
 
-- **O1 and O2.** Finish migration and login provisioning and private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
-- **O3.** Provision service credentials, SOPS and age material and a private bucket. Separate the shared settings requirements by process and rehearse rotation.
+- **O1 and O2.** Supply private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
+- **O3.** Provision service credentials, SOPS and age material. Separate the shared settings requirements by process and rehearse rotation.
 - **O4.** Add scheduled encrypted off-host database and object backups, manifest verification and the combined restore drill. The database test alone does not prove the recovery targets.
 - **O5.** Complete external uptime checks, operational dashboards and alerts for latency, queue and outbox age, SSE lag, resources, disk and backup freshness. Test provider delivery and fault handling.
 - **O6.** Produce release digests, provenance, compatible rollback records, deployment and rollback scripts and operational runbooks. Rehearse rollback and degraded service. Confirm the server plan with the owner.
