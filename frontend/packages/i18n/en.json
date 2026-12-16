@@ -1047,5 +1047,13 @@
   "gradeReject": "Reject this assessment",
   "gradeReason": "Review reason (3–500 characters)",
   "gradeResult": "Review saved. Cost calculation is a separate step.",
-  "gradeChange": "Choose another decision"
+  "gradeChange": "Choose another decision",
+  "estimateHistory": "Repair estimate history",
+  "estimatePrepare": "Select pricing for the current grade",
+  "estimateCompute": "Calculate a new repair estimate",
+  "estimateDefault": "Assumed number of floors (1–200)",
+  "estimateArea": "Total floor area (m²)",
+  "estimateRates": "Unit rates per m²",
+  "estimateRatios": "Repair ratios",
+  "estimatePast": "Previous assessment"
 }

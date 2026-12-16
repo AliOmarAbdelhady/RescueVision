@@ -76,3 +76,5 @@ BLD-02/05 require analysis.run and active participation outside historical or cl
 BLD-03 shares the verified base-map upload flow with roads. Submit unique polygon features from OSM or Overture. Only the selected accepted intent can enqueue an IMPORT_BUILDINGS job. Track it separately from upload acceptance and retry a failed job explicitly.
 
 BLD-08 requires an active assessment reviewer, a fresh pending assessment and a human decision. Corrections require a grade and reason. Rejections require a reason. Review never automatically requests pricing. BLD-09 stays unavailable under OD-26 with the translated refusal in both languages.
+
+BLD-10/11 keep estimate history independent of grade review. For current classified confirmed or corrected grades, choose a price profile and inspect its rates. Missing floors require an explicit assumption. Show the returned interval, currency, rates, area, ratio, source, effective date and default flag. Missing inputs never undo a grade or imply zero cost.

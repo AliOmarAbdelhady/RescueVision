@@ -1,3 +1,5 @@
+import { computeCost, costRow } from "./generated/pricing.gen";
+import { currency, prices, ratio } from "./prices";
 import { assessmentReview, assessmentResult } from "./generated/imagery.gen";
 import { useScopeChanges } from "./lifecycle";
 import { buildingCreate, buildingEdit } from "./generated/imagery.gen";
@@ -17,6 +19,14 @@ export const footprint = polygon.max(50).refine(rings => rings.reduce((n, ring) 
 const number = z.int().nonnegative();
 const summary = z.array(damageRow.and(z.object({ count: number, confirmed: number, pending: number })
   .refine(row => row.confirmed + row.pending <= row.count))).max(5);
+export const assumptions = z.object({
+  defaulted: z.boolean(), floors: z.int().min(1).max(200), source: z.string().min(1).max(300), date: z.iso.date(),
+  low_rate: z.number().nonnegative(), high_rate: z.number().nonnegative(),
+}).refine(row => row.low_rate <= row.high_rate);
+const amount = z.string().regex(/^\d{1,12}(\.\d{1,2})?$/);
+const cost = (id: string) => costRow.and(z.object({ building_id: z.literal(id), assumptions, currency,
+  cost_low: amount, cost_high: amount, floor_area_m2: amount, repair_ratio_low: ratio, repair_ratio_high: ratio,
+}).refine(row => Number(row.cost_low) <= Number(row.cost_high) && Number(row.repair_ratio_low) <= Number(row.repair_ratio_high)));
 export function buildings(client: Gateway, scope: Scope, incident: string) {
   const path = { incident_id: uuid(incident) };
   const base = [{ ...scope, incident }, "buildings"];
@@ -46,6 +56,17 @@ export function buildings(client: Gateway, scope: Scope, incident: string) {
         return checked(z.array(buildingImage.and(z.object({ phase: z.string() }))).max(2)
           .refine(rows => new Set(rows.map(i => i.phase)).size === rows.length), data);
       } }),
+    prices: prices(client, scope),
+    useCosts: (id: string) => useRows("costs:" + id, cost(id), (query, signal) =>
+      client.GET("/api/v1/incidents/{incident_id}/buildings/{building_id}/cost-estimates", {
+        params: { path: { ...path, building_id: uuid(id) }, query }, signal,
+      })),
+    async compute(id: string, assessment: string, input: components["schemas"]["Compute"]) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/buildings/{building_id}/cost-estimates", {
+        params: { path: { ...path, building_id: uuid(id) } }, body: checked(computeCost, input),
+      });
+      return checked(cost(id).and(z.object({ cost_profile_id: z.literal(input.cost_profile_id), assessment_id: z.literal(assessment) })), data);
+    },
     async review(id: string, assessment: string, input: components["schemas"]["AssessmentReview"]) {
       const { data } = await client.POST(
         "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/{assessment_id}/review", {

@@ -7,7 +7,7 @@ import { edges, ring, type Locale } from "./manage";
 
 export const occupancy = z.enum(["RESIDENTIAL", "COMMERCIAL", "HOSPITAL", "SCHOOL", "GOVERNMENT", "INDUSTRIAL", "RELIGIOUS", "UNKNOWN"]);
 export const material = z.enum(["REINFORCED_CONCRETE", "MASONRY", "STEEL", "WOOD", "UNKNOWN"]);
-const floors = z.preprocess(ascii, z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.int().min(1).max(200)));
+export const floors = z.preprocess(ascii, z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.int().min(1).max(200)));
 const occupants = z.preprocess(ascii, z.string().regex(/^\d{1,7}$/).transform(Number).pipe(z.int().min(0).max(1000000)));
 const height = z.preprocess(ascii, z.string().regex(/^\d{1,4}(\.\d{1,6})?$/).transform(Number).pipe(z.number().positive().max(1000)));
 const optional = (schema: z.ZodType) => z.union([z.literal(""), schema]);
