@@ -886,5 +886,13 @@
   "FAILED": "Failed",
   "RGB": "Visible light",
   "THERMAL": "Thermal",
-  "VIDEO_FRAME": "Video frame"
+  "VIDEO_FRAME": "Video frame",
+  "captureUpload": "Upload capture",
+  "captureFile": "JPEG, PNG or TIFF up to 500 MiB",
+  "captureKind": "Media type",
+  "captureBand": "Spectral band",
+  "captureFrame": "Frame index (video frames only)",
+  "uploadMultipart": "Split into parts (automatic above 100 MiB)",
+  "uploadParts": "Parts sent: {sent} of {total}",
+  "uploadKeep": "Keep this panel open to resume interrupted uploads. Closing it discards local retry details."
 }

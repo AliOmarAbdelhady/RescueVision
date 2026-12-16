@@ -1,3 +1,4 @@
+import { CaptureUpload } from "./capture-upload";
 import { useState } from "react";
 import { z } from "zod";
 import { captures, type Captures } from "@rescuevision/api/src/imagery";
@@ -65,7 +66,7 @@ function Images({ api, locale, session }: Panel & { session: string }) {
   </>;
 }
 
-function Summary({ api, locale, id }: Panel & { id: string }) {
+function Summary({ api, locale, id, upload }: Panel & { id: string; upload?: Pick<Props, "client" | "scope"> & { incident: string } }) {
   const { t } = locale;
   const query = api.useSummary(id);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
@@ -78,6 +79,9 @@ function Summary({ api, locale, id }: Panel & { id: string }) {
       <p>{t("captureRasters")} · {row.raster_count}</p>
       {row.provider && <bdi>{row.provider}</bdi>}
       {row.mission_id && <bdi>{row.mission_id}</bdi>}
+      {upload && (row.status === "UPLOADING" || row.status === "READY") && <RecoveryBoundary locale={locale}>
+        <CaptureUpload {...upload} session={id} locale={locale} />
+      </RecoveryBoundary>}
       <RecoveryBoundary locale={locale}><Images api={api} locale={locale} session={id} /></RecoveryBoundary>
     </>}
   </Results>;
@@ -96,7 +100,8 @@ export default function Inventory({ client, scope, incident, user, locale, writa
         <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p>{t(row.source_type)} · {t(row.phase)} · {t(row.status)}</p>
         <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
-        {id === row.id && <Summary api={api} locale={locale} id={id} />}
+        {id === row.id && <Summary api={api} locale={locale} id={id}
+          upload={writable && user.permissions.includes("imagery.upload") ? { client, scope, incident } : undefined} />}
       </article>)}
     </Results>
   </section>;
