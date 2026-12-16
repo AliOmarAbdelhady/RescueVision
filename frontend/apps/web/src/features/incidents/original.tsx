@@ -6,7 +6,7 @@ import { describe } from "../common";
 import { download } from "./download";
 import type { Locale } from "./manage";
 
-interface Props { api: Evidence; locale: Locale; row: components["schemas"]["DetectionDetail"] }
+interface Props { api: Pick<Evidence, "original">; locale: Locale; row: components["schemas"]["DetectionDetail"] | components["schemas"]["BuildingImage"] }
 type ImageData = Awaited<ReturnType<Evidence["original"]>>;
 export function Original({ api, locale, row }: Props) {
   const { t } = locale;
@@ -52,9 +52,9 @@ function Overlay({ locale, row, image }: Omit<Props, "api"> & { image: ImageData
   }, [image]);
   if (failed) return <p role="alert">{locale.t("errors.unknown")}</p>;
   const box = [0, 0, image.width, image.height].join(" ");
-  return <svg role="img" aria-label={locale.t("detectionOverlay")} viewBox={box} className="inline-full">
+  return <svg role="img" aria-label={locale.t("phase" in row ? row.phase : "detectionOverlay")} viewBox={box} className="inline-full">
     <image ref={element} width={image.width} height={image.height} onError={() => { fail(true); }} />
-    <rect x={row.bbox_x} y={row.bbox_y} width={row.bbox_w} height={row.bbox_h}
-      vectorEffect="non-scaling-stroke" className="fill-none stroke-accent stroke-2" />
+    {"bbox_x" in row && <rect x={row.bbox_x} y={row.bbox_y} width={row.bbox_w} height={row.bbox_h}
+      vectorEffect="non-scaling-stroke" className="fill-none stroke-accent stroke-2" />}
   </svg>;
 }

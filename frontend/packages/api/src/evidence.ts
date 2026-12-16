@@ -32,14 +32,15 @@ export function evidence(client: Gateway, scope: Scope, incident: string) {
       });
       return checked(caseReceipt, data);
     },
-    async original(origin: string, row: components["schemas"]["DetectionDetail"], signal: AbortSignal) {
+    original: async (origin: string, row: components["schemas"]["DetectionDetail"] | components["schemas"]["BuildingImage"], signal: AbortSignal) => {
       const start = Date.now();
       const { data } = await client.GET("/api/v1/incidents/{incident_id}/images/{image_id}", {
         params: { path: { ...path, image_id: uuid(row.image_id) }, query: { include_download_url: true } },
         signal, cache: "no-store",
       });
       const image = checked(imageDetail.and(z.object({ id: z.literal(row.image_id), width_px: identifier, height_px: identifier })), data);
-      if (!image.download_url || row.bbox_x + row.bbox_w > image.width_px || row.bbox_y + row.bbox_h > image.height_px) throw new ApiError(0);
+      if (!image.download_url || ("session_id" in row ? image.session_id !== row.session_id || image.excluded :
+        row.bbox_x + row.bbox_w > image.width_px || row.bbox_y + row.bbox_h > image.height_px)) throw new ApiError(0);
       const url = destination(origin, image.download_url);
       const [, bucket, ...key] = url.pathname.split("/");
       if (!bucket || key.join("/") !== `incidents/${incident}/captures/${image.session_id}/raw/${row.image_id}`) throw new ApiError(0);

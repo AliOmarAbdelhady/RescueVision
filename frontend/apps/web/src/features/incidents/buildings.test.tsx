@@ -4,7 +4,7 @@ import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { gateway } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import BuildingPanel from "./buildings";
 
 const incident = "01939a00-0000-7000-8000-0000000000f1";
@@ -14,7 +14,7 @@ const building = { id, incident_id: incident, address: "Chosen address", source:
   footprint: { type: "Polygon", coordinates: [ring] }, area_m2: 150, occupancy: "RESIDENTIAL", construction: "WOOD",
   floors: 2, height_m: null, est_occupants: 0, assessment_id: id, damage_grade: "MAJOR", review_status: "PENDING" };
 const cache = new QueryClient();
-afterEach(() => { cleanup(); cache.clear(); });
+afterEach(() => { cleanup(); cache.clear(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
@@ -54,3 +54,47 @@ test.each([ring.slice(0, 3), [...ring, [30, 32]], [[181, 0], ...ring, [181, 0]],
     await view.findByRole("alert");
     expect(view.queryByText(id)).toBeNull();
   });
+
+const photo = { image_id: incident, session_id: id, phase: "PRE_EVENT", captured_at: null };
+const assessment = { id, building_id: id, method: "AI_POST_ONLY", damage_grade: "MAJOR", review_status: "PENDING",
+  review_note: null, reviewed_by: null, reviewed_at: null, inference_run_id: incident, assessed_by: null,
+  is_current: false, created_at: building.created_at };
+test.each(["allowed", "denied", "wrong building"])("selected evidence isolates history and image gaps: %s", async mode => {
+  const { click, view, t, seen } = setup(language("en"), url => {
+    if (url.pathname.endsWith("/imagery")) return Response.json([photo]);
+    if (url.pathname.endsWith("/assessments")) return mode === "denied" ? new Response(null, { status: 403 }) :
+      Response.json({ items: [{ ...assessment, building_id: mode === "allowed" ? id : incident }], next_cursor: null });
+    return undefined;
+  });
+  await click(id);
+  await click(t("buildingEvidence"));
+  await view.findByText(t("buildingPhaseGap"));
+  if (mode === "allowed") await view.findByText(t("AI_POST_ONLY"));
+  else {
+    await view.findByRole("alert");
+    expect(view.queryByText(t("AI_POST_ONLY"))).toBeNull();
+  }
+  expect(seen).toHaveLength(5);
+});
+
+test("wrong capture session prevents original storage read", async () => {
+  vi.stubEnv("VITE_STORAGE_ORIGIN", "https://objects.example");
+  const read = vi.fn();
+  vi.stubGlobal("fetch", read);
+  const { click, view, t } = setup(language("ar"), url => {
+    if (url.pathname.endsWith("/imagery")) return Response.json([photo]);
+    if (url.pathname.endsWith("/assessments")) return Response.json({ items: [], next_cursor: null });
+    if (url.pathname.endsWith("/images/" + incident)) return Response.json({ id: incident, session_id: incident,
+      media_kind: "PHOTO", frame_index: null, width_px: 320, height_px: 240, spectral_band: "RGB", captured_at: null,
+      camera_position: null, altitude_agl_m: null, gps_accuracy_m: null, gimbal_pitch: null, gimbal_yaw: null, gimbal_roll: null,
+      gsd_cm: null, excluded: false, excluded_reason: null, download_url: "https://objects.example/bucket/incidents/" +
+        incident + "/captures/" + incident + "/raw/" + incident + "?X-Amz-Date=" +
+        new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z&X-Amz-Expires=60&X-Amz-Signature=test" });
+    return undefined;
+  });
+  await click(id);
+  await click(t("buildingEvidence"));
+  await click(t("detectionOriginal"));
+  await view.findByRole("alert");
+  expect(read).not.toHaveBeenCalled();
+});
