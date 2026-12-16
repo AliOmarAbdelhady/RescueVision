@@ -1,11 +1,27 @@
 {
 	admin off
+	http_port 8080
+	https_port 8443
+	skip_install_trust
 	log default {
 		exclude http
 	}
 }
 
+(local) {
+	tls internal
+}
+(public) {
+	tls {
+		issuer acme
+	}
+}
+(plain) {
+	# HTTP-only integration fixtures.
+}
+
 {$RV_EDGE_ADDRESS} {
+	import {$RV_TLS_MODE}
 	# The application logs route templates and timing. Raw request URLs,
 	# including coordinate filters and signed query parameters, stay private.
 	log {
@@ -17,7 +33,7 @@
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
-		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+		?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
 		>Cache-Control no-store
 	}
 
@@ -46,6 +62,29 @@
 		reverse_proxy {$RV_API_UPSTREAM:api:8000} {
 			header_up -Forwarded
 		}
+	}
+	@bucket path /{$RV_S3_BUCKET:rescuevision}/*
+	handle @bucket {
+		respond 404
+	}
+	@console {
+		file {
+			root /srv/console
+			try_files /index.html
+		}
+		method GET HEAD
+		not path /api /api/* /healthz /readyz
+	}
+	handle @console {
+		root * /srv/console
+		header >Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+		@navigation {
+			header Accept *text/html*
+			not path /assets/* /favicon.ico
+			not file {path}
+		}
+		rewrite @navigation /index.html
+		file_server
 	}
 	handle {
 		respond 404
