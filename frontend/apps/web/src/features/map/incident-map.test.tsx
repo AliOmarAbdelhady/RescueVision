@@ -65,7 +65,7 @@ test("no incident or no drawable layer asks rather than loading anything", async
   expect(await none.view.findByText(t("chooseIncidentForMap"))).toBeTruthy();
   expect(none.seen).toHaveLength(0);
   cleanup();
-  const layers = setup(["damage"]);
+  const layers = setup([]);
   expect(await layers.view.findByText(t("noMapLayers"))).toBeTruthy();
   expect(layers.seen).toHaveLength(0);
 });
@@ -143,5 +143,11 @@ test("case presets require explicit queue access without unrelated reads", async
   const { view, seen } = setup(["cases", "damage"]);
   await view.findByText(t("caseMapHint"));
   expect(view.queryByText(t("noMapLayers"))).toBeNull();
+  expect(seen).toHaveLength(0);
+});
+
+test("damage preset waits for inventory selection without loading buildings", async () => {
+  const { view, seen } = setup(["damage"]);
+  await view.findByText(t("buildingHint"));
   expect(seen).toHaveLength(0);
 });
