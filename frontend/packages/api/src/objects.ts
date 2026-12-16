@@ -34,3 +34,19 @@ export async function put(origin: string, address: string, file: Blob | ArrayBuf
   if (!response.ok) throw new ApiError(response.status);
   return response.headers.get("ETag");
 }
+
+export async function signedFile(url: URL, start: number, maxMiB: number, signal: AbortSignal, send: ObjectFetch) {
+  const expires = Number(url.searchParams.get("X-Amz-Expires"));
+  const stamp = url.searchParams.get("X-Amz-Date") ?? "";
+  const issued = Date.parse(stamp.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z"));
+  if (!Number.isFinite(issued) || !Number.isInteger(expires) || expires < 1 || expires > 60 ||
+    Date.now() >= Math.min(start, issued) + expires * 1000) throw new ApiError(0);
+  signal.throwIfAborted();
+  const result = await send(url, { signal, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" })
+    .catch(() => { throw new ApiError(0); });
+  if (!result.ok) throw new ApiError(result.status);
+  const size = z.int().positive().max(maxMiB * 1024 * 1024).parse(Number(result.headers.get("content-length")));
+  const blob = await result.blob();
+  if (blob.size !== size) throw new ApiError(0);
+  return blob;
+}
