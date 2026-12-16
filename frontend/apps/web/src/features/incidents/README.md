@@ -53,3 +53,9 @@ with analysis.run can request one supported task per capture session.
 Stitching is disabled. Vision and embedding availability is server-controlled.
 Retry follows the replacement job only after a matching parent check.
 Successful processing never confirms evidence or creates a case in the UI.
+
+CS-01–05 show proposed observations, model provenance, image box, posture,
+confidence and uncertainty. OD-07 blocks review. Select a track to see up
+to 200 path observations and ten nearby requests. Stop showing a movement
+classification once a track is five minutes old. Scope all data to the
+current incident. Load the case, road and hazard modules on incident entry.
