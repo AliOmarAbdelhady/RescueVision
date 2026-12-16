@@ -36,11 +36,13 @@ export function SosPanel(props: Props & { item: Detail }) {
   const [changes] = useState(() => lifecycle(client, scope));
   const command = useCommand({ api: changes, locale });
   const query = api.useAlerts();
-  const rows = query.data?.pages.flatMap(page => page.items);
-  const responder = !item.is_historical && item.status !== "CLOSED" && user.permissions.includes("sos.respond");
+  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
+  const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
+  const responder = item.participation_status === "ACTIVE" && !item.is_historical
+    && item.status !== "CLOSED" && user.permissions.includes("sos.respond");
   return <section className="grid gap-2" aria-label={t("sosAlerts")}>
     <h3 className="text-xl">{t("sosAlerts")}</h3>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={rows?.length === 0}>
       {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
         <Alert row={row} locale={locale} />
         {responder && row.status === "TRIGGERED" && <Command {...command} label={t("acknowledgeSos")} run={async () => {

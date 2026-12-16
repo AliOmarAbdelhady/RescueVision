@@ -105,3 +105,56 @@ test("resolved alerts and closed incidents offer no commands, and a denied list 
   expect(await denied.findByText(t("errors.permission_denied"))).toBeTruthy();
   expect(denied.queryByText(t("TRIGGERED"))).toBeNull();
 });
+
+test("withdrawal removes both commands even with the response grant", async () => {
+  const { view, writes } = setup(dispatcher, () => Response.json({}), [raised], { ...item, participation_status: "WITHDRAWN" });
+  await view.findByText(raised.message);
+  expect(view.queryByRole("button", { name: t("acknowledgeSos") })).toBeNull();
+  expect(view.queryByRole("button", { name: t("resolveSos") })).toBeNull();
+  expect(writes).toHaveLength(0);
+});
+
+test("a cached alert stays hidden on reopen while access is checked and after denial", async () => {
+  const cache = new QueryClient();
+  let deny!: (value: Response) => void;
+  const pending = new Promise<Response>(resolve => { deny = resolve; });
+  let first = true;
+  const client = gateway({ baseUrl: "https://console.example", send: () => first
+    ? Promise.resolve(Response.json({ items: [raised], next_cursor: null })) : pending });
+  const open = () => render(<QueryClientProvider client={cache}>
+    <SosPanel client={client} scope={scope} user={dispatcher} locale={locale} item={item} />
+  </QueryClientProvider>);
+  const initial = open();
+  await initial.findByText(raised.message);
+  initial.unmount();
+  first = false;
+  const view = open();
+  expect(view.queryByText(raised.message)).toBeNull();
+  expect(view.queryByRole("button", { name: t("acknowledgeSos") })).toBeNull();
+  deny(problem("permission_denied", 403));
+  await view.findByText(t("errors.permission_denied"));
+  expect(view.queryByText(raised.message)).toBeNull();
+  view.unmount();
+  cache.clear();
+});
+
+test("a failed refresh suspends response commands until a successful retry", async () => {
+  const user = userEvent.setup();
+  let available = true;
+  let now = 0;
+  const client = gateway({ baseUrl: "https://console.example", now: () => now, send: () => Promise.resolve(available
+    ? Response.json({ items: [raised], next_cursor: null }) : problem("service_unavailable", 503)) });
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <SosPanel client={client} scope={scope} user={dispatcher} locale={locale} item={item} />
+  </QueryClientProvider>);
+  await view.findByRole("button", { name: t("acknowledgeSos") });
+  available = false;
+  await user.click(view.getByRole("button", { name: t("refresh") }));
+  await view.findByText(t("stale"));
+  expect(view.queryByRole("button", { name: t("acknowledgeSos") })).toBeNull();
+  expect(view.queryByRole("button", { name: t("resolveSos") })).toBeNull();
+  available = true;
+  now += 6000; // The read lane pauses for five seconds plus jitter after 503.
+  await user.click(view.getByRole("button", { name: t("retry") }));
+  await view.findByRole("button", { name: t("acknowledgeSos") });
+});
