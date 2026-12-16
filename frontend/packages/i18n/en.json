@@ -928,5 +928,17 @@
   "exportLayer": "Export a layer as GeoJSON",
   "exportLayerName": "Layer to export",
   "exportNotice": "Exports can contain exact locations. Keep downloaded files within authorized channels.",
-  "exportWhole": "Use the whole incident"
+  "exportWhole": "Use the whole incident",
+  "rasterArea": "Filter products by area",
+  "rasterDownload": "Download product",
+  "rasterUnavailable": "No download available for this product.",
+  "rasterResolution": "Resolution in metres",
+  "ORTHOMOSAIC": "Orthomosaic",
+  "DSM": "Digital surface model",
+  "DTM": "Digital terrain model",
+  "POINT_CLOUD": "Point cloud",
+  "MESH_3D_TILES": "3D mesh tiles",
+  "DAMAGE_MASK": "Damage mask",
+  "CHANGE_MASK": "Change mask",
+  "FLOOD_MASK": "Flood mask"
 }

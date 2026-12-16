@@ -36,3 +36,9 @@ IMG-24 supplies counts, update times and the AI availability warning.
 RP-13 exports a selected nonempty vector layer for the whole incident
 or a validated CSV viewport. Exports can contain exact locations. Validate
 the category-only properties and GeoJSON before saving. Never cache a file.
+
+Raster catalog (IMG-10) discards signed URLs before caching. Each explicit
+download re-reads the selected bounded page and checks its product, signed
+lifetime, incident path, HTTPS origin and object size. The browser must be
+able to access the object store. The console downloads packaged products
+without rendering their contents.
