@@ -1016,5 +1016,12 @@
   "buildingCurrent": "Current assessment",
   "AI_BEFORE_AFTER": "AI comparison of before and after images",
   "AI_POST_ONLY": "AI analysis of a post-event image",
-  "FIELD_INSPECTION": "Field inspection"
+  "FIELD_INSPECTION": "Field inspection",
+  "buildingAdd": "Add a rectangular building footprint",
+  "buildingEdit": "Edit building attributes",
+  "buildingAddress": "Address",
+  "buildingUse": "Building use",
+  "buildingMaterial": "Construction material",
+  "buildingLimits": "Enter a footprint inside the incident between 1 and 1,000,000 m². Leave unknown attributes blank.",
+  "buildingPatch": "Only fill in the attributes you want to change."
 }
