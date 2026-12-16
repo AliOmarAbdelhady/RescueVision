@@ -1,3 +1,8 @@
+import type { components } from "./generated/openapi";
+import { approveReport, reportCreate, reportEdit, returnReport } from "./generated/reports.gen";
+import { useScopeChanges } from "./lifecycle";
+import { ApiError } from "./problem";
+import { checked } from "./rows";
 import { z } from "zod";
 import type { Gateway } from "./client";
 import { reportDetail, reportSummary } from "./generated/reports.gen";
@@ -18,12 +23,54 @@ export const snapshot = z.object({
   Object.values(row.grades).reduce((sum, n) => sum + n, 0) === row.buildings &&
   (row.grades.UNCLASSIFIED ?? 0) === row.coverage_gaps);
 
+type Model = components["schemas"];
+export type Report = Model["ReportDetail"];
 export function reports(client: Gateway, scope: Scope, incident: string) {
   const path = { incident_id: uuid(incident) };
   const summary = reportSummary.and(z.object({ incident_id: z.literal(incident) }));
   const detail = reportDetail.and(summary).and(z.object({ stats_snapshot: snapshot }));
   const { useRows, useOne } = scoped([{ ...scope, incident }, "reports"], 0);
+  const target = (id: string) => ({ path: { ...path, report_id: uuid(id) } });
+  const result = (row: Report, status: Report["status"], data?: Report) =>
+    checked(detail.and(z.object({ id: z.literal(row.id), status: z.literal(status), pdf_ready: z.literal(false) })), data);
   return {
+    useChanges: () => useScopeChanges(scope),
+    async create(input: Model["ReportCreate"]) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports", {
+        params: { path }, body: checked(reportCreate, input),
+      });
+      return checked(detail.and(z.object({ status: z.literal("DRAFT"), report_type: z.literal(input.report_type) })), data);
+    },
+    async recheck(row: Report, signal: AbortSignal) {
+      const { data } = await client.GET("/api/v1/incidents/{incident_id}/reports/{report_id}", {
+        params: target(row.id), signal, cache: "no-store",
+      });
+      signal.throwIfAborted();
+      const fresh = checked(detail, data);
+      if (JSON.stringify(fresh) !== JSON.stringify(row)) throw new ApiError(409, "report_transition_invalid");
+    },
+    async edit(row: Report, input: Model["ReportEdit"]) {
+      const { data } = await client.PATCH("/api/v1/incidents/{incident_id}/reports/{report_id}", {
+        params: target(row.id), body: checked(reportEdit, input),
+      });
+      return result(row, "DRAFT", data);
+    },
+    async submit(row: Report) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/submit", { params: target(row.id) });
+      return result(row, "PENDING_APPROVAL", data);
+    },
+    async sendBack(row: Report, review_note: string) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/return", {
+        params: target(row.id), body: checked(returnReport, { review_note }),
+      });
+      return result(row, "DRAFT", data);
+    },
+    async approve(row: Report, review_note?: string) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/approve", {
+        params: target(row.id), body: checked(approveReport, { review_note }),
+      });
+      return result(row, "APPROVED", data);
+    },
     useList: () => useRows("list", summary, (query, signal) =>
       client.GET("/api/v1/incidents/{incident_id}/reports", { params: { path, query }, signal })),
     useDetail: (id: string) => useOne("detail", id, detail, (report_id, signal) =>

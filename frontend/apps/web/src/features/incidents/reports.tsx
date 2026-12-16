@@ -1,3 +1,4 @@
+import { Draft, ReportActions } from "./report-actions";
 import { useState } from "react";
 import { z } from "zod";
 import { reports, snapshot, type Reports } from "@rescuevision/api/src/reports";
@@ -5,7 +6,7 @@ import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, fill, Results } from "../common";
 import type { Locale, Props } from "./manage";
 
-interface Panel { locale: Locale; api: Reports }
+interface Panel { actor?: Props["user"]; locale: Locale; api: Reports }
 type Source = Omit<Props, "user">;
 const grades = ["NO_DAMAGE", "MINOR", "MAJOR", "DESTROYED", "UNCLASSIFIED"] as const;
 function Figures({ data, locale }: { data: z.infer<typeof snapshot>; locale: Locale }) {
@@ -27,12 +28,15 @@ function Figures({ data, locale }: { data: z.infer<typeof snapshot>; locale: Loc
   </>;
 }
 
-function Detail({ api, locale, id }: Panel & { id: string }) {
+function Detail({ actor, api, locale, id }: Panel & { id: string }) {
   const query = api.useDetail(id);
-  const row = query.isSuccess && query.isFetchedAfterMount && query.data;
+  const [refused, hide] = useState<{ at: number; reason: string }>();
+  const failure = refused?.at === query.dataUpdatedAt && refused.reason;
+  const row = !failure && query.isSuccess && query.isFetchedAfterMount && query.data;
   const { t } = locale;
   if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
   return <Results query={query} locale={locale}>
+    {failure && <p role="alert">{failure} {t("reportRecheck")}</p>}
     {row && <>
       <h3><bdi>{row.title}</bdi></h3>
       <p>{t(row.report_type)} · {t(row.status)}</p>
@@ -45,20 +49,23 @@ function Detail({ api, locale, id }: Panel & { id: string }) {
       <bdi>{row.disclaimer}</bdi>
       {row.commentary && <p>{t("reportCommentary")} · <bdi>{row.commentary}</bdi></p>}
       {row.review_note && <p>{t("reportReviewNote")} · <bdi>{row.review_note}</bdi></p>}
+      {actor && !query.isFetching && <ReportActions rejectRead={reason => { hide({ at: query.dataUpdatedAt, reason }); }} key={query.dataUpdatedAt} api={api} actor={actor} locale={locale} row={row} />}
     </>}
   </Results>;
 }
 
-function List({ api, locale }: Panel) {
+function List({ actor, api, locale }: Panel) {
   const [id, select] = useState<string>();
   const query = api.useList();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
-  return <Results query={query} locale={locale} empty={rows?.length === 0}>
+  return <>
+    {rows && actor?.permissions.includes("report.generate") && <Draft api={api} locale={locale} />}
+    <Results query={query} locale={locale} empty={rows?.length === 0}>
     {rows?.map(row => <article key={row.id}>
       <Action label={row.title} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
-      {id === row.id ? <Detail id={id} locale={locale} api={api} /> : <p>{locale.t(row.report_type)} · {locale.t(row.status)}</p>}
+      {id === row.id ? <Detail actor={actor} id={id} locale={locale} api={api} /> : <p>{locale.t(row.report_type)} · {locale.t(row.status)}</p>}
     </article>)}
-  </Results>;
+  </Results></>;
 }
 
 function Shared({ client, scope, locale }: Source) {
@@ -75,10 +82,10 @@ function Shared({ client, scope, locale }: Source) {
     return Promise.resolve(t("done"));
   }} />;
 }
-export default function ReportPanel({ incident, client, locale, scope }: Source & { incident?: string }) {
+export default function ReportPanel({ actor, incident, client, locale, scope }: Source & { incident?: string; actor?: Props["user"] }) {
   return <section className="grid min-inline-0 gap-2 wrap-anywhere" aria-label={locale.t("reports")}>
     <RecoveryBoundary locale={locale}>
-      {incident ? <List api={reports(client, scope, incident)} locale={locale} /> : <Shared client={client} scope={scope} locale={locale} />}
+      {incident ? <List actor={actor} api={reports(client, scope, incident)} locale={locale} /> : <Shared client={client} scope={scope} locale={locale} />}
     </RecoveryBoundary>
   </section>;
 }

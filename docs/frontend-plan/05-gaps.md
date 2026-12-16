@@ -58,3 +58,7 @@ These are screen gaps against merged operations. None of them needs a backend ch
 | 14b | Explicit sign-out warns about pending work and purges the actor’s queue. The device outbox is still plain SQLite in the app sandbox. Cold start needs a successful profile and incident read before a new SOS can be queued. | Verify a native build and design a bounded offline incident cache with reauthorization. Encrypt with SQLCipher (`useSQLCipher` and a SecureStore key) once a device build can verify it. |
 | 16b | The web incident map has no basemap: zones are drawn on a token-coloured background (lead decision, no third-party tiles). The preset can switch between zones, roads, inspected active routes, hazards (including assets) and case locations. | Self-hosted PMTiles basemap from SeaweedFS through Caddy as a deploy item; SOS layer with their slices. |
 | 17 | ID-14 Layout.layers excludes positions and no position seed is planned (identity/router/admin.py lines 401–410). There is no shift authority. | Keep INC-23 user-initiated in the foreground. Use an incident panel for bounded INC-24 and INC-25 reads. Keep map positions and background tracking unavailable. |
+
+### Report decision preconditions
+
+RP-03 omits the authoring agency and a revision token. The console checks participation, role, grants and a fresh matching snapshot before changing a report. RP-04–09 remain authoritative for agency denial and state conflicts. A change after the fresh read cannot be excluded atomically by the client.

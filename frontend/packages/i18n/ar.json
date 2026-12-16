@@ -1078,5 +1078,17 @@
   "DAMAGE_AND_COST": "الأضرار والتكلفة",
   "CASUALTY_SUMMARY": "ملخص الإصابات",
   "MISSION_AFTER_ACTION": "تقرير ما بعد المهمة",
-  "FULL_INCIDENT": "تقرير الحادث الشامل"
+  "FULL_INCIDENT": "تقرير الحادث الشامل",
+  "reportNew": "إنشاء مسودة بأرقام ثابتة",
+  "reportTitle": "عنوان التقرير",
+  "reportType": "نوع التقرير",
+  "reportLocale": "لغة التقرير",
+  "reportEnglish": "الإنجليزية",
+  "reportArabic": "العربية",
+  "reportPeriod": "فترة اختيارية بصيغة ISO 8601 مع المنطقة الزمنية. معرّف المهمة مطلوب فقط لتقرير ما بعد المهمة.",
+  "reportEdit": "تعديل نص المسودة",
+  "reportSubmit": "إرسال المسودة للمراجعة",
+  "reportReturn": "إعادة للتعديل",
+  "reportApprove": "اعتماد هذه البيانات",
+  "reportRecheck": "حدّث التقرير وراجع أحدث نسخة قبل اتخاذ قرار آخر."
 }

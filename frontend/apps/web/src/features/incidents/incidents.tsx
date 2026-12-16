@@ -142,7 +142,8 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
         <Action variant="secondary" label={t("reports")} onPress={() => { toggleReports(!reports); }} />
         {reports && <Suspense fallback={<p role="status">{t("loading")}</p>}>
-          <ReportPanel client={client} locale={locale} scope={scope} key={item.id} incident={item.id} />
+          <ReportPanel actor={!item.is_historical && item.participation_status === "ACTIVE" ? user : undefined}
+            client={client} locale={locale} scope={scope} key={item.id} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
