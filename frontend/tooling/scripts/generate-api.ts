@@ -121,6 +121,8 @@ async function generate() {
     zone: schemas.rescuevision_api__incidents__schemas__Zone,
   };
   const imagery = {
+    buildingCreate: schemas.BuildingCreate,
+    buildingEdit: schemas.BuildingEdit,
     buildingImage: schemas.BuildingImage,
     assessmentRow: schemas.Assessment,
     buildingRow: schemas.Building,
