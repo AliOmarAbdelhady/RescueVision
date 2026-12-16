@@ -1,3 +1,6 @@
+import { jobs } from "./jobs";
+import { destination, signedFile } from "./objects";
+import { reportAccepted, reportDownload } from "./generated/reports.gen";
 import { directory } from "./directory";
 import type { Profile } from "./account";
 import { reportShare } from "./generated/reports.gen";
@@ -38,6 +41,28 @@ export function reports(client: Gateway, scope: Scope, incident: string) {
   const result = (row: Report, status: Report["status"], data?: Report) =>
     checked(detail.and(z.object({ id: z.literal(row.id), status: z.literal(status), pdf_ready: z.literal(false) })), data);
   return {
+    jobs: jobs(client, scope, incident),
+    async enqueue(id: string, locale: "ar" | "en", key: string) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/export-pdf", {
+        params: { ...target(id), header: { "Idempotency-Key": uuid(key) } }, body: { locale },
+      });
+      return checked(reportAccepted, data).job_id;
+    },
+    async pdf(id: string, origin: string, signal: AbortSignal) {
+      const start = Date.now();
+      const { data } = await client.GET("/api/v1/incidents/{incident_id}/reports/{report_id}/pdf", {
+        params: target(id), signal, cache: "no-store",
+      });
+      const grant = checked(reportDownload.and(z.object({ expires_in: z.int().positive().max(60) })), data);
+      const url = destination(origin, grant.download_url);
+      const [, bucket, ...parts] = url.pathname.split("/");
+      if (!bucket || parts.length !== 5 || parts.slice(0, 4).join("/") !== `incidents/${incident}/reports/${id}` ||
+          !parts[4]?.endsWith(".pdf") || !z.uuid().safeParse(parts[4].slice(0, -4)).success ||
+          Number(url.searchParams.get("X-Amz-Expires")) > grant.expires_in) throw new ApiError(0);
+      const file = await signedFile(url, start, 32, signal, fetch);
+      if (file.type !== "application/pdf") throw new ApiError(0);
+      return file;
+    },
     useChanges: () => useScopeChanges(scope),
     async create(input: Model["ReportCreate"]) {
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports", {

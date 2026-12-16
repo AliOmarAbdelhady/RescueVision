@@ -1096,5 +1096,8 @@
   "reportRecipients": "Agencies with access",
   "reportShare": "Share with the selected agencies",
   "reportSelected": "Selected recipients (up to 20)",
-  "reportRemove": "Remove recipient"
+  "reportRemove": "Remove recipient",
+  "reportExport": "Request a PDF in the selected language",
+  "reportDownload": "Save current PDF",
+  "reportCheckFile": "Refresh the report after processing to check PDF availability."
 }
