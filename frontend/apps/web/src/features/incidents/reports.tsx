@@ -1,3 +1,4 @@
+import { Pdf } from "./pdf";
 import { Draft, ReportActions } from "./report-actions";
 import { useState } from "react";
 import { z } from "zod";
@@ -51,6 +52,9 @@ function Detail({ actor, api, locale, id }: Panel & { id: string }) {
       {row.review_note && <p>{t("reportReviewNote")} · <bdi>{row.review_note}</bdi></p>}
       {row.approved_at && <p>{t("APPROVED")} · {new Date(row.approved_at).toLocaleString(locale.locale)}</p>}
       {row.shares.length > 0 && <p>{t("reportRecipients")} · <bdi>{row.shares.join(", ")}</bdi></p>}
+      <Pdf key={JSON.stringify([row.id, row.status, row.title, row.commentary, row.review_note])}
+        api={api} actor={actor} locale={locale} row={row} busy={query.isFetching}
+        rejectRead={reason => { hide({ at: query.dataUpdatedAt, reason }); }} />
       {actor && !query.isFetching && <ReportActions rejectRead={reason => { hide({ at: query.dataUpdatedAt, reason }); }} key={query.dataUpdatedAt} api={api} actor={actor} locale={locale} row={row} />}
     </>}
   </Results>;
