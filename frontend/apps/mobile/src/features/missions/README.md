@@ -32,3 +32,8 @@ foreground closes the list and selection.
 The case toggle shares the signed list header with the SOS panel. The
 collapsed section consumes no virtual rows. Only render a case footer
 when another page is available, preserving the six-row initial window.
+
+Open a current assigned case to read its CS-16 timeline. Display one
+page at a time and restart from the first page when needed. Notes are
+literal because CS-16 has no discriminator for system-authored text.
+Reopening requires a fresh read before exposing any cached note.
