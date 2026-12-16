@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Gateway } from "./client";
 import { rasterRow } from "./generated/imagery.gen";
-import { destination, type ObjectFetch } from "./objects";
+import { destination, signedFile, type ObjectFetch } from "./objects";
 import { bounds, type Scope } from "./pages";
 import { viewport } from "./positions";
 import { ApiError } from "./problem";
@@ -34,20 +34,9 @@ export function rasters(client: Gateway, scope: Scope, incident: string, area: s
       if (!row?.download_url) throw new ApiError(0);
       const url = destination(origin, row.download_url);
       const [, bucket, group, owner, folder, media, ...rest] = url.pathname.split("/");
-      const expires = Number(url.searchParams.get("X-Amz-Expires"));
-      const stamp = url.searchParams.get("X-Amz-Date") ?? "";
-      const issued = Date.parse(stamp.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/, "$1-$2-$3T$4:$5:$6Z"));
-      if (!bucket || group !== "incidents" || owner !== incident || folder !== "media" || !z.uuid().safeParse(media).success || rest.length ||
-        !Number.isFinite(issued) || !Number.isInteger(expires) || expires < 1 || expires > 60 ||
-        Date.now() >= Math.min(start, issued) + expires * 1000) throw new ApiError(0);
-      signal.throwIfAborted();
-      const result = await send(url, { signal, credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer" })
-        .catch(() => { throw new ApiError(0); });
-      if (!result.ok) throw new ApiError(result.status);
-      const size = z.int().positive().max(2048 * 1024 * 1024).parse(Number(result.headers.get("content-length")));
-      const blob = await result.blob();
-      if (blob.size !== size) throw new ApiError(0);
-      return blob.slice(0, size, "application/octet-stream");
+      if (!bucket || group !== "incidents" || owner !== incident || folder !== "media" || !z.uuid().safeParse(media).success || rest.length) throw new ApiError(0);
+      const blob = await signedFile(url, start, 2048, signal, send);
+      return blob.slice(0, blob.size, "application/octet-stream");
     },
   };
 }
