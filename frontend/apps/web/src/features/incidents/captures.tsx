@@ -1,3 +1,4 @@
+import { JobList, Submit } from "./analysis";
 import { RasterRegistration } from "./register";
 import { CaptureUpload } from "./capture-upload";
 import { useState } from "react";
@@ -81,6 +82,9 @@ function Summary({ api, locale, id, upload, registration }: Panel & { id: string
       {row.provider && <bdi>{row.provider}</bdi>}
       {row.mission_id && <bdi>{row.mission_id}</bdi>}
       {registration && <RecoveryBoundary locale={locale}>
+        <Submit {...registration} session={id} locale={locale} />
+      </RecoveryBoundary>}
+      {registration && <RecoveryBoundary locale={locale}>
         <RasterRegistration {...registration} session={id} locale={locale} />
       </RecoveryBoundary>}
       {upload && (row.status === "UPLOADING" || row.status === "READY") && <RecoveryBoundary locale={locale}>
@@ -98,6 +102,9 @@ export default function Inventory({ client, scope, incident, user, locale, writa
   const query = api.useSessions();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <section className="grid min-inline-0 gap-3" aria-label={t("captureSessions")}>
+    <RecoveryBoundary locale={locale}>
+      <JobList client={client} scope={scope} incident={incident} locale={locale} writable={writable && user.permissions.includes("analysis.run")} />
+    </RecoveryBoundary>
     {rows && writable && user.permissions.includes("imagery.upload") && <Create api={api} locale={locale} />}
     <Results query={query} locale={locale} empty={rows?.length === 0}>
       {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">

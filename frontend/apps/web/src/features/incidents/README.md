@@ -47,3 +47,9 @@ IMG-21–23 and IMG-11 use analysis.run in an active incident. Supply
 the expected SHA-256 for the GeoTIFF or mesh ZIP. After acceptance, enter
 the rectangular bounds and explicitly register the product for this session.
 The job status is separate from upload acceptance and model review.
+
+IMG-12–15 list incident jobs and poll a selected job. Active participants
+with analysis.run can request one supported task per capture session.
+Stitching is disabled. Vision and embedding availability is server-controlled.
+Retry follows the replacement job only after a matching parent check.
+Successful processing never confirms evidence or creates a case in the UI.

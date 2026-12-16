@@ -946,5 +946,18 @@
   "rasterType": "Product type",
   "rasterDigest": "Expected file SHA-256 digest",
   "rasterRegister": "Register the accepted file for this capture session",
-  "processingJob": "Processing job {id}"
+  "processingJob": "Processing job {id}",
+  "analysisJobs": "Processing jobs",
+  "analysisSubmit": "Request analysis for this session",
+  "analysisReview": "Processing does not confirm a result. Review proposed evidence separately.",
+  "analysisSkipped": "Images skipped for low resolution",
+  "analysisRuns": "Inference runs",
+  "ANALYZE": "Analysis",
+  "STITCH": "Image stitching",
+  "EMBED": "Create embeddings",
+  "ROUTE": "Routing",
+  "REPORT": "Report",
+  "IMPORT_BUILDINGS": "Building import",
+  "IMPORT_ROADS": "Road import",
+  "REGISTER_RASTER": "Raster registration"
 }
