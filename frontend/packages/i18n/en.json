@@ -918,5 +918,15 @@
   "ROAD_CONDITION": "Road condition",
   "HAZARD_SEGMENTATION": "Hazard segmentation",
   "FIRE_SMOKE_DETECTION": "Fire and smoke detection",
-  "IMAGE_EMBEDDING": "Image embedding"
+  "IMAGE_EMBEDDING": "Image embedding",
+  "mapProducts": "Map layers and exports",
+  "buildings": "Buildings",
+  "alerts": "Alerts",
+  "tracks": "Person tracks",
+  "rasters": "Raster products",
+  "mapAiUnavailable": "AI analysis is unavailable. Layer counts may be incomplete.",
+  "exportLayer": "Export a layer as GeoJSON",
+  "exportLayerName": "Layer to export",
+  "exportNotice": "Exports can contain exact locations. Keep downloaded files within authorized channels.",
+  "exportWhole": "Use the whole incident"
 }
