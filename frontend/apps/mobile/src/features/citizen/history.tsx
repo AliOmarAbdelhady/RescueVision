@@ -2,21 +2,16 @@ import { useEffect, useState } from "react";
 import { FlatList, Text, View } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { CitizenSession, components } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { requestStates, type language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
 
 type Locale = ReturnType<typeof language>;
 type Row = components["schemas"]["HelpRequest"];
 type Api = ReturnType<CitizenSession["requests"]>;
-const states = {
-  RECEIVED: "citizenReceived", VERIFYING: "citizenVerifying", VERIFIED: "citizenVerifiedRequest",
-  DUPLICATE: "citizenDuplicate", REJECTED: "citizenRejected", CONVERTED: "citizenConverted",
-} as const;
-
 function Outcome({ row, locale }: { row: Row; locale: Locale }) {
   return <>
-    <Text className="text-fg">{locale.t(states[row.status])}</Text>
+    <Text className="text-fg">{locale.t(requestStates[row.status])}</Text>
     {row.status === "REJECTED" && <Text className="text-fg">{row.rejection_reason ?? locale.t("citizenNoReason")}</Text>}
   </>;
 }

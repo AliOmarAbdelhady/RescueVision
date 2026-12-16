@@ -141,3 +141,8 @@ with freshly authorized details and removes the layer.
 
 The home language test waits for a signed-out profile response before
 switching languages and unmounts the console before jsdom teardown.
+
+Staff with case.verify can open Citizen reports in a visible incident.
+The queue uses cursor pages and reads one selected report via intakeId.
+A fresh read on each mount precedes rendering cached reports, including
+their coordinates, description, attachment count and duplicate count.
