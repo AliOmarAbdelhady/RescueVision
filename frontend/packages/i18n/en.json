@@ -835,5 +835,13 @@
   "fieldReceipt": "Case received · {id}",
   "fieldOlder": "Older report",
   "fieldNewer": "Newer report",
-  "fieldDeleteReport": "I checked delivery. Remove this report from the device."
+  "fieldDeleteReport": "I checked delivery. Remove this report from the device.",
+  "facilities": "Facilities",
+  "addFacility": "Add a facility",
+  "editFacility": "Edit facility",
+  "facilityType": "Facility type",
+  "capacityAvailable": "Available capacity",
+  "capacityTotal": "Total capacity",
+  "capacityHint": "Leave unknown capacities blank. A blank entry keeps the existing value.",
+  "unchangedAdmin": "Make a change before saving."
 }
