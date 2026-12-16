@@ -55,7 +55,7 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
   const [leaving, leave] = useState(false);
   const [changing, lock] = useState(false);
   const [progress, savingProgress] = useState(0);
-  const [saving, save] = useState(false);
+  const reports = user?.permissions.includes("incident.view") && user.permissions.includes("hazard.report");
   const positions = user?.permissions.includes("position.share") ?? false;
   const enabled = user?.permissions.includes("sos.raise") ?? false;
   const queue = useQueue(session.client, actor, enabled && !busy);
@@ -68,10 +68,10 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
       <Text accessibilityRole="alert" className="text-fg">{t("sosPurgeWarning")}</Text>
       <Action label={t("cancel")} variant="secondary" onPress={() => { queue.warn(false); }} />
     </>}
-    <Action label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || saving || progress > 0 || changing || queue.busy}
+    <Action label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || progress > 0 || changing || queue.busy}
       onPress={() => { stopRestore(); leave(true); queue.logout(logout).finally(() => { leave(false); }).catch(() => { fail(true); }); }} />
-    {user && (enabled || positions) && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
-      <SosPanel saving={save} client={session.client} user={user} locale={locale} queue={queue} />
+    {user && (enabled || positions || reports) && !leaving && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
+      <SosPanel saving={active => { savingProgress(n => n + (active ? 1 : -1)); }} client={session.client} user={user} locale={locale} queue={queue} />
     </RecoveryBoundary>}
   </View>;
   return <QueryClientProvider client={cache}>
