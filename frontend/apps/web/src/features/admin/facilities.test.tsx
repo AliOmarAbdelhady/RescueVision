@@ -1,40 +1,10 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { gateway, type Profile } from "@rescuevision/api";
-import { language } from "@rescuevision/i18n";
-import { afterEach, expect, test } from "vitest";
-import { Administration } from "./administration";
+import { expect, test } from "vitest";
+import { admin, locale, me, own, page, problem, setup, teamId } from "./admin-fixture";
 
-const own = "01939a00-0000-7000-8000-00000000000a";
-const me = "01939a00-0000-7000-8000-000000000001";
-const teamId = "01939a00-0000-7000-8000-0000000000c1";
-const locale = language("ar");
 const { t } = locale;
-const admin: Profile = {
-  id: me, email: "admin@example.org", full_name: "Admin", phone: null, role_code: "AGENCY_ADMIN",
-  agency: { id: own, name: "Own" }, mfa_enabled: false, permissions: ["user.manage", "team.manage"],
-};
-const problem = (code: string, status: number) => Response.json({ status, code, message_key: "errors." + code },
-  { status, headers: { "content-type": "application/problem+json" } });
-const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
 const row = { id: teamId, name: "الشفاء", agency_id: own, geom: { lat: 30, lon: 31 },
   facility_type: "HOSPITAL", capacity_total: 10, capacity_available: 3, distance_m: null };
-const cache = new QueryClient();
-afterEach(() => { cleanup(); cache.clear(); });
-function setup(send: (request: Request) => Response, user = admin) {
-  const writes: Request[] = [];
-  const client = gateway({ baseUrl: "https://console.example", send: request => {
-    if (request.method !== "GET") writes.push(request);
-    return Promise.resolve(send(request));
-  } });
-  const view = render(<QueryClientProvider client={cache}>
-    <Administration client={client} user={user} locale={locale} />
-  </QueryClientProvider>);
-  const person = userEvent.setup();
-  return { view, writes, person, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
-}
 test("only own facilities are editable and a refreshed denial removes all actions", async () => {
   let denied = false;
   const { click, view, writes } = setup(() => denied ? problem("permission_denied", 403) : page([{ ...row, agency_id: me }]));

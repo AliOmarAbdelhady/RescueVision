@@ -843,5 +843,21 @@
   "capacityAvailable": "Available capacity",
   "capacityTotal": "Total capacity",
   "capacityHint": "Leave unknown capacities blank. A blank entry keeps the existing value.",
-  "unchangedAdmin": "Make a change before saving."
+  "unchangedAdmin": "Make a change before saving.",
+  "hazardRules": "Hazard rules",
+  "ruleAdd": "Create hazard rule",
+  "ruleEdit": "Edit hazard rule",
+  "ruleCode": "Code (uppercase letters, digits and underscores)",
+  "ruleDescription": "Rule description",
+  "ruleSecond": "Secondary object",
+  "ruleTypes": "Secondary codes, separated by commas",
+  "ruleMismatch": "Use distinct codes from the selected group only.",
+  "ruleDistance": "Maximum distance (0–5,000 m)",
+  "ruleBuffer": "Danger buffer (0–5,000 m)",
+  "ruleCloses": "Close affected roads",
+  "ruleEnabled": "Rule enabled",
+  "ruleWarning": "Warning text (only {street} can be substituted)",
+  "ASSET": "Infrastructure asset",
+  "ROAD": "Road",
+  "ANY": "Any road"
 }

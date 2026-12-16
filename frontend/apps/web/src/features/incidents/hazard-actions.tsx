@@ -1,3 +1,4 @@
+import { hazardsForRules as kinds } from "@rescuevision/api";
 import { useState } from "react";
 import { z } from "zod";
 import { intent, type Hazards, type Profile, type components } from "@rescuevision/api";
@@ -7,8 +8,6 @@ import { edges, pick, point, pointFields, ring, severity, type Locale } from "./
 
 type Model = components["schemas"];
 interface Props { api: Hazards; locale: Locale; user: Profile }
-const kinds = ["FLOOD_WATER", "FIRE", "SMOKE", "DOWNED_POWER_LINE", "GAS_LEAK",
-  "COLLAPSE_RISK", "DEBRIS", "SINKHOLE", "CHEMICAL_SPILL"] as const;
 const accuracy = z.preprocess(ascii, z.string().regex(/^\d{1,5}(\.\d{1,4})?$/)
   .refine(value => Number(value) >= 0.01 && Number(value) <= 10000));
 const depth = z.preprocess(ascii, z.string().regex(/^\d{0,4}$/).refine(value => Number(value) <= 2000));
