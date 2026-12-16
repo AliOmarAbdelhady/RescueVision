@@ -179,3 +179,47 @@ test.each([["CONFIRMED", "gradeConfirm"], ["CORRECTED", "gradeCorrect"], ["REJEC
       ...(decision === "CORRECTED" ? { damage_grade: "MINOR" } : {}),
     });
   });
+
+const price = { id, name: "Coastal rates", region: "North", currency: "EGP", valid_from: "2026-12-01", source: "Survey" };
+const estimate = { id, building_id: id, assessment_id: id, cost_profile_id: id, floor_area_m2: "300.00",
+  repair_ratio_low: "0.300", repair_ratio_high: "0.500", cost_low: "900.00", cost_high: "3000.00", currency: "EGP",
+  computed_at: building.created_at, assumptions: { defaulted: true, floors: 2, low_rate: 10, high_rate: 20,
+    source: price.source, date: price.valid_from } };
+test.each(["saved", "unavailable", "denied", "pending", "malformed"])("estimate history and separate computation: %s", async mode => {
+  let posted = false;
+  const { click, view, seen, t } = setup(language("ar"), url => {
+    if (url.pathname.endsWith("/cost-profiles")) return Response.json({ items: [price], next_cursor: null });
+    if (url.pathname.endsWith("/cost-profiles/" + id)) return Response.json({ ...price, unit_rates: [], repair_ratios: [] });
+    if (url.pathname.endsWith("/cost-estimates")) {
+      if (mode === "denied") return new Response(null, { status: 403 });
+      if (mode === "malformed") return Response.json({ items: [{ ...estimate, assumptions: {} }], next_cursor: null });
+      if (url.search) return Response.json({ items: posted ? [estimate] : [], next_cursor: null });
+      if (mode === "unavailable") return Response.json({ status: 409, code: "estimate_unavailable", message_key: "errors.estimate_unavailable" },
+        { status: 409, headers: { "content-type": "application/problem+json" } });
+      posted = true;
+      return Response.json(estimate);
+    }
+    if (url.pathname.endsWith(id)) return Response.json({ ...building, floors: null, review_status: mode === "pending" ? "PENDING" : "CORRECTED" });
+    return undefined;
+  }, false, true);
+  await click(id);
+  await click(t("estimateHistory"));
+  if (mode === "denied" || mode === "malformed" || mode === "pending") {
+    if (mode === "pending") await view.findByText(t("noRecords"));
+    else await view.findByRole("alert");
+    expect(view.queryByText(t("estimatePrepare"))).toBeNull();
+    expect(seen.every(req => req.method === "GET")).toBe(true);
+    return;
+  }
+  await click(t("estimatePrepare"));
+  await click(price.name);
+  await click(t("estimateCompute"));
+  await userEvent.type(view.getByLabelText(t("estimateDefault")), "٢");
+  await click(t("continueAction"));
+  if (mode === "saved") {
+    await view.findByText("900.00 – 3000.00 EGP");
+    expect(view.getByText("Survey · 2026-12-01 · " + id)).toBeTruthy();
+  } else await view.findByText(t("errors.estimate_unavailable"));
+  expect(view.getByText(t("CORRECTED"))).toBeTruthy();
+  expect(await seen.find(req => req.method === "POST")?.json()).toEqual({ cost_profile_id: id, default_floors: 2 });
+});

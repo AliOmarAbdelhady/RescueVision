@@ -1,3 +1,4 @@
+import { Estimates } from "./estimates";
 import { MapImport } from "./road-import";
 import { BuildingForm } from "./building-form";
 import { BuildingEvidence } from "./building-evidence";
@@ -54,6 +55,7 @@ function Detail({ reviewer, writable, api, locale, id }: Panel & { id: string })
       <p>{t("buildingOccupants")} · {row.est_occupants?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
       {writable && !query.isFetching && <BuildingForm key={query.dataUpdatedAt} api={api} locale={locale} row={row} />}
       <Action label={t("buildingEvidence")} onPress={() => { toggle(!inspect); }} />
+      <Estimates key={row.assessment_id} reviewer={reviewer} api={api} locale={locale} row={row} />
       {inspect && <BuildingEvidence reviewer={reviewer} api={api} locale={locale} id={row.id} />}
     </>}
   </Results>;

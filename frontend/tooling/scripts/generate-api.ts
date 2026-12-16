@@ -122,6 +122,7 @@ async function generate() {
     zone: schemas.rescuevision_api__incidents__schemas__Zone,
   };
   const pricing = { priceRow: schemas.CostProfile, priceDetail: schemas.ProfileDetail,
+    costRow: schemas.Cost, computeCost: schemas.Compute,
     priceCreate: schemas.NewProfile, pricePatch: schemas.UpdateProfile };
   const imagery = {
     assessmentReview: schemas.AssessmentReview,
