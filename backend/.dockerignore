@@ -1,0 +1,7 @@
+**
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!src/**/*.py
+!src/rescuevision_api/core/common_passwords.txt
