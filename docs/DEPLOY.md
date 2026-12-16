@@ -13,11 +13,25 @@ deploy/
   runbooks/              restore, rollback, degraded service (one page each)
 ```
 
+## Core stack
+
+From the repository root, build the backend image as in [backend runtime](../deploy/backend.md), plus the database and proxy images.
+
+```sh
+docker build --platform linux/amd64 -f deploy/Postgres.Dockerfile -t rv-db:local deploy
+docker build -f deploy/Caddy.Dockerfile -t rv-edge:local deploy
+deploy/tests/stack.sh
+```
+
+Set RV_DATABASE_IMAGE and RV_CADDY_IMAGE to these images locally and immutable digests for releases. Supply RV_CADDY_DATA as a persistent directory writable by UID 10001, and RV_SECRET_ROOT/db/password as a private PostgreSQL initialization password readable by the postgres container user. Use db:5432/rescuevision in the application DSNs. PostgreSQL uses its own persistent volume and normal durability settings. Only Caddy publishes ports, on loopback by default. Never use the test database image in this stack.
+
+The five core services start without a profile. Run `docker compose -f deploy/compose.yaml up -d --wait` after provisioning the schema, logins and bucket. The dev profile adds a disposable readiness probe with `docker compose -f deploy/compose.yaml --profile dev run --rm check`. Use `docker compose -f deploy/compose.yaml down` to stop without deleting the database. AI services remain separate until the AI team supplies approved images.
+
 ## Deployment status
 
 The [backend runtime](../deploy/backend.md) provides an API and worker image and a private Compose fragment for those processes and authenticated storage. The full layout above is the target. The following work remains before a public release.
 
-- **O1 and O2.** Assemble the top-level Compose file and profiles, including PostgreSQL 18 with extensions, migration and login provisioning, Caddy with persistent TLS data, the compiled web console and SPA fallback, and private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
+- **O1 and O2.** Finish migration and login provisioning, the compiled web console and SPA fallback, and private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
 - **O3.** Provision service credentials, SOPS and age material and a private bucket. Separate the shared settings requirements by process and rehearse rotation.
 - **O4.** Add scheduled encrypted off-host database and object backups, manifest verification and the combined restore drill. The database test alone does not prove the recovery targets.
 - **O5.** Complete external uptime checks, operational dashboards and alerts for latency, queue and outbox age, SSE lag, resources, disk and backup freshness. Test provider delivery and fault handling.
