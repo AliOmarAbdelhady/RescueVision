@@ -940,5 +940,11 @@
   "MESH_3D_TILES": "بلاطات شبكية ثلاثية الأبعاد",
   "DAMAGE_MASK": "قناع الضرر",
   "CHANGE_MASK": "قناع التغيّر",
-  "FLOOD_MASK": "قناع الفيضان"
+  "FLOOD_MASK": "قناع الفيضان",
+  "rasterFile": "صورة GeoTIFF أو ملف ZIP لبلاطات ثلاثية الأبعاد (حتى ٢ جيبيبايت)",
+  "rasterSend": "رفع منتج مُعَدّ مسبقًا",
+  "rasterType": "نوع المنتج",
+  "rasterDigest": "بصمة SHA-256 المتوقعة للملف",
+  "rasterRegister": "تسجيل الملف المقبول لجلسة التصوير هذه",
+  "processingJob": "مهمة المعالجة {id}"
 }

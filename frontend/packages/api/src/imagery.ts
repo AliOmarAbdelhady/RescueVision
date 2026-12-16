@@ -4,3 +4,4 @@ export { captureUpload, type CaptureSpec } from "./capture-upload";
 export { models, digest, scores, datasets, type Model } from "./models";
 export { mapProducts, layers } from "./layers";
 export { rasters } from "./rasters";
+export { rasterUpload, type Registration } from "./register";

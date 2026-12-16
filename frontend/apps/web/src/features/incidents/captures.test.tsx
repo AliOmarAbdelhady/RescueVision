@@ -21,7 +21,7 @@ const photo = { id: image, session_id: id, media_kind: "PHOTO", frame_index: nul
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
 const cache = new QueryClient();
 afterEach(() => { cleanup(); cache.clear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
-function setup(reply: (url: URL, req: Request) => Response | undefined, writable = true, locale = language("ar")) {
+function setup(reply: (url: URL, req: Request) => Response | undefined, writable = true, locale = language("ar"), user = viewer) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: req => {
     const url = new URL(req.url);
@@ -30,7 +30,7 @@ function setup(reply: (url: URL, req: Request) => Response | undefined, writable
       url.pathname.endsWith(id) ? Response.json(summary) : url.pathname.endsWith(image) ? Response.json(photo) : page([session])));
   } });
   const view = render(<QueryClientProvider client={cache}>
-    <Inventory client={client} scope={{ actor: id, channel: "web" }} incident={incident} user={viewer} locale={locale} writable={writable} />
+    <Inventory client={client} scope={{ actor: id, channel: "web" }} incident={incident} user={user} locale={locale} writable={writable} />
   </QueryClientProvider>);
   const person = userEvent.setup();
   return { view, seen, person, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
@@ -128,4 +128,46 @@ test("closed scope never offers upload despite an open session", async () => {
   await click(id);
   await view.findByText(session.provider);
   expect(view.queryByLabelText(t("captureFile"))).toBeNull();
+});
+
+test("an analyst can register an accepted matching GeoTIFF with a digest and valid rectangle", async () => {
+  const origin = "https://objects.example";
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null)));
+  const sha = "a".repeat(64);
+  const expires_at = "2099-01-01T00:00:00Z";
+  const { view, click, person, t, seen } = setup(url => {
+    const path = url.pathname;
+    if (path.endsWith("/import-upload-intents")) return Response.json({ intent_id: image, expires_at, part_size: null,
+      put_urls: [origin + "/bucket/quarantine/" + image + "?X-Amz-Signature=test"] }, { status: 201 });
+    if (path.endsWith("/complete")) return Response.json({ intent_id: image, status_url: "/status" }, { status: 202 });
+    if (path.endsWith("/import-upload-intents/" + image)) return Response.json({ intent_id: image, expires_at,
+      status: "ACCEPTED", result_id: incident, reject_code: null });
+    if (path.endsWith("/rasters/register")) return Response.json({ job_id: incident, status_url: "/job" }, { status: 202 });
+    if (path.endsWith("/jobs/" + incident)) return Response.json({ id: incident, incident_id: incident, session_id: id,
+      job_type: "REGISTER_RASTER", status: "SUCCEEDED", progress_pct: 100, queued_at: session.created_at,
+      started_at: null, finished_at: session.created_at, retried_from_job_id: null, error_code: null, inference_run_ids: [], skipped_low_resolution: 0 });
+    return undefined;
+  }, true, language("ar"), { ...viewer, permissions: ["incident.view", "analysis.run"] });
+  await click(id);
+  await person.upload(await view.findByLabelText(t("rasterFile")), new File(["map"], "map.tif", { type: "image/tiff" }));
+  expect(view.queryByLabelText(t("captureFile"))).toBeNull();
+  await click(t("rasterSend"));
+  await person.selectOptions(view.getByLabelText(t("rasterType")), "MESH_3D_TILES");
+  await person.type(view.getByLabelText(t("rasterDigest")), sha);
+  await click(t("continueAction"));
+  expect(seen.filter(r => r.method === "POST")).toHaveLength(0);
+  await person.selectOptions(view.getByLabelText(t("rasterType")), "DSM");
+  await click(t("continueAction"));
+  await click(t("rasterRegister"));
+  for (const [key, v] of [["west", "٣١"], ["south", "٣٠"], ["east", "٣١.٠١"], ["north", "٣٠.٠١"]] as const) {
+    await person.type(view.getByLabelText(t(key)), v);
+  }
+  await click(t("continueAction"));
+  await view.findByText(new RegExp(t("jobSucceeded")));
+  const writes = seen.filter(r => r.method === "POST");
+  expect(new Set(writes.map(r => r.headers.get("Idempotency-Key"))).size).toBe(3);
+  expect(await writes[0]?.json()).toMatchObject({ purpose: "RASTER_PRODUCT", client_sha256: sha });
+  expect(await writes[2]?.json()).toEqual({ product_type: "DSM", intent_id: image, expected_sha256: sha,
+    bounds: { type: "Polygon", coordinates: [[[31, 30], [31.01, 30], [31.01, 30.01], [31, 30.01], [31, 30]]] } });
 });
