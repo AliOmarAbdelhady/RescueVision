@@ -37,3 +37,8 @@ Open a current assigned case to read its CS-16 timeline. Display one
 page at a time and restart from the first page when needed. Notes are
 literal because CS-16 has no discriminator for system-authored text.
 Reopening requires a fresh read before exposing any cached note.
+
+The selected case shares its foreground incident stream with SOS and
+routing. Incident reconciliation also refreshes active CS-08 pages for
+the same actor and agency. A denied stream hides the case list until
+the selection closes. Membership changes remove the detail and timeline.

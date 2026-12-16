@@ -8,6 +8,8 @@ export function watchIncident(cache: QueryClient, client: Gateway, scope: Scope,
   signal: AbortSignal, update: (state: LiveState) => void) {
   const target = { queryKey: [{ ...scope, incident }] };
   const list = { queryKey: [scope, "incidents"] };
+  const assigned = { queryKey: [scope, "assignedCases"] };
+  const reads = scope.channel === "mobile" ? [target, list, assigned] : [target, list];
   const detail = [...target.queryKey, "incident"];
   subscribe({
     client, incident, signal,
@@ -22,13 +24,13 @@ export function watchIncident(cache: QueryClient, client: Gateway, scope: Scope,
       // Wait for all active reads, even when a child fails before the incident itself.
       await Promise.all([
         reset ? cache.resetQueries(target) : cache.invalidateQueries(target),
-        cache.invalidateQueries(list),
+        ...reads.slice(1).map(filter => cache.invalidateQueries(filter)),
       ]);
       signal.throwIfAborted();
       const queries = cache.getQueryCache();
       const parent = queries.find({ queryKey: detail, exact: true, type: "active" });
       if (denied(parent?.state.error)) throw new IncidentAccessLost();
-      if ([target, list].some(filter => queries.findAll({ ...filter, type: "active" })
+      if (reads.some(filter => queries.findAll({ ...filter, type: "active" })
         .some(query => query.state.status === "error" || query.state.fetchStatus === "paused"))) {
         throw new Error("Incomplete incident refresh");
       }
