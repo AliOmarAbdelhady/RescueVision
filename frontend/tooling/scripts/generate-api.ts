@@ -44,6 +44,7 @@ async function generate() {
     caseVerify: schemas.CaseVerify,
     caseAssign: schemas.CaseAssign,
     facilityRow: schemas.Facility,
+    fieldReport: schemas.CaseReport,
     caseTriage: schemas.SetTriage,
     caseProgress: schemas.Progress,
     caseNote: schemas.NoteEvent,

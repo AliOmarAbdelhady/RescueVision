@@ -120,3 +120,8 @@ case, including equal timestamps. Only the selected head can be sent.
 A sending, unconfirmed, expired or review item blocks later changes until
 reconciliation. Replay retains exact body and key. Confirm only the expected
 case ID, with an event ID required for CS-17. SOS remains independent.
+
+Each CS-09 responder report is independent. Persist its original body and
+key before sending and scope selection and review by actor, incident and
+local report ID. A different saved report never substitutes for the one
+selected. Confirmation retains the new case ID and removes the payload.
