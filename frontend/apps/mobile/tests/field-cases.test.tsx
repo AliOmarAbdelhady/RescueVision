@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render } from "@testing-library/react-native";
+import { sqlite } from "@rescuevision/api/src/test-sqlite";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { gateway, type Profile } from "@rescuevision/api";
+import { gateway, outbox, type Outbox, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { useCaseRows } from "../src/features/missions/cases";
 
@@ -18,12 +19,12 @@ const row = { id, incident_id: incident, code: "CASE-1", source: "CITIZEN_REQUES
 const page = (items: typeof row[], next_cursor: string | null = null) => Response.json({ items, next_cursor });
 const cache = new QueryClient();
 afterEach(async () => { await cleanup(); cache.clear(); });
-async function setup(reply: (url: URL) => Response, profile = user) {
+async function setup(reply: (url: URL, request: Request) => Response, profile = user) {
   const hits: URL[] = [];
   const client = gateway({ baseUrl: "https://api.example", send: request => {
     const url = new URL(request.url);
     hits.push(url);
-    return Promise.resolve(reply(url));
+    return Promise.resolve(reply(url, request));
   } });
   function Screen() { return <>{useCaseRows({ client, user: profile, locale })}</>; }
   const view = await render(<QueryClientProvider client={cache}><Screen /></QueryClientProvider>);
@@ -163,4 +164,83 @@ test("lost incident stream access suppresses detail, timeline and case summaries
   } finally {
     mockLive = "live";
   }
+});
+
+let mockBox: Outbox;
+jest.mock("../src/features/services", () => ({ deviceQueue: () => Promise.resolve(mockBox) }));
+
+describe("queued case changes", () => {
+  let local: ReturnType<typeof sqlite>;
+  let now: number;
+  beforeEach(async () => {
+    local = sqlite();
+    now = Date.now();
+    let n = 0;
+    mockBox = outbox(local.db, { now: () => now, random: () => "key-" + String(++n) });
+    await mockBox.migrate();
+  });
+  afterEach(() => { local.raw.close(); });
+
+  async function controls(permissions = ["incident.view", "case.update", "case.triage"], active = true) {
+    const sent: Request[] = [];
+    const { view } = await setup((url, request) => {
+      if (request.method === "POST") {
+        sent.push(request);
+        return sent.length === 1 ? new Response(null, { status: 502 }) : Response.json({ case_id: id, event_id: null });
+      }
+      if (url.pathname.endsWith(incident)) return Response.json({
+        id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
+        lead_agency_id: incident, started_at: row.created_at, closed_at: null, is_historical: false,
+        participation_status: active ? "ACTIVE" : "WITHDRAWN", agencies: [], next_cursor: null,
+      });
+      const latest = sent.length === 2 ? { ...row, triage: "DELAYED", is_outdated: false } : row;
+      return url.pathname.endsWith(id) ? Response.json(latest) : page([latest]);
+    }, { ...user, permissions });
+    await fireEvent.press(view.getByText(t("myCases")));
+    await fireEvent.press(await view.findByText(row.code));
+    await fireEvent.press(await view.findByText(t("fieldChanges")));
+    return { view, sent };
+  }
+
+  test("START triage is confirmed explicitly, retained on failure and retried with its original key", async () => {
+    const { view, sent } = await controls();
+    await fireEvent.press(await view.findByText(t("DELAYED")));
+    expect(sent).toHaveLength(0);
+    await fireEvent.press(view.getByText(t("continueAction")));
+    await view.findByText(t("sosUnconfirmed"));
+    expect(await mockBox.caseHead(user.id, incident, id)).toMatchObject({ operation: "case.triage", state: "unconfirmed" });
+    await fireEvent.press(view.getByText(t("hideFieldChanges")));
+    now += 2100;
+    await fireEvent.press(view.getByText(t("fieldChanges")));
+    await waitFor(() => { expect(view.getByRole("button", { name: t("progressRetry") })).toBeEnabled(); });
+    await fireEvent.press(view.getByText(t("progressRetry")));
+    await view.findByText(new RegExp(t("ASSIGNED") + ".*" + t("DELAYED") + ".*" + t("CITIZEN_REQUEST")));
+    expect(view.queryByText(t("sosUnconfirmed"))).toBeNull();
+    expect(sent).toHaveLength(2);
+    expect(sent[0]?.url).toContain("/cases/" + id + "/triage");
+    expect(sent[0]?.headers.get("Idempotency-Key")).toBe(sent[1]?.headers.get("Idempotency-Key"));
+    expect(await sent[1]?.json()).toEqual({ triage: "DELAYED" });
+    expect(await mockBox.caseHead(user.id, incident, id)).toBeUndefined();
+  });
+
+  test("status-only access hides triage and allows deliberate review without duplicate writes", async () => {
+    const { view, sent } = await controls(["incident.view", "case.update"]);
+    await fireEvent.press(await view.findByText(t("EN_ROUTE")));
+    expect(view.queryByText(t("fieldTriage"))).toBeNull();
+    await fireEvent.press(view.getByText(t("continueAction")));
+    await fireEvent.press(await view.findByText(t("fieldHold")));
+    await fireEvent.press(await view.findByText(t("fieldRemove")));
+    await view.findByText(t("fieldStatus"));
+    expect(sent).toHaveLength(1);
+    expect(await sent[0]?.json()).toEqual({ status: "EN_ROUTE" });
+    expect(await mockBox.caseHead(user.id, incident, id)).toBeUndefined();
+  });
+
+  test("withdrawn incident has no update controls", async () => {
+    const { view, sent } = await controls(undefined, false);
+    await view.findByText(t("fieldLocked"));
+    expect(view.queryByText(t("fieldTriage"))).toBeNull();
+    expect(view.queryByText(t("fieldStatus"))).toBeNull();
+    expect(sent).toHaveLength(0);
+  });
 });

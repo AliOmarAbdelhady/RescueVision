@@ -34,7 +34,7 @@ function FieldList({ session, locale, user, header, saving, footer, sos }: Props
   const props = { client: session.client, locale, user };
   const missions = useMissionRows({ ...props, saving });
   const inbox = useInboxRows(props);
-  const [caseHeader, ...assigned] = useCaseRows(props);
+  const [caseHeader, ...assigned] = useCaseRows({ ...props, saving });
   return <View className="flex-1">
     {sos && <Action variant="secondary" label={locale.t("backToSos")}
       onPress={() => { ref.current?.scrollToOffset({ offset: 0, animated: false }); }} />}
