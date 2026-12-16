@@ -6,16 +6,16 @@ import type { Locale } from "./manage";
 
 const states = { QUEUED: "jobQueued", RUNNING: "jobRunning", FAILED: "jobFailed", SUCCEEDED: "jobSucceeded" } as const;
 
-export function ImportJob({ api, locale, initial, lock }: {
-  api: Jobs; locale: Locale; initial: string; lock: (busy: boolean) => void;
+export function ImportJob({ api, locale, initial, lock, kind = "IMPORT_ROADS" }: {
+  kind?: "IMPORT_ROADS" | "REGISTER_RASTER"; api: Jobs; locale: Locale; initial: string; lock: (busy: boolean) => void;
 }) {
   const { t } = locale;
   const [attempt] = useState(() => intent());
   const [job, follow] = useState<{ id: string; previous?: string }>({ id: initial });
-  const query = api.useJob(job.id, "IMPORT_ROADS", job.previous);
+  const query = api.useJob(job.id, kind, job.previous);
   const row = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
   return <div className="grid gap-2 wrap-anywhere">
-    <p>{fill(t("roadQueued"), { id: job.id })}</p>
+    <p>{fill(t(kind === "IMPORT_ROADS" ? "roadQueued" : "processingJob"), { id: job.id })}</p>
     <Results locale={locale} query={query}>
       {row && <>
         {row.retried_from_job_id && <p>{fill(t("jobReplaces"), { id: row.retried_from_job_id })}</p>}
