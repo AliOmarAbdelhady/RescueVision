@@ -1,5 +1,5 @@
 import { Jurisdiction } from "./jurisdiction";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
 import { directory, teams, type Gateway } from "@rescuevision/api";
 import { Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
@@ -95,17 +95,21 @@ export function Audit({ locale, api }: AdminProps) {
   </Results>;
 }
 
-type Panel = "agencies" | "users" | "audit" | "teams" | "vehicles";
+const Facilities = lazy(() => import("./facilities"));
+
+type Panel = "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
 export function Administration({ user, locale, client }: Omit<AdminProps, "api"> & { client: Gateway }) {
   const { t } = locale;
   const [panel, select] = useState<Panel>();
   const [api] = useState(() => directory(client, user));
   const [resources] = useState(() => teams(client, user));
-  if (!user.permissions.includes("user.manage")) return null;
+  const people = user.permissions.includes("user.manage");
+  const teamsAllowed = user.permissions.includes("team.manage");
   const props = { user, locale, api };
   const platform = user.permissions.includes("agency.manage");
-  const panels: Panel[] = ["agencies", "users", ...(platform ? ["audit"] as const : []),
-    ...(user.permissions.includes("team.manage") ? ["teams", "vehicles"] as const : [])];
+  const panels: Panel[] = [...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
+    ...(teamsAllowed ? ["teams", "vehicles", "facilities"] as const : [])];
+  if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
     <section className="grid min-inline-0 gap-3" aria-label={t("administration")}>
       <h2 className="text-2xl font-semibold">{t("administration")}</h2>
@@ -113,11 +117,14 @@ export function Administration({ user, locale, client }: Omit<AdminProps, "api">
         {panels.map(name => <Action key={name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
           onPress={() => { select(name); }} />)}
       </div>
-      {panel === "agencies" && <Agencies {...props} />}
-      {panel === "users" && <People {...props} />}
+      {panel === "agencies" && people && <Agencies {...props} />}
+      {panel === "users" && people && <People {...props} />}
       {panel === "audit" && platform && <Audit {...props} />}
-      {panel === "teams" && <TeamsPanel user={user} locale={locale} api={resources} />}
-      {panel === "vehicles" && <VehiclesPanel user={user} locale={locale} api={resources} />}
+      {panel === "teams" && teamsAllowed && <TeamsPanel user={user} locale={locale} api={resources} />}
+      {panel === "vehicles" && teamsAllowed && <VehiclesPanel user={user} locale={locale} api={resources} />}
+      {panel === "facilities" && teamsAllowed && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Facilities client={client} locale={locale} user={user} />
+      </Suspense>}
     </section>
   </RecoveryBoundary>;
 }

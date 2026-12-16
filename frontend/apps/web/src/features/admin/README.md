@@ -13,3 +13,7 @@ and platform managers can edit. Other visible agencies are read-only.
 
 The boundary map and its enclosing administration section have separate
 landmark names in English and Arabic.
+
+Facilities (CS-18–20) use team.manage. Creation uses the server's agency
+default. Only platform administrators and the owning agency may edit.
+Blank capacity fields preserve stored values. Submit changed fields only.
