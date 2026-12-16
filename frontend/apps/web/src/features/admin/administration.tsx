@@ -99,7 +99,7 @@ const Rules = lazy(() => import("./rules"));
 const Facilities = lazy(() => import("./facilities"));
 
 type Panel = "hazardRules" | "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
-export function Administration({ user, locale, client }: Omit<AdminProps, "api"> & { client: Gateway }) {
+export function Administration({ user, locale, client, supplemental = false }: Omit<AdminProps, "api"> & { client: Gateway; supplemental?: boolean }) {
   const { t } = locale;
   const [panel, select] = useState<Panel>();
   const [api] = useState(() => directory(client, user));
@@ -109,8 +109,9 @@ export function Administration({ user, locale, client }: Omit<AdminProps, "api">
   const props = { user, locale, api };
   const platform = user.permissions.includes("agency.manage");
   const rules = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("rule.manage");
-  const panels: Panel[] = [...(rules ? ["hazardRules"] as const : []), ...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
+  const permitted: Panel[] = [...(rules ? ["hazardRules"] as const : []), ...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
     ...(teamsAllowed ? ["teams", "vehicles", "facilities"] as const : [])];
+  const panels = permitted.filter(name => !supplemental || name === "facilities" || name === "hazardRules");
   if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
     <section className="grid min-inline-0 gap-3" aria-label={t("administration")}>

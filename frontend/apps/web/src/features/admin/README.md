@@ -23,3 +23,7 @@ Use the translated code legend. A road accepts ANY alone. Asset and hazard
 codes must match the operand and cannot repeat. Only {street} may appear
 as a substitution. Changes affect server evaluation. The console never
 executes rules or changes road state itself.
+
+Valid presets expose facilities and hazard rules below the configured
+widgets. These actions have no preset widget keys. Only the selected
+panel reads its directory. Missing layouts retain the full fallback menu.
