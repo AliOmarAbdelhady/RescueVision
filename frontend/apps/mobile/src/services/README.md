@@ -114,3 +114,9 @@ accepted photo before sending. A pending transfer never blocks sending
 without a photo. Changing incidents, signing out or saving an SOS drops
 the draft. The queue replays the frozen body including any selected media
 ID. A refusal stays visible for review. There is no post-send attachment.
+
+CS-11/14/15/17 commands share one insertion order per actor, incident and
+case, including equal timestamps. Only the selected head can be sent.
+A sending, unconfirmed, expired or review item blocks later changes until
+reconciliation. Replay retains exact body and key. Confirm only the expected
+case ID, with an event ID required for CS-17. SOS remains independent.
