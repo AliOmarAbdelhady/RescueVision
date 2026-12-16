@@ -1,6 +1,6 @@
 # Backend runtime
 
-The [Compose fragment](compose.backend.yaml) runs the API, one worker and authenticated SeaweedFS on an internal network. It publishes no ports. Combine it with the site's Compose definition for Caddy, the database and model services in the same project. Caddy must join both the private network and an edge network with external access. Only Caddy publishes ports. Keep the database owner login outside the application containers.
+The [Compose fragment](compose.backend.yaml) runs the API, one worker and authenticated SeaweedFS on an internal network. It publishes no ports. The [core stack](compose.yaml) extends it with Caddy and PostgreSQL. Caddy must join both the private network and an edge network with external access. Only Caddy publishes ports. Keep the database owner login outside the application containers.
 
 ## Build and check
 

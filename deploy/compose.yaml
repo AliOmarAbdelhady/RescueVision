@@ -1,0 +1,89 @@
+# Core is unprofiled so a normal up starts all five services.
+name: rescuevision
+x-hardening: &hardening
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: local
+    options: {max-size: "10m", max-file: "3"}
+  pids_limit: 128
+  stop_grace_period: 45s
+
+services:
+  api:
+    extends: {file: compose.backend.yaml, service: api}
+    depends_on:
+      db: {condition: service_healthy}
+      seaweedfs: {condition: service_healthy}
+  worker:
+    extends: {file: compose.backend.yaml, service: worker}
+    depends_on:
+      db: {condition: service_healthy}
+      seaweedfs: {condition: service_healthy}
+  seaweedfs:
+    extends: {file: compose.backend.yaml, service: seaweedfs}
+  db:
+    <<: *hardening
+    image: ${RV_DATABASE_IMAGE:?Set the database image}
+    platform: linux/amd64
+    user: postgres
+    restart: unless-stopped
+    networks: [private]
+    cpus: 2
+    mem_limit: 2048m
+    shm_size: 256m
+    tmpfs: ["/tmp:mode=1777", "/var/run/postgresql:uid=999,gid=999,mode=3775"]
+    environment:
+      POSTGRES_DB: rescuevision
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    volumes:
+      - pg:/var/lib/postgresql
+      - ../database:/database:ro
+      - ${RV_SECRET_ROOT:?}/db/password:/run/secrets/db_password:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "rescuevision"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+  caddy:
+    <<: *hardening
+    image: ${RV_CADDY_IMAGE:?Set the edge image}
+    user: "10001:10001"
+    restart: unless-stopped
+    networks: [edge, private]
+    cpus: 1
+    mem_limit: 256m
+    tmpfs: ["/tmp:mode=1777", "/config:uid=10001,gid=10001"]
+    ports:
+      - "${RV_BIND_ADDRESS:-127.0.0.1}:${RV_HTTP_PORT:-8080}:8080"
+      - "${RV_BIND_ADDRESS:-127.0.0.1}:${RV_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${RV_CADDY_DATA:?Set persistent Caddy data directory}:/data
+    environment:
+      RV_EDGE_ADDRESS: ${RV_EDGE_ADDRESS:-http://:8080}
+      RV_S3_BUCKET: ${RV_S3_BUCKET:-rescuevision}
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z -w 3 127.0.0.1 8080"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  check:
+    <<: *hardening
+    profiles: [dev]
+    image: ${RV_BACKEND_IMAGE:?}
+    networks: [private]
+    cpus: 0.25
+    mem_limit: 128m
+    depends_on:
+      api: {condition: service_healthy}
+    command: ["python", "-c", "import urllib.request; urllib.request.urlopen('http://api:8000/readyz', timeout=5).close()"]
+    healthcheck: {disable: true}
+
+volumes:
+  pg:
+
+networks:
+  private: {internal: true}
+  edge: {}
