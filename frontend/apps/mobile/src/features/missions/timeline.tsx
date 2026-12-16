@@ -1,0 +1,48 @@
+import { useState } from "react";
+import { Text, View } from "react-native";
+import type { Cases } from "@rescuevision/api";
+import type { language } from "@rescuevision/i18n";
+import { Action } from "@rescuevision/ui/native";
+import { report, Status } from "../status";
+
+interface Props { api: Cases; id: string; locale: ReturnType<typeof language> }
+
+function coordinates(locale: Props["locale"], point: { lat: number; lon: number }) {
+  return locale.t("zonePoint").replace("{lat}", String(point.lat)).replace("{lon}", String(point.lon));
+}
+
+function Events({ api, id, locale }: Props) {
+  const { t } = locale;
+  const query = api.useTimeline(id);
+  const page = query.isSuccess && query.isFetchedAfterMount && !query.isFetching ? query.data.pages.at(-1) : undefined;
+  return <View className="gap-2">
+    <Status locale={locale} query={query} />
+    {page && !page.items.length && <Text className="text-fg">{t("noRecords")}</Text>}
+    {page?.items.map(event => {
+      const location = event.location && coordinates(locale, event.location);
+      return <View key={event.id} className="gap-1">
+        <Text className="text-fg-muted">{new Date(event.created_at).toLocaleString(locale.locale)}</Text>
+        <Text className="text-fg">{t(event.event_type)}</Text>
+        {event.from_status && <Text className="text-fg">{t(event.from_status)}</Text>}
+        {event.to_status && <Text className="text-fg">{t(event.to_status)}</Text>}
+        {event.triage && <Text className="text-fg">{t(event.triage)}</Text>}
+        {event.note && <Text className="text-fg">{event.note}</Text>}
+        {location && <Text className="text-fg">{location}</Text>}
+        {event.media_id && <Text className="text-fg">{event.media_id}</Text>}
+      </View>;
+    })}
+    {query.hasNextPage && !query.error && <Action label={t("more")} disabled={query.isFetching}
+      onPress={() => { query.fetchNextPage().catch(report); }} />}
+    {(query.shifted || (query.data?.pages.length ?? 0) > 1) && <Action label={t("firstPage")} disabled={query.isFetching}
+      onPress={() => { query.restart().catch(report); }} />}
+  </View>;
+}
+
+export function Timeline(props: Props) {
+  const [open, toggle] = useState(false);
+  return <>
+    <Action variant="secondary" label={props.locale.t(open ? "caseTimelineHide" : "caseTimeline")}
+      onPress={() => { toggle(!open); }} />
+    {open && <Events {...props} />}
+  </>;
+}
