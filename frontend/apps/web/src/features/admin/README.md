@@ -27,3 +27,7 @@ executes rules or changes road state itself.
 Valid presets expose facilities and hazard rules below the configured
 widgets. These actions have no preset widget keys. Only the selected
 panel reads its directory. Missing layouts retain the full fallback menu.
+
+W9 keeps administration widgets and fallback controls outside the initial
+dispatch bundle. A permitted preset widget or menu loads its module inside
+an independent recovery boundary.
