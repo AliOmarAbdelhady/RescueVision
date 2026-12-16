@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CompareCases } from "./intake-cases";
+import { Photos } from "./intake-photos";
 import { cases, type Cases, intake, type Intake, type components } from "@rescuevision/api";
 import { requestStates } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui";
@@ -7,7 +8,7 @@ import { fill, Results } from "../common";
 import type { Locale, Props } from "./manage";
 import type { Navigation } from "./search";
 
-interface Panel { api: Intake; locale: Locale }
+interface Panel { client: Props["client"]; api: Intake; locale: Locale }
 type Report = components["schemas"]["Intake"];
 
 function Summary({ row, locale }: { row: Report; locale: Locale }) {
@@ -19,7 +20,7 @@ function Summary({ row, locale }: { row: Report; locale: Locale }) {
   </>;
 }
 
-function Queue({ api, locale, choose }: Panel & { choose: (id: string) => void }) {
+function Queue({ api, locale, choose }: Omit<Panel, "client"> & { choose: (id: string) => void }) {
   const query = api.useQueue();
   if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{locale.t("loading")}</p>;
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
@@ -31,14 +32,14 @@ function Queue({ api, locale, choose }: Panel & { choose: (id: string) => void }
   </Results>;
 }
 
-function Compare({ api, locale, candidates, records }: Panel & { candidates: string[]; records?: Cases }) {
+function Compare({ client, api, locale, candidates, records }: Panel & { candidates: string[]; records?: Cases }) {
   const { t } = locale;
   const [target, select] = useState<string>();
   return <section className="grid gap-2">
     {target ? <>
       <Action variant="secondary" label={t("compareStop")} onPress={() => { select(undefined); }} />
       {target === "cases" && records && <CompareCases api={records} locale={locale} />}
-      {candidates.includes(target) && <Detail key={target} id={target} api={api} locale={locale} />}
+      {candidates.includes(target) && <Detail client={client} key={target} id={target} api={api} locale={locale} />}
     </> : <>
       {records && <Action variant="secondary" label={t("compareCases")} onPress={() => { select("cases"); }} />}
       {candidates.map(id => <Action key={id} variant="secondary" label={id} onPress={() => { select(id); }} />)}
@@ -46,7 +47,7 @@ function Compare({ api, locale, candidates, records }: Panel & { candidates: str
   </section>;
 }
 
-function Detail({ api, locale, id, primary, records }: Panel & { id: string; primary?: boolean; records?: Cases }) {
+function Detail({ client, api, locale, id, primary, records }: Panel & { id: string; primary?: boolean; records?: Cases }) {
   const { t } = locale;
   const query = api.useRequest(id);
   if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
@@ -61,7 +62,9 @@ function Detail({ api, locale, id, primary, records }: Panel & { id: string; pri
       {row.status === "REJECTED" && <bdi>{row.rejection_reason ?? t("citizenNoReason")}</bdi>}
       {!!row.media_ids.length && <p>{t("intakeMedia")} · {row.media_ids.length.toLocaleString(locale.locale)}</p>}
       {!!row.candidates.length && <p>{t("intakeCandidates")} · {row.candidates.length.toLocaleString(locale.locale)}</p>}
-      {primary && <Compare api={api} locale={locale} records={records} candidates={row.candidates.filter(candidate => candidate !== id)} />}
+      {!!row.media_ids.length && !query.isFetching && <Photos key={query.dataUpdatedAt} ids={row.media_ids}
+        locale={locale} client={client} origin={import.meta.env.VITE_STORAGE_ORIGIN as unknown} />}
+      {primary && !query.isFetching && <Compare client={client} api={api} locale={locale} records={records} candidates={row.candidates.filter(candidate => candidate !== id)} />}
     </article>}
   </Results>;
 }
@@ -78,7 +81,7 @@ export default function IntakePanel({ client, scope, incident, user, locale, nav
   return <section aria-label={t("intakeQueue")} className="grid gap-3">
     {selection.intakeId ? <>
       <Action variant="secondary" label={t("intakeBack")} onPress={() => { toggle(true); select({ ...selection, intakeId: undefined }); }} />
-      <Detail primary records={user.permissions.includes("incident.view") ? records : undefined} key={selection.intakeId} api={api} locale={locale} id={selection.intakeId} />
+      <Detail client={client} primary records={user.permissions.includes("incident.view") ? records : undefined} key={selection.intakeId} api={api} locale={locale} id={selection.intakeId} />
     </> : <>
       <Action variant="secondary" label={t(open ? "intakeHide" : "intakeQueue")} onPress={() => { toggle(!open); }} />
       {open && <Queue api={api} locale={locale} choose={intakeId => { select({ ...selection, intakeId }); }} />}

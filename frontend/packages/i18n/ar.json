@@ -790,5 +790,9 @@
   "intakeMedia": "الوسائط المرفقة",
   "compareCases": "مقارنة بالحالات المفتوحة",
   "compareStop": "إنهاء المقارنة",
-  "compareLinked": "مرتبطة ببلاغ بالفعل"
+  "compareLinked": "مرتبطة ببلاغ بالفعل",
+  "intakePhoto": "عرض صورة البلاغ رقم {number}",
+  "intakePhotoAlt": "صورة مرفقة ببلاغ المواطن",
+  "intakePhotoClose": "إغلاق الصورة",
+  "intakePhotoUnavailable": "خدمة تخزين الصور غير متاحة."
 }

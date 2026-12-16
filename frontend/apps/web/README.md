@@ -151,3 +151,8 @@ Within the selected report, inspect one suggested earlier report or
 compare open assistance cases. Case detail refreshes before showing its
 existing link. A suggestion never submits a decision or loads its own
 suggestions recursively. A denied comparison leaves the original visible.
+
+Report photos require VITE_STORAGE_ORIGIN and an explicit selection.
+CIT-13 authorizes each view. The reader validates the citizen object path
+and selected media ID, then renders only a local object URL. Closing,
+leaving or refreshing the report cancels the transfer and revokes the URL.

@@ -790,5 +790,9 @@
   "intakeMedia": "Attached media",
   "compareCases": "Compare with open cases",
   "compareStop": "Stop comparing",
-  "compareLinked": "Already linked to a report"
+  "compareLinked": "Already linked to a report",
+  "intakePhoto": "View report photo {number}",
+  "intakePhotoAlt": "Photo submitted with this citizen report",
+  "intakePhotoClose": "Close photo",
+  "intakePhotoUnavailable": "Photo storage is unavailable."
 }
