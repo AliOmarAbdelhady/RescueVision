@@ -95,7 +95,8 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engines = create_engines(settings)
         s3 = create_s3_client(settings)
-        app.state.quarantine = Quarantine(s3, settings.s3_bucket)
+        signer = create_s3_client(settings, signing=True)
+        app.state.quarantine = Quarantine(s3, settings.s3_bucket, signer=signer)
         timeout = settings.readiness_timeout_s
         app.state.vision_enabled = settings.vision_enabled
         app.state.embeddings_enabled = settings.embeddings_enabled
@@ -174,6 +175,7 @@ def create_app(
             await listener.stop()
             await services.background.close()
             await engines.dispose()
+            signer.close()
             s3.close()
             log.info("shutdown")
 
