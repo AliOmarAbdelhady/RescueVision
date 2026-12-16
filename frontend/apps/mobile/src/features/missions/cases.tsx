@@ -1,3 +1,4 @@
+import { Timeline } from "./timeline";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { assignedCases, cases, type AssistanceCase, type Gateway, type Profile, type Scope } from "@rescuevision/api";
@@ -27,6 +28,7 @@ function Inspect({ client, scope, row, locale }: Props & { scope: Scope; row: As
       <Text className="text-fg">{location}</Text>
       {accuracy && <Text className="text-fg">{accuracy}</Text>}
       {seen && <Text className="text-fg">{seen}</Text>}
+      <Timeline api={api} id={current.id} locale={locale} />
     </> : <Text accessibilityRole="alert" className="text-fg">{t("caseMoved")}</Text>)}
   </View>;
 }

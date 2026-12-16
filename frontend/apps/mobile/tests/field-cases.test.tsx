@@ -99,3 +99,47 @@ test("fresh denial hides cached coordinates on reopen", async () => {
   await view.findByText(t("retry"));
   expect(view.queryByText(/30.*31/)).toBeNull();
 });
+
+test("case timeline reads one page at a time and keeps authored notes literal", async () => {
+  const event = { id: 1, event_type: "NOTE", note: "case.details_updated", actor_id: id, from_status: null,
+    to_status: null, location: null, media_id: null, triage: null, created_at: row.created_at };
+  const { view, hits } = await setup(url => {
+    if (url.pathname.endsWith("/events")) return url.searchParams.has("cursor")
+      ? Response.json({ items: [{ ...event, id: 2, note: "عند الباب" }], next_cursor: null })
+      : Response.json({ items: [event], next_cursor: "next.page" });
+    return url.pathname.endsWith(id) ? Response.json(row) : page([row]);
+  });
+  await fireEvent.press(view.getByText(t("myCases")));
+  await fireEvent.press(await view.findByText(row.code));
+  const button = await view.findByText(t("caseTimeline"));
+  expect(hits).toHaveLength(3);
+  await fireEvent.press(button);
+  await view.findByText(event.note);
+  expect(hits.at(-1)?.pathname).toBe("/api/v1/incidents/" + incident + "/cases/" + id + "/events");
+  await fireEvent.press(view.getByText(t("more")));
+  await view.findByText("عند الباب");
+  expect(view.queryByText(event.note)).toBeNull();
+  await fireEvent.press(view.getByText(t("firstPage")));
+  await view.findByText(event.note);
+  await fireEvent.press(view.getByText(t("caseTimelineHide")));
+  expect(view.queryByText(event.note)).toBeNull();
+});
+
+test("a timeline denial on reopen removes cached notes", async () => {
+  let denied = false;
+  const { view } = await setup(url => {
+    if (url.pathname.endsWith("/events")) return denied ? new Response(null, { status: 403 }) : Response.json({
+      items: [{ id: 1, event_type: "NOTE", note: "ملاحظة عند الجسر", actor_id: id, from_status: null, to_status: null,
+        location: null, media_id: null, triage: null, created_at: row.created_at }], next_cursor: null });
+    return url.pathname.endsWith(id) ? Response.json(row) : page([row]);
+  });
+  await fireEvent.press(view.getByText(t("myCases")));
+  await fireEvent.press(await view.findByText(row.code));
+  await fireEvent.press(await view.findByText(t("caseTimeline")));
+  await view.findByText("ملاحظة عند الجسر");
+  await fireEvent.press(view.getByText(t("caseTimelineHide")));
+  denied = true;
+  await fireEvent.press(view.getByText(t("caseTimeline")));
+  await view.findByText(t("retry"));
+  expect(view.queryByText("ملاحظة عند الجسر")).toBeNull();
+});
