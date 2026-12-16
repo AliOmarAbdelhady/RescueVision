@@ -60,7 +60,7 @@ The rest of RescueVision keeps working: reports, alerts, routing and SOS do not 
 
 ## Console and TLS
 
-Build with `VITE_STORAGE_ORIGIN=https://localhost:8443 pnpm --filter web build` in frontend after a frozen install. Set RV_WEB_ROOT to the absolute frontend/apps/web/dist directory and RV_CONSOLE_ORIGIN to https://localhost:8443. The default RV_TLS_MODE=local uses Caddy's private CA. Use `deploy/tests/console.sh` to verify the certificate, page headers, SPA navigation, private routes and readiness without changing system trust. RV_CADDY_DATA contains private key material. Never publish this directory.
+Build with `VITE_STORAGE_ORIGIN=https://localhost:8443 pnpm --filter web build` in frontend after a frozen install. Set RV_WEB_ROOT to the absolute frontend/apps/web/dist directory and RV_CONSOLE_ORIGIN to https://localhost:8443. Standalone Caddy requires an explicit RV_TLS_MODE. Only HTTP integration fixtures set plain. The Compose default RV_TLS_MODE=local uses Caddy's private CA. Use `deploy/tests/console.sh` to verify the certificate, page headers, SPA navigation, private routes and readiness without changing system trust. RV_CADDY_DATA contains private key material. Never publish this directory.
 
 For a production release set RV_TLS_MODE=public, RV_EDGE_ADDRESS to the DNS hostname and RV_HTTP_PORT and RV_HTTPS_PORT to 80 and 443. Adjust the loopback bind address only on the target host with approval. Use that HTTPS origin for the console and storage settings. Caddy obtains its certificate via ACME. Only HTML navigations fall back to the SPA. API, storage and asset misses remain errors. The console permits same-origin scripts and connections, inline styles for map rendering and blob workers. API and storage retain a restrictive policy.
 

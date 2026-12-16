@@ -21,7 +21,7 @@
 }
 
 {$RV_EDGE_ADDRESS} {
-	import {$RV_TLS_MODE:plain}
+	import {$RV_TLS_MODE}
 	# The application logs route templates and timing. Raw request URLs,
 	# including coordinate filters and signed query parameters, stay private.
 	log {

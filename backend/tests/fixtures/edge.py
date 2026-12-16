@@ -41,6 +41,7 @@ async def _proxy(port: int, cpu: int, settings: Settings) -> AsyncIterator[httpx
         host = "host.docker.internal"
     proxy.with_volume_mapping(str(CONFIG), "/etc/caddy/Caddyfile", mode="ro")
     proxy.with_env("RV_EDGE_ADDRESS", listen)
+    proxy.with_env("RV_TLS_MODE", "plain")
     proxy.with_env("RV_API_UPSTREAM", f"{host}:{port}")
     storage = httpx.URL(settings.s3_endpoint_url)
     proxy.with_env("RV_STORAGE_UPSTREAM", f"{host}:{storage.port}")
