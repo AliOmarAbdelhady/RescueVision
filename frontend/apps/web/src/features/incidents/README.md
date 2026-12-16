@@ -78,3 +78,5 @@ BLD-03 shares the verified base-map upload flow with roads. Submit unique polygo
 BLD-08 requires an active assessment reviewer, a fresh pending assessment and a human decision. Corrections require a grade and reason. Rejections require a reason. Review never automatically requests pricing. BLD-09 stays unavailable under OD-26 with the translated refusal in both languages.
 
 BLD-10/11 keep estimate history independent of grade review. For current classified confirmed or corrected grades, choose a price profile and inspect its rates. Missing floors require an explicit assumption. Show the returned interval, currency, rates, area, ratio, source, effective date and default flag. Missing inputs never undo a grade or imply zero cost.
+
+RP-01/03 show the frozen snapshot, grade gaps, pending count, model versions and separate currency ranges. No live building or case totals are substituted. A known shared reference outside the incident workspace uses only the supplied incident and report IDs, entered locally. No shared-report discovery route exists.

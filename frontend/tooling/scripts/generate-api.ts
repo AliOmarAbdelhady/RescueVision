@@ -121,6 +121,7 @@ async function generate() {
     vehicle: schemas.Vehicle,
     zone: schemas.rescuevision_api__incidents__schemas__Zone,
   };
+  const reports = { reportSummary: schemas.ReportSummary, reportDetail: schemas.ReportDetail };
   const pricing = { priceRow: schemas.CostProfile, priceDetail: schemas.ProfileDetail,
     costRow: schemas.Cost, computeCost: schemas.Compute,
     priceCreate: schemas.NewProfile, pricePatch: schemas.UpdateProfile };
@@ -154,6 +155,7 @@ async function generate() {
     api: {
       "summary.gen.ts": 'import { z } from "zod";\nexport const summary = z.fromJSONSchema(' + JSON.stringify(summaries) + ");\n",
       "directory.gen.ts": emit(models),
+      "reports.gen.ts": emit(reports),
       "pricing.gen.ts": emit(pricing),
       "imagery.gen.ts": emit(imagery),
       "openapi.ts": "// Contract SHA256 " + hash + "\n" + types,

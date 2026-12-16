@@ -16,6 +16,7 @@ import { incidentSearch, statuses, type Selection } from "./search";
 const CasePanel = lazy(async () => ({ default: (await import("./cases")).CasePanel }));
 const HazardPanel = lazy(async () => ({ default: (await import("./hazards")).HazardPanel }));
 const RoadPanel = lazy(async () => ({ default: (await import("./roads")).RoadPanel }));
+const ReportPanel = lazy(() => import("./reports"));
 const Inventory = lazy(() => import("./buildings"));
 const EvidencePanel = lazy(() => import("./evidence"));
 const Layers = lazy(() => import("./layers"));
@@ -86,6 +87,7 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
   const [inventory, toggleInventory] = useState(false);
   const [products, toggleProducts] = useState(false);
   const [structures, toggleStructures] = useState(false);
+  const [reports, toggleReports] = useState(false);
   const live = useLiveIncident(client, scope, id);
   const query = useIncident(client, scope, id);
   const item = query.data?.pages[0];
@@ -137,6 +139,12 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
             navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>
+      {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
+        <Action variant="secondary" label={t("reports")} onPress={() => { toggleReports(!reports); }} />
+        {reports && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <ReportPanel client={client} locale={locale} scope={scope} key={item.id} incident={item.id} />
+        </Suspense>}
+      </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
         <Action variant="secondary" label={t("buildings")} onPress={() => { toggleStructures(!structures); }} />
         {structures && <Suspense fallback={<p role="status">{t("loading")}</p>}>
@@ -192,6 +200,7 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
   const selection = useSearch({ strict: false, select: incidentSearch });
   const navigate = useNavigate();
   const [failed, fail] = useState(false);
+  const [shared, showShared] = useState(false);
   const scope: Scope = { channel: "web", actor: user.id, agency: user.agency?.id };
   function select(next: Selection) {
     fail(false);
@@ -200,6 +209,12 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
   const props = { client, locale, selection, scope, select, user };
   return <section className="grid min-inline-0 gap-4">
     {failed && <p role="alert">{locale.t("errors.unknown")}</p>}
+    {user.permissions.includes("incident.view") && !selection.incident && <RecoveryBoundary locale={locale}>
+      <Action variant="secondary" label={locale.t("reportShared")} onPress={() => { showShared(!shared); }} />
+      {shared && <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+        <ReportPanel client={client} locale={locale} scope={scope} />
+      </Suspense>}
+    </RecoveryBoundary>}
     {selection.incident ? <IncidentDetail key={selection.incident} {...props} id={selection.incident} /> : <IncidentList {...props} />}
   </section>;
 }
