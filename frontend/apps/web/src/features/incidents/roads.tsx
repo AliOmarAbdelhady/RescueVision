@@ -1,5 +1,5 @@
 import type { Navigation } from "./search";
-import { RoadImport } from "./road-import";
+import { MapImport } from "./road-import";
 import { Observation } from "./observation";
 import { MapContent } from "../map/slot";
 import { RoadMap } from "../map/road-map";
@@ -86,7 +86,7 @@ export function RoadPanel({ client, scope, incident, locale, user, writable, nav
   if (!user.permissions.includes("incident.view")) return null;
   return <section className="grid gap-2" aria-label={locale.t("roads")}>
     <h3 className="text-xl">{locale.t("roads")}</h3>
-    {writable && user.permissions.includes("analysis.run") && <RoadImport client={client} scope={scope}
+    {writable && user.permissions.includes("analysis.run") && <MapImport client={client} scope={scope}
       locale={locale} incident={incident} origin={import.meta.env.VITE_STORAGE_ORIGIN as unknown} />}
     <Area locale={locale} label={locale.t("roadArea")} apply={box => { apply(box); if (segment) choose(); }} />
     <Action variant="secondary" label={locale.t(closed ? "roadAll" : "roadClosed")}

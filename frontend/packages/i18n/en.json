@@ -1023,5 +1023,9 @@
   "buildingUse": "Building use",
   "buildingMaterial": "Construction material",
   "buildingLimits": "Enter a footprint inside the incident between 1 and 1,000,000 m². Leave unknown attributes blank.",
-  "buildingPatch": "Only fill in the attributes you want to change."
+  "buildingPatch": "Only fill in the attributes you want to change.",
+  "buildingImport": "Import building footprints",
+  "buildingFile": "Building GeoJSON file (up to 32 MiB)",
+  "buildingFileHelp": "Supply a FeatureCollection of polygons within this incident, each with a unique string ID.",
+  "buildingSource": "Building data source"
 }
