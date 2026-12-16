@@ -42,3 +42,8 @@ download re-reads the selected bounded page and checks its product, signed
 lifetime, incident path, HTTPS origin and object size. The browser must be
 able to access the object store. The console downloads packaged products
 without rendering their contents.
+
+IMG-21–23 and IMG-11 use analysis.run in an active incident. Supply
+the expected SHA-256 for the GeoTIFF or mesh ZIP. After acceptance, enter
+the rectangular bounds and explicitly register the product for this session.
+The job status is separate from upload acceptance and model review.
