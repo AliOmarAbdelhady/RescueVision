@@ -124,6 +124,8 @@ async function generate() {
   const pricing = { priceRow: schemas.CostProfile, priceDetail: schemas.ProfileDetail,
     priceCreate: schemas.NewProfile, pricePatch: schemas.UpdateProfile };
   const imagery = {
+    assessmentReview: schemas.AssessmentReview,
+    assessmentResult: schemas.ReviewResult,
     buildingCreate: schemas.BuildingCreate,
     buildingEdit: schemas.BuildingEdit,
     buildingImage: schemas.BuildingImage,

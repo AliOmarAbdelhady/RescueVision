@@ -1,10 +1,11 @@
+import { Review } from "./review";
 import type { Buildings } from "@rescuevision/api/src/buildings";
 import { RecoveryBoundary } from "@rescuevision/ui";
 import { Results } from "../common";
 import type { Locale } from "./manage";
 import { Original } from "./original";
 
-interface Props { api: Buildings; locale: Locale; id: string }
+interface Props { reviewer?: boolean; api: Buildings; locale: Locale; id: string }
 function Photos({ api, locale, id }: Props) {
   const query = api.useImagery(id);
   const { t } = locale;
@@ -26,7 +27,7 @@ function Photos({ api, locale, id }: Props) {
   </Results>;
 }
 
-function History({ api, locale, id }: Props) {
+function History({ reviewer, api, locale, id }: Props) {
   const query = api.useAssessments(id);
   const { t } = locale;
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
@@ -40,11 +41,14 @@ function History({ api, locale, id }: Props) {
       {row.inference_run_id && <bdi>{row.inference_run_id}</bdi>}
       {row.review_note && <bdi>{row.review_note}</bdi>}
       {row.reviewed_at && <time dateTime={row.reviewed_at}>{new Date(row.reviewed_at).toLocaleString(locale.locale)}</time>}
+      {reviewer && !query.isFetching && row.review_status === "PENDING" &&
+        <Review key={query.dataUpdatedAt} api={api} locale={locale} row={row} />}
     </article>)}
   </Results>;
 }
 export function BuildingEvidence(props: Props) {
   return <>
+    <p role="note">{props.locale.t("errors.assessment_proposal_owner_required")}</p>
     <RecoveryBoundary locale={props.locale}><Photos {...props} /></RecoveryBoundary>
     <RecoveryBoundary locale={props.locale}><History {...props} /></RecoveryBoundary>
   </>;

@@ -72,6 +72,7 @@ test("an analyst can open an inbox incident without a dispatch widget, but a den
     const analyst = { ...commander, role_code: "ANALYST", permissions: ["assessment.review", "incident.view"] };
     const allowed = setup(answer, analyst);
     await allowed.view.findByRole("heading", { name: t("incidentDetails") });
+    await allowed.view.findByText(t("assessmentHint"));
     expect(allowed.seen).toContain(path);
     cleanup();
     const denied = setup(answer, { ...analyst, permissions: ["assessment.review"] });

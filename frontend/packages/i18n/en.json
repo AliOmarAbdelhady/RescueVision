@@ -1040,5 +1040,12 @@
   "priceRatio": "Set or replace repair ratio (0–1)",
   "priceLow": "Lower bound",
   "priceHigh": "Upper bound",
-  "priceOrder": "Upper bound must be at least the lower bound."
+  "priceOrder": "Upper bound must be at least the lower bound.",
+  "assessmentHint": "Select an incident, then open Buildings and compare imagery to review pending assessments.",
+  "gradeConfirm": "Confirm this grade",
+  "gradeCorrect": "Correct this grade",
+  "gradeReject": "Reject this assessment",
+  "gradeReason": "Review reason (3–500 characters)",
+  "gradeResult": "Review saved. Cost calculation is a separate step.",
+  "gradeChange": "Choose another decision"
 }

@@ -32,8 +32,7 @@ const titles = {
   agencies: "agencies", audit_log: "audit", users: "users", teams: "teams", dispatch: "incidents",
   incident_map: "incidentMap", my_missions: "myMissions", assessments: "assessments",
 } as const satisfies Record<Key, Parameters<Locale["t"]>[0]>;
-// Not on the web console yet: my missions lives in the field app and damage assessments have
-// no screen yet. They say so rather than show stand-in data.
+// Assessments require the separately authorized incident workspace.
 const unavailable: Partial<Record<Key, "widgetLater" | "widgetMobile">> =
   { my_missions: "widgetMobile", assessments: "widgetLater" };
 // The incidents feature carries its own heading.
@@ -43,6 +42,7 @@ const columns: Record<number, string> = {
 };
 
 function Body({ name, client, user, locale, layers }: Props & { name: Key; layers: Layout["layers"] }) {
+  if (name === "assessments" && user.permissions.includes("incident.view")) return <p>{locale.t("assessmentHint")}</p>;
   const note = unavailable[name];
   if (note) return <p role="status">{locale.t(note)}</p>;
   switch (name) {

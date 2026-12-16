@@ -15,7 +15,7 @@ const building = { id, incident_id: incident, address: "Chosen address", source:
   floors: 2, height_m: null, est_occupants: 0, assessment_id: id, damage_grade: "MAJOR", review_status: "PENDING" };
 const cache = new QueryClient();
 afterEach(() => { cleanup(); cache.clear(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
-function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined, writable = false) {
+function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined, writable = false, reviewer = false) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     seen.push(request);
@@ -25,7 +25,7 @@ function setup(locale = language("ar"), reply?: (url: URL) => Response | undefin
       url.pathname.endsWith(id) ? Response.json(building) : Response.json({ items: [building], next_cursor: null })));
   } });
   const view = render(<QueryClientProvider client={cache}>
-    <BuildingPanel writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
+    <BuildingPanel reviewer={reviewer} writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
   </QueryClientProvider>);
   const person = userEvent.setup();
   return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
@@ -135,3 +135,47 @@ test("only entered building attributes are patched", async () => {
   await click(t("continueAction"));
   expect(await seen.find(r => r.method === "PATCH")?.json()).toEqual({ est_occupants: 0 });
 });
+
+test.each(["ar", "en"] as const)("BLD-09 shows the translated refusal without writing (%s)", async code => {
+  const { view, seen, click, t } = setup(language(code), url => url.pathname.endsWith("/imagery") ? Response.json([]) :
+    url.pathname.endsWith("/assessments") ? Response.json({ items: [assessment], next_cursor: null }) : undefined);
+  await click(id);
+  await click(t("buildingEvidence"));
+  await view.findByText(t("AI_POST_ONLY"));
+  expect(view.getByText(t("errors.assessment_proposal_owner_required"))).toBeTruthy();
+  expect(view.queryByText(t("gradeConfirm"))).toBeNull();
+  expect(seen.every(request => request.method === "GET")).toBe(true);
+});
+
+test.each([["CONFIRMED", "gradeConfirm"], ["CORRECTED", "gradeCorrect"], ["REJECTED", "gradeReject"]] as const)(
+  "A6 separate manual review for %s", async (decision, action) => {
+    let saved = false;
+    const result = { ...assessment, is_current: decision !== "REJECTED", review_status: decision,
+      damage_grade: decision === "CORRECTED" ? "MINOR" : "MAJOR" };
+    const { view, seen, click, t } = setup(language("ar"), url => {
+      if (url.pathname.endsWith("/imagery")) return Response.json([]);
+      if (url.pathname.endsWith("/assessments")) return Response.json({ items: [saved ? result : assessment], next_cursor: null });
+      if (url.pathname.endsWith("/review")) {
+        saved = true;
+        return Response.json({ assessment: result, estimate: null });
+      }
+      return undefined;
+    }, false, true);
+    await click(id);
+    await click(t("buildingEvidence"));
+    await click(t(action));
+    await click(t(action) + " · " + t("MAJOR"));
+    if (decision === "CORRECTED") await userEvent.selectOptions(view.getByLabelText(t("damageGrade")), "MINOR");
+    if (decision !== "CONFIRMED") {
+      await click(t("continueAction"));
+      await view.findByText(t("invalidField"));
+      expect(saved).toBe(false);
+      await userEvent.type(view.getByLabelText(t("gradeReason")), "Field evidence");
+    }
+    await click(t("continueAction"));
+    await view.findByText(t(decision) + " · " + t(decision === "CORRECTED" ? "MINOR" : "MAJOR"));
+    expect(await seen.find(request => request.method === "POST")?.json()).toEqual({ decision,
+      ...(decision === "CONFIRMED" ? {} : { reason: "Field evidence" }),
+      ...(decision === "CORRECTED" ? { damage_grade: "MINOR" } : {}),
+    });
+  });
