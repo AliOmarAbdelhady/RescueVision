@@ -31,3 +31,8 @@ or READY session. A frame index is required only for VIDEO_FRAME. Keep
 the selected session open for local retry and check the server status
 before choosing another file. VERIFYING is not acceptance. Storage needs
 a configured HTTPS origin and CORS access to multipart ETags.
+
+IMG-24 supplies counts, update times and the AI availability warning.
+RP-13 exports a selected nonempty vector layer for the whole incident
+or a validated CSV viewport. Exports can contain exact locations. Validate
+the category-only properties and GeoJSON before saving. Never cache a file.
