@@ -1,3 +1,4 @@
+import { FieldReports } from "./reports";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { ApiError, limits, savedProblem, sos, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
@@ -61,6 +62,7 @@ function SelectedSos({ client, scope, locale, queue, incident, receipt }: Pick<P
 
 export function SosPanel({ client, user, locale, queue, saving }: Props) {
   const { t } = locale;
+  const reports = user.permissions.includes("incident.view") && user.permissions.includes("hazard.report");
   const alerts = user.permissions.includes("sos.raise");
   const positions = user.permissions.includes("position.share");
   const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
@@ -101,7 +103,7 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
     {saved && saved.length > visible && <Action label={t("more")} variant="secondary"
       onPress={() => { expand(count => count + 5); }} />}
     </>}
-    <Text className="text-fg">{t(positions ? "positionChoose" : "sosChoose")}</Text>
+    <Text className="text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
     <Status query={query} locale={locale} />
     {query.isSuccess && !rows?.length && <Text className="text-fg">{t("noIncidents")}</Text>}
     {!denied && rows?.map(row => <Action key={row.id} label={row.name} variant={incident && incident.id === row.id ? "primary" : "secondary"}
@@ -115,5 +117,9 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
     </RecoveryBoundary>}
     {incident && alerts && <SelectedSos key={incident.id} incident={incident.id} scope={scope}
       client={client} locale={locale} queue={queue} receipt={lastReceipt?.id} />}
+    {reports && query.isSuccess && query.isFetchedAfterMount && incident && incident.participation_status === "ACTIVE" &&
+      <RecoveryBoundary locale={locale}>
+        <FieldReports key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving} />
+      </RecoveryBoundary>}
   </View>;
 }

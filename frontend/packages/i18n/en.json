@@ -827,5 +827,13 @@
   "fieldReview": "Review this change",
   "casePhotoHelp": "Choose a case photo up to 15 MiB (JPEG, PNG or WebP). If the picker closes this case, reopen it to continue the upload.",
   "casePhotoAttach": "Review this verified case photo",
-  "casePhotoEvent": "Add a photo to the case timeline"
+  "casePhotoEvent": "Add a photo to the case timeline",
+  "fieldReports": "Report people needing help",
+  "fieldReportNote": "Optional note (up to 1,000 characters)",
+  "fieldSaveReport": "Save on device for review before sending",
+  "fieldSendReport": "Send this saved report",
+  "fieldReceipt": "Case received · {id}",
+  "fieldOlder": "Older report",
+  "fieldNewer": "Newer report",
+  "fieldDeleteReport": "I checked delivery. Remove this report from the device."
 }
