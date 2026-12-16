@@ -1,3 +1,4 @@
+import type { CasePhoto } from "../sos/photo";
 import { Changes } from "./changes";
 import { Timeline } from "./timeline";
 import { useEffect, useState } from "react";
@@ -9,7 +10,7 @@ import { report, Status } from "../status";
 
 interface Props { saving?: (active: boolean) => void; client: Gateway; locale: ReturnType<typeof language>; user: Profile }
 
-function Inspect({ client, scope, row, locale, user, saving }: Props & { scope: Scope; row: AssistanceCase }) {
+function Inspect({ client, scope, row, locale, user, saving, photo }: Props & { photo: CasePhoto; scope: Scope; row: AssistanceCase }) {
   const { t } = locale;
   const [api] = useState(() => cases(client, scope, row.incident_id));
   const query = api.useCase(row.id);
@@ -30,7 +31,7 @@ function Inspect({ client, scope, row, locale, user, saving }: Props & { scope: 
       {accuracy && <Text className="text-fg">{accuracy}</Text>}
       {seen && <Text className="text-fg">{seen}</Text>}
       {(user.permissions.includes("case.update") || user.permissions.includes("case.verify")) &&
-        <Changes row={current} locale={locale} scope={scope} client={client} user={user} saving={saving} />}
+        <Changes photo={photo} row={current} locale={locale} scope={scope} client={client} user={user} saving={saving} />}
       <Timeline api={api} id={current.id} locale={locale} />
     </> : <Text accessibilityRole="alert" className="text-fg">{t("caseMoved")}</Text>)}
   </View>;
@@ -43,6 +44,7 @@ export function useCaseRows(props: Props) {
   const [api] = useState(() => assignedCases(client, scope));
   const [open, toggle] = useState(false);
   const [selected, select] = useState<string>();
+  const [staged, stage] = useState<{ id: string; incident: string; draft: CasePhoto["draft"] }>();
   const allowed = user.permissions.includes("incident.view");
   const query = api.useAssigned(allowed && open);
   const current = allowed && open && query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
@@ -69,7 +71,10 @@ export function useCaseRows(props: Props) {
       if (selected === row.id) select(undefined);
       else { select(row.id); query.refetch().catch(report); }
     }} />
-    {selected === row.id ? <Inspect {...props} scope={scope} row={row} /> :
+    {selected === row.id ? <Inspect {...props} scope={scope} row={row} photo={{
+      draft: staged?.id === row.id && staged.incident === row.incident_id ? staged.draft : undefined,
+      stage: draft => { stage(draft ? { id: row.id, incident: row.incident_id, draft } : undefined); },
+    }} /> :
       <Text className="text-fg">{t(row.status)} · {t(row.triage)}</Text>}
   </View>), ...(open && query.hasNextPage && !query.error ? [<View key="case-footer">
     <Action label={t("more")} disabled={query.isFetching}

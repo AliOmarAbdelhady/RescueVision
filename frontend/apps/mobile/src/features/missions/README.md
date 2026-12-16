@@ -58,3 +58,9 @@ For open assigned cases, review a headcount or location correction before
 confirming a CS-11 patch. A CS-17 note or location sighting instead appends
 to the timeline. Enter coordinates manually for a reported sighting.
 The exact pending choice is displayed before a retry.
+
+The optional case photo uses the same picker as SOS with the distinct
+CASE_PHOTO purpose. Hold one draft in the signed actor and agency view
+for its incident and case. After a picker interruption, reopen the same
+case and resume explicitly. Only a verified upload can be attached.
+The queued CS-17 event stores the media ID, never file contents.

@@ -1,7 +1,8 @@
+import { AppState, type AppStateStatus } from "react-native";
 import { sqlite } from "@rescuevision/api/src/test-sqlite";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { gateway, outbox, type AssistanceCase, type Outbox, type Profile } from "@rescuevision/api";
+import { gateway, outbox, staffMedia, type PhotoDraft, type AssistanceCase, type Outbox, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { useCaseRows } from "../src/features/missions/cases";
 
@@ -167,7 +168,8 @@ test("lost incident stream access suppresses detail, timeline and case summaries
 });
 
 let mockBox: Outbox;
-jest.mock("../src/features/services", () => ({ deviceQueue: () => Promise.resolve(mockBox) }));
+const mockPhotos = jest.fn<ReturnType<typeof import("../src/services/photos").photoService>, []>();
+jest.mock("../src/features/services", () => ({ deviceQueue: () => Promise.resolve(mockBox), photoService: () => mockPhotos() }));
 
 describe("queued case changes", () => {
   let local: ReturnType<typeof sqlite>;
@@ -308,4 +310,52 @@ describe("queued case changes", () => {
         fieldCorrectPoint: { location: { lat: 30.5, lon: 31 }, location_error_m: 5 },
       }[mode]);
     });
+
+  test.each(["CASE_PHOTO", "SOS_PHOTO"] as const)("resume a picker interruption only for accepted CASE_PHOTO, got %s", async purpose => {
+    const listeners = new Set<(state: AppStateStatus) => void>();
+    const sub = jest.spyOn(AppState, "addEventListener").mockImplementation((event, listener) => {
+      if (event === "change") listeners.add(listener);
+      return { remove: () => { listeners.delete(listener); } };
+    });
+    const origin = "https://storage.example";
+    const media = "01939a00-0000-7000-8000-0000000000bb";
+    const expires_at = "2099-01-01T00:00:00Z";
+    const client = gateway({ baseUrl: "https://api.example", send: request => {
+      if (request.url.endsWith("/complete")) return Promise.resolve(Response.json({ intent_id: media, status_url: "/status" }));
+      if (request.method === "GET") return Promise.resolve(Response.json({
+        status: "ACCEPTED", intent_id: media, result_id: media, reject_code: null, expires_at,
+      }));
+      return Promise.resolve(Response.json({ intent_id: media, expires_at, part_size: null,
+        put_urls: [origin + "/bucket/quarantine/" + id + "?X-Amz-Signature=test"] }));
+    } });
+    const transfer = jest.fn(() => Promise.resolve(new Response(null)));
+    const api = staffMedia(client, { channel: "mobile", actor: user.id }, incident, origin, transfer);
+    const picker = Promise.withResolvers<PhotoDraft>();
+    mockPhotos.mockReturnValue({ api, pick: () => picker.promise });
+    try {
+      const { view, sent } = await controls();
+      await fireEvent.press(await view.findByText(t("casePhotoEvent")));
+      await fireEvent.press(view.getByText(t("sosPhotoPick")));
+      await act(() => { for (const listener of listeners) listener("inactive"); });
+      await act(() => { picker.resolve(api.draft(purpose, { type: "image/jpeg", bytes: new ArrayBuffer(4) }, id, incident)); });
+      await act(() => { for (const listener of listeners) listener("active"); });
+      expect(transfer).not.toHaveBeenCalled();
+      await fireEvent.press(view.getByText(t("myCases")));
+      await fireEvent.press(await view.findByText(row.code));
+      await fireEvent.press(await view.findByText(t("fieldChanges")));
+      await fireEvent.press(await view.findByText(t("helpPhotoResume")));
+      await view.findByText(t("uploadAccepted"));
+      expect(sent).toHaveLength(0);
+      if (purpose === "SOS_PHOTO") expect(view.queryByText(t("casePhotoAttach"))).toBeNull();
+      else {
+        await fireEvent.press(view.getByText(t("casePhotoAttach")));
+        await fireEvent.press(view.getByText(t("continueAction")));
+        await view.findByText(t("sosUnconfirmed"));
+        expect(await sent[0]?.json()).toEqual({ event_type: "PHOTO", media_id: media });
+      }
+    } finally {
+      sub.mockRestore();
+      mockPhotos.mockReset();
+    }
+  });
 });

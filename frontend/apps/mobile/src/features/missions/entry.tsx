@@ -11,6 +11,7 @@ const location = z.strictObject({ lat: z.number().min(-90).max(90), lon: z.numbe
 const people = z.int().min(1).max(500);
 const note = z.string().trim().min(1).max(1000);
 export const entry = z.union([
+  z.strictObject({ event_type: z.literal("PHOTO"), media_id: z.uuid() }),
   z.strictObject({ event_type: z.literal("NOTE"), note }),
   z.strictObject({ event_type: z.literal("LOCATION"), location }),
   z.strictObject({ people_count: people }),
@@ -28,6 +29,7 @@ const fields = {
 
 export function EntrySummary({ item, locale }: { item: Entry; locale: Locale }) {
   const { t } = locale;
+  if ("media_id" in item) return <Text className="text-fg">{t("casePhotoEvent")} · {item.media_id}</Text>;
   if ("note" in item) return <Text className="text-fg">{t("fieldNote")} · {item.note}</Text>;
   if ("people_count" in item) return <Text className="text-fg">{t("fieldCorrectCount")} · {item.people_count.toLocaleString(locale.locale)}</Text>;
   const correction = "location_error_m" in item;
