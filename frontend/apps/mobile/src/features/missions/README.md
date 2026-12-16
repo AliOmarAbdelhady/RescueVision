@@ -23,3 +23,8 @@ Assignment responses use the SQLite queue. An unresolved answer restores
 the same choice and read-only decline note on reopen. Retry explicitly with
 the original idempotency key. A withdrawn assignment in a visible mission
 offers local review and removal only. Never replay an answer on mount.
+
+My assigned cases uses CS-08 on demand with at most two pages in the
+field list. Selection refreshes membership before a single CS-10 read.
+A removed assignment or changed mission hides the location. Leaving the
+foreground closes the list and selection.

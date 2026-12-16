@@ -1,0 +1,101 @@
+import { cleanup, fireEvent, render } from "@testing-library/react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { gateway, type Profile } from "@rescuevision/api";
+import { language } from "@rescuevision/i18n";
+import { useCaseRows } from "../src/features/missions/cases";
+
+const locale = language("ar");
+const { t } = locale;
+const incident = "01939a00-0000-7000-8000-0000000000f1";
+const id = "01939a00-0000-7000-8000-0000000000a1";
+const user: Profile = { id, email: "responder@example.org", full_name: "Responder", phone: null, mfa_enabled: true,
+  agency: null, role_code: "FIELD_RESPONDER", permissions: ["incident.view"] };
+const row = { id, incident_id: incident, code: "CASE-1", source: "CITIZEN_REQUEST", track_id: null,
+  citizen_request_id: id, reported_by: null, location: { lat: 30, lon: 31 }, location_error_m: 5, people_count: 2,
+  building_id: null, assigned_mission_id: id, transported_to_facility_id: null, triage: "IMMEDIATE",
+  triage_colour: "RED", status: "ASSIGNED", verified_by: id, verified_at: "2026-12-15T09:00:00Z", closed_at: null,
+  created_at: "2026-12-15T09:00:00Z", inside_danger_zone: true, last_seen_at: null, is_outdated: true };
+const page = (items: typeof row[], next_cursor: string | null = null) => Response.json({ items, next_cursor });
+const cache = new QueryClient();
+afterEach(async () => { await cleanup(); cache.clear(); });
+async function setup(reply: (url: URL) => Response, profile = user) {
+  const hits: URL[] = [];
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    const url = new URL(request.url);
+    hits.push(url);
+    return Promise.resolve(reply(url));
+  } });
+  function Screen() { return <>{useCaseRows({ client, user: profile, locale })}</>; }
+  const view = await render(<QueryClientProvider client={cache}><Screen /></QueryClientProvider>);
+  return { hits, view };
+}
+
+test("selected case revalidates assignment then shows fresh risk and coordinates", async () => {
+  const { hits, view } = await setup(url => url.pathname.endsWith(id) ? Response.json(row) : page([row]));
+  expect(hits).toHaveLength(0);
+  await fireEvent.press(view.getByText(t("myCases")));
+  await fireEvent.press(await view.findByText(row.code));
+  await view.findByText(t("caseDanger"));
+  expect(view.getByText(t("caseOld"))).toBeTruthy();
+  expect(view.getByText(/30.*31/)).toBeTruthy();
+  expect(hits.map(url => url.pathname)).toEqual(["/api/v1/me/cases", "/api/v1/me/cases",
+    "/api/v1/incidents/" + incident + "/cases/" + id]);
+});
+
+test("declined or released assignment disappears before any detail read", async () => {
+  let first = true;
+  const { hits, view } = await setup(() => page(first ? [row] : []));
+  await fireEvent.press(view.getByText(t("myCases")));
+  await view.findByText(row.code);
+  first = false;
+  await fireEvent.press(view.getByText(row.code));
+  await view.findByText(t("noRecords"));
+  expect(hits.every(url => url.pathname.endsWith("/me/cases"))).toBe(true);
+  expect(view.queryByText(row.code)).toBeNull();
+});
+
+test("reassigned detail cannot expose a different mission location", async () => {
+  const { view } = await setup(url => url.pathname.endsWith(id) ? Response.json({ ...row, assigned_mission_id: incident }) : page([row]));
+  await fireEvent.press(view.getByText(t("myCases")));
+  await fireEvent.press(await view.findByText(row.code));
+  await view.findByText(t("caseMoved"));
+  expect(view.queryByText(/30.*31/)).toBeNull();
+});
+
+test("no permission gives no control or request", async () => {
+  const { hits, view } = await setup(() => page([]), { ...user, permissions: [] });
+  expect(view.queryByText(t("myCases"))).toBeNull();
+  expect(hits).toHaveLength(0);
+});
+
+test("two retained pages and restart keep the field list bounded", async () => {
+  const { view } = await setup(url => {
+    const cursor = url.searchParams.get("cursor");
+    if (!cursor) return page([row], "page.two");
+    if (cursor === "page.two") return page([{ ...row, id: incident, code: "CASE-2" }], "page.three");
+    return page([{ ...row, id: "01939a00-0000-7000-8000-0000000000a3", code: "CASE-3" }]);
+  });
+  await fireEvent.press(view.getByText(t("myCases")));
+  await fireEvent.press(await view.findByText(t("more")));
+  await view.findByText("CASE-2");
+  await fireEvent.press(view.getByText(t("more")));
+  await view.findByText("CASE-3");
+  expect(view.queryByText(row.code)).toBeNull();
+  await fireEvent.press(view.getByText(t("firstPage")));
+  await view.findByText(row.code);
+  expect(view.queryByText("CASE-3")).toBeNull();
+});
+
+test("fresh denial hides cached coordinates on reopen", async () => {
+  let denied = false;
+  const { view } = await setup(url => !url.pathname.endsWith(id) ? page([row]) :
+    denied ? new Response(null, { status: 403 }) : Response.json(row));
+  await fireEvent.press(view.getByText(t("myCases")));
+  await fireEvent.press(await view.findByText(row.code));
+  await view.findByText(t("caseDanger"));
+  await fireEvent.press(view.getByText(row.code));
+  denied = true;
+  await fireEvent.press(view.getByText(row.code));
+  await view.findByText(t("retry"));
+  expect(view.queryByText(/30.*31/)).toBeNull();
+});
