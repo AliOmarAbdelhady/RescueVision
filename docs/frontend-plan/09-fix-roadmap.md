@@ -34,3 +34,9 @@ Close this phase with a real field submission, lost receipt, duplicate replay, d
 ## Closing each slice · FR-08
 
 The register and dependency corrections are part of this documentation PR. At each contract merge compare every method/path and key header in `01-operations.md` with merged OpenAPI. Update the pinned revision and affected rows together. In `07-roadmap.md` keep pending platform and integration evidence visible. The closing PR must cite both allowed and denied runs, name outstanding device checks and link the end-to-end result. An export alone cannot close a workflow.
+
+### Verification status on 16 December 2026
+
+FR-01 was addressed in #135–136, FR-09 in #138–140, FR-02 in #141, FR-04 in #142, FR-03 in #143, FR-05 in #144 and FR-06 in #145. Later #165–166 and #172 repaired integration tests. See [the release evidence and remaining device checks](07-roadmap.md#frontend-verification-on-16-december-2026). FR-07/TB-01 remains with the owner.
+
+For FR-08, run `pnpm --filter @rescuevision/contracts test register.test.ts` from frontend. The register test compares the operation set and Idempotency-Key headers with OpenAPI and checks the source line references. Confirm the merged revision independently. Preserve the distinction between a published operation, an authorized decision and an end-to-end result.

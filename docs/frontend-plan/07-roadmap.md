@@ -60,6 +60,22 @@ Require prior foundation steps and each listed family. Integrate each extra pane
 
 Keep positive paths in [05](05-gaps.md) blocked wherever refused. Add their translated failure tests alongside the nearest slice, including CIT-19–23 with 27, BLD-09 with 36 and IMG-08/09 with 30. HZ-09 has no app caller. Hold background shifts, pack delivery, global report discovery, stationary notices, production SMS/push and remaining media features for the specific backend answers. Never turn a refused permission into a client feature flag.
 
+## Frontend verification on 16 December 2026
+
+The merged contract baseline is `efc077e`. Slices 29–34 merged in #183–192 and #194–198. The tested frontend stack at `5ffac1b` includes the following review work.
+
+| Slice | PRs | Allowed and refused cases exercised in component tests |
+|---|---|---|
+| 35 | #201–205 | Select footprints and imagery, edit attributes, import verified polygons, set rates. Reject malformed rings, wrong image sessions and invalid ranges. |
+| 36 | #206–207 | Confirm, correct or reject a grade and calculate a range. Keep OD-26 blocked and preserve reviewed grades on unavailable estimates. |
+| 37 | #208–209 | Read frozen figures, create drafts and review. Reject stale snapshots, withdrawn access, OD-03 and foreign authorship. |
+| 38 | #210–211 | Publish, select active recipients and request or save a PDF. Block excess recipients, OD-06 and stale downloads. |
+| 39 | #212 | Inspect one historical reference. Handle missing embeddings, disabled tasks and denied references. Only scene embeddings have a producer. |
+
+At `5ffac1b`, uncached `make check-ui` passed 515 tests, including 289 web and 90 mobile. The web build and both Expo exports passed with `pnpm run build`. The dispatch entry compressed to 254,800 bytes against the 256,000-byte W9 limit. Vite still warned about large chunks. Headless Chrome at 320 px with fixture responses passed Arabic and English MFA enrollment, keyboard logout, direct mission and segment links, history navigation, reload and malformed selections.
+
+**Release verification remains open.** No end-to-end result exists for this stack through Caddy and a physical development build. Record the run link here before closure. Pending checks include cookie and origin enforcement, storage CORS and multipart recovery, live PDF rendering, real scene embeddings, the three cross-service flows below, keyboard and screen reader verification, Arabic large text for 30 minutes on device, native restart, frame-time and web performance traces. FR-07/TB-01 light-theme contrast requires owner changes to locked tokens.
+
 ## Evidence required for each slice
 
 - **T1, W1–W6, X1.** Start bug fixes with a failing test. Under `pnpm run test` add Vitest for pure bounds, keys, parsers and queue transitions, Testing Library for web and native interactions, locale parity, problem-code completeness and generated-client drift. Cover real loading, empty, denied, stale, malformed, failed and successful states. Unit fixtures stay in tests. Never ship mocks.
