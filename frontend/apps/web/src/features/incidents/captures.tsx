@@ -1,0 +1,103 @@
+import { useState } from "react";
+import { z } from "zod";
+import { captures, type Captures } from "@rescuevision/api/src/imagery";
+import { Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
+import { Results, useCommand, value } from "../common";
+import { pick, type Locale, type Props } from "./manage";
+
+const sources = ["DRONE", "SATELLITE", "SIMULATION", "FIELD_PHONE"] as const;
+const phases = ["PRE_EVENT", "POST_EVENT"] as const;
+const time = z.union([z.literal(""), z.iso.datetime({ offset: true })]);
+interface Panel { api: Captures; locale: Locale }
+
+function Create({ api, locale }: Panel) {
+  const { t } = locale;
+  const command = useCommand({ api, locale });
+  return <Command {...command} label={t("captureAdd")} inputs={[
+    pick(t, "source_type", t("captureSource"), sources), pick(t, "phase", t("capturePhase"), phases),
+    { key: "provider", label: t("captureProvider"), schema: z.string().trim().max(120), limit: 120 },
+    { key: "mission_id", label: t("captureMission"), schema: z.union([z.literal(""), z.uuid()]), limit: 36 },
+    { key: "captured_from", label: t("captureFrom"), schema: time, limit: 40 },
+    { key: "captured_to", label: t("captureTo"), schema: time, limit: 40 },
+  ]} run={async values => {
+    const start = time.parse(values.captured_from);
+    const end = time.parse(values.captured_to);
+    if (start && end && Date.parse(start) > Date.parse(end)) throw new Invalid({ captured_to: t("invalidField") });
+    const saved = await api.create({ source_type: z.enum(sources).parse(values.source_type), phase: z.enum(phases).parse(values.phase),
+      ...(values.provider?.trim() && { provider: value(values, "provider") }), ...(values.mission_id && { mission_id: values.mission_id }),
+      ...(start && { captured_from: start }), ...(end && { captured_to: end }) });
+    return t("done") + " · " + saved.id;
+  }} />;
+}
+
+function ImageDetail({ api, locale, session, id }: Panel & { session: string; id: string }) {
+  const { t } = locale;
+  const query = api.useImage(session, id);
+  const row = query.isSuccess && query.isFetchedAfterMount && query.data;
+  return <Results query={query} locale={locale}>
+    {row && <>
+      <p>{t(row.media_kind)} · {t(row.spectral_band)} · <bdi>{row.width_px} × {row.height_px}</bdi></p>
+      {row.captured_at && <time dateTime={row.captured_at}>{new Date(row.captured_at).toLocaleString(locale.locale)}</time>}
+      {row.camera_position ? <bdi>{row.camera_position.lat} · {row.camera_position.lon}</bdi> : <p>{t("captureMissing")}</p>}
+      {row.excluded && <p>{t("captureExcludedOne")} · <bdi>{row.excluded_reason}</bdi></p>}
+      <p role="note">{t("errors.image_update_owner_required")}</p>
+    </>}
+  </Results>;
+}
+
+function Images({ api, locale, session }: Panel & { session: string }) {
+  const { t } = locale;
+  const [missing, filter] = useState(false);
+  const [id, select] = useState<string>();
+  const query = api.useImages(session, missing);
+  const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
+  return <>
+    <Action variant="secondary" label={t(missing ? "captureAll" : "captureMissing")}
+      onPress={() => { select(undefined); filter(!missing); }} />
+    <Results query={query} locale={locale} empty={rows?.length === 0}>
+      {rows?.map(row => <div className="grid min-inline-0 gap-2" key={row.id}>
+        <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+        <p>{t(row.spectral_band)} · {t(row.media_kind)}</p>
+        {row.excluded && <p>{t("captureExcludedOne")}</p>}
+        {row.id === id && <ImageDetail api={api} locale={locale} id={id} session={session} />}
+      </div>)}
+    </Results>
+  </>;
+}
+
+function Summary({ api, locale, id }: Panel & { id: string }) {
+  const { t } = locale;
+  const query = api.useSummary(id);
+  const row = query.isSuccess && query.isFetchedAfterMount && query.data;
+  return <Results query={query} locale={locale}>
+    {row && <>
+      <p>{t("captureValid")} · {row.valid}</p>
+      <p>{t("captureMissing")} · {row.missing_gps}</p>
+      <p>{t("captureExcluded")} · {row.excluded}</p>
+      <p>{t("captureDuplicates")} · {row.own_duplicates}</p>
+      <p>{t("captureRasters")} · {row.raster_count}</p>
+      {row.provider && <bdi>{row.provider}</bdi>}
+      {row.mission_id && <bdi>{row.mission_id}</bdi>}
+      <RecoveryBoundary locale={locale}><Images api={api} locale={locale} session={id} /></RecoveryBoundary>
+    </>}
+  </Results>;
+}
+
+export default function Inventory({ client, scope, incident, user, locale, writable }: Props & { incident: string; writable: boolean }) {
+  const { t } = locale;
+  const [id, select] = useState<string>();
+  const api = captures(client, scope, incident);
+  const query = api.useSessions();
+  const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
+  return <section className="grid min-inline-0 gap-3" aria-label={t("captureSessions")}>
+    {rows && writable && user.permissions.includes("imagery.upload") && <Create api={api} locale={locale} />}
+    <Results query={query} locale={locale} empty={rows?.length === 0}>
+      {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
+        <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+        <p>{t(row.source_type)} · {t(row.phase)} · {t(row.status)}</p>
+        <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+        {id === row.id && <Summary api={api} locale={locale} id={id} />}
+      </article>)}
+    </Results>
+  </section>;
+}
