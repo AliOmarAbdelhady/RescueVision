@@ -37,6 +37,17 @@ The register and dependency corrections are part of this documentation PR. At ea
 
 ### Verification status on 16 December 2026
 
-FR-01 was addressed in #135–136, FR-09 in #138–140, FR-02 in #141, FR-04 in #142, FR-03 in #143, FR-05 in #144 and FR-06 in #145. Later #165–166 and #172 repaired integration tests. See [the release evidence and remaining device checks](07-roadmap.md#frontend-verification-on-16-december-2026). FR-07/TB-01 remains with the owner.
+| Finding | Merged PRs | Implementation |
+|---|---|---|
+| FR-01 | #135, #136 | Regenerated clients, problem responses and live event fixtures |
+| FR-02 | #141 | Child refresh failures leave the incident stream available. Confirmed scope loss clears data. |
+| FR-03 | #143 | Mobile SOS and route views share the incident stream. |
+| FR-04 | #142 | Dispatch panels recover independently. |
+| FR-05 | #144, #172 | Bounded mobile pages and signed-list paging regression |
+| FR-06 | #145 | Validated mission and road links with fresh detail reads |
+| FR-08 | #134, #137, #213 | Corrected dependencies, refreshed the register and added a contract drift test |
+| FR-09 | #138, #139, #140, #165, #166 | Shared challenge handling, web and mobile enrollment, profile refresh and test cleanup |
+
+FR-07/TB-01 remains with the owner. [Release evidence](07-roadmap.md#frontend-verification-on-16-december-2026) lists pending Caddy, field and device checks separately from these merges.
 
 For FR-08, run `pnpm --filter @rescuevision/contracts test register.test.ts` from frontend. The register test compares the operation set and Idempotency-Key headers with OpenAPI and checks the source line references. Confirm the merged revision independently. Preserve the distinction between a published operation, an authorized decision and an end-to-end result.
