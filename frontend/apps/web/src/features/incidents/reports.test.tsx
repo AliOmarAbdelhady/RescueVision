@@ -118,3 +118,40 @@ test("withdrawn read access at preflight removes the snapshot before submission"
   expect(view.queryByText(report.commentary)).toBeNull();
   expect(seen.every(req => req.method === "GET")).toBe(true);
 });
+
+test("publication requires its own action and never shares automatically", async () => {
+  let status = "APPROVED";
+  const { click, t, view, seen } = setup(req => {
+    if (req.method === "POST") status = "PUBLISHED";
+    return req.url.endsWith(id) || req.method === "POST" ? Response.json({ ...report, status }) : undefined;
+  }, false, language("en"), { ...commander, permissions: ["report.approve", "report.share"] });
+  await click(summary.title);
+  await click(t("reportPublish"));
+  expect(view.queryByText(t("reportChoose"))).toBeNull();
+  await click(t("continueAction"));
+  await view.findByText(t("reportChoose"));
+  expect(seen.filter(r => r.method === "POST").map(r => r.url.split("/").at(-1))).toEqual(["publish"]);
+});
+const agencies = Array.from({ length: 23 }, (_, i) => ({
+  id: "01939a00-0000-7000-8000-" + String(i + 1).padStart(12, "0"), name: "Agency " + String(i),
+  agency_type: "EMS", phone: null, is_active: i !== 22, created_at: summary.created_at, parent_agency_id: null,
+}));
+test("confirm only the selected active agencies, cap at twenty and exclude existing recipients", async () => {
+  const current = { ...report, status: "PUBLISHED", shares: [agencies[21]?.id] };
+  const { click, t, view, seen, person } = setup(req => {
+    if (req.url.includes("/agencies")) return Response.json({ items: agencies, next_cursor: null });
+    if (req.method === "POST") return Response.json({ ...current, shares: agencies.slice(0, 22).map(item => item.id) });
+    return req.url.endsWith(id) ? Response.json(current) : undefined;
+  }, false, language("ar"), { ...commander, permissions: ["report.share"] });
+  await click(summary.title);
+  await click(t("reportChoose"));
+  const labels = agencies.map(a => a.name + " · " + a.id);
+  await view.findByText(labels[0] ?? "");
+  for (const label of labels.slice(0, 20)) await person.click(view.getByText(label));
+  expect(view.getByText(labels[20] ?? "").hasAttribute("disabled")).toBe(true);
+  for (const label of labels.slice(21)) expect(view.queryByText(label)).toBeNull();
+  await click(t("reportShare"));
+  expect(seen.every(req => req.method === "GET")).toBe(true);
+  await click(t("continueAction"));
+  expect(await seen.find(req => req.method === "POST")?.json()).toEqual({ agency_ids: agencies.slice(0, 20).map(item => item.id) });
+});

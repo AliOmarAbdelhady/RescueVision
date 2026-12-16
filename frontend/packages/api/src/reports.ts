@@ -1,3 +1,6 @@
+import { directory } from "./directory";
+import type { Profile } from "./account";
+import { reportShare } from "./generated/reports.gen";
 import type { components } from "./generated/openapi";
 import { approveReport, reportCreate, reportEdit, returnReport } from "./generated/reports.gen";
 import { useScopeChanges } from "./lifecycle";
@@ -25,6 +28,7 @@ export const snapshot = z.object({
 
 type Model = components["schemas"];
 export type Report = Model["ReportDetail"];
+export const recipients = z.array(z.uuid()).min(1).max(20).refine(ids => new Set(ids).size === ids.length);
 export function reports(client: Gateway, scope: Scope, incident: string) {
   const path = { incident_id: uuid(incident) };
   const summary = reportSummary.and(z.object({ incident_id: z.literal(incident) }));
@@ -64,6 +68,20 @@ export function reports(client: Gateway, scope: Scope, incident: string) {
         params: target(row.id), body: checked(returnReport, { review_note }),
       });
       return result(row, "DRAFT", data);
+    },
+    useAgencies: (actor: Profile) => directory(client, actor).useAgencies(),
+    async publish(row: Report) {
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/publish", { params: target(row.id) });
+      return result(row, "PUBLISHED", data);
+    },
+    async share(row: Report, ids: string[]) {
+      const body = checked(reportShare, { agency_ids: recipients.parse(ids) });
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/shares", {
+        params: target(row.id), body,
+      });
+      return checked(detail.and(z.object({ id: z.literal(row.id), status: z.literal("PUBLISHED"),
+        shares: z.array(z.uuid()).refine(list => ids.every(id => list.includes(id))),
+      })), data);
     },
     async approve(row: Report, review_note?: string) {
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/approve", {
