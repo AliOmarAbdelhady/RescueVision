@@ -1,3 +1,6 @@
+import { useScopeChanges } from "./lifecycle";
+import { buildingCreate, buildingEdit } from "./generated/imagery.gen";
+import type { components } from "./generated/openapi";
 import { evidence } from "./evidence";
 import { assessmentRow, buildingImage } from "./generated/imagery.gen";
 import { useQuery } from "@tanstack/react-query";
@@ -21,6 +24,18 @@ export function buildings(client: Gateway, scope: Scope, incident: string) {
     est_occupants: number.max(1000000).nullable(), height_m: z.number().positive().max(1000).nullable() }));
   const { useRows, useOne } = scoped(base, 0);
   return {
+    useChanges: () => useScopeChanges(scope),
+    async create(input: components["schemas"]["BuildingCreate"]) {
+      const body = checked(buildingCreate.and(z.object({ footprint: z.object({ coordinates: footprint }) })), input);
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/buildings", { params: { path }, body });
+      return checked(row, data);
+    },
+    async edit(id: string, input: components["schemas"]["BuildingEdit"]) {
+      const { data } = await client.PATCH("/api/v1/incidents/{incident_id}/buildings/{building_id}", {
+        params: { path: { ...path, building_id: uuid(id) } }, body: checked(buildingEdit, input),
+      });
+      return checked(row.and(z.object({ id: z.literal(id) })), data);
+    },
     original: evidence(client, scope, incident).original,
     useImagery: (id: string) => useQuery({ queryKey: [...base, "images", id], retry: false, gcTime: 0,
       queryFn: async ({ signal }) => {

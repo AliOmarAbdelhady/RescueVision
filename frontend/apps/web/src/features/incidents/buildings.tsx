@@ -1,3 +1,4 @@
+import { BuildingForm } from "./building-form";
 import { BuildingEvidence } from "./building-evidence";
 import { useMemo, useState } from "react";
 import { buildings, type Buildings } from "@rescuevision/api/src/buildings";
@@ -10,7 +11,7 @@ import { Area } from "./area";
 import type { Locale, Props } from "./manage";
 
 type Building = components["schemas"]["Building"];
-interface Panel { api: Buildings; locale: Locale }
+interface Panel { writable?: boolean; api: Buildings; locale: Locale }
 function Summary({ api, locale }: Panel) {
   const query = api.useSummary();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
@@ -36,7 +37,7 @@ function Description({ row, locale }: { row: Omit<Building, "footprint">; locale
   </>;
 }
 
-function Detail({ api, locale, id }: Panel & { id: string }) {
+function Detail({ writable, api, locale, id }: Panel & { id: string }) {
   const query = api.useBuilding(id);
   const [inspect, toggle] = useState(false);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
@@ -50,13 +51,14 @@ function Detail({ api, locale, id }: Panel & { id: string }) {
       <p>{t("buildingFloors")} · {row.floors?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
       <p>{t("buildingHeight")} · {row.height_m?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
       <p>{t("buildingOccupants")} · {row.est_occupants?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
+      {writable && !query.isFetching && <BuildingForm key={query.dataUpdatedAt} api={api} locale={locale} row={row} />}
       <Action label={t("buildingEvidence")} onPress={() => { toggle(!inspect); }} />
       {inspect && <BuildingEvidence api={api} locale={locale} id={row.id} />}
     </>}
   </Results>;
 }
 
-function Inventory({ api, locale, area }: Panel & { area?: string }) {
+function Inventory({ writable, api, locale, area }: Panel & { area?: string }) {
   const query = api.useBuildings(area);
   const [id, select] = useState<string>();
   const rows = useMemo(() => query.isSuccess && query.isFetchedAfterMount ?
@@ -69,18 +71,19 @@ function Inventory({ api, locale, area }: Panel & { area?: string }) {
     </RecoveryBoundary></MapContent>
     {rows.map(row => <article key={row.id} id={"buildings-" + row.id} tabIndex={-1} className="grid gap-2">
       <Action variant="secondary" label={row.id} onPress={() => { select(id === row.id ? undefined : row.id); }} />
-      {id === row.id ? <Detail api={api} locale={locale} id={id} /> : <Description row={row} locale={locale} />}
+      {id === row.id ? <Detail writable={writable} api={api} locale={locale} id={id} /> : <Description row={row} locale={locale} />}
     </article>)}
   </Results>;
 }
 
-export default function BuildingPanel({ client, scope, incident, locale }: Omit<Props, "user"> & { incident: string }) {
+export default function BuildingPanel({ writable, client, scope, incident, locale }: Omit<Props, "user"> & { incident: string; writable?: boolean }) {
   const api = buildings(client, scope, incident);
   const [area, apply] = useState<string>();
   return <section aria-label={locale.t("buildings")} className="grid min-inline-0 gap-3 wrap-anywhere">
     <RecoveryBoundary locale={locale}><Summary api={api} locale={locale} /></RecoveryBoundary>
+    {writable && <BuildingForm api={api} locale={locale} />}
     <Area locale={locale} label={locale.t("positionArea")} apply={apply} />
     {area && <><bdi>{area}</bdi><Action label={locale.t("removeBounds")} onPress={() => { apply(undefined); }} /></>}
-    <RecoveryBoundary locale={locale} key={area}><Inventory api={api} locale={locale} area={area} /></RecoveryBoundary>
+    <RecoveryBoundary locale={locale} key={area}><Inventory writable={writable} api={api} locale={locale} area={area} /></RecoveryBoundary>
   </section>;
 }

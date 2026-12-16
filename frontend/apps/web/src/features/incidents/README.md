@@ -70,3 +70,5 @@ CS-06 requires a current, eligible track and an active verifier. Compare all pag
 BLD-01/04/12 load the paged inventory and incident-wide damage totals independently. Area filters affect footprints only. The damage preset draws validated footprints with list selection and no grade inferred from colour. Only a freshly authorized selected detail reveals the address. Pending grades stay distinct from confirmed counts.
 
 BLD-06/07 compare the latest matching pre-event and post-event images independently of the paged assessment history. Missing imagery stays explicit. IMG-07 resolves only on request, checks the selected capture session and image, and disposes previews when the selection closes. An inference run ID identifies provenance when supplied. BLD-07 provides no model version or confidence.
+
+BLD-02/05 require analysis.run and active participation outside historical or closed incidents. Create rectangular footprints in longitude/latitude order. The service checks containment and area. Only specified attributes are patched. Blank fields never clear stored values. No automatic retries.

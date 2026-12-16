@@ -140,7 +140,8 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
         <Action variant="secondary" label={t("buildings")} onPress={() => { toggleStructures(!structures); }} />
         {structures && <Suspense fallback={<p role="status">{t("loading")}</p>}>
-          <Inventory key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
+          <Inventory writable={user.permissions.includes("analysis.run") && !item.is_historical &&
+            item.status !== "CLOSED" && item.participation_status === "ACTIVE"} key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
