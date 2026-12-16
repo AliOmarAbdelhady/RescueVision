@@ -1,0 +1,69 @@
+import { useState } from "react";
+import { intake, type Intake, type components } from "@rescuevision/api";
+import { requestStates } from "@rescuevision/i18n";
+import { Action } from "@rescuevision/ui";
+import { fill, Results } from "../common";
+import type { Locale, Props } from "./manage";
+import type { Navigation } from "./search";
+
+interface Panel { api: Intake; locale: Locale }
+type Report = components["schemas"]["Intake"];
+
+function Summary({ row, locale }: { row: Report; locale: Locale }) {
+  const { t } = locale;
+  return <>
+    <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+    <strong>{t(row.request_type)} · {t(requestStates[row.status])}</strong>
+    {row.people_count !== null && <p>{fill(t("caseCount"), { count: row.people_count.toLocaleString(locale.locale) })}</p>}
+  </>;
+}
+
+function Queue({ api, locale, choose }: Panel & { choose: (id: string) => void }) {
+  const query = api.useQueue();
+  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{locale.t("loading")}</p>;
+  const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
+  return <Results query={query} locale={locale} empty={!rows?.length}>
+    {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
+      <Summary row={row} locale={locale} />
+      <Action variant="secondary" label={row.id} onPress={() => { choose(row.id); }} />
+    </article>)}
+  </Results>;
+}
+
+function Detail({ api, locale, id }: Panel & { id: string }) {
+  const { t } = locale;
+  const query = api.useRequest(id);
+  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
+  const row = query.isSuccess ? query.data : undefined;
+  return <Results query={query} locale={locale}>
+    {row && <article className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
+      <h4><bdi>{row.id}</bdi></h4>
+      <Summary row={row} locale={locale} />
+      {row.description && <bdi>{row.description}</bdi>}
+      <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
+      {row.location_accuracy_m !== null && <p>{fill(t("caseAccuracy"), { distance: row.location_accuracy_m.toLocaleString(locale.locale) })}</p>}
+      {row.status === "REJECTED" && <bdi>{row.rejection_reason ?? t("citizenNoReason")}</bdi>}
+      {!!row.media_ids.length && <p>{t("intakeMedia")} · {row.media_ids.length.toLocaleString(locale.locale)}</p>}
+      {!!row.candidates.length && <p>{t("intakeCandidates")} · {row.candidates.length.toLocaleString(locale.locale)}</p>}
+    </article>}
+  </Results>;
+}
+
+export default function IntakePanel({ client, scope, incident, user, locale, navigation }: Props & {
+  incident: string; navigation: Navigation;
+}) {
+  const { t } = locale;
+  const { selection, select } = navigation;
+  const [api] = useState(() => intake(client, scope, incident));
+  const [open, toggle] = useState(Boolean(selection.intakeId));
+  if (!user.permissions.includes("case.verify")) return null;
+  return <section aria-label={t("intakeQueue")} className="grid gap-3">
+    {selection.intakeId ? <>
+      <Action variant="secondary" label={t("intakeBack")} onPress={() => { toggle(true); select({ ...selection, intakeId: undefined }); }} />
+      <Detail key={selection.intakeId} api={api} locale={locale} id={selection.intakeId} />
+    </> : <>
+      <Action variant="secondary" label={t(open ? "intakeHide" : "intakeQueue")} onPress={() => { toggle(!open); }} />
+      {open && <Queue api={api} locale={locale} choose={intakeId => { select({ ...selection, intakeId }); }} />}
+    </>}
+  </section>;
+}

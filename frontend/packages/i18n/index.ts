@@ -19,3 +19,8 @@ export function notificationText(t: Locale["t"], row: { kind: string; title: str
   const expected = `notifications.${kinds[row.kind as keyof typeof kinds]}.${field}` as const;
   return row[field] === expected ? t(expected) : row[field];
 }
+
+export const requestStates = {
+  RECEIVED: "citizenReceived", VERIFYING: "citizenVerifying", VERIFIED: "citizenVerifiedRequest",
+  DUPLICATE: "citizenDuplicate", REJECTED: "citizenRejected", CONVERTED: "citizenConverted",
+} as const;
