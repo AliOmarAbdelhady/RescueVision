@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { gateway } from "./client";
-import { staffMedia, citizenMedia } from "./media";
+import { intakePhoto, staffMedia, citizenMedia } from "./media";
 
 const id = "01939a00-0000-7000-8000-0000000000f1";
 const actor = "01939a00-0000-7000-8000-0000000000a1";
@@ -110,4 +110,21 @@ test("citizen media uses only CIT-06/07/24, no incident or staff purpose, and th
   expect(draft.accepted(row)).toBe(id);
   proof = incident;
   expect(draft.accepted(row)).toBeUndefined();
+});
+
+test("intake accepts only selected citizen media and keeps staff paths separate", async () => {
+  const citizen = url.replace("incidents/" + incident, "citizens/" + actor);
+  const get = vi.fn().mockResolvedValue(new Response(blob, { headers: { "content-length": "5" } }));
+  const signal = new AbortController().signal;
+  const api = (address: string) => gateway({ baseUrl: "https://api.example",
+    send: () => Promise.resolve(Response.json({ url: address, expires_in: 60 })) });
+  for (const invalid of [url, citizen.replace(actor, "unknown"), citizen.replace(id, incident), citizen.replace(origin, "https://other.example")]) {
+    await expect(intakePhoto(api(invalid), origin, [id], id, signal, get)).rejects.toThrow();
+  }
+  await expect(intakePhoto(api(citizen), origin, [actor], id, signal, get)).rejects.toThrow();
+  await expect(staffMedia(api(citizen), { actor, channel: "web" }, incident, origin, get).download(id, signal)).rejects.toThrow();
+  expect(get).not.toHaveBeenCalled();
+  expect(await (await intakePhoto(api(citizen), origin, [id], id, signal, get)).text()).toBe("photo");
+  expect(get).toHaveBeenCalledWith(new URL(citizen), { signal, credentials: "omit", redirect: "error",
+    cache: "no-store", referrerPolicy: "no-referrer" });
 });

@@ -5,7 +5,7 @@ import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { gateway, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { useState } from "react";
 import IntakePanel from "./intake";
 import { incidentSearch, type Selection } from "./search";
@@ -114,4 +114,38 @@ test("denied candidate stays hidden while the current report remains visible", a
   await actions.click(await view.findByText(incident));
   await view.findByRole("alert");
   expect(view.getByText(row.description)).toBeTruthy();
+});
+
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+test.each([200, 403])("explicit citizen photo is revoked on a changed or denied report (%s)", async status => {
+  const origin = "https://storage.example";
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  const revoke = vi.fn();
+  vi.stubGlobal("URL", class extends URL {
+    static override createObjectURL() { return "blob:preview"; }
+    static override revokeObjectURL(value: string) { revoke(value); }
+  });
+  const get = vi.fn().mockResolvedValue(new Response("photo", { headers: { "content-type": "image/jpeg", "content-length": "5" } }));
+  vi.stubGlobal("fetch", get);
+  let initial = true;
+  const { view, hits, actions } = setup(url => {
+    if (url.pathname.endsWith("/download-url")) return Response.json({ expires_in: 60,
+      url: origin + "/bucket/citizens/" + id + "/media/" + incident + "?X-Amz-Signature=test" });
+    if (initial) return Response.json({ ...row, media_ids: [incident] });
+    return status === 403 ? new Response(null, { status }) : Response.json({ ...row, description: "جديد" });
+  }, id);
+  await view.findByText(row.description);
+  expect(hits).toHaveLength(1);
+  expect(get).not.toHaveBeenCalled();
+  await actions.click(view.getByText(t("intakePhoto").replace("{number}", (1).toLocaleString(locale.locale))));
+  expect((await view.findByRole("img")).getAttribute("src")).toBe("blob:preview");
+  expect(hits[1]?.pathname).toBe("/api/v1/media/" + incident + "/download-url");
+  initial = false;
+  await actions.click(view.getByText(t("refresh")));
+  if (status === 403) await view.findByRole("alert");
+  else await view.findByText("جديد");
+  expect(view.queryByRole("img")).toBeNull();
+  expect(revoke).toHaveBeenCalledWith("blob:preview");
+  expect(get).toHaveBeenCalledTimes(1);
 });
