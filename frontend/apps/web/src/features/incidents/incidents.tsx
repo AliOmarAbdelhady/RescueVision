@@ -138,7 +138,8 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
         <Action variant="secondary" label={t("evidencePanel")} onPress={() => { toggleProof(!proof); }} />
         {proof && <Suspense fallback={<p role="status">{t("loading")}</p>}>
-          <EvidencePanel key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
+          <EvidencePanel writable={user.permissions.includes("case.verify") && !item.is_historical &&
+            item.status !== "CLOSED" && item.participation_status === "ACTIVE"} key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>

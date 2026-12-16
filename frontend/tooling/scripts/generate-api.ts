@@ -125,6 +125,7 @@ async function generate() {
     detectionDetail: schemas.DetectionDetail,
     track: schemas.Track,
     trackDetail: schemas.TrackDetail,
+    trackConversion: schemas.Convert,
     jobRow: schemas.Job,
     rasterRow: schemas.Raster,
     layerInfo: schemas.MapInfo,

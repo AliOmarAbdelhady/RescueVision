@@ -64,3 +64,5 @@ Open the IMG-07 original on demand from the selected detection. Match
 the incident, session, image and box before downloading. Show the pixel
 box on JPEG and PNG originals. TIFF uses a file download and the numeric
 box. Release the preview on close, denial or selection change.
+
+CS-06 requires a current, eligible track and an active verifier. Compare all pages of existing cases, enter the observed count and confirm creation of a verified case. A conflict refreshes the comparison before a separate override decision. Existing links remain blocked. Both decisions recheck the selected evidence. The server enforces eligibility and duplicates at write time. No automated retry, detection review or mission assignment is implied.

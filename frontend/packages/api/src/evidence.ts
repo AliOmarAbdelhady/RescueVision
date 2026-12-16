@@ -1,3 +1,5 @@
+import { caseReceipt } from "./generated/directory.gen";
+import { trackConversion } from "./generated/imagery.gen";
 import { destination, signedFile } from "./objects";
 import { ApiError } from "./problem";
 import { imageDetail } from "./generated/imagery.gen";
@@ -23,6 +25,13 @@ export function evidence(client: Gateway, scope: Scope, incident: string) {
   const base = [{ ...scope, incident }, "evidence"];
   const path = { incident_id: uuid(incident) };
   return {
+    async convert(id: string, people_count: number, force_create: boolean) {
+      const body = checked(trackConversion, { people_count, force_create });
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/tracks/{track_id}/convert-to-case", {
+        params: { path: { ...path, track_id: uuid(id) } }, body,
+      });
+      return checked(caseReceipt, data);
+    },
     async original(origin: string, row: components["schemas"]["DetectionDetail"], signal: AbortSignal) {
       const start = Date.now();
       const { data } = await client.GET("/api/v1/incidents/{incident_id}/images/{image_id}", {
