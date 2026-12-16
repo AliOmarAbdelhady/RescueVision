@@ -1,3 +1,4 @@
+import { Share } from "./share";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { Profile } from "@rescuevision/api";
@@ -68,9 +69,14 @@ export function ReportActions({ rejectRead, actor, row, api, locale }: Decision)
   const generate = actor.permissions.includes("report.generate");
   const approve = actor.permissions.includes("report.approve");
   if (row.status === "DRAFT" && generate && !approve) return <p role="note">{t("errors.report_draft_owner_required")}</p>;
-  if (actor.role_code !== "COMMANDER" || !approve) return null;
+  if (actor.role_code !== "COMMANDER") return null;
   if (error) return <p role="alert">{error} {t("reportRecheck")}</p>;
   if (busy) return <p role="status">{t("loading")}</p>;
+  if (row.status === "PUBLISHED" && actor.permissions.includes("report.share")) {
+    return <Share api={api} actor={actor} row={row} locale={locale} act={act} />;
+  }
+  if (!approve) return null;
+  if (row.status === "APPROVED") return <Command {...command} label={t("reportPublish")} run={() => act(() => api.publish(row))} />;
   if (row.status === "DRAFT" && generate) return <>
     <Command {...command} label={t("reportEdit")} inputs={[text("title", t("reportTitle"), row.title, 200),
       { key: "commentary", label: t("reportCommentary"), initial: row.commentary ?? "", limit: 10000, schema: z.string().max(10000) },

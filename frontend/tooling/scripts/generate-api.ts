@@ -121,7 +121,7 @@ async function generate() {
     vehicle: schemas.Vehicle,
     zone: schemas.rescuevision_api__incidents__schemas__Zone,
   };
-  const reports = { reportCreate: schemas.ReportCreate, reportEdit: schemas.ReportEdit,
+  const reports = { reportShare: schemas.Share, reportCreate: schemas.ReportCreate, reportEdit: schemas.ReportEdit,
     returnReport: schemas.Return, approveReport: schemas.Approval, reportSummary: schemas.ReportSummary, reportDetail: schemas.ReportDetail };
   const pricing = { priceRow: schemas.CostProfile, priceDetail: schemas.ProfileDetail,
     costRow: schemas.Cost, computeCost: schemas.Compute,
