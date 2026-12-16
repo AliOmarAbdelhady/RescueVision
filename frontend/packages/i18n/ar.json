@@ -946,5 +946,18 @@
   "rasterType": "نوع المنتج",
   "rasterDigest": "بصمة SHA-256 المتوقعة للملف",
   "rasterRegister": "تسجيل الملف المقبول لجلسة التصوير هذه",
-  "processingJob": "مهمة المعالجة {id}"
+  "processingJob": "مهمة المعالجة {id}",
+  "analysisJobs": "مهام المعالجة",
+  "analysisSubmit": "طلب تحليل لهذه الجلسة",
+  "analysisReview": "اكتمال المعالجة لا يؤكد النتيجة. راجع الأدلة المقترحة بشكل منفصل.",
+  "analysisSkipped": "الصور المستبعدة بسبب انخفاض الدقة",
+  "analysisRuns": "عمليات الاستدلال",
+  "ANALYZE": "تحليل",
+  "STITCH": "دمج الصور",
+  "EMBED": "إنشاء تمثيلات متجهية",
+  "ROUTE": "تخطيط المسار",
+  "REPORT": "تقرير",
+  "IMPORT_BUILDINGS": "استيراد المباني",
+  "IMPORT_ROADS": "استيراد الطرق",
+  "REGISTER_RASTER": "تسجيل منتج نقطي"
 }

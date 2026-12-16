@@ -171,3 +171,51 @@ test("an analyst can register an accepted matching GeoTIFF with a digest and val
   expect(await writes[2]?.json()).toEqual({ product_type: "DSM", intent_id: image, expected_sha256: sha,
     bounds: { type: "Polygon", coordinates: [[[31, 30], [31.01, 30], [31.01, 30.01], [31, 30.01], [31, 30]]] } });
 });
+
+const job = { id: image, incident_id: incident, session_id: id, job_type: "ANALYZE", status: "FAILED", progress_pct: 0,
+  queued_at: session.created_at, started_at: null, finished_at: null, retried_from_job_id: null, error_code: "ai_unavailable",
+  inference_run_ids: [], skipped_low_resolution: 0 };
+const analyst = { ...viewer, permissions: ["incident.view", "analysis.run"] };
+test("submission uses one task, follows a failed job and explicitly retries without reviewing the result", async () => {
+  const { view, click, seen, person, t } = setup((url, req) => {
+    if (req.method === "POST") return Response.json({ job_id: url.pathname.endsWith("retry") ? incident : image,
+      status_url: "/job" }, { status: 202 });
+    if (url.pathname.endsWith("/jobs/" + image)) return Response.json(job);
+    if (url.pathname.endsWith("/jobs/" + incident)) return Response.json({ ...job, id: incident,
+      status: "SUCCEEDED", progress_pct: 100, error_code: null, retried_from_job_id: image, skipped_low_resolution: 3 });
+    return undefined;
+  }, true, language("ar"), analyst);
+  await click(id);
+  await click(t("analysisSubmit"));
+  await person.selectOptions(view.getByLabelText(t("modelTask")), "PERSON_DETECTION");
+  await click(t("continueAction"));
+  await view.findByText("ai_unavailable");
+  await click(t("jobRetry"));
+  await click(t("continueAction"));
+  await view.findByText(t("analysisReview"));
+  const posts = seen.filter(r => r.method === "POST");
+  expect(posts).toHaveLength(2);
+  expect(await posts[0]?.json()).toEqual({ job_type: "ANALYZE", session_id: id, tasks: ["PERSON_DETECTION"] });
+  expect(posts[1]?.url).toContain("/jobs/" + image + "/retry");
+  expect(posts[1]?.headers.get("Idempotency-Key")).not.toBe(posts[0]?.headers.get("Idempotency-Key"));
+});
+test("disabled embeddings return the catalogued problem without job success", async () => {
+  const { view, click, person, t } = setup((_, req) => req.method === "POST" ?
+    Response.json({ status: 409, code: "task_disabled", message_key: "errors.task_disabled" },
+      { status: 409, headers: { "content-type": "application/problem+json" } }) : undefined, true, language("en"), analyst);
+  await click(id);
+  await click(t("analysisSubmit"));
+  await person.selectOptions(view.getByLabelText(t("modelTask")), "IMAGE_EMBEDDING");
+  await click(t("continueAction"));
+  await view.findByText(t("errors.task_disabled"));
+  expect(view.queryByText(t("jobQueued"))).toBeNull();
+});
+test("a read-only job list opens one detail without a retry control", async () => {
+  const { view, click, seen, t } = setup(url => url.pathname.endsWith("/jobs") ? page([job]) :
+    url.pathname.endsWith("/jobs/" + image) ? Response.json(job) : undefined, false);
+  await click(t("analysisJobs"));
+  await click(image);
+  await view.findByText("ai_unavailable");
+  expect(view.queryByText(t("jobRetry"))).toBeNull();
+  expect(seen.filter(r => r.url.includes("/jobs"))).toHaveLength(2);
+});
