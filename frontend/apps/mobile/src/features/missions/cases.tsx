@@ -1,0 +1,68 @@
+import { useEffect, useState } from "react";
+import { AppState, Text, View } from "react-native";
+import { assignedCases, cases, type AssistanceCase, type Gateway, type Profile, type Scope } from "@rescuevision/api";
+import type { language } from "@rescuevision/i18n";
+import { Action } from "@rescuevision/ui/native";
+import { report, Status } from "../status";
+
+interface Props { client: Gateway; locale: ReturnType<typeof language>; user: Profile }
+
+function Inspect({ client, scope, row, locale }: Props & { scope: Scope; row: AssistanceCase }) {
+  const { t } = locale;
+  const [api] = useState(() => cases(client, scope, row.incident_id));
+  const query = api.useCase(row.id);
+  const current = query.isSuccess && query.isFetchedAfterMount && !query.isFetching ? query.data : undefined;
+  const count = current && t("caseCount").replace("{count}", current.people_count.toLocaleString(locale.locale));
+  const location = current && t("zonePoint").replace("{lat}", String(current.location.lat)).replace("{lon}", String(current.location.lon));
+  const accuracy = current && current.location_error_m !== null
+    ? t("caseAccuracy").replace("{distance}", current.location_error_m.toLocaleString(locale.locale)) : undefined;
+  const seen = current?.last_seen_at && t("caseSeen").replace("{time}", new Date(current.last_seen_at).toLocaleString(locale.locale));
+  return <View className="gap-2">
+    <Status query={query} locale={locale} />
+    {current && (current.assigned_mission_id === row.assigned_mission_id ? <>
+      <Text className="text-fg">{t(current.status)} · {t(current.triage)} · {t(current.source)}</Text>
+      {current.inside_danger_zone && <Text accessibilityRole="alert" className="text-fg">{t("caseDanger")}</Text>}
+      {current.is_outdated && <Text accessibilityRole="alert" className="text-fg">{t("caseOld")}</Text>}
+      <Text className="text-fg">{count}</Text>
+      <Text className="text-fg">{location}</Text>
+      {accuracy && <Text className="text-fg">{accuracy}</Text>}
+      {seen && <Text className="text-fg">{seen}</Text>}
+    </> : <Text accessibilityRole="alert" className="text-fg">{t("caseMoved")}</Text>)}
+  </View>;
+}
+
+export function useCaseRows(props: Props) {
+  const { user, client, locale } = props;
+  const { t } = locale;
+  const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
+  const [api] = useState(() => assignedCases(client, scope));
+  const [open, toggle] = useState(false);
+  const [selected, select] = useState<string>();
+  const allowed = user.permissions.includes("incident.view");
+  const query = api.useAssigned(allowed && open);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", state => {
+      if (state !== "active") { toggle(false); select(undefined); }
+    });
+    return () => { subscription.remove(); };
+  }, []);
+  if (!allowed) return [];
+  const rows = open && query.isSuccess && !query.isFetching ? query.data.pages.flatMap(page => page.items) : undefined;
+  return [<View key="case-header" className="gap-2">
+    <Action variant="secondary" label={t(open ? "caseHide" : "myCases")} onPress={() => { select(undefined); toggle(!open); }} />
+    {open && <Status locale={locale} query={query} />}
+    {rows && !rows.length && <Text className="text-fg">{t("noRecords")}</Text>}
+    {open && query.shifted && <Action variant="secondary" label={t("firstPage")} disabled={query.isFetching}
+      onPress={() => { select(undefined); query.restart().catch(report); }} />}
+  </View>, ...(rows ?? []).map(row => <View key={"case-" + row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
+    <Action variant="secondary" label={row.code} onPress={() => {
+      if (selected === row.id) select(undefined);
+      else { select(row.id); query.refetch().catch(report); }
+    }} />
+    {selected === row.id ? <Inspect {...props} scope={scope} row={row} /> :
+      <Text className="text-fg">{t(row.status)} · {t(row.triage)}</Text>}
+  </View>), <View key="case-footer">
+    {open && query.hasNextPage && !query.error && <Action label={t("more")} disabled={query.isFetching}
+      onPress={() => { query.fetchNextPage().catch(report); }} />}
+  </View>];
+}
