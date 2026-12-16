@@ -979,5 +979,8 @@
   "SITTING": "Sitting",
   "LYING": "Lying down",
   "MOVING": "Moving",
-  "STATIONARY": "Stationary at observation"
+  "STATIONARY": "Stationary at observation",
+  "detectionOriginal": "Inspect original image",
+  "detectionOverlay": "Original image with the proposed detection outlined",
+  "detectionDownload": "Save original image"
 }

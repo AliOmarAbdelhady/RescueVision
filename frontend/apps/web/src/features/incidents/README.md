@@ -59,3 +59,8 @@ confidence and uncertainty. OD-07 blocks review. Select a track to see up
 to 200 path observations and ten nearby requests. Stop showing a movement
 classification once a track is five minutes old. Scope all data to the
 current incident. Load the case, road and hazard modules on incident entry.
+
+Open the IMG-07 original on demand from the selected detection. Match
+the incident, session, image and box before downloading. Show the pixel
+box on JPEG and PNG originals. TIFF uses a file download and the numeric
+box. Release the preview on close, denial or selection change.

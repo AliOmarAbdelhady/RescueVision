@@ -979,5 +979,8 @@
   "SITTING": "جالس",
   "LYING": "مستلقٍ",
   "MOVING": "متحرك",
-  "STATIONARY": "ثابت عند الرصد"
+  "STATIONARY": "ثابت عند الرصد",
+  "detectionOriginal": "فحص الصورة الأصلية",
+  "detectionOverlay": "الصورة الأصلية مع إطار حول الرصد المقترح",
+  "detectionDownload": "حفظ الصورة الأصلية"
 }

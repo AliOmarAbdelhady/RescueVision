@@ -4,7 +4,7 @@ import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { gateway } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import EvidencePanel from "./evidence";
 
 const incident = "01939a00-0000-7000-8000-0000000000f1";
@@ -20,7 +20,7 @@ const track = { id, first_seen_at: time, last_seen_at: time, last_position: loca
 const history = { ...track, detection_ids: [23], path: [location], nearby_request_ids: [incident] };
 const cache = new QueryClient();
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
-afterEach(() => { cleanup(); cache.clear(); });
+afterEach(() => { cleanup(); cache.clear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
@@ -66,4 +66,38 @@ test("denied detail contains no model evidence", async () => {
   await click("23");
   await view.findByRole("alert");
   expect(view.queryByText(/Candidate/)).toBeNull();
+});
+
+test.each(["allowed", "wrong image", "wrong path", "overrun"])("original evidence authorization and bounded box: %s", async mode => {
+  const origin = "https://objects.example";
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  const read = vi.fn().mockResolvedValue(new Response("data", { headers: { "Content-Length": "4", "Content-Type": "image/jpeg" } }));
+  vi.stubGlobal("fetch", read);
+  const revoke = vi.fn();
+  vi.stubGlobal("URL", class extends URL {
+    static override createObjectURL = () => "blob:preview";
+    static override revokeObjectURL = revoke;
+  });
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const signed = origin + "/bucket/incidents/" + (mode === "wrong path" ? id : incident) + "/captures/" + id +
+    "/raw/" + incident + "?X-Amz-Date=" + stamp + "&X-Amz-Expires=60&X-Amz-Signature=test";
+  const { click, t, view } = setup(language("en"), url => url.searchParams.get("include_download_url") === "true" ?
+    Response.json({ id: mode === "wrong image" ? id : incident, session_id: id, media_kind: "PHOTO", frame_index: null,
+      width_px: mode === "overrun" ? 8 : 320, height_px: 240, spectral_band: "RGB", captured_at: time, camera_position: null,
+      altitude_agl_m: null, gps_accuracy_m: null, gimbal_pitch: null, gimbal_yaw: null, gimbal_roll: null, gsd_cm: null,
+      excluded: false, excluded_reason: null, download_url: signed }) : undefined);
+  await click("23");
+  expect(read).not.toHaveBeenCalled();
+  await click(t("detectionOriginal"));
+  if (mode === "allowed") {
+    const overlay = await view.findByRole("img", { name: t("detectionOverlay") });
+    expect(overlay.querySelector("rect")?.getAttribute("width")).toBe("10");
+    expect(read).toHaveBeenCalledWith(expect.any(URL), expect.objectContaining({ credentials: "omit" }));
+    await click("23");
+    expect(revoke).toHaveBeenCalledWith("blob:preview");
+  } else {
+    await view.findByRole("alert");
+    expect(read).not.toHaveBeenCalled();
+  }
+  expect(JSON.stringify(cache.getQueryCache().getAll().map(q => q.state.data))).not.toContain("X-Amz");
 });
