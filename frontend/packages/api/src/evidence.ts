@@ -1,3 +1,7 @@
+import { destination, signedFile } from "./objects";
+import { ApiError } from "./problem";
+import { imageDetail } from "./generated/imagery.gen";
+import type { components } from "./generated/openapi";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Gateway } from "./client";
@@ -19,6 +23,21 @@ export function evidence(client: Gateway, scope: Scope, incident: string) {
   const base = [{ ...scope, incident }, "evidence"];
   const path = { incident_id: uuid(incident) };
   return {
+    async original(origin: string, row: components["schemas"]["DetectionDetail"], signal: AbortSignal) {
+      const start = Date.now();
+      const { data } = await client.GET("/api/v1/incidents/{incident_id}/images/{image_id}", {
+        params: { path: { ...path, image_id: uuid(row.image_id) }, query: { include_download_url: true } },
+        signal, cache: "no-store",
+      });
+      const image = checked(imageDetail.and(z.object({ id: z.literal(row.image_id), width_px: identifier, height_px: identifier })), data);
+      if (!image.download_url || row.bbox_x + row.bbox_w > image.width_px || row.bbox_y + row.bbox_h > image.height_px) throw new ApiError(0);
+      const url = destination(origin, image.download_url);
+      const [, bucket, ...key] = url.pathname.split("/");
+      if (!bucket || key.join("/") !== `incidents/${incident}/captures/${image.session_id}/raw/${row.image_id}`) throw new ApiError(0);
+      const blob = await signedFile(url, start, 500, signal, fetch);
+      const mime = z.enum(["image/jpeg", "image/png", "image/tiff"]).parse(blob.type);
+      return { blob, mime, width: image.width_px, height: image.height_px };
+    },
     useDetections(area?: string) {
       const bbox = viewport.optional().parse(area);
       return scoped([...base, bbox], 0).useRows("detections", sighting, (query, signal) =>

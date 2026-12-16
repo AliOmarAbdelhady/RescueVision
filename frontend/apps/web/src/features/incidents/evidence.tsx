@@ -1,3 +1,4 @@
+import { Original } from "./original";
 import { useEffect, useState } from "react";
 import { evidence, type Evidence } from "@rescuevision/api/src/imagery";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
@@ -26,6 +27,7 @@ function Detection({ api, locale, id }: Panel & { id: number }) {
       <bdi>{row.image_id}</bdi>
       <p>{t("detectionBox")} · <bdi>{[row.bbox_x, row.bbox_y, row.bbox_w, row.bbox_h].join(", ")}</bdi></p>
       {row.review_note && <bdi>{row.review_note}</bdi>}
+      <Original key={JSON.stringify([row.image_id, row.bbox_x, row.bbox_y, row.bbox_w, row.bbox_h])} api={api} locale={locale} row={row} />
       <p role="note">{t("errors.detection_review_owner_required")}</p>
     </>}
   </Results>;
