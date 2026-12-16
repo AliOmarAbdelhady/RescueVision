@@ -1,7 +1,7 @@
 import { sqlite } from "@rescuevision/api/src/test-sqlite";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { gateway, outbox, type Outbox, type Profile } from "@rescuevision/api";
+import { gateway, outbox, type AssistanceCase, type Outbox, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { useCaseRows } from "../src/features/missions/cases";
 
@@ -11,7 +11,7 @@ const incident = "01939a00-0000-7000-8000-0000000000f1";
 const id = "01939a00-0000-7000-8000-0000000000a1";
 const user: Profile = { id, email: "responder@example.org", full_name: "Responder", phone: null, mfa_enabled: true,
   agency: null, role_code: "FIELD_RESPONDER", permissions: ["incident.view"] };
-const row = { id, incident_id: incident, code: "CASE-1", source: "CITIZEN_REQUEST", track_id: null,
+const row: AssistanceCase = { id, incident_id: incident, code: "CASE-1", source: "CITIZEN_REQUEST", track_id: null,
   citizen_request_id: id, reported_by: null, location: { lat: 30, lon: 31 }, location_error_m: 5, people_count: 2,
   building_id: null, assigned_mission_id: id, transported_to_facility_id: null, triage: "IMMEDIATE",
   triage_colour: "RED", status: "ASSIGNED", verified_by: id, verified_at: "2026-12-15T09:00:00Z", closed_at: null,
@@ -181,19 +181,24 @@ describe("queued case changes", () => {
   });
   afterEach(() => { local.raw.close(); });
 
-  async function controls(permissions = ["incident.view", "case.update", "case.triage"], active = true) {
+  async function controls(permissions = ["incident.view", "case.update", "case.triage"], active = true, receiving?: () => Response) {
     const sent: Request[] = [];
     const { view } = await setup((url, request) => {
       if (request.method === "POST") {
         sent.push(request);
         return sent.length === 1 ? new Response(null, { status: 502 }) : Response.json({ case_id: id, event_id: null });
       }
+      if (url.pathname.endsWith("/facilities") && receiving) return receiving();
       if (url.pathname.endsWith(incident)) return Response.json({
         id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
         lead_agency_id: incident, started_at: row.created_at, closed_at: null, is_historical: false,
         participation_status: active ? "ACTIVE" : "WITHDRAWN", agencies: [], next_cursor: null,
       });
-      const latest = sent.length === 2 ? { ...row, triage: "DELAYED", is_outdated: false } : row;
+      if (receiving) {
+        const rescued: AssistanceCase = { ...row, status: "RESCUED", closed_at: row.created_at };
+        return url.pathname.endsWith(id) ? Response.json(rescued) : page([rescued]);
+      }
+      const latest: AssistanceCase = sent.length === 2 ? { ...row, triage: "DELAYED", is_outdated: false } : row;
       return url.pathname.endsWith(id) ? Response.json(latest) : page([latest]);
     }, { ...user, permissions });
     await fireEvent.press(view.getByText(t("myCases")));
@@ -241,6 +246,33 @@ describe("queued case changes", () => {
     await view.findByText(t("fieldLocked"));
     expect(view.queryByText(t("fieldTriage"))).toBeNull();
     expect(view.queryByText(t("fieldStatus"))).toBeNull();
+    expect(sent).toHaveLength(0);
+  });
+
+  test("a rescued case permits only confirmed transport to a currently listed facility", async () => {
+    const facility = { id: incident, name: "المستشفى", agency_id: null, facility_type: "HOSPITAL", geom: row.location,
+      capacity_available: 0, capacity_total: 10, distance_m: null };
+    let visible = true;
+    const { view, sent } = await controls(undefined, true, () => Response.json({ items: visible ? [facility] : [], next_cursor: null }));
+    await fireEvent.press(await view.findByText(facility.name));
+    expect(view.queryByText(t("fieldTriage"))).toBeNull();
+    expect(view.queryByText(t("fieldStatus"))).toBeNull();
+    expect(sent).toHaveLength(0);
+    await fireEvent.press(view.getByText(t("continueAction")));
+    await view.findByText(t("sosUnconfirmed"));
+    expect(await sent[0]?.json()).toEqual({ status: "TRANSPORTED", transported_to_facility_id: incident });
+    visible = false;
+    await fireEvent.press(view.getByText(t("hideFieldChanges")));
+    await fireEvent.press(view.getByText(t("fieldChanges")));
+    await view.findByText(t("noRecords"));
+    expect(view.queryByText(t("progressRetry"))).toBeNull();
+    expect(sent).toHaveLength(1);
+  });
+
+  test("a denied facility read gives no transport action", async () => {
+    const { view, sent } = await controls(undefined, true, () => new Response(null, { status: 403 }));
+    await view.findByText(t("retry"));
+    expect(view.queryByText(t("continueAction"))).toBeNull();
     expect(sent).toHaveLength(0);
   });
 });
