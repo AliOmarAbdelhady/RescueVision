@@ -42,3 +42,9 @@ The selected case shares its foreground incident stream with SOS and
 routing. Incident reconciliation also refreshes active CS-08 pages for
 the same actor and agency. A denied stream hides the case list until
 the selection closes. Membership changes remove the detail and timeline.
+
+For an assigned case, check active participation before updating START
+triage or reporting en route, on scene, rescued or deceased. Confirm
+explicitly. Save to the case queue before transmission and check the
+refreshed case after delivery. Retry a pending change with its original
+key or hold for review. Review removal is limited to the selected case.

@@ -479,3 +479,18 @@ test("same-millisecond case notes keep insertion order despite reverse random id
   expect(seen).toHaveLength(1);
   expect(await seen[0]?.json()).toMatchObject({ note: "first" });
 });
+
+test("case review and removal affect only the expected oldest change in the actor and incident", async () => {
+  const { box } = setup(receipt);
+  await box.migrate();
+  const first = await box.enqueue(actor, "case.status", incident, { status: "EN_ROUTE" }, sosId);
+  const second = await box.enqueue(actor, "case.status", incident, { status: "ON_SCENE" }, sosId);
+  expect(await box.reviewCase(actor, incident, sosId, second)).toBe(0);
+  expect(await box.reviewCase(actor, incident, actor, first)).toBe(0);
+  expect(await box.removeCase(actor, incident, sosId, first)).toBe(0);
+  expect(await box.reviewCase(actor, incident, sosId, first)).toBe(1);
+  expect(await box.removeCase(incident, incident, sosId, first)).toBe(0);
+  expect(await box.removeCase(actor, actor, sosId, first)).toBe(0);
+  expect(await box.removeCase(actor, incident, sosId, first)).toBe(1);
+  expect(await box.caseHead(actor, incident, sosId)).toMatchObject({ id: second, state: "queued" });
+});
