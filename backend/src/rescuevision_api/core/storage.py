@@ -33,7 +33,7 @@ class StorageUnavailableError(RuntimeError):
     """Object storage did not answer in time. Carries no endpoint or key."""
 
 
-def create_s3_client(settings: Settings) -> S3Client:
+def create_s3_client(settings: Settings, *, signing: bool = False) -> S3Client:
     config = Config(
         signature_version="s3v4",
         s3={"addressing_style": "path"},
@@ -45,7 +45,7 @@ def create_s3_client(settings: Settings) -> S3Client:
     )
     return boto3.client(
         "s3",
-        endpoint_url=settings.s3_endpoint_url,
+        endpoint_url=settings.console_origin if signing else settings.s3_endpoint_url,
         region_name=settings.s3_region,
         aws_access_key_id=settings.s3_access_key_id.get_secret_value(),
         aws_secret_access_key=settings.s3_secret_access_key.get_secret_value(),
@@ -67,12 +67,13 @@ async def ping_bucket(client: S3Client, bucket: str, timeout_s: float) -> None:
 class Quarantine:
     """Keep signed URLs out of idempotency storage and bind each PUT to its size."""
 
-    def __init__(self, client: S3Client, bucket: str) -> None:
+    def __init__(self, client: S3Client, bucket: str, *, signer: S3Client | None = None) -> None:
+        self._signer = signer or client
         self.client = client
         self.bucket = bucket
 
     def download(self, key: str, lifetime: int) -> str:
-        return self.client.generate_presigned_url(
+        return self._signer.generate_presigned_url(
             "get_object",
             Params={"Bucket": self.bucket, "Key": key},
             ExpiresIn=lifetime,
@@ -101,7 +102,7 @@ class Quarantine:
             else:
                 params.update(ContentType=row.declared_mime)
             urls.append(
-                self.client.generate_presigned_url(
+                self._signer.generate_presigned_url(
                     "upload_part" if row.s3_upload_id else "put_object",
                     Params=params,
                     ExpiresIn=min(600, max(1, row.remaining)),
