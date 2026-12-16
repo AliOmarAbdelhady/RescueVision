@@ -1,3 +1,4 @@
+import { caseCommands, casePath } from "./case-commands";
 import { problems, type ProblemCode } from "@rescuevision/contracts";
 import { z } from "zod";
 import type { Gateway } from "./client";
@@ -80,6 +81,7 @@ function assignmentId(path: string) {
 // Replay allowlist. Each operation keeps a reader for every payload version it ever saved.
 const help = citizenHelp.and(z.object({ location: point }));
 const operations = {
+  ...caseCommands,
   "citizen.help": {
     lane: "citizen", version: 1, readers: { 1: (body: unknown) => checked(help, body) } as Record<number, (body: unknown) => unknown>,
     path: () => "/api/v1/citizen/requests",
@@ -153,8 +155,9 @@ function readable(command: Command) {
   if (!reader || spec.lane !== command.lane) return false;
   try {
     const assignment = command.operation === "assignments.respond" ? assignmentId(command.path) : undefined;
-    const mission = assignment || command.operation === "mission.status" ? missionId(command.path) : undefined;
-    if (spec.path(command.incident, mission, assignment) !== command.path) return false;
+    const resource = assignment || command.operation === "mission.status" || Object.hasOwn(caseCommands, command.operation)
+      ? z.uuid().parse(command.path.split("/")[6]) : undefined;
+    if (spec.path(command.incident, resource, assignment) !== command.path) return false;
     reader(JSON.parse(command.body));
     return true;
   } catch {
@@ -218,6 +221,8 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
   // Claim the oldest due command of one lane. A lane is FIFO: a later command never overtakes.
   async function take(actor: string, lane: Lane, incident?: string, target?: string, path?: string) {
     let claimed: Command | "waiting" | undefined;
+    // Case commands share the insertion order of caseHead even when phone timestamps tie.
+    const order = path?.includes("/cases/") ? "rowid" : "queued_at, id";
     await db.transaction(async sql => {
       const at = now();
       await sql.run(`UPDATE outbox SET state = 'expired', lease_until = NULL
@@ -226,7 +231,7 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
         WHERE actor = ? AND state IN ${replayable} AND queued_at > ?`, [actor, at + limits.skew]);
       for (;;) {
         const [next] = await sql.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND lane = ?
-          AND (? IS NULL OR incident = ?) AND (? IS NULL OR path = ?) AND state IN ${replayable} ORDER BY queued_at, id LIMIT 1`,
+          AND (? IS NULL OR incident = ?) AND (? IS NULL OR path = ?) AND state IN ${replayable} ORDER BY ${order} LIMIT 1`,
         [actor, lane, incident ?? null, incident ?? null, path ?? null, path ?? null]);
         if (!next) return;
         if ((target !== undefined && next.id !== target) || next.next_at > at) {
@@ -292,7 +297,24 @@ export function outbox(db: Database, { now = Date.now, random = () => crypto.ran
     }
   }
 
+  async function caseHead(actor: string, incident: string, id: string) {
+    const path = casePath(incident, id);
+    const [row] = await db.all<Command>(`SELECT * FROM outbox WHERE actor = ? AND incident = ? AND lane = 'field'
+      AND (path = ? OR path GLOB ?) AND state != 'confirmed' ORDER BY rowid LIMIT 1`, [actor, incident, path, path + "/*"]);
+    return row;
+  }
+
   return {
+    caseHead,
+    async sendCase(client: Gateway, actor: string, incident: string, id: string, expected: string, signal: AbortSignal): Promise<Drain> {
+      if (signal.aborted) return "paused";
+      const row = await caseHead(actor, incident, id);
+      if (row?.id !== expected || !Object.hasOwn(caseCommands, row.operation) ||
+        (row.state !== "queued" && row.state !== "unconfirmed")) return "waiting";
+      const command = await take(actor, "field", incident, expected, row.path);
+      if (!command || command === "waiting") return command ?? "idle";
+      return await transmit(client, command, signal) ?? "idle";
+    },
     migrate,
     enqueue,
     take,
