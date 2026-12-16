@@ -95,10 +95,11 @@ export function Audit({ locale, api }: AdminProps) {
   </Results>;
 }
 
+const Models = lazy(() => import("./models"));
 const Rules = lazy(() => import("./rules"));
 const Facilities = lazy(() => import("./facilities"));
 
-type Panel = "hazardRules" | "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
+type Panel = "aiModels" | "hazardRules" | "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
 export function Administration({ user, locale, client, supplemental = false }: Omit<AdminProps, "api"> & { client: Gateway; supplemental?: boolean }) {
   const { t } = locale;
   const [panel, select] = useState<Panel>();
@@ -109,9 +110,10 @@ export function Administration({ user, locale, client, supplemental = false }: O
   const props = { user, locale, api };
   const platform = user.permissions.includes("agency.manage");
   const rules = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("rule.manage");
-  const permitted: Panel[] = [...(rules ? ["hazardRules"] as const : []), ...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
+  const models = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("model.manage");
+  const permitted: Panel[] = [...(models ? ["aiModels"] as const : []), ...(rules ? ["hazardRules"] as const : []), ...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
     ...(teamsAllowed ? ["teams", "vehicles", "facilities"] as const : [])];
-  const panels = permitted.filter(name => !supplemental || name === "facilities" || name === "hazardRules");
+  const panels = permitted.filter(name => !supplemental || name === "facilities" || name === "hazardRules" || name === "aiModels");
   if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
     <section className="grid min-inline-0 gap-3" aria-label={t("administration")}>
@@ -130,6 +132,9 @@ export function Administration({ user, locale, client, supplemental = false }: O
       </Suspense>}
       {panel === "hazardRules" && rules && <Suspense fallback={<p role="status">{t("loading")}</p>}>
         <Rules client={client} locale={locale} user={user} />
+      </Suspense>}
+      {panel === "aiModels" && models && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Models client={client} user={user} locale={locale} />
       </Suspense>}
     </section>
   </RecoveryBoundary>;
