@@ -74,3 +74,5 @@ BLD-06/07 compare the latest matching pre-event and post-event images independen
 BLD-02/05 require analysis.run and active participation outside historical or closed incidents. Create rectangular footprints in longitude/latitude order. The service checks containment and area. Only specified attributes are patched. Blank fields never clear stored values. No automatic retries.
 
 BLD-03 shares the verified base-map upload flow with roads. Submit unique polygon features from OSM or Overture. Only the selected accepted intent can enqueue an IMPORT_BUILDINGS job. Track it separately from upload acceptance and retry a failed job explicitly.
+
+BLD-08 requires an active assessment reviewer, a fresh pending assessment and a human decision. Corrections require a grade and reason. Rejections require a reason. Review never automatically requests pricing. BLD-09 stays unavailable under OD-26 with the translated refusal in both languages.
