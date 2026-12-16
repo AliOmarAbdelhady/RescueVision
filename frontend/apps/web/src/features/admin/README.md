@@ -31,3 +31,9 @@ panel reads its directory. Missing layouts retain the full fallback menu.
 W9 keeps administration widgets and fallback controls outside the initial
 dispatch bundle. A permitted preset widget or menu loads its module inside
 an independent recovery boundary.
+
+IMG-16–19 require platform administrators with model.manage in this menu.
+Register an inactive version first. Supply evaluation metrics and the paired
+ONNX path and digest separately. Check the version and digest and explicitly
+confirm the metrics before activation. A fresh read must match the reviewed
+record. See the concurrency limitation in docs/frontend-plan/05-gaps.md.

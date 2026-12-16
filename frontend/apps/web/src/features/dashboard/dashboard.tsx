@@ -14,7 +14,7 @@ const DirectoryWidget = lazy(() => import("../admin/widget"));
 const Menu = lazy(async () => ({ default: (await import("../admin/administration")).Administration }));
 
 function Administration(props: Props & { supplemental?: boolean }) {
-  const allowed = props.user.permissions.some(permission => permission === "team.manage" || permission === "rule.manage" ||
+  const allowed = props.user.permissions.some(permission => permission === "team.manage" || permission === "rule.manage" || permission === "model.manage" ||
     (!props.supplemental && (permission === "agency.manage" || permission === "user.manage")));
   return allowed ? <Suspense fallback={<p role="status">{props.locale.t("loading")}</p>}>
     <Menu {...props} />
