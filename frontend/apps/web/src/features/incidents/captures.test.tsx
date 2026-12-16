@@ -219,3 +219,50 @@ test("a read-only job list opens one detail without a retry control", async () =
   expect(view.queryByText(t("jobRetry"))).toBeNull();
   expect(seen.filter(r => r.url.includes("/jobs"))).toHaveLength(2);
 });
+
+const reference = "01939a00-0000-7000-8000-0000000000f2";
+const match = { incident_id: reference, similarity: 0.84 };
+test.each(["allowed", "denied", "not historical"])("RP-12 opens only the selected reference (%s)", async mode => {
+  const { view, click, seen, t } = setup(url => {
+    if (url.pathname.endsWith("/similar-incidents")) return Response.json([match]);
+    if (url.pathname.endsWith(reference)) return mode === "denied" ? new Response(null, { status: 403 }) :
+      Response.json({ id: reference, name: "Past flood", code: "INC", disaster_type: "FLOOD", status: "CLOSED",
+        severity: 2, lead_agency_id: id, started_at: session.created_at, closed_at: session.created_at,
+        is_historical: mode === "allowed", participation_status: null, agencies: [], next_cursor: null });
+    return undefined;
+  });
+  await click(id);
+  await click(image);
+  expect(seen.every(req => req.method === "GET")).toBe(true);
+  await click(t("similarFind"));
+  await view.findByText(t("similarHelp"));
+  expect(seen.at(-1)?.url.endsWith("/similar-incidents")).toBe(true);
+  expect(await seen.at(-1)?.json()).toEqual({ image_id: image, limit: 5 });
+  await click(reference);
+  if (mode === "allowed") await view.findByText(/Past flood/);
+  else {
+    await view.findByRole("alert");
+    expect(view.queryByText(/Past flood/)).toBeNull();
+  }
+  expect(seen.filter(req => req.method !== "GET")).toHaveLength(1);
+  await click(t("similarClose"));
+  expect(view.queryByText(reference)).toBeNull();
+});
+test.each([["task_disabled", 409], ["embedding_missing", 404]] as const)("server refusal %s never starts analysis", async (code, status) => {
+  const { view, t, seen, click } = setup(url => url.pathname.endsWith("/similar-incidents") ?
+    Response.json({ code, status, message_key: "errors." + code }, { status, headers: { "content-type": "application/problem+json" } }) : undefined);
+  await click(id);
+  await click(image);
+  await click(t("similarFind"));
+  await view.findByText(t(code === "task_disabled" ? "errors.task_disabled" : "errors.embedding_missing"));
+  expect(seen.filter(req => req.method === "POST")).toHaveLength(1);
+});
+test.each([[match, match], [{ ...match, similarity: 2 }], [{ ...match, incident_id: incident }]].map(rows => ({ rows })))(
+  "malformed similarity results cannot be selected %#", async ({ rows }) => {
+    const { view, t, click } = setup(url => url.pathname.endsWith("/similar-incidents") ? Response.json(rows) : undefined);
+    await click(id);
+    await click(image);
+    await click(t("similarFind"));
+    await view.findByRole("alert");
+    expect(view.queryByText(reference)).toBeNull();
+  });

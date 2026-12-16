@@ -1,3 +1,4 @@
+import { Similar } from "./similar";
 import { JobList, Submit } from "./analysis";
 import { RasterRegistration } from "./register";
 import { CaptureUpload } from "./capture-upload";
@@ -11,7 +12,7 @@ import { pick, type Locale, type Props } from "./manage";
 const sources = ["DRONE", "SATELLITE", "SIMULATION", "FIELD_PHONE"] as const;
 const phases = ["PRE_EVENT", "POST_EVENT"] as const;
 const time = z.union([z.literal(""), z.iso.datetime({ offset: true })]);
-interface Panel { api: Captures; locale: Locale }
+interface Panel { analyst?: boolean; api: Captures; locale: Locale }
 
 function Create({ api, locale }: Panel) {
   const { t } = locale;
@@ -33,7 +34,7 @@ function Create({ api, locale }: Panel) {
   }} />;
 }
 
-function ImageDetail({ api, locale, session, id }: Panel & { session: string; id: string }) {
+function ImageDetail({ analyst, api, locale, session, id }: Panel & { session: string; id: string }) {
   const { t } = locale;
   const query = api.useImage(session, id);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
@@ -42,13 +43,14 @@ function ImageDetail({ api, locale, session, id }: Panel & { session: string; id
       <p>{t(row.media_kind)} · {t(row.spectral_band)} · <bdi>{row.width_px} × {row.height_px}</bdi></p>
       {row.captured_at && <time dateTime={row.captured_at}>{new Date(row.captured_at).toLocaleString(locale.locale)}</time>}
       {row.camera_position ? <bdi>{row.camera_position.lat} · {row.camera_position.lon}</bdi> : <p>{t("captureMissing")}</p>}
+      {analyst && !row.excluded && <Similar key={row.id} api={api} locale={locale} image={row.id} />}
       {row.excluded && <p>{t("captureExcludedOne")} · <bdi>{row.excluded_reason}</bdi></p>}
       <p role="note">{t("errors.image_update_owner_required")}</p>
     </>}
   </Results>;
 }
 
-function Images({ api, locale, session }: Panel & { session: string }) {
+function Images({ analyst, api, locale, session }: Panel & { session: string }) {
   const { t } = locale;
   const [missing, filter] = useState(false);
   const [id, select] = useState<string>();
@@ -62,13 +64,13 @@ function Images({ api, locale, session }: Panel & { session: string }) {
         <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p>{t(row.spectral_band)} · {t(row.media_kind)}</p>
         {row.excluded && <p>{t("captureExcludedOne")}</p>}
-        {row.id === id && <ImageDetail api={api} locale={locale} id={id} session={session} />}
+        {row.id === id && <ImageDetail analyst={analyst} api={api} locale={locale} id={id} session={session} />}
       </div>)}
     </Results>
   </>;
 }
 
-function Summary({ api, locale, id, upload, registration }: Panel & { id: string; registration?: Pick<Props, "client" | "scope"> & { incident: string }; upload?: Pick<Props, "client" | "scope"> & { incident: string } }) {
+function Summary({ analyst, api, locale, id, upload, registration }: Panel & { id: string; registration?: Pick<Props, "client" | "scope"> & { incident: string }; upload?: Pick<Props, "client" | "scope"> & { incident: string } }) {
   const { t } = locale;
   const query = api.useSummary(id);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
@@ -90,7 +92,7 @@ function Summary({ api, locale, id, upload, registration }: Panel & { id: string
       {upload && (row.status === "UPLOADING" || row.status === "READY") && <RecoveryBoundary locale={locale}>
         <CaptureUpload {...upload} session={id} locale={locale} />
       </RecoveryBoundary>}
-      <RecoveryBoundary locale={locale}><Images api={api} locale={locale} session={id} /></RecoveryBoundary>
+      <RecoveryBoundary locale={locale}><Images analyst={analyst} api={api} locale={locale} session={id} /></RecoveryBoundary>
     </>}
   </Results>;
 }
@@ -111,7 +113,7 @@ export default function Inventory({ client, scope, incident, user, locale, writa
         <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p>{t(row.source_type)} · {t(row.phase)} · {t(row.status)}</p>
         <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
-        {id === row.id && <Summary api={api} locale={locale} id={id}
+        {id === row.id && <Summary analyst={user.role_code === "ANALYST" && user.permissions.includes("incident.view")} api={api} locale={locale} id={id}
           registration={writable && user.permissions.includes("analysis.run") ? { client, scope, incident } : undefined}
           upload={writable && user.permissions.includes("imagery.upload") ? { client, scope, incident } : undefined} />}
       </article>)}
