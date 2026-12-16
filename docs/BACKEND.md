@@ -159,6 +159,8 @@ Heavy work never runs inside a request (DEC-07). The API writes the business row
 
 Workers send `job.progress` at each heartbeat and `job.finished` to the requester. A full heavy queue answers 503 with `Retry-After`.
 
+**Storage origins (B7, B14).** The API signs path-style GET, single PUT and multipart PUT URLs with the validated console origin. Only Caddy is public. The storage client for probes, reads, multipart control and worker operations uses the private S3 endpoint. A client sends the exact signed URL and byte count without session credentials. Single PUTs also require the declared Content-Type. See [the deployment settings](DEPLOY.md#signed-objects).
+
 **Uploads (B7).** Files never pass through the API. A domain route checks permission and limits, creates an upload intent and returns a pre-signed PUT URL. The URL lives 10 minutes and is bound to a server-generated quarantine key and the declared length. Uploads above the multipart threshold use 8 MiB parts. After `complete`, the API checks the object size. The worker (`jobs/validation.py`) then:
 
 1. reads the real type with libmagic;

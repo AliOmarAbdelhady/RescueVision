@@ -2,11 +2,13 @@
 
 import asyncio
 import hashlib
+from io import BytesIO
 from time import perf_counter
 from typing import Any
 from uuid import uuid4
 
 import httpx
+from PIL import Image
 from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.jobs import ai, damage, products, uploads, worker
 from sqlalchemy import text
@@ -51,11 +53,22 @@ async def _register(
         {"purpose": "RASTER_PRODUCT", "declared_mime": "image/tiff", "size_bytes": len(data)},
         201,
     )
+    url = httpx.URL(intent["put_urls"][0])
+    assert url.netloc == client.base_url.netloc
+    assert url.scheme == client.base_url.scheme
     async with httpx.AsyncClient(timeout=30) as direct:
+        for method in ("POST", "PATCH", "DELETE", "OPTIONS"):
+            assert (await direct.request(method, url)).status_code in (404, 405)
+        assert (await direct.put(url.copy_with(path="/another-bucket/file"))).status_code == 404
+        assert (await direct.get(url.copy_with(query=None))).status_code == 404
         put = await direct.put(
             intent["put_urls"][0], content=data, headers={"Content-Type": "image/tiff"}
         )
         assert put.status_code == 200
+        assert put.headers["cache-control"] == "no-store"
+        key = url.path.split("/", 2)[2]
+        saved = await asyncio.to_thread(store.client.get_object, Bucket=store.bucket, Key=key)
+        assert await asyncio.to_thread(saved["Body"].read) == data
     path = base + "/" + intent["intent_id"]
     await _post(client, path + "/complete", {}, 202)
     async with pool.connection() as conn:
@@ -175,6 +188,13 @@ async def test_flow_one(
         async with app.open_async(pool=pool):
             capture = await _register(client, root, pool, store)
             await run()
+            rasters = await client.get(root + "/rasters")
+            download = httpx.URL(rasters.json()["items"][0]["download_url"])
+            assert download.netloc == client.base_url.netloc
+            async with httpx.AsyncClient(timeout=30) as direct:
+                result = await direct.get(download)
+                assert result.status_code == 200
+                assert result.content == await asyncio.to_thread(geotiff)
             body = {
                 "job_type": "ANALYZE",
                 "session_id": capture,
@@ -202,3 +222,40 @@ async def test_flow_one(
             layers = await client.get(root + "/layers")
             assert layers.json()["ai_unavailable"] is True
             assert (await client.get(root + "/buildings")).status_code == 200
+
+
+async def test_capture_png_at_console_origin(
+    imagery_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    agency = await factory.agency()
+    incident = await factory.incident(lead_agency_id=agency)
+    actor = await signed_in(imagery_client, factory, agency_id=agency, role="ANALYST")
+    imagery_client.headers.update(actor.headers)
+    root = f"/api/v1/incidents/{incident}/capture-sessions"
+    capture = await _post(
+        imagery_client, root, {"source_type": "DRONE", "phase": "POST_EVENT"}, 201
+    )
+    base = f"{root}/{capture['id']}/upload-intents"
+    async with httpx.AsyncClient(timeout=30) as browser:
+        for size in ((480, 320), (1024, 512)):
+            buffer = BytesIO()
+            Image.new("RGB", size).save(buffer, "PNG", compress_level=0)
+            data = buffer.getvalue()
+            intent = await _post(
+                imagery_client,
+                base,
+                {
+                    "media_kind": "PHOTO",
+                    "spectral_band": "RGB",
+                    "declared_mime": "image/png",
+                    "size_bytes": len(data),
+                },
+                201,
+            )
+            url = httpx.URL(intent["put_urls"][0])
+            assert url.netloc == imagery_client.base_url.netloc
+            assert url.scheme == imagery_client.base_url.scheme
+            reply = await browser.put(url, content=data, headers={"Content-Type": "image/png"})
+            assert reply.status_code == 200
+            assert reply.headers["etag"]
+            await _post(imagery_client, f"{base}/{intent['intent_id']}/complete", {}, 202)

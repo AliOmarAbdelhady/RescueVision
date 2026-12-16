@@ -39,3 +39,21 @@ The rest of RescueVision keeps working: reports, alerts, routing and SOS do not 
 `deploy/Caddyfile` is the API host configuration. Set RV_EDGE_ADDRESS to the deployment hostname for automatic HTTPS. RV_API_UPSTREAM defaults to api:8000. Bind only Caddy publicly. Configure RV_TRUSTED_PROXIES in the API for the proxy's private address and keep Uvicorn access logs off. The application handles explicit CORS origins. Raw HTTP access logs are discarded and HTTP runtime logs are excluded from the default sink because request URLs may include precise coordinates. Keep route-level counters and redacted application logs for operations.
 
 The edge regression runs the same file with loopback HTTP and a test-only upstream. Verify production DNS and certificate issuance separately. Static frontend hosting and the backup destination remain deployment work.
+
+## Signed objects
+
+Use one public HTTPS origin for the console and all browser-facing object URLs. Set these values together before building the clients and starting the services.
+
+| Consumer | Setting | Example |
+|---|---|---|
+| Caddy | RV_EDGE_ADDRESS | console.example.org |
+| API signer | RV_CONSOLE_ORIGIN | https://console.example.org |
+| Web build | VITE_STORAGE_ORIGIN | https://console.example.org |
+| Mobile build | EXPO_PUBLIC_STORAGE_ORIGIN | https://console.example.org |
+| Caddy | RV_STORAGE_UPSTREAM | seaweedfs:8333 |
+| API and worker | RV_S3_ENDPOINT_URL | http://seaweedfs:8333 |
+| Caddy, API and worker | RV_S3_BUCKET | rescuevision |
+
+Use a dedicated private bucket. Configure SeaweedFS to require S3 authentication and provision the bucket before starting the API. Never use the unauthenticated storage development defaults behind the edge. Keep storage ports private. No storage CORS configuration is needed. The proxy passes the original Host, object path and signed query unchanged, strips cookies and Authorization and discards access logs. Only signed GET, HEAD and PUT requests match. The storage service checks the signature and expiry. The edge accepts up to 100 MiB for a single PUT and the API issues 8 MiB multipart parts above that threshold. The API body limit stays at 1 MiB.
+
+Smoke test a real capture from the HTTPS console. Verify that each PUT shares the console origin, returns an ETag, completes and reaches ACCEPTED. Check a permitted download, a refused method and a missing path. Never record signed URLs. If rolling back, keep the previous compatible edge and application release together and issue new URLs for pending uploads.
