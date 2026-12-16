@@ -32,7 +32,9 @@ async def upload_api(
     database: IsolatedDatabase, fakes: Replacements, store: Quarantine
 ) -> AsyncIterator[httpx.AsyncClient]:
     settings = database.settings(
-        s3_endpoint_url=store.client.meta.endpoint_url, readiness_timeout_s=5.0
+        s3_endpoint_url=store.client.meta.endpoint_url,
+        console_origin=store.client.meta.endpoint_url.replace("127.0.0.1", "localhost"),
+        readiness_timeout_s=5.0,
     )
     app = build_app(settings, {"database": ok_probe, "storage": ok_probe}, fakes=fakes)
     async with (
