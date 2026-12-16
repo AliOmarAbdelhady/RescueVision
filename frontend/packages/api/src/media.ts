@@ -108,26 +108,36 @@ export function staffMedia(client: Gateway, scope: Scope, incident: string, orig
     draft(purpose: Photo["purpose"], file: Blob | { bytes: ArrayBuffer; type: string }, create: string, complete: string) {
       return api.draft(purpose, file, create, complete);
     },
-    async download(id: string, signal: AbortSignal) {
-      const start = Date.now();
-      const response = await client.GET("/api/v1/media/{media_id}/download-url", { params: { path: { media_id: uuid(id) } }, signal });
-      const grant = checked(mediaDownload.and(z.object({ expires_in: z.int().min(1).max(60) })), response.data);
-      const url = destination(origin, grant.url);
-      const [, bucket, group, owner, folder, media, ...rest] = url.pathname.split("/");
-      if (!bucket || group !== "incidents" || owner !== incident || folder !== "media" || media !== id || rest.length ||
-        Date.now() >= start + grant.expires_in * 1000) throw new ApiError(0);
-      signal.throwIfAborted();
-      const result = await send(url, { signal, credentials: "omit", redirect: "error", cache: "no-store",
-        referrerPolicy: "no-referrer" }).catch(() => { throw new ApiError(0); });
-      if (!result.ok) throw new ApiError(result.status);
-      const bytes = size.parse(Number(result.headers.get("content-length")));
-      const type = mime.parse(result.headers.get("content-type"));
-      const blob = await result.blob().catch(() => { throw new ApiError(0); });
-      signal.throwIfAborted();
-      if (blob.size !== bytes || blob.type !== type) throw new ApiError(0);
-      return blob;
-    },
+    download: (id: string, signal: AbortSignal) => download(client, origin, send, id, signal, incident),
   };
 }
 export type StaffMedia = ReturnType<typeof staffMedia>;
 export type PhotoDraft = ReturnType<StaffMedia["draft"]>;
+
+async function download(client: Gateway, origin: string, send: ObjectFetch, id: string, signal: AbortSignal, incident?: string) {
+  const start = Date.now();
+  const response = await client.GET("/api/v1/media/{media_id}/download-url", { params: { path: { media_id: uuid(id) } }, signal });
+  const grant = checked(mediaDownload.and(z.object({ expires_in: z.int().min(1).max(60) })), response.data);
+  const url = destination(origin, grant.url);
+  const [, bucket, group, owner, folder, media, ...rest] = url.pathname.split("/");
+  const matches = incident === undefined ? group === "citizens" && z.uuid().safeParse(owner).success
+    : group === "incidents" && owner === incident;
+  if (!bucket || !matches || folder !== "media" || media !== id || rest.length ||
+    Date.now() >= start + grant.expires_in * 1000) throw new ApiError(0);
+  signal.throwIfAborted();
+  const result = await send(url, { signal, credentials: "omit", redirect: "error", cache: "no-store",
+    referrerPolicy: "no-referrer" }).catch(() => { throw new ApiError(0); });
+  if (!result.ok) throw new ApiError(result.status);
+  const bytes = size.parse(Number(result.headers.get("content-length")));
+  const type = mime.parse(result.headers.get("content-type"));
+  const blob = await result.blob().catch(() => { throw new ApiError(0); });
+  signal.throwIfAborted();
+  if (blob.size !== bytes || blob.type !== type) throw new ApiError(0);
+  return blob;
+}
+
+// CIT-13 authorizes the owner. CIT-15 exposes only the media IDs on the selected report.
+export function intakePhoto(client: Gateway, origin: string, ids: readonly string[], id: string, signal: AbortSignal, send: ObjectFetch = fetch) {
+  if (!ids.includes(id) || !storageOrigin(origin)) return Promise.reject(new ApiError(0));
+  return download(client, origin, send, id, signal);
+}
