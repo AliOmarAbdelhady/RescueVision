@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { OutboxError, savedProblem, useIncident, useScopeChanges, type AssistanceCase, type Command,
+import { OutboxError, savedProblem, useFacilities, useIncident, useScopeChanges, type AssistanceCase, type Command,
   type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { deviceQueue } from "../services";
-import { Status } from "../status";
+import { report, Status } from "../status";
 
 interface Props {
   row: AssistanceCase; client: Gateway; user: Profile; scope: Scope;
@@ -15,7 +15,8 @@ interface Props {
 }
 const categories = ["IMMEDIATE", "DELAYED", "MINOR", "EXPECTANT"] as const;
 const transitions = ["EN_ROUTE", "ON_SCENE", "RESCUED", "DECEASED"] as const;
-const decision = z.union([z.strictObject({ triage: z.enum(categories) }), z.strictObject({ status: z.enum(transitions) })]);
+const decision = z.union([z.strictObject({ triage: z.enum(categories) }), z.strictObject({ status: z.enum(transitions) }),
+  z.strictObject({ status: z.literal("TRANSPORTED"), transported_to_facility_id: z.uuid() })]);
 type Decision = z.infer<typeof decision>;
 
 function saved(command: Command) {
@@ -42,8 +43,13 @@ function Controls({ row, scope, locale, client, user, saving }: Props) {
   const [confirm, choose] = useState<Decision>();
   const item = access.data?.pages[0];
   const writable = access.isSuccess && access.isFetchedAfterMount && !access.isFetching &&
-    item?.participation_status === "ACTIVE" && !item.is_historical && item.status !== "CLOSED" && !row.closed_at;
-  const triage = user.permissions.includes("case.triage") ? categories.filter(value => value !== row.triage) : [];
+    item?.participation_status === "ACTIVE" && !item.is_historical && item.status !== "CLOSED" && (!row.closed_at || row.status === "RESCUED");
+  const rescued = row.status === "RESCUED";
+  const facilities = useFacilities(client, scope, rescued && writable);
+  const capacityLabel = (value: number | null) => t("facilityAvailable").replace("{count}", value?.toLocaleString(locale.locale) ?? t("UNKNOWN"));
+  const destinations = rescued && writable && facilities.isFetchedAfterMount && facilities.isSuccess && !facilities.isFetching
+    ? facilities.data.pages.flatMap(page => page.items) : [];
+  const triage = !rescued && user.permissions.includes("case.triage") ? categories.filter(value => value !== row.triage) : [];
   const statuses = transitions.filter(value => row.status === "ASSIGNED" ? value === "EN_ROUTE" || value === "ON_SCENE"
     : row.status === "EN_ROUTE" ? value === "ON_SCENE" : row.status === "ON_SCENE" && (value === "RESCUED" || value === "DECEASED"));
   const pending = queue.isSuccess ? queue.data : undefined;
@@ -51,7 +57,10 @@ function Controls({ row, scope, locale, client, user, saving }: Props) {
   const code = pending && savedProblem(pending.last_error);
   const change = pending ? saved(pending) : confirm;
   const ready = writable && queue.isSuccess && !queue.isFetching && !busy;
-  const valid = change && ("triage" in change ? triage.includes(change.triage) : statuses.includes(change.status));
+  const transport = change && "transported_to_facility_id" in change ? change.transported_to_facility_id : undefined;
+  const destination = destinations.find(facility => facility.id === transport);
+  const valid = change && ("triage" in change ? triage.includes(change.triage)
+    : change.status === "TRANSPORTED" ? Boolean(destination) : statuses.includes(change.status));
 
   async function run(cleanup: boolean) {
     if (current.current) return;
@@ -89,6 +98,25 @@ function Controls({ row, scope, locale, client, user, saving }: Props) {
     {problem && <Text accessibilityRole="alert" className="text-fg">{problem}</Text>}
     {access.isSuccess && access.isFetchedAfterMount && !access.isFetching && !writable && <Text className="text-fg">{t("fieldLocked")}</Text>}
     {change && <Text className="text-fg">{t("triage" in change ? change.triage : change.status)}</Text>}
+    {rescued && writable && <>
+      <Status query={facilities} locale={locale} />
+      {facilities.isSuccess && !facilities.isFetching && !destinations.length && <Text className="text-fg">{t("noRecords")}</Text>}
+      {!pending && !confirm && <Text className="text-fg">{t("fieldFacility")}</Text>}
+      {!pending && !confirm && destinations.map(facility => {
+        const capacity = capacityLabel(facility.capacity_available);
+        return <View key={facility.id} className="gap-1">
+          <Text className="text-fg">{t(facility.facility_type)} · {capacity}</Text>
+          <Text className="text-fg">{facility.id}</Text>
+          <Action variant="secondary" disabled={!ready} label={facility.name}
+            onPress={() => { choose({ status: "TRANSPORTED", transported_to_facility_id: facility.id }); }} />
+        </View>;
+      })}
+      {facilities.hasNextPage && !facilities.error && !destination && <Action label={t("more")} disabled={facilities.isFetching}
+        onPress={() => { facilities.fetchNextPage().catch(report); }} />}
+      {facilities.shifted && !destination && <Action label={t("firstPage")} disabled={facilities.isFetching}
+        onPress={() => { facilities.restart().catch(report); }} />}
+    </>}
+    {transport && <Text className="text-fg">{destination?.name} · {transport}</Text>}
     {pending ? <>
       <Text accessibilityRole="alert" className="text-fg">{t(pending.state === "queued" ? "sosQueued" : pending.state === "sending"
         ? "sosSending" : pending.state === "expired" ? "sosExpired" : review ? "sosReview" : "sosUnconfirmed")}</Text>
