@@ -32,5 +32,5 @@ export { citizenSession, type CitizenProfile, type CitizenSession } from "./citi
 export { citizenStore } from "./citizen-store";
 export { assignedCases, cases, type Cases, type AssistanceCase } from "./cases";
 export { intake, type Intake } from "./intake";
-export { useFacilities } from "./facilities";
+export { facilityAdmin, useFacilities, type Facility } from "./facilities";
 export { reportBody } from "./case-commands";
