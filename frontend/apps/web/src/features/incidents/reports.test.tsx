@@ -5,7 +5,7 @@ import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { gateway } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import ReportPanel from "./reports";
 
 const incident = "01939a00-0000-7000-8000-0000000000f1";
@@ -17,7 +17,7 @@ const stats = { locale: "en", mission_id: null, mission_status: null, buildings:
 const report = { ...summary, stats_snapshot: stats, disclaimer: "Frozen disclaimer", commentary: "Frozen commentary",
   period_from: null, period_to: null, scope_zone_id: null, approved_at: null, shares: [], review_note: null };
 const cache = new QueryClient();
-afterEach(() => { cleanup(); cache.clear(); });
+afterEach(() => { cleanup(); cache.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 function setup(reply?: (req: Request) => Response | undefined, shared = false, locale = language("ar"), actor?: typeof admin) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: req => {
@@ -154,4 +154,66 @@ test("confirm only the selected active agencies, cap at twenty and exclude exist
   expect(seen.every(req => req.method === "GET")).toBe(true);
   await click(t("continueAction"));
   expect(await seen.find(req => req.method === "POST")?.json()).toEqual({ agency_ids: agencies.slice(0, 20).map(item => item.id) });
+});
+
+test.each(["en", "ar"] as const)("OD-06 keeps queueing blocked for a commander without analysis (%s)", async code => {
+  const { click, view, t, seen } = setup(undefined, false, language(code), commander);
+  await click(summary.title);
+  await view.findByText(t("errors.report_queue_owner_required"));
+  expect(view.queryByText(t("reportExport"))).toBeNull();
+  expect(seen.every(req => req.method === "GET")).toBe(true);
+});
+test("keyed PDF queue follows the report job without publishing or claiming download readiness", async () => {
+  const { click, t, view, seen } = setup(req => {
+    if (req.url.endsWith("/export-pdf")) return Response.json({ job_id: incident, status_url: "/job" }, { status: 202 });
+    if (req.url.endsWith("/jobs/" + incident)) return Response.json({ id: incident, incident_id: incident, job_type: "REPORT",
+      status: "SUCCEEDED", progress_pct: 100, queued_at: summary.created_at, finished_at: summary.created_at,
+      session_id: null, started_at: summary.created_at, inference_run_ids: [], skipped_low_resolution: 0,
+      retried_from_job_id: null, error_code: null });
+    return undefined;
+  }, false, language("ar"), { ...admin, role_code: "ANALYST", permissions: ["report.generate", "analysis.run"] });
+  await click(summary.title);
+  await click(t("reportExport"));
+  await click(t("continueAction"));
+  await view.findByText(new RegExp(t("jobSucceeded")));
+  const writes = seen.filter(req => req.method === "POST");
+  expect(writes).toHaveLength(1);
+  expect(writes[0]?.headers.get("Idempotency-Key")).toBeTruthy();
+  expect(await writes[0]?.json()).toEqual({ locale: "ar" });
+  expect(view.queryByText(t("reportDownload"))).toBeNull();
+});
+
+test.each(["allowed", "wrong path", "stale", "denied"])("signed PDF scope and post-transfer lifecycle check: %s", async mode => {
+  const origin = "https://objects.example";
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  const read = vi.fn().mockResolvedValue(new Response("data", { headers: { "Content-Length": "4", "Content-Type": "application/pdf" } }));
+  vi.stubGlobal("fetch", read);
+  const revoke = vi.fn();
+  const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+  vi.stubGlobal("URL", class extends URL {
+    static override createObjectURL = () => "blob:report";
+    static override revokeObjectURL = revoke;
+  });
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const address = origin + "/bucket/incidents/" + incident + "/reports/" + (mode === "wrong path" ? incident : id) +
+    "/" + incident + ".pdf?X-Amz-Date=" + stamp + "&X-Amz-Expires=60&X-Amz-Signature=test";
+  const { click, view, t } = setup(req => {
+    if (req.url.endsWith("/pdf")) return Response.json({ download_url: address, expires_in: 60 });
+    if (!req.url.endsWith(id)) return undefined;
+    if (read.mock.calls.length && mode === "denied") return new Response(null, { status: 403 });
+    return Response.json({ ...report, pdf_ready: !(read.mock.calls.length && mode === "stale") });
+  });
+  await click(summary.title);
+  await click(t("reportDownload"));
+  if (mode === "allowed") {
+    expect(save).toHaveBeenCalledOnce();
+    expect(revoke).toHaveBeenCalledWith("blob:report");
+    expect(read).toHaveBeenCalledWith(expect.any(URL), expect.objectContaining({ credentials: "omit", cache: "no-store" }));
+  } else {
+    await view.findByRole("alert");
+    expect(save).not.toHaveBeenCalled();
+    if (mode === "wrong path") expect(read).not.toHaveBeenCalled();
+    else expect(view.queryByText(report.commentary)).toBeNull();
+  }
+  expect(JSON.stringify(cache.getQueryCache().getAll().map(q => q.state.data))).not.toContain("X-Amz");
 });
