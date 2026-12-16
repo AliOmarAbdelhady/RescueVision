@@ -143,3 +143,24 @@ test("a timeline denial on reopen removes cached notes", async () => {
   await view.findByText(t("retry"));
   expect(view.queryByText("ملاحظة عند الجسر")).toBeNull();
 });
+
+let mockLive = "live";
+jest.mock("@rescuevision/api", () => ({
+  ...jest.requireActual<typeof import("@rescuevision/api")>("@rescuevision/api"),
+  useLiveIncident: (_client: unknown, _scope: unknown, _id: string, active: boolean) => active ? mockLive : "stale",
+}));
+
+test("lost incident stream access suppresses detail, timeline and case summaries", async () => {
+  mockLive = "denied";
+  try {
+    const { view, hits } = await setup(() => page([row]));
+    await fireEvent.press(view.getByText(t("myCases")));
+    await fireEvent.press(await view.findByText(row.code));
+    await view.findByText(t("denied"));
+    expect(view.queryByText(row.code)).toBeNull();
+    expect(view.queryByText(t("caseTimeline"))).toBeNull();
+    expect(hits.every(url => url.pathname.endsWith("/me/cases"))).toBe(true);
+  } finally {
+    mockLive = "live";
+  }
+});

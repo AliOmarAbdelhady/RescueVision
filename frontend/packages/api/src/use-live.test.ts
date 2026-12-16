@@ -57,3 +57,28 @@ test.each([403, 404])("child %s is isolated and subsequent confirmed incident lo
   for (const stop of observers) stop();
   cache.clear();
 });
+
+test("mobile reconciliation refreshes the current responder assignment list only", async () => {
+  const mobile = { ...scope, channel: "mobile" } as const;
+  const cache = new QueryClient();
+  const controller = new AbortController();
+  const keys = [mobile, { ...mobile, actor: "other" }, scope].map(owner => [owner, "assignedCases", "mine"]);
+  const stops = keys.map(queryKey => new QueryObserver(cache, {
+    queryKey, initialData: "prior", staleTime: Infinity, retry: false, queryFn: () => Promise.resolve("refreshed"),
+  }).subscribe(() => undefined));
+  const stream = new TransformStream<Uint8Array>();
+  const writer = stream.writable.getWriter();
+  const send = () => Promise.resolve(new Response(stream.readable, { headers: { "Content-Type": "text/event-stream" } }));
+  const states: LiveState[] = [];
+  try {
+    watchIncident(cache, gateway({ baseUrl: "https://example.org", send }), mobile, incident, controller.signal,
+      state => states.push(state));
+    await writer.write(new TextEncoder().encode(": open\nid: 1840\n\n"));
+    await vi.waitFor(() => { expect(states).toContain("live"); });
+    expect(keys.map(key => cache.getQueryData(key))).toEqual(["refreshed", "prior", "prior"]);
+  } finally {
+    controller.abort();
+    for (const stop of stops) stop();
+    cache.clear();
+  }
+});
