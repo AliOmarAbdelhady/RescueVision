@@ -16,6 +16,7 @@ import { incidentSearch, statuses, type Selection } from "./search";
 const CasePanel = lazy(async () => ({ default: (await import("./cases")).CasePanel }));
 const HazardPanel = lazy(async () => ({ default: (await import("./hazards")).HazardPanel }));
 const RoadPanel = lazy(async () => ({ default: (await import("./roads")).RoadPanel }));
+const Inventory = lazy(() => import("./buildings"));
 const EvidencePanel = lazy(() => import("./evidence"));
 const Layers = lazy(() => import("./layers"));
 const Captures = lazy(() => import("./captures"));
@@ -82,8 +83,9 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
 export function IncidentDetail({ client, scope, user, locale, selection, select, id }: Props & { id: string }) {
   const { t } = locale;
   const [proof, toggleProof] = useState(false);
-  const [products, toggleProducts] = useState(false);
   const [inventory, toggleInventory] = useState(false);
+  const [products, toggleProducts] = useState(false);
+  const [structures, toggleStructures] = useState(false);
   const live = useLiveIncident(client, scope, id);
   const query = useIncident(client, scope, id);
   const item = query.data?.pages[0];
@@ -135,6 +137,12 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
             navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>
+      {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
+        <Action variant="secondary" label={t("buildings")} onPress={() => { toggleStructures(!structures); }} />
+        {structures && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <Inventory key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
+        </Suspense>}
+      </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
         <Action variant="secondary" label={t("evidencePanel")} onPress={() => { toggleProof(!proof); }} />
         {proof && <Suspense fallback={<p role="status">{t("loading")}</p>}>
