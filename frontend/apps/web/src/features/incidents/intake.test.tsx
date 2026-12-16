@@ -22,7 +22,7 @@ const row = {
   description: "عند الجسر", media_ids: [], candidates: [incident],
 };
 const page = (items: unknown[], next_cursor: string | null = null) => Response.json({ items, next_cursor });
-function setup(reply: (url: URL, request: Request) => Response | Promise<Response>, intakeId?: string, user = viewer, cache = new QueryClient()) {
+function setup(reply: (url: URL, request: Request) => Response | Promise<Response>, intakeId?: string, user = viewer, cache = new QueryClient(), writable = true, activeLocale = locale) {
   const hits: URL[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     const url = new URL(request.url);
@@ -31,8 +31,8 @@ function setup(reply: (url: URL, request: Request) => Response | Promise<Respons
   } });
   function Screen() {
     const [selection, select] = useState<Selection>(incidentSearch({ incident, intakeId }));
-    return <IntakePanel client={client} incident={incident} scope={{ channel: "web", actor: id }} user={user}
-      locale={locale} navigation={{ selection, select }} />;
+    return <IntakePanel writable={writable} client={client} incident={incident} scope={{ channel: "web", actor: id }} user={user}
+      locale={activeLocale} navigation={{ selection, select }} />;
   }
   const view = render(<QueryClientProvider client={cache}><Screen /></QueryClientProvider>);
   return { view, hits, actions: userEvent.setup() };
@@ -148,4 +148,95 @@ test.each([200, 403])("explicit citizen photo is revoked on a changed or denied 
   expect(view.queryByRole("img")).toBeNull();
   expect(revoke).toHaveBeenCalledWith("blob:preview");
   expect(get).toHaveBeenCalledTimes(1);
+});
+
+test.each(["intakeNew", "intakeReject", "intakeDuplicate", "intakeLink"] as const)("confirm %s once then refresh the current outcome", async action => {
+  const status = { intakeNew: "CONVERTED", intakeReject: "REJECTED", intakeDuplicate: "DUPLICATE", intakeLink: "VERIFIED" }[action];
+  const writes: Request[] = [];
+  const { view, actions } = setup((url, request) => {
+    if (request.method === "POST") {
+      writes.push(request);
+      return Response.json({ request_id: id, status, case_id: action === "intakeNew" || action === "intakeLink" ? example.id : null });
+    }
+    if (url.pathname.endsWith("/cases")) return page([example]);
+    if (url.pathname.includes("/cases/")) return Response.json(example);
+    if (url.pathname.endsWith(incident)) return Response.json({ ...row, id: incident, candidates: [] });
+    return Response.json(writes.length ? { ...row, status, description: "تمت المراجعة" } : row);
+  }, id);
+  await view.findByText(t("errors.citizen_conversion_owner_required"));
+  if (action === "intakeDuplicate") await actions.click(view.getByText(incident));
+  if (action === "intakeLink") {
+    await actions.click(view.getByText(t("compareCases")));
+    await actions.click(await view.findByText(example.code));
+  }
+  await actions.click(await view.findByText(t(action)));
+  expect(writes).toHaveLength(0);
+  if (action === "intakeReject") {
+    await actions.click(view.getByText(t("continueAction")));
+    expect(writes).toHaveLength(0);
+    await actions.type(view.getByLabelText(t("intakeReason")), " مرفوض ");
+  }
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText("تمت المراجعة");
+  expect(view.queryByText(t("intakeNew"))).toBeNull();
+  expect(writes).toHaveLength(1);
+  const endpoint = action === "intakeDuplicate" ? "duplicate" : action === "intakeReject" ? "reject" : "verify";
+  expect(writes[0]?.url).toContain("/citizen-requests/" + id + "/" + endpoint);
+  expect(await writes[0]?.json()).toEqual({
+    intakeDuplicate: { duplicate_of_id: incident }, intakeReject: { reason: "مرفوض" },
+    intakeNew: { outcome: "NEW_CASE", people_count: 2, triage: "UNTRIAGED" },
+    intakeLink: { outcome: "LINK_CASE", existing_case_id: example.id },
+  }[action]);
+});
+
+test("unverified receipt requires fresh review before any other decision", async () => {
+  const { view, actions } = setup((_, request) => Response.json(request.method === "GET" ? row
+    : { request_id: incident, status: "CONVERTED", case_id: id }), id);
+  await actions.click(await view.findByText(t("intakeNew")));
+  await actions.click(view.getByText(t("continueAction")));
+  await view.findByText(new RegExp(t("intakeRecheck")));
+  expect(view.queryByText(t("intakeReject"))).toBeNull();
+  await actions.click(view.getByText(t("refresh")));
+  await view.findByText(t("intakeNew"));
+});
+
+test("read-only participation hides decisions", async () => {
+  const { view } = setup(() => Response.json(row), id, viewer, new QueryClient(), false);
+  await view.findByText(row.description);
+  expect(view.queryByText(t("intakeNew"))).toBeNull();
+  expect(view.queryByText(t("intakeReject"))).toBeNull();
+});
+
+test("another reviewer wins and the stale report cannot be submitted again", async () => {
+  let writes = 0;
+  const { view, actions } = setup((_, request) => {
+    if (request.method === "GET") return Response.json(writes ? { ...row, status: "REJECTED", rejection_reason: "مكرر" } : row);
+    writes++;
+    return Response.json({ status: 409, code: "citizen_request_decided", message_key: "errors.citizen_request_decided" },
+      { status: 409, headers: { "content-type": "application/problem+json" } });
+  }, id);
+  await actions.click(await view.findByText(t("intakeNew")));
+  await actions.click(view.getByText(t("continueAction")));
+  expect((await view.findByRole("alert")).textContent).toContain(t("errors.citizen_request_decided"));
+  expect(view.queryByText(t("intakeReject"))).toBeNull();
+  await actions.click(view.getByText(t("refresh")));
+  await view.findByText("مكرر");
+  expect(view.queryByText(t("intakeNew"))).toBeNull();
+  expect(writes).toBe(1);
+});
+
+test.each(["ar", "en"])("owner refusals are localized with no admin calls in %s", async tag => {
+  const active = language(tag);
+  const { view, actions, hits } = setup(() => page([]), undefined, { ...viewer, role_code: "PLATFORM_ADMIN" },
+    new QueryClient(), true, active);
+  await actions.click(view.getByText(active.t("intakeQueue")));
+  await view.findByText(active.t("noRecords"));
+  expect(view.getByText(active.t("errors.unmatched_owner_required")).textContent).toContain("OD-04");
+  expect(view.getByText(active.t("errors.citizen_moderation_owner_required")).textContent).toContain("OD-05");
+  expect(hits).toHaveLength(1);
+  expect(hits[0]?.pathname).toBe("/api/v1/incidents/" + incident + "/citizen-requests");
+  view.unmount();
+  const report = setup(() => Response.json(row), id, viewer, new QueryClient(), true, active);
+  await report.view.findByText(active.t("errors.citizen_conversion_owner_required"));
+  expect(report.hits).toHaveLength(1);
 });

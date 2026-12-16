@@ -125,7 +125,8 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         {user.permissions.includes("case.verify") && <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
-          <Intake navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+          <Intake writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
+            navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
