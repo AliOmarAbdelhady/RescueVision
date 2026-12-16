@@ -1099,5 +1099,9 @@
   "reportRemove": "Remove recipient",
   "reportExport": "Request a PDF in the selected language",
   "reportDownload": "Save current PDF",
-  "reportCheckFile": "Refresh the report after processing to check PDF availability."
+  "reportCheckFile": "Refresh the report after processing to check PDF availability.",
+  "similarFind": "Find historical incidents for this scene",
+  "similarClose": "Close historical references",
+  "similarHelp": "Similarity is a reference only. Inspect each incident before drawing conclusions.",
+  "similarScore": "Similarity score"
 }

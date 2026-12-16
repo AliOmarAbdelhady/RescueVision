@@ -128,6 +128,7 @@ async function generate() {
     costRow: schemas.Cost, computeCost: schemas.Compute,
     priceCreate: schemas.NewProfile, pricePatch: schemas.UpdateProfile };
   const imagery = {
+    similarMatch: schemas.Match,
     assessmentReview: schemas.AssessmentReview,
     assessmentResult: schemas.ReviewResult,
     buildingCreate: schemas.BuildingCreate,
