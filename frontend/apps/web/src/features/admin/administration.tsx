@@ -95,9 +95,10 @@ export function Audit({ locale, api }: AdminProps) {
   </Results>;
 }
 
+const Rules = lazy(() => import("./rules"));
 const Facilities = lazy(() => import("./facilities"));
 
-type Panel = "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
+type Panel = "hazardRules" | "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
 export function Administration({ user, locale, client }: Omit<AdminProps, "api"> & { client: Gateway }) {
   const { t } = locale;
   const [panel, select] = useState<Panel>();
@@ -107,7 +108,8 @@ export function Administration({ user, locale, client }: Omit<AdminProps, "api">
   const teamsAllowed = user.permissions.includes("team.manage");
   const props = { user, locale, api };
   const platform = user.permissions.includes("agency.manage");
-  const panels: Panel[] = [...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
+  const rules = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("rule.manage");
+  const panels: Panel[] = [...(rules ? ["hazardRules"] as const : []), ...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
     ...(teamsAllowed ? ["teams", "vehicles", "facilities"] as const : [])];
   if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
@@ -124,6 +126,9 @@ export function Administration({ user, locale, client }: Omit<AdminProps, "api">
       {panel === "vehicles" && teamsAllowed && <VehiclesPanel user={user} locale={locale} api={resources} />}
       {panel === "facilities" && teamsAllowed && <Suspense fallback={<p role="status">{t("loading")}</p>}>
         <Facilities client={client} locale={locale} user={user} />
+      </Suspense>}
+      {panel === "hazardRules" && rules && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Rules client={client} locale={locale} user={user} />
       </Suspense>}
     </section>
   </RecoveryBoundary>;
