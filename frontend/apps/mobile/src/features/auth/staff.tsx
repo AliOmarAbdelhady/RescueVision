@@ -60,10 +60,9 @@ function PendingWork({ actor, locale }: Pick<Props, "locale"> & { actor: string 
     return () => { listener.remove(); };
   }, [refetch]);
   if (query.isError) return <Text accessibilityRole="alert" className="text-fg">{locale.t("fieldStorage")}</Text>;
-  return <Text accessibilityLiveRegion="polite" className="text-fg">
-    {query.isPending || query.isFetching ? locale.t("loading") :
-      locale.t("fieldPending").replace("{count}", query.data.toLocaleString(locale.locale))}
-  </Text>;
+  const count = query.isPending || query.isFetching ? locale.t("loading") :
+    locale.t("fieldPending").replace("{count}", query.data.toLocaleString(locale.locale));
+  return <Text accessibilityLiveRegion="polite" className="text-fg">{count}</Text>;
 }
 
 // A fresh query cache per signed-in user: switching accounts never shows the previous user's data (M4).
@@ -76,7 +75,7 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
   const [leaving, leave] = useState(false);
   const [changing, lock] = useState(false);
   const [progress, savingProgress] = useState(0);
-  const reports = user?.permissions.includes("incident.view") && user.permissions.includes("hazard.report");
+  const reports = Boolean(user?.permissions.includes("incident.view") && user.permissions.includes("hazard.report"));
   const positions = user?.permissions.includes("position.share") ?? false;
   const enabled = user?.permissions.includes("sos.raise") ?? false;
   const queue = useQueue(session.client, actor, enabled && !busy);
