@@ -170,3 +170,9 @@ The dispatch board opens the paginated CS-07 queue on demand and shows
 only matches for the selected mission. The API has no mission filter.
 An empty page with a cursor is explicitly partial. Opening a case keeps
 the mission selected and focuses the case panel for its own CS-08 read.
+
+After setting a viewport in Map layers and exports, compare up to three
+RP-13 layers. Each read is authorized independently. The combined snapshot
+is limited to 5,000 records and the renderer to 100,000 points. Select by
+layer and identifier on the map or in the 25-row list. Refresh, failure or
+loss of access withdraws the combined data. No exported file is retained.
