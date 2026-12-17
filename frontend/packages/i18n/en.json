@@ -510,6 +510,7 @@
   "manageAsset": "Manage this asset",
   "compoundAlerts": "Incident hazard alerts",
   "alertActive": "Active alerts",
+  "reviewActiveAlerts": "Review active alerts",
   "alertSeen": "Acknowledged alerts",
   "alertHistory": "Show closed alerts",
   "alertHideHistory": "Hide closed alerts",
