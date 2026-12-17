@@ -256,7 +256,17 @@ class Products(PageQuery):
     bbox: BBoxParam | None = None
 
 
+class MaskProvenance(BaseModel):
+    run_id: UUID
+    source_raster_id: UUID
+    model_name: str
+    model_version: str
+    model_digest: Digest
+    task: Task
+
+
 class Raster(BaseModel):
+    provenance: MaskProvenance | None = None
     id: UUID
     session_id: UUID
     product_type: Product
