@@ -172,6 +172,8 @@ Rejected and expired objects are recorded in `platform.deleted_objects` and remo
 
 **AI client (B10, C3, A6).** `jobs/ai.py` sends `Inference` requests to the private host's `/infer` on port 8000. Requests carry the object key and hash (never a URL), the CRS, units, GSD, the model name, version and digest, and an absolute deadline. The contract is generated into `contracts/ai/` and pinned by `contracts/ai/damage.json`. A call has a 60-second maximum or the shorter deadline. Redirects and compressed replies are refused. Replies are limited to 2 MiB and 1,024 predictions. Three failed calls open that service's circuit for 30 seconds. Storage or AI unavailability defers the job by 30 seconds, and the rest of the API keeps answering. Results are stored only as proposals: assessments and detections stay `PENDING`, and AI hazards stay `SUSPECTED`. A person confirms before anything changes a case, closes a road or dispatches a team. `RV_VISION_ENABLED` and similar-incident search default off.
 
+Run `uv run --locked pytest -q -o addopts="" tests/unit/test_imagery_submission.py` from `backend/` to check person detection dispatch, including the building ID refusal and the low-resolution skip count, without a database or model service.
+
 | Failure | Users see | Recovery |
 |---|---|---|
 | AI down or circuit open | job waits; layer shows "AI unavailable" | circuit half-opens after 30 s |
