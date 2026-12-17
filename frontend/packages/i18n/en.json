@@ -664,6 +664,7 @@
   "mfaSaved": "I saved the codes",
   "mfaRefresh": "Check enrollment status",
   "firstPage": "Return to the first page",
+  "fieldPending": "Unconfirmed or awaiting review · {count}",
   "backToSos": "Back to SOS and pending work",
   "sosPhotoPick": "Choose and upload an optional photo",
   "sosPhotoAttach": "Include this accepted photo with the next SOS",
