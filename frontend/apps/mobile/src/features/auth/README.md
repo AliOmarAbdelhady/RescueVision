@@ -55,3 +55,9 @@ before acceptance leaves the photo out. Draft bytes are memory-only.
 The enrollment regression holds the profile refresh open. Both protected
 lists must remain unmounted until it resolves. The test then waits for
 the empty inbox and mission results and checks the corresponding requests.
+
+The signed-in field header counts queued, sending, unconfirmed and review
+items for the current actor across all lanes. The local SQLite count runs
+offline, refreshes on resume and after field work, and disappears on a
+storage failure. A count of zero does not establish delivery of an SOS.
+Only its receipt confirms delivery.

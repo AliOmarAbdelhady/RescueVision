@@ -1,9 +1,10 @@
+import { Planner } from "./planner";
 import { AreaMap } from "../map/area-map";
 import { MapContent } from "../map/slot";
 import { Correction } from "./case-correction";
 import { Decisions } from "./case-decisions";
 import { useMemo, useState } from "react";
-import { cases, intent, type AssistanceCase, type Cases } from "@rescuevision/api";
+import { cases, intent, missions, type AssistanceCase, type Cases } from "@rescuevision/api";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import { Area } from "./area";
@@ -42,7 +43,18 @@ function Timeline({ api, id, locale }: Panel & { id: string }) {
   </Results>;
 }
 
-function Detail({ api, id, locale, writer }: Panel & { id: string; writer?: Props["user"] }) {
+function CasePlanner(props: Props & { caseId: string; incident: string; mission: string }) {
+  const { client, scope, incident, mission, user, locale } = props;
+  const query = missions(client, scope, incident).useMission(mission);
+  const current = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" ? query.data : undefined;
+  return <Results locale={locale} query={query}>
+    {current && (current.agency_id === user.agency?.id && ["PLANNED", "ASSIGNED", "IN_PROGRESS"].includes(current.status)
+      ? <Planner {...props} /> : <p role="alert">{locale.t("routeUnavailable")}</p>)}
+  </Results>;
+}
+
+function Detail({ api, id, locale, writer, planner }: Panel & { id: string; writer?: Props["user"]; planner?: Props }) {
+  const [target, plan] = useState<string>();
   const { t } = locale;
   const [attempt] = useState(() => intent());
   const [history, toggle] = useState(false);
@@ -59,6 +71,10 @@ function Detail({ api, id, locale, writer }: Panel & { id: string; writer?: Prop
         {row.last_seen_at && <p>{fill(t("caseSeen"), { time: new Date(row.last_seen_at).toLocaleString(locale.locale) })}</p>}
         {row.verified_at && <p>{fill(t("caseVerified"), { time: new Date(row.verified_at).toLocaleString(locale.locale) })}</p>}
         {row.assigned_mission_id && <p>{t("caseMission")} <bdi>{row.assigned_mission_id}</bdi></p>}
+        {planner && row.assigned_mission_id && !row.closed_at && query.fetchStatus === "idle" &&
+          (target === row.assigned_mission_id ?
+            <CasePlanner {...planner} caseId={id} incident={row.incident_id} mission={target} /> :
+            <Action variant="secondary" label={t("casePlanRoute")} onPress={() => { plan(row.assigned_mission_id ?? undefined); }} />)}
         {row.building_id && <p>{t("caseBuilding")} <bdi>{row.building_id}</bdi></p>}
         {row.transported_to_facility_id && <p>{t("planFacility")} <bdi>{row.transported_to_facility_id}</bdi></p>}
         {writer && !query.isFetching && !row.closed_at && writer.permissions.includes("case.verify") &&
@@ -109,7 +125,7 @@ function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
   </>;
 }
 
-export function CasePanel({ client, scope, user, incident, locale, navigation, writable }: Props & { writable?: boolean; incident: string; navigation: Navigation }) {
+export function CasePanel({ client, scope, user, incident, locale, navigation, connected, writable }: Props & { connected?: boolean; writable?: boolean; incident: string; navigation: Navigation }) {
   const { selection, select } = navigation;
   const { t } = locale;
   const [api] = useState(() => cases(client, scope, incident));
@@ -121,7 +137,8 @@ export function CasePanel({ client, scope, user, incident, locale, navigation, w
     {selection.caseId ? <>
       <Action label={t("caseBack")} variant="secondary" onPress={() => { toggle(true); select({ ...selection, caseId: undefined }); }} />
       <RecoveryBoundary locale={locale}>
-        <Detail writer={writable ? user : undefined} key={selection.caseId} api={api} locale={locale} id={selection.caseId} />
+        <Detail planner={connected && writable && user.permissions.includes("route.plan") ? { user, scope, client, locale } : undefined}
+          writer={writable ? user : undefined} key={selection.caseId} api={api} locale={locale} id={selection.caseId} />
       </RecoveryBoundary>
     </> : <>
       <Action label={t(open ? "caseHide" : "cases")} variant="secondary" onPress={() => { toggle(!open); }} />

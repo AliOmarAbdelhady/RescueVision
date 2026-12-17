@@ -163,6 +163,11 @@ class Alert(BaseModel):
     rule_code: str
 
 
+class ActiveAlert(Alert):
+    incident_id: UUID
+    incident_name: str
+
+
 class Partner(BaseModel):
     asset_id: UUID
     power_state: Power

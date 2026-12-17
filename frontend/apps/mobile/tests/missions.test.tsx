@@ -1,6 +1,6 @@
 import { sqlite } from "@rescuevision/api/src/test-sqlite";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react-native";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { language } from "@rescuevision/i18n";
 import { gateway, outbox, type Outbox, type Profile } from "@rescuevision/api";
 import { MyMissions } from "../src/features/missions/mine";
@@ -114,7 +114,7 @@ const route = { id: assignmentId, mission_id: missionId, status: "ACTIVE", algor
   est_travel_s: 3, vehicle_type: "FIRE_TRUCK", computed_at: "2026-12-15T09:00:00Z", invalidated_by_alert_id: null,
   segment_ids: Array.from({ length: 26 }, (_, index) => index + 1), unverified: [1], alert_title: null, coordinates: [[31, 30], [31.1, 30.1]] };
 
-async function inspect(active: () => string | null, load = () => Response.json(route)) {
+async function inspect(active: () => string | null, load = () => Response.json(route), copy = locale) {
   const client = gateway({ baseUrl: "https://api.example", send: request => {
     const path = new URL(request.url).pathname;
     if (path === "/api/v1/me/missions") return Promise.resolve(page());
@@ -127,11 +127,32 @@ async function inspect(active: () => string | null, load = () => Response.json(r
     return Promise.resolve(Response.json({ ...detail, active_route_id: active() }));
   } });
   const user = { ...responder, permissions: ["incident.view"] };
-  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={user} locale={locale} /></QueryClientProvider>);
+  const view = await render(<QueryClientProvider client={cache}><MyMissions client={client} user={user} locale={copy} /></QueryClientProvider>);
   await fireEvent.press(await view.findByRole("button", { name: "بحث" }));
-  await fireEvent.press(await view.findByRole("button", { name: t("routeInspect") }));
+  await fireEvent.press(await view.findByRole("button", { name: copy.t("routeInspect") }));
   return view;
 }
+
+test.each(["en", "ar"])("paused route refresh suppresses guidance until an invalidation is received (%s)", async code => {
+  const copy = language(code);
+  let invalid = false;
+  const view = await inspect(() => assignmentId, () => Response.json(invalid
+    ? { ...route, status: "INVALIDATED", invalidated_by_alert_id: me, alert_title: "خطر" } : route), copy);
+  await view.findByText(copy.t("routeSegments"));
+  const filter = { queryKey: [{ incident }, "routes"] };
+  try {
+    onlineManager.setOnline(false);
+    invalid = true;
+    await act(async () => { await cache.invalidateQueries(filter); });
+    expect(cache.getQueryCache().findAll(filter)[0]?.state.fetchStatus).toBe("paused");
+    await waitFor(() => { expect(view.queryByText(copy.t("routeSegments"))).toBeNull(); });
+    expect(view.getByText(copy.t("routeUnavailable"))).toBeTruthy();
+  } finally {
+    await act(async () => { onlineManager.setOnline(true); });
+  }
+  await view.findByText(copy.t("routeStop"));
+  expect(view.queryByText(copy.t("routeSegments"))).toBeNull();
+});
 
 test.each([null, me])("a mission change to %s overrides an old ACTIVE detail", async changed => {
   let current: string | null = assignmentId;
