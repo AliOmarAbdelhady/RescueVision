@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from typing import Annotated, Final, Literal
 
-from pydantic import AfterValidator, Field, SecretStr, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -100,6 +100,15 @@ ConsoleOrigin = Annotated[
 ]
 
 
+class StationaryPolicy(BaseModel):
+    """Operator-selected evidence thresholds for the review queue."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    duration_s: int = Field(ge=1, le=86400)
+    max_gap_s: int = Field(ge=1, le=300)
+    radius_m: float = Field(gt=0, le=1000, allow_inf_nan=False)
+
+
 class Settings(BaseSettings):
     """Every setting the API needs. Secrets have no default, so a missing one stops startup."""
 
@@ -111,6 +120,7 @@ class Settings(BaseSettings):
     )
 
     vision_enabled: bool = False
+    stationary_policy: StationaryPolicy | None = None
     embeddings_enabled: bool = False
     environment: Literal["development", "test", "production"] = "production"
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
