@@ -36,3 +36,12 @@ export function alerts(client: Gateway, scope: Scope, incident: string) {
   };
 }
 export type Alerts = ReturnType<typeof alerts>;
+
+// HZ-17 is an actor-wide feed. Poll only while the tab is visible, independently
+// of the currently selected incident's event stream.
+export function useActiveAlerts(client: Gateway, scope: Scope) {
+  const { useRows } = scoped([scope, "activeAlerts"]);
+  return useRows("active", compoundAlert.and(z.object({
+    status: z.literal("ACTIVE"), incident_id: z.uuid(), incident_name: z.string().min(1),
+  })), (query, signal) => client.GET("/api/v1/alerts/active", { params: { query }, signal }), true, 30_000);
+}

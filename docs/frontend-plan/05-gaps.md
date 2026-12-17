@@ -65,4 +65,4 @@ RP-03 omits the authoring agency and a revision token. The console checks partic
 
 ### Incident alert visibility
 
-The selected incident keeps the first active warning in view while staff scroll, with a keyboard action back to the full list. It shares the unfiltered HZ-10 query, marks failed refreshes stale and hides denied data. A console-wide warning outside incident detail still requires an authorized aggregate feed. Never fan out HZ-10 across the incident directory.
+The selected incident keeps the first active warning in view while staff scroll, with a keyboard action back to the full list. It shares the unfiltered HZ-10 query, marks failed refreshes stale and hides denied data. Outside detail the console pins HZ-17 (#230), a paginated feed of active warnings across authorized incidents. It refreshes every 30 seconds in the foreground and on focus. Inside detail the feed remains available above the inbox while HZ-10 owns the sticky position. Only fresh rows open incidents. Decisions stay in incident detail.
