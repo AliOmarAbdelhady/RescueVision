@@ -150,6 +150,10 @@ expired grants or unavailable WebGL leave the original download available.
 Reopen for a fresh grant. Check a real prepared archive on the target GPU
 before deployment. The CI fixtures exercise archive reads and UI lifecycle.
 
+RT-03 and RT-04 guidance requires idle incident, mission, route list and
+route detail reads. Pausing a refresh withdraws directions while the stream
+can still appear live. A resumed invalidated route shows its stop warning.
+
 IMG-10 orthomosaic preview accepts registered 8-bit RGB GeoTIFFs up to
 64 MiB and 16 megapixels. The longest preview side is at most 2048 pixels.
 Small north-up WGS84 rasters can be placed on MapLibre over the optional

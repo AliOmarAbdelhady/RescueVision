@@ -128,7 +128,7 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
         <Zones client={client} scope={scope} user={user} locale={locale} item={item} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
-        <MissionsPanel navigation={{ selection, select }} connected={live === "live"} client={client} scope={scope} user={user} locale={locale} item={item} />
+        <MissionsPanel navigation={{ selection, select }} connected={live === "live" && query.fetchStatus === "idle"} client={client} scope={scope} user={user} locale={locale} item={item} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
         <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />
