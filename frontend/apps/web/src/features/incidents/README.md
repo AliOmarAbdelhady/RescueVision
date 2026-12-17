@@ -87,7 +87,7 @@ RP-08 publishes only after approval. RP-09 is a separate decision for published 
 
 RP-10 requires report.generate plus analysis.run. OD-06 stays visible to blocked generators. Follow the keyed REPORT job without auto-publication. RP-11 resolves a fresh PDF only from a ready report. Recheck the snapshot on both sides of a credential-free signed transfer, restrict the origin and report path, and discard the object URL after saving. The browser reader caps PDFs at 32 MiB. Live storage CORS still needs deployment verification.
 
-RP-12 is opt-in on one selected, non-excluded analyst scene. Request up to five matches and fetch one historical reference only when selected. Similarity never applies assessments, changes assignments or starts embedding jobs. Disabled tasks and missing embeddings use catalogued errors. The worker currently produces scene embeddings only. Keep building-crop searches unavailable.
+RP-12 is opt-in on one selected, non-excluded analyst scene. Request up to five matches and fetch one historical reference only when selected. Similarity never applies assessments, changes assignments or starts embedding jobs. Disabled tasks and missing embeddings use catalogued errors. The worker also accepts an explicit building_id with an eligible post-event orthomosaic. Building searches need a corresponding historical vector corpus.
 
 Dispatch waits for a fresh incident read on reopen and a successful INC-27 read before showing SOS locations. A failed alert refresh hides the rows and response controls until retry succeeds. Acknowledgement and resolution also require active participation, a nonhistorical open incident and `sos.respond`. INC-28 and INC-29 recheck authority on submission.
 
@@ -118,3 +118,9 @@ Discovery reads one authorized page at a time and accepts only published
 summaries. Opening a title fetches RP-03 with its incident and report IDs.
 A failed or denied list refresh removes its details. Discovery never
 requests the recipient's incident directory or enables author actions.
+
+EV-01 track.stationary version 1 supplies one latest review target per
+incident through either SSE or catch-up. While live, staff can explicitly
+open that track. CS-05 supplies the displayed state and age. A stale
+sighting suppresses stationarity and conversion. The event never creates
+an assistance case or retrieves an original image.

@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { denied, IncidentAccessLost, subscribe, type LiveState } from "./live";
 import type { Gateway } from "./client";
 import type { Scope } from "./pages";
@@ -13,6 +13,9 @@ export function watchIncident(cache: QueryClient, client: Gateway, scope: Scope,
   const detail = [...target.queryKey, "incident"];
   subscribe({
     client, incident, signal,
+    review(track) {
+      if (scope.channel === "web") cache.setQueryData([...target.queryKey, "reviewTrack"], track);
+    },
     update(next) {
       update(next);
       if (next === "denied") {
@@ -76,4 +79,9 @@ export function useLiveIncident(client: Gateway, { actor, agency, channel }: Sco
     return listen(cache, client, { actor, agency, channel }, incident, key, notify);
   }, [client, actor, agency, channel, incident, cache, key, active]);
   return useSyncExternalStore(attach, (): LiveState => active ? streams.get(cache)?.get(key)?.state ?? "connecting" : "stale");
+}
+
+// One review hint per incident. A fresh CS-05 read is required before showing movement state.
+export function useReviewTrack(scope: Scope, incident: string) {
+  return useQuery<string>({ queryKey: [{ ...scope, incident }, "reviewTrack"], queryFn: skipToken, gcTime: 0 }).data;
 }
