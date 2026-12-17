@@ -93,3 +93,6 @@ permission or offline pack is used. Reject degenerate, polar, wrapped and
 oversized geometry. Keep ordered segments available if the renderer fails.
 On both platforms check panning, zoom, Arabic labels and loss of guidance
 during refresh. Native rendering still needs device verification.
+
+Only exact finite longitude and latitude pairs reach the native map.
+An invalid pair disables the outline and leaves the segment list intact.
