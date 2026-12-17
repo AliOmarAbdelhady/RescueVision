@@ -67,6 +67,19 @@
 	handle @bucket {
 		respond 404
 	}
+	@basemap {
+		method GET HEAD
+		path /maps/basemap.pmtiles
+	}
+	handle @basemap {
+		root * /srv/console
+		header Content-Type application/vnd.pmtiles
+		file_server
+	}
+	@otherMaps path /maps/*
+	handle @otherMaps {
+		respond 404
+	}
 	@console {
 		file {
 			root /srv/console
