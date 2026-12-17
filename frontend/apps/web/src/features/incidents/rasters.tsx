@@ -7,6 +7,8 @@ import { Area } from "./area";
 import { download } from "./download";
 import type { Locale, Props } from "./manage";
 
+const isMask = (product: string) => product.endsWith("_MASK");
+
 interface FileProps {
   locale: Locale; api: ReturnType<typeof rasters>; id: string; cursor?: string; mesh: boolean;
 }
@@ -55,6 +57,14 @@ export function Rasters({ client, scope, incident, locale }: Omit<Props, "user">
           {selected === row.id && <>
             <bdi>{row.session_id}</bdi>
             {row.resolution_m !== null && <p>{t("rasterResolution")} · {row.resolution_m}</p>}
+            {isMask(row.product_type) && (row.provenance ?
+              <dl className="wrap-anywhere">
+                <dt>{t("maskRun")}</dt><dd><bdi>{row.provenance.run_id}</bdi></dd>
+                <dt>{t("maskSource")}</dt><dd><bdi>{row.provenance.source_raster_id}</bdi></dd>
+                <dt>{t("modelTask")}</dt><dd>{t(row.provenance.task)}</dd>
+                <dt>{t("modelVersion")}</dt><dd><bdi>{row.provenance.model_name} · {row.provenance.model_version}</bdi></dd>
+                <dt>{t("modelDigest")}</dt><dd><bdi>{row.provenance.model_digest}</bdi></dd>
+              </dl> : <p>{t("maskMissing")}</p>)}
             {row.available ? <File api={api} locale={locale} id={row.id} cursor={data.pages[i - 1]?.next_cursor ?? undefined} mesh={row.product_type === "MESH_3D_TILES"} /> :
               <p>{t("rasterUnavailable")}</p>}
           </>}
