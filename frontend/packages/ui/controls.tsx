@@ -6,8 +6,8 @@ const actions = {
   secondary: "min-block-11 min-inline-11 rounded-md border border-fg-muted bg-surface-raised px-4 py-2 text-fg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-fg disabled:opacity-60",
 };
 
-export function Action({ label, onPress, disabled, variant = "primary", submit }: ActionProps & { submit?: boolean }) {
-  return <button type={submit ? "submit" : "button"} className={actions[variant]} disabled={disabled} onClick={onPress}>{label}</button>;
+export function Action({ label, onPress, disabled, variant = "primary", submit, expanded }: ActionProps & { submit?: boolean; expanded?: boolean }) {
+  return <button type={submit ? "submit" : "button"} className={actions[variant]} aria-expanded={expanded} disabled={disabled} onClick={onPress}>{label}</button>;
 }
 
 export function Field({ label, value, onChange, maxLength, error, secret }: FieldProps) {

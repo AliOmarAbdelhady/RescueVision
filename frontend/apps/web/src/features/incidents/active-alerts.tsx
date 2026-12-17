@@ -36,14 +36,14 @@ function Feed({ client, user, locale }: Props) {
         {t("alertActive")} · <bdi>{first.incident_name}</bdi> · <bdi>{first.title}</bdi>
       </p>
       {query.error && <strong>{t("stale")}</strong>}
-      <Action label={t(expanded ? "back" : "reviewActiveAlerts")} variant="secondary" onPress={() => { expand(!expanded); }} />
+      <Action expanded={expanded} label={t(expanded ? "back" : "reviewActiveAlerts")} variant="secondary" onPress={() => { expand(!expanded); }} />
     </div>
     {expanded && <div className="max-block-64 overflow-y-auto">
       {failed && <p role="alert">{t("errors.unknown")}</p>}
       <Results query={query} locale={locale}>
         <ul className="grid gap-3">
           {rows.map(row => <li key={row.id} className="grid gap-1">
-            <strong><bdi>{row.incident_name}</bdi> · <bdi>{row.title}</bdi></strong>
+            <strong className="min-inline-0 wrap-anywhere"><bdi>{row.incident_name}</bdi> · <bdi>{row.title}</bdi></strong>
             <p>{t("severity")} {row.severity.toLocaleString(locale.locale)} · <time dateTime={row.triggered_at}>{new Date(row.triggered_at).toLocaleString(locale.locale)}</time></p>
             <Action label={t("openIncident")} disabled={!query.isSuccess || query.fetchStatus !== "idle"} variant="secondary" onPress={() => { open(row.incident_id); }} />
           </li>)}
