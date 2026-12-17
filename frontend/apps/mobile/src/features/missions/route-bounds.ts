@@ -14,3 +14,8 @@ export function routeBounds(points: [number, number][]): [number, number, number
   return [Math.max(-180, west - margin), Math.max(-85, south - margin),
     Math.min(180, east + margin), Math.min(85, north + margin)];
 }
+
+export function routePairs(points: number[][]): points is [number, number][] {
+  return points.length >= 2 && points.length <= 10000 && points.every(pair =>
+    pair.length === 2 && Number.isFinite(pair[0]) && Number.isFinite(pair[1]));
+}

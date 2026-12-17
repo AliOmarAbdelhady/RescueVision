@@ -30,10 +30,10 @@ export async function drawTile(canvas: HTMLCanvasElement, bytes: ArrayBuffer, si
     return url;
   });
   const model = await new GLTFLoader(manager).parseAsync(bytes, "");
+  function isMesh(value: unknown): value is Mesh { return value instanceof Mesh; }
   function release() {
-    model.scene.traverse(object => {
-      if (!(object instanceof Mesh)) return;
-      const mesh: Mesh = object;
+    model.scene.traverse(mesh => {
+      if (!isMesh(mesh)) return;
       mesh.geometry.dispose();
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const material of materials) {
