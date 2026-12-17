@@ -24,6 +24,18 @@ function mapPalette(mode: "dark" | "light") {
 }
 
 export default defineConfig({
-  plugins: [tailwindcss()],
+  plugins: [tailwindcss(), {
+    name: "require-storage-origin",
+    apply: "build",
+    configResolved(config) {
+      if (config.mode !== "production") return;
+      // Match the upload client's canonical origin before Vite emits any assets.
+      const value: unknown = config.env.VITE_STORAGE_ORIGIN;
+      const url = typeof value === "string" && URL.canParse(value) ? new URL(value) : undefined;
+      if (url?.protocol !== "https:" || url.origin !== value) {
+        throw new Error("Set VITE_STORAGE_ORIGIN to the public HTTPS console origin without a trailing slash, for example https://console.example.org");
+      }
+    },
+  }],
   define: { __MAP_PALETTES__: JSON.stringify({ dark: mapPalette("dark"), light: mapPalette("light") }) },
 });
