@@ -124,3 +124,7 @@ incident through either SSE or catch-up. While live, staff can explicitly
 open that track. CS-05 supplies the displayed state and age. A stale
 sighting suppresses stationarity and conversion. The event never creates
 an assistance case or retrieves an original image.
+
+IMG-10 masks display the returned run, source raster, task, model version
+and digest. Missing provenance is explicit. The inventory does not infer
+pixel masks from classification scores or treat them as reviewed grades.

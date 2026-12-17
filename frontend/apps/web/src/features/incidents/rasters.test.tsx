@@ -57,3 +57,29 @@ test("re-read only the selected page, then use the fresh signature without cooki
   expect(String(read.mock.calls[0]?.[0])).toContain("Signature=test3");
   expect(save).toHaveBeenCalledWith(expect.any(Blob), id + ".tif");
 });
+
+test.each(["ar", "en"])("mask provenance is explicit, optional and removed on denial (%s)", async code => {
+  const copy = language(code);
+  const source = { run_id: id, source_raster_id: incident, task: "DAMAGE_CLASSIFICATION",
+    model_name: "Survey", model_version: "v2", model_digest: "b".repeat(64) };
+  let state = "missing";
+  const client = gateway({ baseUrl: "https://console.example", send: () => Promise.resolve(state === "denied" ?
+    new Response(null, { status: 403 }) : Response.json({ items: [{
+      id, session_id: incident, product_type: "DAMAGE_MASK", resolution_m: null, created_at: "2026-12-15T09:00:00Z",
+      bounds: { type: "Polygon", coordinates: [[[30, 31], [31, 31], [31, 32], [30, 31]]] },
+      provenance: state === "missing" ? null : source,
+    }], next_cursor: null })) });
+  const view = render(<QueryClientProvider client={cache}>
+    <Rasters client={client} locale={copy} incident={incident} scope={{ actor: id, channel: "web" }} />
+  </QueryClientProvider>);
+  await userEvent.click(await view.findByRole("button", { name: id }));
+  await view.findByText(copy.t("maskMissing"));
+  state = "known";
+  await cache.invalidateQueries();
+  await view.findByText(source.model_digest);
+  expect(view.getByText(copy.t("DAMAGE_CLASSIFICATION"))).toBeTruthy();
+  state = "denied";
+  await cache.invalidateQueries();
+  await view.findByRole("alert");
+  expect(view.queryByText(source.model_digest)).toBeNull();
+});
