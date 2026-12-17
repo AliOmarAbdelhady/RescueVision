@@ -350,6 +350,29 @@ class Analysis:
             ),
         )
 
+    async def _detect(self, session: AsyncSession, body: c.Analyze) -> UUID:
+        if not self.vision:
+            raise ConflictError("task_disabled")
+        model, count, skipped = await repo.vision_input(session, self.incident, body.session_id)
+        if not model:
+            raise ConflictError("task_disabled")
+        if not 1 <= count <= 512:
+            raise ConflictError("vision_input_missing")
+        return await jobs.submit(
+            session,
+            jobs.Submission(
+                self.incident,
+                self.correlation,
+                "ANALYZE",
+                {
+                    "model_id": str(model),
+                    "tasks": ["PERSON_DETECTION"],
+                    "skipped_low_resolution": skipped,
+                },
+                body.session_id,
+            ),
+        )
+
     async def _submit(self, session: AsyncSession, body: c.Analyze) -> UUID:
         if body.building_id is not None and body.job_type != "EMBED":
             raise ConflictError("task_disabled")
@@ -358,27 +381,7 @@ class Analysis:
             and body.tasks == ["PERSON_DETECTION"]
             and not body.pre_session_id
         ):
-            if not self.vision:
-                raise ConflictError("task_disabled")
-            model, count, skipped = await repo.vision_input(session, self.incident, body.session_id)
-            if not model:
-                raise ConflictError("task_disabled")
-            if not 1 <= count <= 512:
-                raise ConflictError("vision_input_missing")
-            return await jobs.submit(
-                session,
-                jobs.Submission(
-                    self.incident,
-                    self.correlation,
-                    "ANALYZE",
-                    {
-                        "model_id": str(model),
-                        "tasks": ["PERSON_DETECTION"],
-                        "skipped_low_resolution": skipped,
-                    },
-                    body.session_id,
-                ),
-            )
+            return await self._detect(session, body)
         if body.job_type == "EMBED":
             return await self._embed(session, body)
         if body.job_type == "STITCH":
