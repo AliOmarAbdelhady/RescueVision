@@ -152,11 +152,11 @@ test("area results preserve incident warnings and do not duplicate response comm
 test.each(["en", "ar"])("incident warning persists through failure and clears on denial or empty results (%s)", async code => {
   const active = language(code);
   let state = "active";
-  const client = gateway({ baseUrl: "https://console.example", send: async request => {
-    if (state === "denied") return new Response(null, { status: 403 });
-    if (state === "error") return new Response(null, { status: 500 });
-    return page(state === "active" && new URL(request.url).searchParams.get("status") === "ACTIVE"
-      ? [{ ...alert, status: "ACTIVE" }] : []);
+  const client = gateway({ baseUrl: "https://console.example", send: request => {
+    if (state === "denied") return Promise.resolve(new Response(null, { status: 403 }));
+    if (state === "error") return Promise.resolve(new Response(null, { status: 500 }));
+    return Promise.resolve(page(state === "active" && new URL(request.url).searchParams.get("status") === "ACTIVE"
+      ? [{ ...alert, status: "ACTIVE" }] : []));
   } });
   const cache = new QueryClient();
   const view = render(<QueryClientProvider client={cache}>
