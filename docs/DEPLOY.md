@@ -9,7 +9,7 @@ deploy/
   compose.yaml           all services; profiles: core (default), ai, demo-data, dev
   Caddyfile              TLS, headers, /api proxy, static web files
   secrets/*.enc.yaml     SOPS + age encrypted; decrypted only on the server
-  scripts/               deploy.sh, rollback.sh, backup.sh, restore-drill.sh
+  scripts/               deploy.sh, rollback.sh, backup.sh, check-restore.sh
   runbooks/              restore, rollback, degraded service (one page each)
 ```
 
@@ -39,7 +39,7 @@ The [backend runtime](../deploy/backend.md) provides an API and worker image and
 
 - **O1 and O2.** Supply private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
 - **O3.** Provision service credentials, SOPS and age material. Separate the shared settings requirements by process and rehearse rotation.
-- **O4.** Add scheduled encrypted off-host database and object backups, manifest verification and the combined restore drill. The database test alone does not prove the recovery targets.
+- **O4.** Schedule the off-host snapshot and verify recovery time with representative volumes and the owner’s recovery key.
 - **O5.** Complete external uptime checks, operational dashboards and alerts for latency, queue and outbox age, SSE lag, resources, disk and backup freshness. Test provider delivery and fault handling.
 - **O6.** Produce release digests, provenance, compatible rollback records, deployment and rollback scripts and operational runbooks. Rehearse rollback and degraded service. Confirm the server plan with the owner.
 
@@ -50,9 +50,17 @@ The [backend runtime](../deploy/backend.md) provides an API and worker image and
 | O1 | Images are multi-stage, based on digest-pinned bases, run as a non-root user with a read-only filesystem, `no-new-privileges` and dropped capabilities, and contain no secrets or build tools. | hadolint; image inspection |
 | O2 | Every service declares CPU, memory and PID limits, a healthcheck, its networks and a graceful stop. Only Caddy publishes ports; AI services and storage sit on a private network. | `docker compose config` per profile; live checks |
 | O3 | Secrets are SOPS + age files mounted per service; the age key is kept off the server's backups and with the owner. Rotating a secret is rehearsed. | Image and bundle secret scans |
-| O4 | Daily encrypted backups of PostgreSQL, SeaweedFS objects and their manifest to a separate location; a monthly and pre-release restore drill into a fresh namespace checks data, RLS logins, sample media and event replay. Starting targets: lose at most 24 hours, restore within 2 hours. | `make check-restore` (to build) |
+| O4 | Daily encrypted backups of PostgreSQL, SeaweedFS objects and their manifest to a separate location; a monthly and pre-release restore drill into a fresh namespace checks data, RLS logins, sample media and event replay. Starting targets: lose at most 24 hours, restore within 2 hours. | `deploy/scripts/check-restore.sh` |
 | O5 | Monitoring: request latency and errors, uptime checked from outside the server, outbox age, job queue depth, SSE lag, CPU, memory, disk and backup age. Alerts contain no personal data. Logs have a disk cap. | Fault-injection drill |
 | O6 | Every release has image and model digests, the previous compatible set, stop conditions and a rehearsed rollback. A rollback across an incompatible migration is not allowed; fix forward. | Release check |
+
+## Backup and restore drill
+
+Run the following from the same release checkout with the same Compose project name, environment and service credentials as the source. Install Bash, Docker Compose, OpenSSL, tar and GnuPG. Set TMPDIR on encrypted scratch space large enough for the uncompressed snapshot and restored data. Provide RV_BACKUP_DIR on a verified, separately mounted off-host destination. Import only the owner's public encryption key on the server and set RV_BACKUP_RECIPIENT to its independently verified 40-character fingerprint. Never include the private key, SOPS files or age key in the archive.
+
+Schedule `deploy/scripts/backup.sh` daily in a maintenance window with a single-run lock and an alert on failure. Confirm the remote mount first. The script stops intake and workers, dumps PostgreSQL, records ordered event rows and counts, hashes the private objects and archives the stopped storage volume. It resumes the services before encryption and publishes only the finished encrypted file. Do not run releases, manual writes or another backup concurrently. Budget downtime for a full object read and copy. Check readiness after any interruption.
+
+Monthly and before release, run `deploy/scripts/check-restore.sh /absolute/path/to/snapshot.tar.gpg` on an isolated recovery host with the matching release and trusted decryption key. This implements the planned check-restore gate without a Makefile target. Use only authenticated, trusted backup sources. The script starts a random private project with fresh data, restores into a separate database, replays retained event rows in cursor order, checks a real app login sees no unscoped events, and downloads every object to compare SHA-256 manifests. Empty media or events fail the drill. Record elapsed time and snapshot age, investigate any failure, and block release beyond 2 hours recovery or 24 hours data loss. The drill removes only its own volumes. Never promote a drill automatically. Run `deploy/tests/snapshot.sh ARCHIVE` on the recovery host to check rejection of a truncated copy and successful recovery of the original.
 
 ## Deploy and rollback
 
@@ -74,7 +82,7 @@ For a production release set RV_TLS_MODE=public, RV_EDGE_ADDRESS to the DNS host
 
 `deploy/Caddyfile` is the API host configuration. Set RV_EDGE_ADDRESS to the deployment hostname for automatic HTTPS. RV_API_UPSTREAM defaults to api:8000. Bind only Caddy publicly. Configure RV_TRUSTED_PROXIES in the API for the proxy's private address and keep Uvicorn access logs off. The application handles explicit CORS origins. Raw HTTP access logs are discarded and HTTP runtime logs are excluded from the default sink because request URLs may include precise coordinates. Keep route-level counters and redacted application logs for operations.
 
-The edge regression runs the same file with loopback HTTP and a test-only upstream. Verify production DNS and certificate issuance separately. The backup destination remains deployment work.
+The edge regression runs the same file with loopback HTTP and a test-only upstream. Verify production DNS and certificate issuance separately. See the recovery drill above for the backup destination.
 
 ## Signed objects
 
