@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import json
 import math
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -18,7 +19,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from rasterio.errors import RasterioError
 from rasterio.io import DatasetWriter, MemoryFile
 from rasterio.warp import transform_bounds
-from rasterio.windows import Window
+from rasterio.windows import Window, from_bounds
 
 from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.jobs import ai
@@ -48,6 +49,7 @@ class Source:
     version: str
     digest: str
     correlation: UUID
+    crop: list[float] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,12 +80,14 @@ class Proposal:
         }
 
 
-async def _source(conn: Connection, job: Job) -> Source:
+async def raster_source(conn: Connection, job: Job) -> Source:
     row = await (
         await conn.execute(
             """
         SELECT r.storage_key,f.sha256,r.resolution_m::float8,r.id,m.id,m.name,m.version,
-               m.weights_sha256,j.correlation_id
+               m.weights_sha256,j.correlation_id,
+               CASE WHEN b.id IS NOT NULL THEN ARRAY[ST_XMin(b.footprint),ST_YMin(b.footprint),
+                 ST_XMax(b.footprint),ST_YMax(b.footprint)] END
         FROM processing_jobs j JOIN capture_sessions s ON s.id=j.session_id
         JOIN raster_products r ON r.session_id=s.id AND r.id::text=j.payload->>'raster_id'
         JOIN media_files f ON f.storage_key=r.storage_key
@@ -91,17 +95,22 @@ async def _source(conn: Connection, job: Job) -> Source:
          AND intent.incident_id=s.incident_id
         JOIN ai_models m ON m.id::text=j.payload->>'model_id' AND m.is_active
         JOIN incidents i ON i.id=s.incident_id
+        LEFT JOIN buildings b ON b.id=(j.payload->>'building_id')::uuid
+          AND b.incident_id=j.incident_id AND ST_Covers(r.bounds,b.footprint)
         JOIN users u ON u.id=j.requested_by JOIN incident_agencies a
           ON a.agency_id=u.agency_id AND a.incident_id=i.id
         JOIN role_permissions rp ON rp.role_code=u.role_code AND rp.permission_code='analysis.run'
         WHERE j.id=%s AND j.incident_id=%s AND j.incident_id=s.incident_id
           AND NOT i.is_historical AND i.status<>'CLOSED' AND u.status='ACTIVE' AND a.status='ACTIVE'
           AND j.lease_token=%s AND j.lease_expires_at>now() AND j.status='RUNNING'
-          AND j.job_type='ANALYZE' AND r.product_type='ORTHOMOSAIC' AND r.resolution_m>0
-          AND m.task='DAMAGE_CLASSIFICATION' AND intent.purpose='RASTER_PRODUCT'
+          AND j.job_type=%s AND r.product_type='ORTHOMOSAIC' AND r.resolution_m>0
+          AND ((j.job_type='ANALYZE' AND m.task='DAMAGE_CLASSIFICATION' AND b.id IS NULL)
+            OR (j.job_type='EMBED' AND m.task='IMAGE_EMBEDDING' AND b.id IS NOT NULL
+                AND s.phase='POST_EVENT'))
+          AND intent.purpose='RASTER_PRODUCT'
           AND intent.status='ACCEPTED' AND j.correlation_id IS NOT NULL
     """,
-            (job.id, job.incident, job.token),
+            (job.id, job.incident, job.token, job.kind),
         )
     ).fetchone()
     if not row or not row[0].startswith(f"incidents/{job.incident}/media/"):
@@ -125,7 +134,23 @@ def _download(storage: Quarantine, source: Source, path: Path) -> None:
         raise InvalidAnalysisError
 
 
-def _tiles(storage: Quarantine, job: Job, path: Path) -> list[Tile]:
+def _windows(width: int, height: int, crop: Window | None) -> Iterator[Window]:
+    if crop is not None:
+        left, top = math.floor(crop.col_off), math.floor(crop.row_off)
+        right = math.ceil(crop.col_off + crop.width)
+        bottom = math.ceil(crop.row_off + crop.height)
+        if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+            raise InvalidAnalysisError
+        if max(right - left, bottom - top) > TILE:
+            raise InvalidAnalysisError
+        yield Window(left, top, right - left, bottom - top)
+        return
+    for top in range(0, height, TILE):
+        for left in range(0, width, TILE):
+            yield Window(left, top, min(TILE, width - left), min(TILE, height - top))
+
+
+def _tiles(storage: Quarantine, job: Job, path: Path, crop: list[float] | None) -> list[Tile]:
     tiles = []
     with (
         rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_PAM_ENABLED="NO"),
@@ -143,35 +168,36 @@ def _tiles(storage: Quarantine, job: Job, path: Path) -> list[Tile]:
             or data.transform.e >= 0
         ):
             raise InvalidAnalysisError
-        for top in range(0, data.height, TILE):
-            for left in range(0, data.width, TILE):
-                width, height = min(TILE, data.width - left), min(TILE, data.height - top)
-                window = Window(left, top, width, height)
-                bounds = transform_bounds(data.crs, "EPSG:4326", *data.window_bounds(window))
-                identifier = uuid5(job.id, f"{left}-{top}")
-                key = f"incidents/{job.incident}/jobs/{job.id}/{identifier}.tif"
-                with MemoryFile() as mem:
-                    with mem.open(
-                        driver="GTiff",
-                        width=width,
-                        height=height,
-                        count=data.count,
-                        dtype=data.dtypes[0],
-                        crs=data.crs,
-                        transform=data.window_transform(window),
-                    ) as tile:
-                        if not isinstance(tile, DatasetWriter):
-                            raise InvalidAnalysisError
-                        tile.write(data.read(window=window))
-                    content = mem.read()
-                storage.client.put_object(
-                    Bucket=storage.bucket, Key=key, Body=content, ContentType="image/tiff"
-                )
-                tiles.append(
-                    Tile(
-                        identifier, key, hashlib.sha256(content).hexdigest(), f"EPSG:{epsg}", bounds
-                    )
-                )
+        window_crop = None
+        if crop is not None:
+            extent = transform_bounds("EPSG:4326", data.crs, crop[0], crop[1], crop[2], crop[3])
+            window_crop = from_bounds(*extent, transform=data.transform)
+        for window in _windows(data.width, data.height, window_crop):
+            left, top = int(window.col_off), int(window.row_off)
+            width, height = int(window.width), int(window.height)
+            bounds = transform_bounds(data.crs, "EPSG:4326", *data.window_bounds(window))
+            identifier = uuid5(job.token if crop is not None else job.id, f"{left}-{top}")
+            key = f"incidents/{job.incident}/jobs/{job.id}/{identifier}.tif"
+            with MemoryFile() as mem:
+                with mem.open(
+                    driver="GTiff",
+                    width=width,
+                    height=height,
+                    count=data.count,
+                    dtype=data.dtypes[0],
+                    crs=data.crs,
+                    transform=data.window_transform(window),
+                ) as tile:
+                    if not isinstance(tile, DatasetWriter):
+                        raise InvalidAnalysisError
+                    tile.write(data.read(window=window))
+                content = mem.read()
+            storage.client.put_object(
+                Bucket=storage.bucket, Key=key, Body=content, ContentType="image/tiff"
+            )
+            tiles.append(
+                Tile(identifier, key, hashlib.sha256(content).hexdigest(), f"EPSG:{epsg}", bounds)
+            )
     return tiles
 
 
@@ -207,7 +233,7 @@ async def _store(conn: Connection, job: Job, source: Source, proposals: list[Pro
                 (job.id, job.token),
             )
         ).fetchone()
-        if not locked or await _source(conn, job) != source:
+        if not locked or await raster_source(conn, job) != source:
             raise InvalidAnalysisError
         run = await (
             await conn.execute(
@@ -252,39 +278,47 @@ async def _store(conn: Connection, job: Job, source: Source, proposals: list[Pro
         )
 
 
+async def prepare_tiles(storage: Quarantine, source: Source, job: Job) -> list[Tile]:
+    try:
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "raster.tif"
+            await asyncio.to_thread(_download, storage, source, path)
+            return await asyncio.to_thread(_tiles, storage, job, path, source.crop)
+    except (RasterioError, ValueError, OverflowError) as exc:
+        raise InvalidAnalysisError from exc
+    except (BotoCoreError, ClientError, OSError) as exc:
+        raise ai.UnavailableError from exc
+
+
+def tile_request(job: Job, source: Source, tile: Tile) -> ai.Inference:
+    return ai.Inference(
+        job_id=job.id,
+        tile_id=tile.identifier,
+        input_key=tile.key,
+        input_sha256=tile.digest,
+        crs=tile.crs,
+        units="m",
+        gsd_m=source.resolution,
+        model=source.name,
+        model_version=source.version,
+        model_digest=source.digest,
+        deadline=datetime.now(UTC) + timedelta(seconds=45),
+    )
+
+
 async def analyze(pool: Pool, storage: Quarantine, client: ai.Client, job: Job) -> None:
     async with pool.connection() as conn, conn.transaction():
-        source = await _source(conn, job)
+        source = await raster_source(conn, job)
         if await (
             await conn.execute(
                 "SELECT 1 FROM inference_runs WHERE job_id=%s AND status='SUCCEEDED'", (job.id,)
             )
         ).fetchone():
             return
-    try:
-        with TemporaryDirectory() as folder:
-            path = Path(folder) / "raster.tif"
-            await asyncio.to_thread(_download, storage, source, path)
-            tiles = await asyncio.to_thread(_tiles, storage, job, path)
-    except (RasterioError, ValueError, OverflowError) as exc:
-        raise InvalidAnalysisError from exc
-    except (BotoCoreError, ClientError, OSError) as exc:
-        raise ai.UnavailableError from exc
+    tiles = await prepare_tiles(storage, source, job)
     proposals: list[Proposal] = []
     for index, tile in enumerate(tiles, 1):
-        request = ai.Inference(
-            job_id=job.id,
-            tile_id=tile.identifier,
-            input_key=tile.key,
-            input_sha256=tile.digest,
-            crs=tile.crs,
-            units="m",
-            gsd_m=source.resolution,
-            model=source.name,
-            model_version=source.version,
-            model_digest=source.digest,
-            deadline=datetime.now(UTC) + timedelta(seconds=45),
-        )
+        request = tile_request(job, source, tile)
         reply = await client.infer("ai-damage", request)
         if reply.failure in {"timeout", "overloaded"}:
             raise ai.UnavailableError

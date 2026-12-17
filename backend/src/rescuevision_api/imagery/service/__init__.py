@@ -314,6 +314,28 @@ class Analysis:
     async def _embed(self, session: AsyncSession, body: c.Analyze) -> UUID:
         if not self.embeddings or body.tasks != ["IMAGE_EMBEDDING"] or body.pre_session_id:
             raise ConflictError("task_disabled")
+        if body.building_id is not None:
+            selected = await repo.crop_input(
+                session, self.incident, body.session_id, body.building_id
+            )
+            if not selected:
+                raise ConflictError("analysis_input_missing")
+            raster, model_id = selected
+            return await jobs.submit(
+                session,
+                jobs.Submission(
+                    self.incident,
+                    self.correlation,
+                    "EMBED",
+                    {
+                        "model_id": str(model_id),
+                        "raster_id": str(raster),
+                        "building_id": str(body.building_id),
+                        "tasks": ["IMAGE_EMBEDDING"],
+                    },
+                    body.session_id,
+                ),
+            )
         model, count = await repo.embedding_input(session, self.incident, body.session_id)
         if not model or not 1 <= count <= 512:
             raise ConflictError("analysis_input_missing")
@@ -329,6 +351,8 @@ class Analysis:
         )
 
     async def _submit(self, session: AsyncSession, body: c.Analyze) -> UUID:
+        if body.building_id is not None and body.job_type != "EMBED":
+            raise ConflictError("task_disabled")
         if (
             body.job_type == "ANALYZE"
             and body.tasks == ["PERSON_DETECTION"]
