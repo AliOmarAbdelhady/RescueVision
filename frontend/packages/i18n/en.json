@@ -835,6 +835,8 @@
   "casePhotoHelp": "Choose a case photo up to 15 MiB (JPEG, PNG or WebP). If the picker closes this case, reopen it to continue the upload.",
   "casePhotoAttach": "Review this verified case photo",
   "casePhotoEvent": "Add a photo to the case timeline",
+  "otherFieldReports": "Other field reports",
+  "fieldReportLimits": "Only reports of people needing help can be saved here. Hazard, road and building reports cannot be queued or sent.",
   "fieldReports": "Report people needing help",
   "fieldReportNote": "Optional note (up to 1,000 characters)",
   "fieldSaveReport": "Save on device for review before sending",
