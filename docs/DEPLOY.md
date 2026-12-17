@@ -104,6 +104,8 @@ Use one public HTTPS origin for the console and all browser-facing object URLs. 
 | API and worker | RV_S3_ENDPOINT_URL | http://seaweedfs:8333 |
 | Caddy, API and worker | RV_S3_BUCKET | rescuevision |
 
+From `frontend/`, run `VITE_STORAGE_ORIGIN="${RV_CONSOLE_ORIGIN:?Set RV_CONSOLE_ORIGIN}" pnpm --filter web build` before hashing the web directory. Production builds require a canonical HTTPS origin without credentials, a path, trailing slash, query or fragment. Use the public console address, never the internal storage endpoint. The release script verifies and mounts prebuilt files. Changing the runtime environment cannot repair an existing bundle. Rebuild it and update the manifest digest if the origin changes.
+
 Use a dedicated private bucket. Configure SeaweedFS to require S3 authentication and provision the bucket before starting the API. Never use the unauthenticated storage development defaults behind the edge. Keep storage ports private. No storage CORS configuration is needed. The proxy passes the original Host, object path and signed query unchanged, strips cookies and Authorization and discards access logs. Only signed GET, HEAD and PUT requests match. The storage service checks the signature and expiry. The edge accepts up to 100 MiB for a single PUT and the API issues 8 MiB multipart parts above that threshold. The API body limit stays at 1 MiB.
 
 Smoke test a real capture from the HTTPS console. Verify that each PUT shares the console origin, returns an ETag, completes and reaches ACCEPTED. Check a permitted download, a refused method and a missing path. Never record signed URLs. If rolling back, keep the previous compatible edge and application release together and issue new URLs for pending uploads.
