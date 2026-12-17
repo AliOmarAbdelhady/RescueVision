@@ -5,7 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { gateway, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test, vi } from "vitest";
-import { IncidentDetail, IncidentList } from "./incidents";
+import IncidentDetail from "./incident-detail";
+import { IncidentList } from "./incidents";
 import { incidentSearch } from "./search";
 
 const id = "01939a00-0000-7000-8000-000000000002";

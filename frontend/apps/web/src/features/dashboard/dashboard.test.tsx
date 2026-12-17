@@ -101,3 +101,12 @@ test("the fallback loads administration independently from incident access", asy
   expect(view.getByRole("button", { name: t("teams") })).toBeTruthy();
   expect(view.queryByRole("button", { name: t("hazardRules") })).toBeNull();
 });
+
+test("dispatch list does not request incident detail before selection", async () => {
+  window.history.replaceState(null, "", "/");
+  const { view, seen } = setup(() => Response.json(preset([{ key: "dispatch", row: 1, column: 1 }])));
+  await view.findByText(t("noIncidents"));
+  expect(seen).toContain("/api/v1/incidents");
+  expect(seen.some(path => path.startsWith("/api/v1/incidents/"))).toBe(false);
+  expect(view.queryByRole("heading", { name: t("incidentDetails") })).toBeNull();
+});
