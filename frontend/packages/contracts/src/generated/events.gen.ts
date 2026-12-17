@@ -35,5 +35,6 @@ export const payloadSchemas = {
   "sos.acknowledged@1": z.fromJSONSchema({"additionalProperties":false,"properties":{"sos_id":{"format":"uuid","title":"Sos Id","type":"string"}},"required":["sos_id"],"title":"SosAcknowledged","type":"object"}),
   "sos.raised@1": z.fromJSONSchema({"additionalProperties":false,"properties":{"sos_id":{"format":"uuid","title":"Sos Id","type":"string"}},"required":["sos_id"],"title":"SosRaised","type":"object"}),
   "sos.resolved@1": z.fromJSONSchema({"additionalProperties":false,"properties":{"sos_id":{"format":"uuid","title":"Sos Id","type":"string"}},"required":["sos_id"],"title":"SosResolved","type":"object"}),
+  "track.stationary@1": z.fromJSONSchema({"additionalProperties":false,"properties":{"track_id":{"format":"uuid","title":"Track Id","type":"string"}},"required":["track_id"],"title":"TrackStationary","type":"object"}),
   "zone.changed@1": z.fromJSONSchema({"additionalProperties":false,"properties":{"action":{"enum":["created","updated","deleted"],"title":"Action","type":"string"},"zone_id":{"format":"uuid","title":"Zone Id","type":"string"}},"required":["zone_id","action"],"title":"ZoneChanged","type":"object"}),
 } as const;

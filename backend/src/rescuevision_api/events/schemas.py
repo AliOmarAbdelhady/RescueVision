@@ -262,6 +262,11 @@ class CitizenRequestUpdated(EventPayload):
     status: str
 
 
+class TrackStationary(EventPayload):
+    event_type: ClassVar[str] = "track.stationary"
+    track_id: UUID
+
+
 class CaseCreated(EventPayload):
     event_type: ClassVar[str] = "case.created"
     case_id: UUID
