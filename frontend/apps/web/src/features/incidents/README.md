@@ -101,3 +101,9 @@ The damage layer switches between flat footprints and DEC-06 browser
 extrusion on the same map. BLD-01 height_m supplies metres. Unknown heights
 remain flat and the list retains the selected building and numeric height.
 Prepared OpenDroneMap 3D Tiles are a separate product.
+
+MapLibre loads the optional public /maps/basemap.pmtiles archive on demand.
+Use PMTiles v3 with 256-pixel PNG or JPEG tiles and plain-text attribution
+in the archive metadata. Missing, incompatible or uncredited archives show
+a localized notice. Incident features and their list alternatives remain
+independent. No external map provider is contacted.
