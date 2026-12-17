@@ -1,0 +1,38 @@
+import { useState } from "react";
+import { ApiError, type useIncident, type useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
+import type { language } from "@rescuevision/i18n";
+import { Action } from "@rescuevision/ui";
+import type { Selection } from "./search";
+
+export interface Props {
+  client: Gateway;
+  locale: ReturnType<typeof language>;
+  scope: Scope;
+  user: Profile;
+  selection: Selection;
+  select: (selection: Selection) => void;
+}
+
+type Pages = ReturnType<typeof useIncident> | ReturnType<typeof useIncidents>;
+export function Controls({ query, locale }: { query: Pages; locale: Props["locale"] }) {
+  const { t } = locale;
+  const [failed, setFailed] = useState(false);
+  function run(promise: Promise<unknown>) {
+    setFailed(false);
+    promise.catch(() => { setFailed(true); });
+  }
+  if (query.isPending) return <p role="status">{t("loading")}</p>;
+  const error = query.error;
+  const hidden = error instanceof ApiError && [401, 403, 404].includes(error.status);
+  const stamp = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
+  return <>
+    {query.dataUpdatedAt > 0 && !hidden && <p className="text-sm text-fg-muted">{stamp}</p>}
+    {(failed || error) && <p role="alert">{hidden ? t("noAccess") : query.data ? t("stale") : t("errors.unknown")}
+      {error instanceof ApiError && <span> {t(error.key)}</span>}
+    </p>}
+    <Action variant="secondary" label={t(error ? "retry" : "refresh")} disabled={query.isFetching}
+      onPress={() => { run(query.refetch()); }} />
+    {!error && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
+      onPress={() => { run(query.fetchNextPage()); }} />}
+  </>;
+}
