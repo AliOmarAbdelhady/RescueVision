@@ -192,3 +192,9 @@ ETags are skipped. After an interrupted completion repeat just that
 command. Keep the file, keys and ETags in memory and never persist signed
 addresses. Closing the panel ends local retry. Only the status read can
 confirm acceptance. Browser storage CORS must expose ETag.
+
+The disk restart test in `src/outbox.test.ts` closes and reopens a temporary
+SQLite file before send, after interrupting the local receipt write and
+after confirmation. It checks actor isolation, unchanged request bytes
+and idempotency key, and no retry after confirmation. This covers local
+replay only. Device termination and server deduplication need separate runs.
