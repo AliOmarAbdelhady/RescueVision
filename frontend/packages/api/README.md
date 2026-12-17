@@ -198,3 +198,10 @@ SQLite file before send, after interrupting the local receipt write and
 after confirmation. It checks actor isolation, unchanged request bytes
 and idempotency key, and no retry after confirmation. This covers local
 replay only. Device termination and server deduplication need separate runs.
+
+IMG-10 previews reauthorize the selected page and product. The range reader
+returns only a byte count and a bounded read method. One grant allows 64
+requests and 80 MiB in total, with a 64 MiB limit per member. Require exact
+206 ranges, unencoded bodies and stable ETag and length. Close the preview
+to abort. Reopen to renew after expiry. Keep the HTTPS storage origin equal
+to the console origin as specified in docs/DEPLOY.md.
