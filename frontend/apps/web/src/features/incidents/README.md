@@ -134,3 +134,8 @@ historical reference. Scene and building queries use separate cache keys.
 IMG-10 masks display the returned run, source raster, task, model version
 and digest. Missing provenance is explicit. The inventory does not infer
 pixel masks from classification scores or treat them as reviewed grades.
+
+CS-02 offers a map of one selected detection using its reported coordinates
+and error in metres. A 64-sided spherical approximation represents positive
+radii up to 100 km. Zero gives a point only. Polar, wrapped and larger
+extents retain text evidence. No detection review or conversion is implied.

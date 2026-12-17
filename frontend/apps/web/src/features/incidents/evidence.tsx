@@ -1,12 +1,14 @@
 import { cases, type Cases } from "@rescuevision/api";
 import { Conversion, snapshot } from "./conversion";
 import { Original } from "./original";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { evidence, type Evidence } from "@rescuevision/api/src/imagery";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import { Area } from "./area";
 import type { Locale, Props } from "./manage";
+
+const DetectionMap = lazy(() => import("./detection-map"));
 
 interface Panel { compare?: Cases; api: Evidence; locale: Locale }
 const reviews = { PENDING: "detectionPending", CONFIRMED: "CONFIRMED", REJECTED: "detectionRejected" } as const;
@@ -15,6 +17,7 @@ const percent = (n: number, locale: Locale) => n.toLocaleString(locale.locale, {
 function Detection({ api, locale, id }: Panel & { id: number }) {
   const { t } = locale;
   const query = api.useDetection(id);
+  const [mapped, show] = useState(false);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
   return <Results query={query} locale={locale}>
     {row && <>
@@ -25,6 +28,14 @@ function Detection({ api, locale, id }: Panel & { id: number }) {
       {row.occlusion_ratio !== null && <p>{t("detectionOcclusion")} · {percent(row.occlusion_ratio, locale)}</p>}
       <bdi>{row.location.lat} · {row.location.lon}</bdi>
       <p>{fill(t("caseAccuracy"), { distance: String(row.location_error_m) })}</p>
+      {query.fetchStatus === "idle" && <>
+        <Action label={t(mapped ? "hideDetection" : "showDetection")} variant="secondary" onPress={() => { show(!mapped); }} />
+        {mapped && <RecoveryBoundary locale={locale}>
+          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+            <DetectionMap id={String(id)} location={row.location} radius={row.location_error_m} locale={locale} />
+          </Suspense>
+        </RecoveryBoundary>}
+      </>}
       <time dateTime={row.detected_at}>{new Date(row.detected_at).toLocaleString(locale.locale)}</time>
       <bdi>{row.image_id}</bdi>
       <p>{t("detectionBox")} · <bdi>{[row.bbox_x, row.bbox_y, row.bbox_w, row.bbox_h].join(", ")}</bdi></p>
