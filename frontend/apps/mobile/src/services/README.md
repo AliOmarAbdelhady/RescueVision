@@ -153,3 +153,9 @@ build that preserves the queue.
 
 If SQLite cannot supply its directory, startup stops before creating a
 key or database. Retry after native storage becomes available.
+
+The disk restart test closes every connection while both a field report
+and a citizen request are sending. Reopening must recover both as
+unconfirmed. The wrong incident, lane or proof cannot claim either row.
+The next claim retains the original bytes and idempotency key and increments
+the attempt count. Repeat this interruption on each native build.

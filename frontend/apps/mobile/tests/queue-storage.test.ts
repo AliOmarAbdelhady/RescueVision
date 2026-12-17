@@ -157,3 +157,29 @@ test("missing database directory fails before creating a queue key or database",
   expect(mockSlot).toBeNull();
   expect(existsSync(join(mockDir, encrypted))).toBe(false);
 });
+
+test.each(["Near the bridge", "بالقرب من الجسر"])("disk restart isolates interrupted field and citizen retries (%s)", async note => {
+  const before = await openOutbox();
+  const proof = "citizen." + actor;
+  await before.enqueue(actor, "case.report", incident, {
+    people_count: 3, location: body.location, location_error_m: 8, note,
+  });
+  await before.enqueue(proof, "citizen.help", "", {
+    request_type: "FIRE", location: body.location, location_accuracy_m: 10, description: note,
+  });
+  const field = await before.take(actor, "field");
+  const citizen = await before.take(proof, "citizen");
+  if (!field || field === "waiting" || !citizen || citizen === "waiting") throw new Error("Missing sending lease");
+  for (const raw of mockConnections) raw.close();
+  mockConnections.clear();
+
+  const after = await openOutbox();
+  expect(await after.list(actor)).toEqual([{ ...field, state: "unconfirmed", lease_until: null }]);
+  expect(await after.list(proof)).toEqual([{ ...citizen, state: "unconfirmed", lease_until: null }]);
+  expect(await after.take(actor, "citizen")).toBeUndefined();
+  expect(await after.take(proof, "field")).toBeUndefined();
+  expect(await after.take("citizen." + incident, "citizen")).toBeUndefined();
+  expect(await after.take(actor, "field", actor)).toBeUndefined();
+  expect(await after.take(actor, "field", incident)).toEqual({ ...field, attempts: 2 });
+  expect(await after.take(proof, "citizen")).toEqual({ ...citizen, attempts: 2 });
+});
