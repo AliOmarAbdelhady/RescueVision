@@ -1,10 +1,12 @@
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { z } from "zod";
 import { ApiError, routes, teams, type Routes, type components } from "@rescuevision/api";
-import { Action, Command, Invalid } from "@rescuevision/ui";
+import { Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
 import { ascii, describe, fill, Results } from "../common";
 import { degrees, pick, point, pointFields, type Locale, type Props } from "./manage";
 import { RoutePath } from "./routes";
+
+const Comparison = lazy(() => import("./comparison"));
 
 type Request = components["schemas"]["Request"];
 interface Options { request: Request; plan: Awaited<ReturnType<Routes["plan"]>> }
@@ -35,13 +37,14 @@ export function Planner({ client, user, locale, scope, incident, mission, caseId
   const fleet = query.data?.pages.flatMap(page => page.items).filter(row =>
     row.status !== "OUT_OF_SERVICE" && row.agency_id === user.agency?.id) ?? [];
   const [result, show] = useState<Options>();
+  const [map, toggle] = useState(false);
   const [rank, choose] = useState<number>();
   const [message, notify] = useState("");
   const [busy, wait] = useState(false);
   const saving = useRef(false);
   const after = api.useChanges();
   const command = { locale, describe: (error: unknown) => describe(locale, error), after: () => Promise.resolve() };
-  function clear() { choose(undefined); show(undefined); }
+  function clear() { toggle(false); choose(undefined); show(undefined); }
   async function save() {
     const selection = result?.plan.options.find(row => row.rank === rank);
     if (!result || !selection || saving.current) return;
@@ -81,7 +84,15 @@ export function Planner({ client, user, locale, scope, incident, mission, caseId
         show({ request, plan: await api.plan(request) });
         return t("planReady");
       }} />}
-      {query.isSuccess && result && <>
+      {query.isSuccess && query.fetchStatus === "idle" && result && <>
+        {result.plan.options.length > 0 && <>
+          <Action label={t(map ? "compareClose" : "compareRoutes")} variant="secondary" onPress={() => { toggle(!map); }} />
+          {map && <RecoveryBoundary locale={locale}>
+            <Suspense fallback={<p role="status">{t("loading")}</p>}>
+              <Comparison locale={locale} client={client} incident={incident} scope={scope} options={result.plan.options} />
+            </Suspense>
+          </RecoveryBoundary>}
+        </>}
         {!result.plan.options.length && <>
           <p role="alert">{t("planNone")}</p>
           <h5>{t("planBlocks")}</h5>
