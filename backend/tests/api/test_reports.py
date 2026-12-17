@@ -47,6 +47,12 @@ async def test_snapshot_and_export(
     assert report["stats_snapshot"]["coverage_gaps"] == 1
     assert report["stats_snapshot"]["confirmed"] == 1
     assert report["stats_snapshot"]["pending"] == 0
+    grid = report["stats_snapshot"]["coverage_map"]
+    assert grid["step"] >= 0.01
+    assert 1 <= len(grid["cells"]) <= 64
+    assert sum(cell["total"] for cell in grid["cells"]) == 2
+    assert sum(cell["reviewed"] for cell in grid["cells"]) == 1
+    assert all(0 <= cell["x"] < 8 and 0 <= cell["y"] < 8 for cell in grid["cells"])
     await buildings.pending(owner, building, uuid4(), actor.user_id)
     path = root + "/" + report["id"]
     assert (await db_client.get(path)).json() == report
