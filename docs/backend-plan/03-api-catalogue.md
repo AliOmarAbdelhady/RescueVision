@@ -435,6 +435,7 @@ Owns `reports`, `report_shares`, and `image_embeddings`, plus `reports` commenta
 | RP-11 | `GET /api/v1/incidents/{incident_id}/reports/{report_id}/pdf` | Return short-lived pre-signed SeaweedFS download URL for rendered PDF (`404` if not yet rendered) | `require("incident.view")`; visible report | UC-08, FR-RP-07 | Path: `report_id` (UUID) | 200, 401, 403, 404 | No | — | — | `read` | — |
 | RP-12 | `POST /api/v1/incidents/{incident_id}/similar-incidents` | Find top-k visually similar historical incidents via pgvector cosine search on `image_embeddings` | `require("incident.view")`; active incident member | UC-15, FR-RP-10 | `image_id?` XOR `building_id?`, `limit` (1..20, default 5) | 200, 401, 403, 404, 422 | No | — | — | `read` | — |
 | RP-13 | `GET /api/v1/incidents/{incident_id}/exports/geojson` | Export an incident map layer as bounded RFC 7946 GeoJSON in `EPSG:4326` (no citizen PII or dismissed detections) | `require("incident.view")`; active incident member | UC-12, IR-CM-04/05 | `?layer=buildings\|roads\|hazards\|alerts\|zones\|cases\|tracks&bbox=` | 200, 401, 403, 404, 413, 422 | No | — | — | `read` | — |
+| RP-14 | `GET /api/v1/reports/shared` | Discover published reports explicitly shared with the current agency | `require("incident.view")` and RLS | UC-08 | `?cursor=&limit=&report_type=&status=` | 200, 401, 403, 422 | No | — | — | `read` | — |
 
 ### State rules
 
