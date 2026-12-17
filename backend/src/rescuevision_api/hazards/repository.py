@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from rescuevision_api.core.pagination import Position
+from rescuevision_api.core.pagination import PageQuery, Position
 from rescuevision_api.hazards import schemas as m
 
 
@@ -239,6 +239,31 @@ async def evaluate(session: AsyncSession, incident: UUID, correlation: UUID) -> 
     """),
         {"id": incident, "correlation": correlation, "raised": raised.all()},
     )
+
+
+async def active_alerts(
+    session: AsyncSession, query: PageQuery, after: Position | None
+) -> list[m.ActiveAlert]:
+    rows = await session.execute(
+        text("""
+       SELECT a.id,a.title,a.severity,a.status,a.triggered_at,r.code AS rule_code,
+              a.incident_id,i.name AS incident_name
+       FROM compound_alerts a JOIN hazard_rules r ON r.id=a.rule_id
+       JOIN incidents i ON i.id=a.incident_id
+       WHERE a.status='ACTIVE' AND NOT i.is_historical AND i.status <> 'CLOSED'
+         AND ((SELECT app.is_platform_admin()) OR EXISTS (
+           SELECT 1 FROM incident_agencies ia WHERE ia.incident_id=i.id
+             AND ia.agency_id=(SELECT app.current_agency_id()) AND ia.status='ACTIVE'))
+         AND (CAST(:after AS uuid) IS NULL OR (a.triggered_at,a.id)<(:stamp,:after))
+       ORDER BY a.triggered_at DESC,a.id DESC LIMIT :size
+    """),
+        {
+            "after": after.last_id if after else None,
+            "stamp": after.sort_value if after else None,
+            "size": query.limit + 1,
+        },
+    )
+    return [m.ActiveAlert.model_validate(row) for row in rows.mappings()]
 
 
 async def alerts(
