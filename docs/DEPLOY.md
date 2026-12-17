@@ -108,6 +108,10 @@ Use a dedicated private bucket. Configure SeaweedFS to require S3 authentication
 
 Smoke test a real capture from the HTTPS console. Verify that each PUT shares the console origin, returns an ETag, completes and reaches ACCEPTED. Check a permitted download, a refused method and a missing path. Never record signed URLs. If rolling back, keep the previous compatible edge and application release together and issue new URLs for pending uploads.
 
+## Public basemap
+
+Before hashing the console release, install an approved public raster PMTiles v3 archive (PNG or JPEG tiles) at `$RV_WEB_ROOT/maps/basemap.pmtiles`. Include attribution in the map client. Never place private imagery, incident overlays or credentials in the web tree. Caddy serves GET and HEAD at `/maps/basemap.pmtiles` with byte ranges. Missing archives and other map paths return 404 even on HTML navigation. Without a licensed archive leave the path absent. Run `deploy/tests/basemap.sh` against the local TLS stack with the approved file to check range handling, tile type and refusals.
+
 ## Operational sampling
 
 On the Linux host run `python3 deploy/scripts/monitor.py` every minute under a supervisor with a 50 second timeout. Use the Compose environment, mounted RV_BACKUP_DIR and RV_DOCKER_ROOT if Docker data is outside /var/lib/docker. Graph the numeric JSON metrics. Forward only alert names to the on-call channel. Page on nonzero exit or two missed samples. Exit 1 means a threshold was reached, 2 includes a missing worker heartbeat and 3 means collection failed. Keep monitor logs under the host journal quota. Compose limits each service to three 10 MB logs.
