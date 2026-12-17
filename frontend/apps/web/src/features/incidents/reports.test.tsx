@@ -218,3 +218,31 @@ test.each(["allowed", "wrong path", "stale", "denied"])("signed PDF scope and po
   }
   expect(JSON.stringify(cache.getQueryCache().getAll().map(q => q.state.data))).not.toContain("X-Amz");
 });
+
+test.each(["en", "ar"])("browse published reports without incident lookups and withdraw on denial (%s)", async code => {
+  let denied = false;
+  const { view, click, seen, t } = setup(req => {
+    if (denied) return new Response(null, { status: 403 });
+    if (req.url.endsWith(id)) return Response.json({ ...report, status: "PUBLISHED" });
+    return Response.json({ items: [{ ...summary, status: "PUBLISHED" }], next_cursor: null });
+  }, true, language(code));
+  await click(t("reportBrowse"));
+  await click(summary.title);
+  await view.findByText(report.disclaimer);
+  expect(seen.map(r => new URL(r.url).pathname)).toEqual(["/api/v1/reports/shared", "/api/v1/incidents/" + incident + "/reports/" + id]);
+  expect(view.queryByText(t("reportSubmit"))).toBeNull();
+  denied = true;
+  await cache.invalidateQueries();
+  await view.findByRole("alert");
+  expect(view.queryByText(report.disclaimer)).toBeNull();
+});
+test.each(["en", "ar"])("empty shared reports and a malformed draft stay distinct (%s)", async code => {
+  let empty = true;
+  const { view, click, t } = setup(() => Response.json({ items: empty ? [] : [summary], next_cursor: null }), true, language(code));
+  await click(t("reportBrowse"));
+  await view.findByText(t("noRecords"));
+  empty = false;
+  await click(t("refresh"));
+  await view.findByRole("alert");
+  expect(view.queryByText(summary.title)).toBeNull();
+});
