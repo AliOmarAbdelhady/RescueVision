@@ -205,3 +205,7 @@ requests and 80 MiB in total, with a 64 MiB limit per member. Require exact
 206 ranges, unencoded bodies and stable ETag and length. Close the preview
 to abort. Reopen to renew after expiry. Keep the HTTPS storage origin equal
 to the console origin as specified in docs/DEPLOY.md.
+
+Latest positions retain the local receipt time of their individual page.
+The dispatch list adds elapsed time to the server age, so fetching another
+cursor cannot reset an older responder's five-minute warning.
