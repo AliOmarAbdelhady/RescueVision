@@ -298,3 +298,7 @@ Focused commands may fail the project-wide coverage threshold even when all sele
 IMG-10 issues a 60-second signed GET for each authorized incident product with a canonical media key. Re-fetch the page to renew access. Use single byte ranges on that URL and verify 206, Content-Range and the expected byte count before decoding. Never forward the signature to another origin or derive sibling URLs. The extended flow-one test checks both prefix and suffix ranges through Caddy and SeaweedFS.
 
 MESH_3D_TILES is a ZIP_STORED archive of at most 4,096 members with a root tileset.json (1 MiB maximum) referencing relative GLBs (64 MiB maximum each). Read the central directory from the tail, resolve only archive members and verify local offsets and checksums. GLBs must embed their buffers and images. Reject external resources, unsupported extensions and unknown formats. ORTHOMOSAIC uses georeferenced TIFF. An arbitrary TIFF need not be tiled or optimized for random reads.
+
+### Frozen PDF geography
+
+RP-01 records coverage_map in stats_snapshot for nonempty building inventories. Each building contributes once at a point on its footprint. An eight-by-eight WGS84 grid with a minimum 0.01 degree step stores only the southwest origin, step and occupied cells with reviewed and total counts. RP-10 renders north up, longitude before latitude. Review counts include confirmed and corrected current assessments only. The map uses the same scope and dates as the table. Empty inventories and earlier snapshots omit this page. The grid is unsuitable for navigation.

@@ -76,6 +76,20 @@ async def create(session: AsyncSession, incident: UUID, body: m.ReportCreate) ->
         SELECT b.id,a.id AS assessment,coalesce(a.damage_grade::text,'UNCLASSIFIED') AS grade
         FROM inventory b LEFT JOIN reviews a ON a.building_id=b.id AND a.is_current
           AND a.review_status IN ('CONFIRMED','CORRECTED')
+      ), points AS MATERIALIZED (
+        SELECT ST_PointOnSurface(b.footprint) AS pt,g.assessment IS NOT NULL AS reviewed
+        FROM inventory b JOIN grades g ON g.id=b.id
+      ), extent AS (
+        SELECT floor(min(ST_X(pt))*100)/100 AS west,floor(min(ST_Y(pt))*100)/100 AS south,
+               max(ST_X(pt)) AS east,max(ST_Y(pt)) AS north FROM points
+      ), grid AS (
+        SELECT west,south,greatest(0.01,ceil(greatest(east-west,north-south)*100/8)/100) AS step
+        FROM extent WHERE west IS NOT NULL
+      ), cells AS (
+        SELECT least(7,floor((ST_X(pt)-west)/step)::int) AS x,
+               least(7,floor((ST_Y(pt)-south)/step)::int) AS y,
+               count(*) AS total,count(*) FILTER (WHERE reviewed) AS reviewed
+        FROM points CROSS JOIN grid GROUP BY 1,2
       ), prices AS (
         SELECT DISTINCT ON (c.building_id) c.* FROM cost_estimates c
         JOIN grades g ON g.assessment=c.assessment_id AND g.id=c.building_id
@@ -88,6 +102,8 @@ async def create(session: AsyncSession, incident: UUID, body: m.ReportCreate) ->
         app.current_user_id(),jsonb_build_object(
           'locale',CAST(:locale AS text),'mission_id',CAST(:mission_id AS uuid),
           'buildings',(SELECT count(*) FROM grades),
+          'coverage_map',(SELECT jsonb_build_object('west',west,'south',south,'step',step,
+            'cells',(SELECT jsonb_agg(c ORDER BY c.y,c.x) FROM cells c)) FROM grid),
           'coverage_gaps',(SELECT count(*) FROM grades WHERE grade='UNCLASSIFIED'),
           'confirmed',(SELECT count(assessment) FROM grades),
           'pending',(SELECT count(DISTINCT building_id) FROM reviews WHERE review_status='PENDING'),
