@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Text, View } from "react-native";
 import { routes, useIncident, type Gateway, type Scope, type Routes } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
+import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
 import { useFieldLive } from "../field-live";
 import { Status } from "../status";
+
+import FieldMap from "./field-map";
 
 type Locale = ReturnType<typeof language>;
 interface Props { client: Gateway; scope: Scope; locale: Locale; incident: string; mission: string; current: string | null }
@@ -12,6 +14,7 @@ type Row = NonNullable<ReturnType<Routes["useAssigned"]>["data"]>;
 
 function Directions({ row, locale }: { row: Row; locale: Locale }) {
   const { t } = locale;
+  const [shown, show] = useState(false);
   const [offset, move] = useState(0);
   const unknown = new Set(row.unverified);
   const road = (id: number) => t("roadId").replace("{id}", String(id));
@@ -19,6 +22,14 @@ function Directions({ row, locale }: { row: Row; locale: Locale }) {
       .replace("{seconds}", row.est_travel_s.toLocaleString(locale.locale));
   return <View className="gap-2">
     <Text className="text-fg">{estimate}</Text>
+    <Action label={t(shown ? "fieldHideRoute" : "fieldShowRoute")} variant="secondary" onPress={() => { show(!shown); }} />
+    {shown && <RecoveryBoundary locale={locale}>
+      <Text className="text-fg">{t("fieldRouteOnly")}</Text>
+      {!!unknown.size && <Text accessibilityRole="alert" className="text-fg">{t("routeMapUnknown")}</Text>}
+      <Suspense fallback={<Text className="text-fg">{t("loading")}</Text>}>
+        <FieldMap points={row.coordinates} unavailable={t("mapUnavailable")} />
+      </Suspense>
+    </RecoveryBoundary>}
     <Text accessibilityRole="header" className="text-fg">{t("routeSegments")}</Text>
     {row.segment_ids.slice(offset, offset + 25).map((id, index) =>
       <Text key={index} className="text-fg">{road(id)}

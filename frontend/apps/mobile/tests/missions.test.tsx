@@ -381,3 +381,28 @@ test("mission pages evict older rows and return to the first cursor without chan
   expect(view.queryByText(t("acceptAssignment"))).toBeNull();
   expect(calls.at(-1)).toBe("0.page");
 });
+
+jest.mock("../src/features/missions/field-map", () => ({
+  __esModule: true,
+  default: ({ points }: { points: number[][] }) => {
+    const { createElement } = jest.requireActual<typeof import("react")>("react");
+    const { Text } = jest.requireActual<typeof import("react-native")>("react-native");
+    return createElement(Text, null, JSON.stringify(points));
+  },
+}));
+
+test.each(["en", "ar"])("route outline follows fresh guidance and disappears on denial (%s)", async code => {
+  const copy = language(code);
+  let denied = false;
+  const view = await inspect(() => assignmentId, () => denied ? problem("permission_denied", 403) : Response.json(route), copy);
+  await fireEvent.press(await view.findByText(copy.t("fieldShowRoute")));
+  const line = JSON.stringify(route.coordinates);
+  expect(await view.findByText(line)).toBeTruthy();
+  expect(view.getByText(copy.t("routeMapUnknown"))).toBeTruthy();
+  expect(view.getByText(copy.t("routeSegments"))).toBeTruthy();
+  denied = true;
+  await act(async () => { await cache.invalidateQueries({ queryKey: [{ incident }, "routes"] }); });
+  await view.findByText(copy.t("errors.permission_denied"));
+  expect(view.queryByText(line)).toBeNull();
+  expect(view.queryByText(copy.t("fieldShowRoute"))).toBeNull();
+});

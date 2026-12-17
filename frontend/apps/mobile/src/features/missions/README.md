@@ -82,3 +82,10 @@ stream and shows active and acknowledged warnings separately. Expand a
 warning for power treatment and affected segments in groups of 25. The
 field controls are read-only. A stale stream disables inspection and hides
 previous detail. A denied read removes the affected warning data.
+
+RT-05 also offers an optional north-up outline in MapLibre Native. This
+requires rebuilding the development client. No tile service, location
+permission or offline pack is used. Reject degenerate, polar, wrapped and
+oversized geometry. Keep ordered segments available if the renderer fails.
+On both platforms check panning, zoom, Arabic labels and loss of guidance
+during refresh. Native rendering still needs device verification.
