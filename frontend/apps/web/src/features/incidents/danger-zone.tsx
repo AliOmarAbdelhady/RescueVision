@@ -4,6 +4,8 @@ import Canvas, { bounds, webgl } from "../map/canvas";
 import { areaFeatures } from "../map/features";
 import type { Locale } from "./manage";
 
+const directions = ["west", "south", "east", "north"] as const;
+
 export default function DangerZone({ row, locale }: { row: components["schemas"]["AlertDetail"]; locale: Locale }) {
   const [drawn] = useState(webgl);
   const description = useRef<HTMLParagraphElement>(null);
@@ -13,7 +15,7 @@ export default function DangerZone({ row, locale }: { row: components["schemas"]
   if (!data || !edges) return <p role="status">{t("mapUnavailable")}</p>;
   return <>
     <p ref={description} tabIndex={-1}>{t("alertZoneBounds")}</p>
-    <dl>{(["west", "south", "east", "north"] as const).map((edge, index) => <div key={edge}>
+    <dl>{directions.map((edge, index) => <div key={edge}>
       <dt>{t(edge)}</dt>
       <dd>{edges[index]?.toLocaleString(locale.locale, { maximumFractionDigits: 7 })}</dd>
     </div>)}</dl>
