@@ -266,3 +266,25 @@ test.each([[match, match], [{ ...match, similarity: 2 }], [{ ...match, incident_
     await view.findByRole("alert");
     expect(view.queryByText(reference)).toBeNull();
   });
+
+test.each(["en", "ar"])("one explicit crop job then a separate historical lookup (%s)", async code => {
+  const { view, click, seen, person, t } = setup((url, req) => {
+    if (url.pathname.endsWith(id)) return Response.json({ ...summary, raster_count: 1 });
+    if (url.pathname.endsWith("/similar-incidents")) return Response.json([]);
+    if (req.method === "POST") return Response.json({ job_id: image, status_url: "/job" }, { status: 202 });
+    if (url.pathname.endsWith("/jobs/" + image)) return Response.json({ ...job, job_type: "EMBED",
+      status: "SUCCEEDED", error_code: null, progress_pct: 100 });
+    return undefined;
+  }, true, language(code), analyst);
+  await click(id);
+  await click(t("similarPrepare"));
+  await person.type(view.getByLabelText(t("caseBuildingId")), reference);
+  await click(t("continueAction"));
+  await view.findByText(t("similarBuilding"));
+  const posts = () => seen.filter(r => r.method === "POST");
+  expect(posts()).toHaveLength(1);
+  expect(await posts()[0]?.json()).toEqual({ job_type: "EMBED", session_id: id, building_id: reference, tasks: ["IMAGE_EMBEDDING"] });
+  await click(t("similarBuilding"));
+  await view.findAllByText(t("noRecords"));
+  expect(await posts()[1]?.json()).toEqual({ building_id: reference, limit: 5 });
+});
