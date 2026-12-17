@@ -1,4 +1,4 @@
-// Contract SHA256 8b94811333982d25ddd886e44cec799dffd239598a2961daa6d6ac6f30f5dffb
+// Contract SHA256 5a40ac2f1faa20154ed0ee8efdd0ff46bc01ff898a3f8f8763c6f2233ce68416
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -2936,6 +2936,8 @@ export interface components {
         };
         /** Analyze */
         Analyze: {
+            /** Building Id */
+            building_id?: string | null;
             /**
              * Job Type
              * @enum {string}

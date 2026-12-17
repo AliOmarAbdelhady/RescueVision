@@ -466,6 +466,18 @@
       "Analyze": {
         "additionalProperties": false,
         "properties": {
+          "building_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Building Id"
+          },
           "job_type": {
             "enum": [
               "ANALYZE",
