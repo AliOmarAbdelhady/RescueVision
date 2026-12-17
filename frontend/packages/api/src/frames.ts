@@ -60,7 +60,7 @@ function parseFrame(block: string, incident: string) {
   }
   const event = frame.parse(decode(data));
   if (event.incident_id !== incident || event.id !== id || event.type !== type) throw new Error("Event mismatch");
-  return { id, retry, kind: "event" as const, type };
+  return { id, retry, kind: "event" as const, type, track: type === "track.stationary" ? event.payload.track_id : undefined };
 }
 
 export async function* frames(stream: ReadableStream<Uint8Array>, incident: string) {

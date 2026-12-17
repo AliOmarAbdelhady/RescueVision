@@ -295,11 +295,19 @@ async def serve(handlers: Mapping[str, Handler]) -> None:
         s3.close()
 
 
-def _embedding_handler(pool: Pool, client: ai.Client, settings: Settings) -> Handler:
+def _embedding_handler(
+    pool: Pool, client: ai.Client, settings: Settings, storage: Quarantine
+) -> Handler:
     async def run(job: Job) -> None:
         if not EMBEDDINGS.enabled(settings.embeddings_enabled, datetime.now(UTC).date()):
             raise damage.InvalidAnalysisError
-        await embedding.embed(pool, client, job)
+        if "building_id" in job.payload:
+            try:
+                await embedding.embed_building(pool, storage, client, job)
+            except (OSError, ClientError, BotoCoreError) as exc:
+                raise RetryableError from exc
+        else:
+            await embedding.embed(pool, client, job)
 
     return run
 
@@ -366,7 +374,7 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
         app = configure(
             pool,
             {
-                "EMBED": _embedding_handler(pool, client, settings),
+                "EMBED": _embedding_handler(pool, client, settings, storage),
                 "REPORT": _pdf_handler(pool, storage),
                 "REGISTER_RASTER": _raster_handler(pool, storage),
                 "IMPORT_BUILDINGS": import_buildings,
