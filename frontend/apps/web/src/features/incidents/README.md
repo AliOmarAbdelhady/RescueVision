@@ -180,3 +180,7 @@ loss of access withdraws the combined data. No exported file is retained.
 The incident list stays in the dispatch shell. Opening an incident or a
 validated deep link loads the detail module with its own status fallback.
 The cross-incident warning feed remains independent of detail loading.
+
+The cross-incident review button exposes its expanded state to assistive
+technology. Enter and Space toggle the same focused button. Expanded rows
+wrap long names and isolate incident and warning text in either direction.
