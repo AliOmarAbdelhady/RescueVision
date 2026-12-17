@@ -43,6 +43,7 @@ export function Original({ api, locale, row }: Props) {
 }
 
 function Overlay({ locale, row, image }: Omit<Props, "api"> & { image: ImageData }) {
+  const [zoom, toggle] = useState(false);
   const element = useRef<SVGImageElement>(null);
   const [failed, fail] = useState(false);
   useEffect(() => {
@@ -51,10 +52,17 @@ function Overlay({ locale, row, image }: Omit<Props, "api"> & { image: ImageData
     return () => { URL.revokeObjectURL(local); };
   }, [image]);
   if (failed) return <p role="alert">{locale.t("errors.unknown")}</p>;
-  const box = [0, 0, image.width, image.height].join(" ");
-  return <svg role="img" aria-label={locale.t("phase" in row ? row.phase : "detectionOverlay")} viewBox={box} className="inline-full">
-    <image ref={element} width={image.width} height={image.height} onError={() => { fail(true); }} />
-    {"bbox_x" in row && <rect x={row.bbox_x} y={row.bbox_y} width={row.bbox_w} height={row.bbox_h}
-      vectorEffect="non-scaling-stroke" className="fill-none stroke-accent stroke-2" />}
-  </svg>;
+  const detection = "bbox_x" in row ? row : undefined;
+  const box = zoom && detection ? [detection.bbox_x, detection.bbox_y, detection.bbox_w, detection.bbox_h] :
+    [0, 0, image.width, image.height];
+  const label = "phase" in row ? row.phase : zoom ? "detectionCrop" : "detectionOverlay";
+  return <>
+    {detection && <Action variant="secondary" label={locale.t(zoom ? "detectionFull" : "detectionZoom")}
+      onPress={() => { toggle(!zoom); }} />}
+    <svg role="img" aria-label={locale.t(label)} viewBox={box.join(" ")} className="max-block-96 inline-full overflow-hidden">
+      <image ref={element} width={image.width} height={image.height} onError={() => { fail(true); }} />
+      {detection && <rect x={detection.bbox_x} y={detection.bbox_y} width={detection.bbox_w} height={detection.bbox_h}
+        vectorEffect="non-scaling-stroke" className="fill-none stroke-accent stroke-2" />}
+    </svg>
+  </>;
 }
