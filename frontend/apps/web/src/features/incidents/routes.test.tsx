@@ -3,8 +3,8 @@ import { createRootRoute, createRouter, RouterProvider } from "@tanstack/react-r
 import { MapPlacement, MapSlot } from "../map/slot";
 import { incidentSearch } from "./search";
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { gateway } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
@@ -20,7 +20,8 @@ const summary = { id, mission_id: mission, status: "ACTIVE", algorithm: "ASTAR",
   est_travel_s: 3, vehicle_type: "FIRE_TRUCK", computed_at: "2026-12-15T09:00:00Z", invalidated_by_alert_id: null };
 const detail = { ...summary, segment_ids: [91, 92], unverified: [91], alert_title: null, coordinates: [[31, 30], [31.1, 30.1]] };
 
-function setup(load: () => Response, status = "ACTIVE") {
+function setup(load: () => Response, status = "ACTIVE", copy = locale) {
+  const { t } = copy;
   const calls: URL[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     const url = new URL(request.url);
@@ -30,7 +31,7 @@ function setup(load: () => Response, status = "ACTIVE") {
   } });
   const cache = new QueryClient();
   const app = (live: boolean, current: string | null = id) => <QueryClientProvider client={cache}>
-    <MissionRoutes scope={{ channel: "web", actor: id }} client={client} incident={incident} mission={mission} current={current} locale={locale} live={live} />
+    <MissionRoutes scope={{ channel: "web", actor: id }} client={client} incident={incident} mission={mission} current={current} locale={copy} live={live} />
   </QueryClientProvider>;
   const view = render(app(true));
   const actions = userEvent.setup();
@@ -126,4 +127,26 @@ test("the active map warns about unknown roads and loses its list link on invali
   expect(view.queryByText(t("routeMapUnknown"))).toBeNull();
   expect(view.queryByText(t("showRouteList"))).toBeNull();
   cache.clear();
+});
+
+test.each(["en", "ar"])("paused detail cannot retain directions before a closure arrives (%s)", async code => {
+  const copy = language(code);
+  let invalid = false;
+  const { view, cache, inspect } = setup(() => Response.json(invalid ?
+    { ...detail, status: "INVALIDATED", alert_title: "خطر", invalidated_by_alert_id: incident } : detail), "ACTIVE", copy);
+  await inspect();
+  await view.findByText(copy.t("routeSegments"));
+  const filter = { queryKey: [{ incident }, "routes", mission, "detail"] };
+  try {
+    onlineManager.setOnline(false);
+    invalid = true;
+    await act(async () => { await cache.invalidateQueries(filter); });
+    expect(cache.getQueryCache().findAll(filter)[0]?.state.fetchStatus).toBe("paused");
+    await waitFor(() => { expect(view.queryByText(copy.t("routeSegments"))).toBeNull(); });
+    expect(view.getByText(copy.t("routeUnavailable"))).toBeTruthy();
+  } finally {
+    onlineManager.setOnline(true);
+  }
+  await view.findByText("خطر");
+  expect(view.getByText(copy.t("routeStop"))).toBeTruthy();
 });
