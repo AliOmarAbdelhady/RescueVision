@@ -21,7 +21,7 @@ export type { Registration } from "./devices";
 export { roads, type Roads, type Segment } from "./roads";
 export { imports, storageOrigin, type Imports } from "./imports";
 export { hazards, type Hazards } from "./hazards";
-export { alerts, type Alerts } from "./alerts";
+export { alerts, useActiveAlerts, type Alerts } from "./alerts";
 export { routes, type Routes } from "./routes";
 export { enrollment, needsEnrollment, validProof, type Challenge, type SignIn } from "./mfa";
 export { onEnrollmentRequired } from "./client";

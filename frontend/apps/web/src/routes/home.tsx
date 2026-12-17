@@ -3,9 +3,11 @@ import { browserGateway } from "@rescuevision/api";
 import { InboxPanel } from "../features/inbox/inbox";
 import { Dashboard } from "../features/dashboard/dashboard";
 import { Account } from "../features/account/account";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { language } from "@rescuevision/i18n";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
+
+const ActiveAlerts = lazy(() => import("../features/incidents/active-alerts"));
 
 export function Home() {
   const [cache] = useState(() => new QueryClient());
@@ -30,6 +32,11 @@ export function Home() {
           <p className="text-sm font-semibold text-fg-muted">{locale.t("consoleName")}</p>
           <Account client={client} locale={locale}>
             {user => <RecoveryBoundary key={user.id} locale={locale}>
+              <RecoveryBoundary locale={locale}>
+                <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+                  <ActiveAlerts client={client} user={user} locale={locale} />
+                </Suspense>
+              </RecoveryBoundary>
               <RecoveryBoundary locale={locale}>
                 <InboxPanel client={client} user={user} locale={locale} />
               </RecoveryBoundary>
