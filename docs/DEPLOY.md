@@ -40,7 +40,7 @@ The [backend runtime](../deploy/backend.md) provides an API and worker image and
 - **O1 and O2.** Supply private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
 - **O3.** Provision service credentials, SOPS and age material. Separate the shared settings requirements by process and rehearse rotation.
 - **O4.** Schedule the off-host snapshot and verify recovery time with representative volumes and the owner’s recovery key.
-- **O5.** Complete external uptime checks, operational dashboards and alerts for latency, queue and outbox age, SSE lag, resources, disk and backup freshness. Test provider delivery and fault handling.
+- **O5.** Connect operational samples to the dashboard and confirm external probe and alert delivery.
 - **O6.** Produce release digests, provenance, compatible rollback records, deployment and rollback scripts and operational runbooks. Rehearse rollback and degraded service. Confirm the server plan with the owner.
 
 ## Rules
@@ -101,3 +101,11 @@ Use one public HTTPS origin for the console and all browser-facing object URLs. 
 Use a dedicated private bucket. Configure SeaweedFS to require S3 authentication and provision the bucket before starting the API. Never use the unauthenticated storage development defaults behind the edge. Keep storage ports private. No storage CORS configuration is needed. The proxy passes the original Host, object path and signed query unchanged, strips cookies and Authorization and discards access logs. Only signed GET, HEAD and PUT requests match. The storage service checks the signature and expiry. The edge accepts up to 100 MiB for a single PUT and the API issues 8 MiB multipart parts above that threshold. The API body limit stays at 1 MiB.
 
 Smoke test a real capture from the HTTPS console. Verify that each PUT shares the console origin, returns an ETag, completes and reaches ACCEPTED. Check a permitted download, a refused method and a missing path. Never record signed URLs. If rolling back, keep the previous compatible edge and application release together and issue new URLs for pending uploads.
+
+## Operational sampling
+
+On the Linux host run `python3 deploy/scripts/monitor.py` every minute under a supervisor with a 50 second timeout. Use the Compose environment, mounted RV_BACKUP_DIR and RV_DOCKER_ROOT if Docker data is outside /var/lib/docker. Graph the numeric JSON metrics. Forward only alert names to the on-call channel. Page on nonzero exit or two missed samples. Exit 1 means a threshold was reached, 2 includes a missing worker heartbeat and 3 means collection failed. Keep monitor logs under the host journal quota. Compose limits each service to three 10 MB logs.
+
+Starting thresholds are in LIMITS. The sample uses the latest 10,000 API log lines in 60 seconds. Request latency excludes event streams and catch-up. SSE lag measures the oldest post-connect event per page at framing time, excluding historical replay and client network delay. Zero observations do not prove availability. Track errors and listener failures alongside p95. CPU uses a one-second sample, memory uses available RAM, disk uses the busiest of root, storage and Docker. Check the mount and remote backup independently.
+
+Run `deploy/scripts/uptime.sh` every minute from a separate network with RV_CONSOLE_ORIGIN set to the HTTPS origin. Alert independently on failure or missed probes. Test with `python3 -m unittest discover -s deploy/tests -p test_monitor.py`. On a disposable Linux stack point RV_BACKUP_DIR at an empty directory, stop the worker for over 60 seconds, then stop the API. Expect backup_s, worker_missing and external readiness failures respectively. Restore the original settings and services and verify recovery before enabling notifications.

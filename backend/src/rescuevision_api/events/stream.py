@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Final
 from uuid import UUID
 
@@ -169,6 +170,7 @@ async def frames(
     """The frames of one stream, starting after ``cursor``."""
     db, hub, config = live.db, live.hub, live.config
     loop = asyncio.get_running_loop()
+    opened = datetime.now(UTC)
     yield format_sse_event(comment="open", id=str(cursor), retry=RETRY_MS)
     last_sent = loop.time()
     with hub.subscribe(incident_id) as wake:
@@ -186,6 +188,10 @@ async def frames(
             if page.resync_required:
                 yield _resync_frame(incident_id, page.next_since)
                 return
+            live_times = [e.occurred_at for e in page.events if e.occurred_at >= opened]
+            if live_times:
+                lag = (datetime.now(UTC) - min(live_times)).total_seconds()
+                log.info("sse_delivery", lag_ms=max(0, round(lag * 1000)))
             for event in page.events:
                 yield _event_frame(event)
                 last_sent = loop.time()
