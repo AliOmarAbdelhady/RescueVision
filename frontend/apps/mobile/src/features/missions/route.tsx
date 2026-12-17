@@ -35,9 +35,9 @@ function LiveRoute({ client, scope, locale, incident, mission, current }: Props)
   const query = routes(client, scope, incident, mission).useAssigned();
   const item = access.data?.pages[0];
   if (live === "denied") return <Text accessibilityRole="alert" className="text-fg">{t("denied")}</Text>;
-  const available = live === "live" && access.isSuccess && access.isFetchedAfterMount && !access.isFetching &&
+  const available = live === "live" && access.isSuccess && access.isFetchedAfterMount && access.fetchStatus === "idle" && query.fetchStatus === "idle" &&
     item && !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE";
-  const row = query.isSuccess && query.isFetchedAfterMount && !query.isFetching ? query.data : undefined;
+  const row = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" ? query.data : undefined;
   return <View className="gap-2">
     <Text className="text-fg">{t(live)}</Text>
     {!access.isSuccess && <Status locale={locale} query={access} />}

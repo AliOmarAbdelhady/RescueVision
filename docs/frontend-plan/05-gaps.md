@@ -62,3 +62,7 @@ The remaining work depends on native verification, deployment or new contract su
 ### Report decision preconditions
 
 RP-03 omits the authoring agency and a revision token. The console checks participation, role, grants and a fresh matching snapshot before changing a report. RP-04–09 remain authoritative for agency denial and state conflicts. A change after the fresh read cannot be excluded atomically by the client.
+
+### Incident alert visibility
+
+The selected incident keeps the first active warning in view while staff scroll, with a keyboard action back to the full list. It shares the unfiltered HZ-10 query, marks failed refreshes stale and hides denied data. A console-wide warning outside incident detail still requires an authorized aggregate feed. Never fan out HZ-10 across the incident directory.

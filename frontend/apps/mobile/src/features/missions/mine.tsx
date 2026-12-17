@@ -46,7 +46,7 @@ function Assigned({ saving, client, user, locale, scope, mission, refreshing }: 
     {found && !query.hasNextPage && !pending.length && <Text className="text-fg">{t("noPendingAssignment")}</Text>}
     {found && user.permissions.includes("incident.view") &&
       <AssignedRoute client={client} scope={scope} locale={locale} incident={mission.incident_id} mission={mission.id}
-        current={!refreshing && !query.isFetching && ["PLANNED", "ASSIGNED", "IN_PROGRESS"].includes(found.status)
+        current={!refreshing && query.fetchStatus === "idle" && ["PLANNED", "ASSIGNED", "IN_PROGRESS"].includes(found.status)
           ? found.active_route_id : null} />}
     {found && user.permissions.includes("incident.view") && user.permissions.includes("mission.update_status") &&
       <Progress client={client} scope={scope} locale={locale} mission={found.id} incident={mission.incident_id}
@@ -93,7 +93,7 @@ export function useMissionRows(props: Props) {
   </View>, ...(rows ?? []).map(row => <View key={"mission-" + row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
       <Action variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
       <Text className="text-fg-muted">{t(row.mission_type)} · {t(row.status)}</Text>
-      {selected === row.id && <Assigned {...props} refreshing={query.isFetching} scope={scope} mission={row} />}
+      {selected === row.id && <Assigned {...props} refreshing={query.fetchStatus !== "idle"} scope={scope} mission={row} />}
     </View>), <View key="mission-footer">
     {query.hasNextPage && !query.error && <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}

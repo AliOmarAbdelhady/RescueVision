@@ -25,9 +25,9 @@ function destination(values: Record<string, string>, t: Locale["t"]) {
   throw new Invalid({ type: t("planEmpty") });
 }
 
-interface PlannerProps extends Props { incident: string; mission: string }
+interface PlannerProps extends Props { incident: string; mission: string; caseId?: string }
 
-export function Planner({ client, user, locale, scope, incident, mission }: PlannerProps) {
+export function Planner({ client, user, locale, scope, incident, mission, caseId }: PlannerProps) {
   const { t } = locale;
   const [api] = useState(() => routes(client, scope, incident, mission));
   const [resources] = useState(() => teams(client, user));
@@ -69,10 +69,10 @@ export function Planner({ client, user, locale, scope, incident, mission }: Plan
         { key: "vehicle", label: t("vehicle"), limit: 36, schema: z.union([z.literal("assigned"), z.uuid()]), choices: [
           { value: "assigned", label: t("planAssigned") }, ...fleet.map(row => ({ value: row.id, label: row.call_sign })),
         ] },
-        ...pointFields(t), pick(t, "type", t("planDestination"), targets, "planPoint"),
+        ...pointFields(t), pick(t, "type", t("planDestination"), targets, caseId ? "planCase" : "planPoint"),
         { key: "endLat", label: t("planLat"), limit: 12, schema: coordinate },
         { key: "endLon", label: t("planLon"), limit: 12, schema: coordinate },
-        { key: "target", label: t("planId"), limit: 36, schema: uuid },
+        { key: "target", initial: caseId ?? "", label: t("planId"), limit: 36, schema: uuid },
       ]} run={async values => {
         notify("");
         const [lon, lat] = point(t, values);

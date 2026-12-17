@@ -40,8 +40,8 @@ The [backend runtime](../deploy/backend.md) provides an API and worker image and
 - **O1 and O2.** Supply private model services. Supply DNS, trusted proxy addresses, storage capacity and production limits. Validate each profile and real TLS, SSE and browser transfers together.
 - **O3.** Provision service credentials, SOPS and age material. Separate the shared settings requirements by process and rehearse rotation.
 - **O4.** Schedule the off-host snapshot and verify recovery time with representative volumes and the owner’s recovery key.
-- **O5.** Complete external uptime checks, operational dashboards and alerts for latency, queue and outbox age, SSE lag, resources, disk and backup freshness. Test provider delivery and fault handling.
-- **O6.** Produce release digests, provenance, compatible rollback records, deployment and rollback scripts and operational runbooks. Rehearse rollback and degraded service. Confirm the server plan with the owner.
+- **O5.** Connect operational samples to the dashboard and confirm external probe and alert delivery.
+- **O6.** Supply authenticated build provenance and rehearse the release runbook on the target server. Confirm the server plan with the owner.
 
 ## Rules
 
@@ -64,9 +64,15 @@ Monthly and before release, run `deploy/scripts/check-restore.sh /absolute/path/
 
 ## Deploy and rollback
 
-1. CI builds images on `main`, records digests and provenance.
-2. `deploy/scripts/deploy.sh <release>` on the server pulls the digests, runs migrations (forward-only, D1), restarts services one at a time and checks readiness.
-3. If readiness or the smoke test fails, `rollback.sh` returns to the previous digests. If a migration already ran, roll forward with a fix instead.
+Use Python 3.11+, curl, Docker Compose and a provisioned stack. Keep the Compose project, checkout path, database mount, credentials and edge configuration stable. Set RV_RELEASE_STATE to a private persistent directory outside the checkout, one per project. Never overlap backup and release. Before releasing, confirm a successful recovery drill, healthy monitoring, sufficient disk, trusted build provenance and locally cached previous images. First establish a baseline using the known working version. A first failure has no automatic fallback.
+
+Supply a trusted JSON manifest with backend, edge, database and storage image references (each repository@sha256 followed by a colon and 64 lowercase hex digits), web (absolute immutable console directory), web_digest (output of `python3 deploy/scripts/release.py hash-web /absolute/path`) and models (empty object for the core stack). Keep manifests with their signed build evidence. Use the exact storage reference from compose.backend.yaml. Model releases remain blocked until private services and model digests can be checked. Database or storage image changes require a separate maintenance plan.
+
+Run `deploy/scripts/deploy.sh /absolute/release.json`. It pulls pinned images, checks the running base and migration history, applies pending migrations with intake stopped, then waits for API, worker and Caddy in turn and checks HTTPS readiness and the actual console bundle. A failed application rollout retries the last good release only with unchanged migration history. For a manual rollback run `deploy/scripts/rollback.sh`. Keep both console trees and images until the next verified release. RV_RELEASE_OFFLINE=1 is for cached disposable rehearsals only.
+
+Stop on any error. If pending remains, freeze writes, compare history.json and pending to the running digests and database migration ledger, and preserve both records. For a partial migration or schema drift repair forward under review, then establish a fresh verified baseline in a new state directory. Never erase a migration or bypass the pending marker. If only inference is down, follow the degraded service instructions below.
+
+Rehearse on an isolated stack with two compatible bundles. Deploy each, roll back, verify the first HTML, then deploy an invalid index without the root element and verify automatic recovery. Confirm a new migration blocks rollback. Run `python3 -m unittest discover -s deploy/tests -p test_release.py` for manifest, smoke failure, migration interruption and drift checks.
 
 ## When the AI services are down
 
@@ -105,3 +111,11 @@ Smoke test a real capture from the HTTPS console. Verify that each PUT shares th
 ## Public basemap
 
 Before hashing the console release, install an approved public raster PMTiles v3 archive (PNG or JPEG tiles) at `$RV_WEB_ROOT/maps/basemap.pmtiles`. Include attribution in the map client. Never place private imagery, incident overlays or credentials in the web tree. Caddy serves GET and HEAD at `/maps/basemap.pmtiles` with byte ranges. Missing archives and other map paths return 404 even on HTML navigation. Without a licensed archive leave the path absent. Run `deploy/tests/basemap.sh` against the local TLS stack with the approved file to check range handling, tile type and refusals.
+
+## Operational sampling
+
+On the Linux host run `python3 deploy/scripts/monitor.py` every minute under a supervisor with a 50 second timeout. Use the Compose environment, mounted RV_BACKUP_DIR and RV_DOCKER_ROOT if Docker data is outside /var/lib/docker. Graph the numeric JSON metrics. Forward only alert names to the on-call channel. Page on nonzero exit or two missed samples. Exit 1 means a threshold was reached, 2 includes a missing worker heartbeat and 3 means collection failed. Keep monitor logs under the host journal quota. Compose limits each service to three 10 MB logs.
+
+Starting thresholds are in LIMITS. The sample uses the latest 10,000 API log lines in 60 seconds. Request latency excludes event streams and catch-up. SSE lag measures the oldest post-connect event per page at framing time, excluding historical replay and client network delay. Zero observations do not prove availability. Track errors and listener failures alongside p95. CPU uses a one-second sample, memory uses available RAM, disk uses the busiest of root, storage and Docker. Check the mount and remote backup independently.
+
+Run `deploy/scripts/uptime.sh` every minute from a separate network with RV_CONSOLE_ORIGIN set to the HTTPS origin. Alert independently on failure or missed probes. Test with `python3 -m unittest discover -s deploy/tests -p test_monitor.py`. On a disposable Linux stack point RV_BACKUP_DIR at an empty directory, stop the worker for over 60 seconds, then stop the API. Expect backup_s, worker_missing and external readiness failures respectively. Restore the original settings and services and verify recovery before enabling notifications.
