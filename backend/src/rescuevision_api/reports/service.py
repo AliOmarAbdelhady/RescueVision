@@ -136,7 +136,13 @@ class Reports:
             raise UnavailableError from exc
 
     async def change(
-        self, incident: UUID, identifier: UUID, action: m.Action, body: m.Payload = None
+        self,
+        incident: UUID,
+        identifier: UUID,
+        action: m.Action,
+        body: m.Payload = None,
+        *,
+        revision: str | None = None,
     ) -> m.ReportDetail:
         async with self.db.as_user(self.actor.user_id) as session:
             await access.participating_agency(session, self.actor, incident)
@@ -148,6 +154,10 @@ class Reports:
             if agency is None:
                 raise ForbiddenError("not_authoring_agency")
             access.authoring_agency(self.actor, agency)
+            if revision is not None:
+                locked_report, _ = await repo.detail(session, incident, identifier)
+                if locked_report.revision != revision:
+                    raise ConflictError
             before, after = TRANSITIONS[action]
             if current != before:
                 raise ConflictError("report_transition_invalid")

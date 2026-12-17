@@ -692,3 +692,7 @@ RP-12 returns incident IDs and cosine similarity from the active embedding model
 ### MFA sign-in sequence
 
 Enrolled users receive only challenge_token from ID-01. Submit the challenge to ID-02 once. Restart ID-01 after an incorrect or expired proof. Unenrolled privileged accounts receive 403 mfa_enrollment_required on operational calls until ID-10 and ID-11 complete. ID-08 exposes mfa_enabled. Recovery codes are sixteen lowercase hexadecimal characters.
+
+### Report revision preconditions
+
+RP-03 and all report detail responses expose an opaque revision. Send this 64-character lowercase hexadecimal value in X-Report-Revision on RP-04 through RP-09. The console always supplies it. Older clients may omit it. The service checks authorization first, locks the row, then compares the current report and ordered recipient set. A mismatch returns 409 conflict without a write or event. Reload and review before retrying.
