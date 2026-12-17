@@ -1,12 +1,12 @@
 import { useMemo, useRef, useState } from "react";
-import type { components } from "@rescuevision/api";
+import type { Alerts } from "@rescuevision/api";
 import Canvas, { bounds, webgl } from "../map/canvas";
 import { areaFeatures } from "../map/features";
 import type { Locale } from "./manage";
 
 const directions = ["west", "south", "east", "north"] as const;
 
-export default function DangerZone({ row, locale }: { row: components["schemas"]["AlertDetail"]; locale: Locale }) {
+export default function DangerZone({ row, locale }: { row: NonNullable<ReturnType<Alerts["useDetail"]>["data"]>; locale: Locale }) {
   const [drawn] = useState(webgl);
   const description = useRef<HTMLParagraphElement>(null);
   const data = useMemo(() => areaFeatures([{ id: row.id, geom: row.danger_zone }]), [row]);
