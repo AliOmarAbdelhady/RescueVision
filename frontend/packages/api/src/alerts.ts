@@ -17,7 +17,7 @@ const transition = (id: string, status: Status) => alertTransition.and(z.object(
 export function alerts(client: Gateway, scope: Scope, incident: string) {
   const path = { incident_id: uuid(incident) };
   const at = (id: string) => ({ params: { path: { ...path, alert_id: uuid(id) } } });
-  const { useRows, useOne } = scoped([{ ...scope, incident }, "alerts"]);
+  const { useRows, useOne } = scoped([{ ...scope, incident }, "alerts"], 0, scope.channel === "mobile");
   return {
     useChanges: () => useScopeChanges(scope),
     useAlerts: (status: Status, bbox?: string) => useRows(bbox ? status + ":" + bbox : status, compoundAlert.and(z.object({ status: z.literal(status) })), (query, signal) =>
