@@ -177,7 +177,7 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
       </RecoveryBoundary>}
       <RecoveryBoundary locale={locale}>
         <Suspense fallback={<p role="status">{t("loading")}</p>}>
-        <CasePanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
+        <CasePanel connected={live === "live" && query.fetchStatus === "idle"} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
           navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
         </Suspense>
       </RecoveryBoundary>
