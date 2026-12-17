@@ -176,3 +176,7 @@ RP-13 layers. Each read is authorized independently. The combined snapshot
 is limited to 5,000 records and the renderer to 100,000 points. Select by
 layer and identifier on the map or in the 25-row list. Refresh, failure or
 loss of access withdraws the combined data. No exported file is retained.
+
+The incident list stays in the dispatch shell. Opening an incident or a
+validated deep link loads the detail module with its own status fallback.
+The cross-incident warning feed remains independent of detail loading.
