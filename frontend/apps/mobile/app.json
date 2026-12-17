@@ -7,6 +7,7 @@
       "bundleIdentifier": "org.rescuevision.field"
     },
     "android": {
+      "allowBackup": false,
       "package": "org.rescuevision.field"
     },
     "plugins": [
@@ -14,6 +15,7 @@
       "expo-dev-client",
       "expo-localization",
       "expo-secure-store",
+      ["expo-sqlite", { "useSQLCipher": true }],
       "expo-notifications",
       ["expo-location", {
         "locationAlwaysAndWhenInUsePermission": false,
