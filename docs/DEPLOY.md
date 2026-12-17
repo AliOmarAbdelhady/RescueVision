@@ -41,7 +41,7 @@ The [backend runtime](../deploy/backend.md) provides an API and worker image and
 - **O3.** Provision service credentials, SOPS and age material. Separate the shared settings requirements by process and rehearse rotation.
 - **O4.** Schedule the off-host snapshot and verify recovery time with representative volumes and the owner’s recovery key.
 - **O5.** Connect operational samples to the dashboard and confirm external probe and alert delivery.
-- **O6.** Produce release digests, provenance, compatible rollback records, deployment and rollback scripts and operational runbooks. Rehearse rollback and degraded service. Confirm the server plan with the owner.
+- **O6.** Supply authenticated build provenance and rehearse the release runbook on the target server. Confirm the server plan with the owner.
 
 ## Rules
 
@@ -64,9 +64,15 @@ Monthly and before release, run `deploy/scripts/check-restore.sh /absolute/path/
 
 ## Deploy and rollback
 
-1. CI builds images on `main`, records digests and provenance.
-2. `deploy/scripts/deploy.sh <release>` on the server pulls the digests, runs migrations (forward-only, D1), restarts services one at a time and checks readiness.
-3. If readiness or the smoke test fails, `rollback.sh` returns to the previous digests. If a migration already ran, roll forward with a fix instead.
+Use Python 3.11+, curl, Docker Compose and a provisioned stack. Keep the Compose project, checkout path, database mount, credentials and edge configuration stable. Set RV_RELEASE_STATE to a private persistent directory outside the checkout, one per project. Never overlap backup and release. Before releasing, confirm a successful recovery drill, healthy monitoring, sufficient disk, trusted build provenance and locally cached previous images. First establish a baseline using the known working version. A first failure has no automatic fallback.
+
+Supply a trusted JSON manifest with backend, edge, database and storage image references (each repository@sha256 followed by a colon and 64 lowercase hex digits), web (absolute immutable console directory), web_digest (output of `python3 deploy/scripts/release.py hash-web /absolute/path`) and models (empty object for the core stack). Keep manifests with their signed build evidence. Use the exact storage reference from compose.backend.yaml. Model releases remain blocked until private services and model digests can be checked. Database or storage image changes require a separate maintenance plan.
+
+Run `deploy/scripts/deploy.sh /absolute/release.json`. It pulls pinned images, checks the running base and migration history, applies pending migrations with intake stopped, then waits for API, worker and Caddy in turn and checks HTTPS readiness and the actual console bundle. A failed application rollout retries the last good release only with unchanged migration history. For a manual rollback run `deploy/scripts/rollback.sh`. Keep both console trees and images until the next verified release. RV_RELEASE_OFFLINE=1 is for cached disposable rehearsals only.
+
+Stop on any error. If pending remains, freeze writes, compare history.json and pending to the running digests and database migration ledger, and preserve both records. For a partial migration or schema drift repair forward under review, then establish a fresh verified baseline in a new state directory. Never erase a migration or bypass the pending marker. If only inference is down, follow the degraded service instructions below.
+
+Rehearse on an isolated stack with two compatible bundles. Deploy each, roll back, verify the first HTML, then deploy an invalid index without the root element and verify automatic recovery. Confirm a new migration blocks rollback. Run `python3 -m unittest discover -s deploy/tests -p test_release.py` for manifest, smoke failure, migration interruption and drift checks.
 
 ## When the AI services are down
 
