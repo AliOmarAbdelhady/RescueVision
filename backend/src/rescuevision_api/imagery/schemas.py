@@ -151,6 +151,7 @@ class Register(Evidence):
 
 
 class Model(BaseModel):
+    revision: Digest
     id: UUID
     name: str
     version: str

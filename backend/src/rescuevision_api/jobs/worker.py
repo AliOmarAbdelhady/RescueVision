@@ -341,7 +341,7 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
             if job.payload.get("tasks") == ["PERSON_DETECTION"]:
                 if not VISION.enabled(settings.vision_enabled, datetime.now(UTC).date()):
                     raise damage.InvalidAnalysisError
-                await vision.detect(pool, client, job)
+                await vision.detect(pool, client, job, policy=settings.stationary_policy)
             else:
                 await damage.analyze(pool, storage, client, job)
 
