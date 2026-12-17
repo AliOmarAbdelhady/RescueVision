@@ -35,7 +35,7 @@ function names(raw: ArrayBuffer) {
 
 // Follow only validated local content. No extracting files or resolving URLs.
 export async function selectedTile(source: Source, index: number, signal: AbortSignal) {
-  const zip = new ZipReader(new SelectedRanges(source), { useWebWorkers: false, checkSignature: true });
+  const zip = new ZipReader(new SelectedRanges(source), { useWebWorkers: false, checkCrc32: true });
   try {
     const files = new Map<string, FileEntry>();
     for await (const entry of zip.getEntriesGenerator()) {

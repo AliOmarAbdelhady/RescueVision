@@ -12,7 +12,10 @@ function panel(name: string) {
   if (failure.panel === name) throw new Error(name);
   return <p>{name}</p>;
 }
-vi.mock("./manage", () => ({ Manage: () => panel("management"), Declare: () => null }));
+vi.mock("./manage", async importOriginal => ({
+  ...await importOriginal<typeof import("./manage")>(),
+  Manage: () => panel("management"), Declare: () => null,
+}));
 vi.mock("./missions", () => ({ MissionsPanel: () => panel("missions") }));
 vi.mock("./zones", () => ({ Zones: () => panel("zones") }));
 vi.mock("./sos", async importOriginal => {
