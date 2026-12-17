@@ -149,3 +149,10 @@ zoom via buttons or orbit controls. Unsupported encodings, external files,
 expired grants or unavailable WebGL leave the original download available.
 Reopen for a fresh grant. Check a real prepared archive on the target GPU
 before deployment. The CI fixtures exercise archive reads and UI lifecycle.
+
+IMG-10 orthomosaic preview accepts registered 8-bit RGB GeoTIFFs up to
+64 MiB and 16 megapixels. The longest preview side is at most 2048 pixels.
+Small north-up WGS84 rasters can be placed on MapLibre over the optional
+basemap. Projected or rotated products stay in image space. Use the
+original for measurements. Changing selection, refresh and access loss
+unmount the view and abort pending reads. No raster pixels are persisted.
