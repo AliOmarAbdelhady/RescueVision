@@ -27,6 +27,39 @@ LABELS = {
 }
 
 
+MAP_TITLE = ("Building review coverage", "تغطية مراجعة المباني")
+MAP_KEY = (
+    "North up · Reviewed / total buildings per cell · Blank cells have no buildings",
+    "الشمال إلى أعلى · المباني المراجعة / إجمالي المباني في كل خلية · الخلايا الفارغة بلا مبانٍ",
+)
+GRID_SIZE = 8
+
+
+def _coverage(pdf: FPDF, grid: dict[str, Any]) -> None:
+    """Plot only frozen, aggregated WGS84 cells. Origin is the southwest corner."""
+    width = pdf.epw / GRID_SIZE
+    left, top = pdf.l_margin, pdf.get_y()
+    west, south, step = grid["west"], grid["south"], grid["step"]
+    pdf.set_font("Report", size=9)
+    pdf.cell(pdf.epw, 7, text=f"NW ({west:.2f}, {south + GRID_SIZE * step:.2f})")
+    top += 7
+    for index in range(GRID_SIZE + 1):
+        offset = width * index
+        pdf.line(left + offset, top, left + offset, top + pdf.epw)
+        pdf.line(left, top + offset, left + pdf.epw, top + offset)
+    for cell in grid["cells"]:
+        x = left + width * cell["x"]
+        y = top + width * (GRID_SIZE - 1 - cell["y"])
+        label = f"{cell['reviewed']} / {cell['total']}"
+        pdf.set_font("Report", size=9)
+        pdf.set_font_size(9 * min(1, (width - 2) / pdf.get_string_width(label)))
+        pdf.set_xy(x, y)
+        pdf.cell(width, width, text=label, align="C")
+    pdf.set_xy(left, top + pdf.epw)
+    pdf.set_font("Report", size=9)
+    pdf.cell(pdf.epw, 7, text=f"SE ({west + GRID_SIZE * step:.2f}, {south:.2f})", align="R")
+
+
 class ReportChangedError(Exception):
     """The report or the requesting staff member is no longer eligible."""
 
@@ -65,6 +98,12 @@ def render(document: dict[str, Any], locale: str) -> bytes:
         line(f"{model['name']}   {model['version']}")
     if document["commentary"]:
         line(document["commentary"])
+    if grid := stats.get("coverage_map"):
+        pdf.add_page()
+        pdf.set_x(pdf.l_margin)
+        line(MAP_TITLE[int(arabic)], 17)
+        line(MAP_KEY[int(arabic)])
+        _coverage(pdf, grid)
     return bytes(pdf.output())
 
 
