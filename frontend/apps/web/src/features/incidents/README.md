@@ -165,3 +165,8 @@ RT-01 offers a comparison map after planning. Highlighting a rank does
 not select it for dispatch. For small route extents, request paginated
 BLD-01 context on demand. Only recorded heights extrude. Larger extents
 retain 2D comparison and ordered segments. No road elevation is inferred.
+
+The dispatch board opens the paginated CS-07 queue on demand and shows
+only matches for the selected mission. The API has no mission filter.
+An empty page with a cursor is explicitly partial. Opening a case keeps
+the mission selected and focuses the case panel for its own CS-08 read.

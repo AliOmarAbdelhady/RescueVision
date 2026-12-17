@@ -1,13 +1,15 @@
 import type { Navigation } from "./search";
 import { Planner } from "./planner";
 import { MissionRoutes } from "./routes";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
 import { intent, lifecycle, missions, zones, type Missions as Api } from "@rescuevision/api";
-import { Action, Command, Invalid, type Input } from "@rescuevision/ui";
+import { Action, Command, Invalid, RecoveryBoundary, type Input } from "@rescuevision/ui";
 import { fill, Results, text, useCommand, value } from "../common";
 import { Assignments } from "./assignments";
 import { pick, type Detail, type Locale, type Props } from "./manage";
+
+const Links = lazy(() => import("./mission-links"));
 
 type Mission = Awaited<ReturnType<Api["create"]>>;
 type State = Mission["status"];
@@ -38,9 +40,10 @@ function History({ api, locale, id }: { api: Api; locale: Locale; id: string }) 
   </section>;
 }
 
-function MissionView(props: Props & { api: Api; id: string; item: Detail; connected?: boolean }) {
+function MissionView(props: Props & { api: Api; id: string; item: Detail; navigation?: Navigation; connected?: boolean }) {
   const { api, user, locale, id, item } = props;
   const { t } = locale;
+  const [linked, toggleLinks] = useState(false);
   const [changes] = useState(() => lifecycle(props.client, props.scope));
   const command = useCommand({ api: changes, locale });
   const [attempt] = useState(() => intent());
@@ -55,6 +58,14 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail; connec
   return <Results locale={locale} query={query}>
     {found && <>
       <p>{t("priority")} {found.priority.toLocaleString(locale.locale)}</p>
+      {props.navigation && user.permissions.includes("incident.view") && <>
+        <Action label={t(linked ? "caseHide" : "missionCaseLinks")} variant="secondary" onPress={() => { toggleLinks(!linked); }} />
+        {linked && query.fetchStatus === "idle" && <RecoveryBoundary locale={locale}>
+          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+            <Links navigation={props.navigation} locale={locale} client={props.client} scope={props.scope} incident={item.id} mission={id} />
+          </Suspense>
+        </RecoveryBoundary>}
+      </>}
       <Assignments {...props} mission={found} rows={found.assignments} manage={owner} />
       {owner && open.includes(found.status) && <Command {...command} label={t("editMission")} inputs={[text("title", t("missionTitle"), found.title, 160), priority(locale, String(found.priority))]}
           run={async values => {
