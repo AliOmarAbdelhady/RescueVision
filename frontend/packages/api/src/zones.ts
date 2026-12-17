@@ -8,7 +8,7 @@ type Model = components["schemas"];
 
 // INC-09 to INC-12. Keys sit under the incident scope, so live events refresh them and denial drops them.
 export function zones(client: Gateway, scope: Scope, incident: string) {
-  const { useRows } = scoped([{ ...scope, incident }, "zones"]);
+  const { useRows } = scoped([{ ...scope, incident }, "zones"], scope.channel === "mobile" ? 0 : undefined, scope.channel === "mobile");
   const at = (zone_id: string) => ({ params: { path: { incident_id: uuid(incident), zone_id: uuid(zone_id) } } });
   return {
     useZones: () => useRows("all", zone, (query, signal) => client.GET("/api/v1/incidents/{incident_id}/zones",

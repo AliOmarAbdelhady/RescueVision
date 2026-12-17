@@ -1,4 +1,4 @@
-import { Suspense, useState } from "react";
+import { useState } from "react";
 import { Text, View } from "react-native";
 import { routes, useIncident, type Gateway, type Scope, type Routes } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
@@ -6,13 +6,13 @@ import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
 import { useFieldLive } from "../field-live";
 import { Status } from "../status";
 import { routePairs } from "./route-bounds";
-import FieldMap from "./field-map";
+import { RouteContext } from "./route-context";
 
 type Locale = ReturnType<typeof language>;
 interface Props { client: Gateway; scope: Scope; locale: Locale; incident: string; mission: string; current: string | null }
 type Row = NonNullable<ReturnType<Routes["useAssigned"]>["data"]>;
 
-function Directions({ row, locale }: { row: Row; locale: Locale }) {
+function Directions({ row, locale, ...context }: { row: Row; locale: Locale } & Pick<Props, "client" | "scope" | "incident">) {
   const { t } = locale;
   const [shown, show] = useState(false);
   const [offset, move] = useState(0);
@@ -26,10 +26,8 @@ function Directions({ row, locale }: { row: Row; locale: Locale }) {
     {shown && <RecoveryBoundary locale={locale}>
       <Text className="text-fg">{t("fieldRouteOnly")}</Text>
       {!!unknown.size && <Text accessibilityRole="alert" className="text-fg">{t("routeMapUnknown")}</Text>}
-      <Suspense fallback={<Text className="text-fg">{t("loading")}</Text>}>
-        {routePairs(row.coordinates) ? <FieldMap points={row.coordinates} unavailable={t("mapUnavailable")} /> :
+      {routePairs(row.coordinates) ? <RouteContext {...context} points={row.coordinates} locale={locale} /> :
           <Text accessibilityRole="alert" className="text-fg">{t("mapUnavailable")}</Text>}
-      </Suspense>
     </RecoveryBoundary>}
     <Text accessibilityRole="header" className="text-fg">{t("routeSegments")}</Text>
     {row.segment_ids.slice(offset, offset + 25).map((id, index) =>
@@ -57,7 +55,7 @@ function LiveRoute({ client, scope, locale, incident, mission, current }: Props)
     {!available && <Text accessibilityRole="alert" className="text-fg">{t("routeUnavailable")}</Text>}
     {available && row === null && <Text className="text-fg">{t("noRecords")}</Text>}
     {available && row && (current === row.id && row.status === "ACTIVE" && !row.invalidated_by_alert_id ?
-      <Directions key={row.id} row={row} locale={locale} /> :
+      <Directions client={client} scope={scope} incident={incident} key={row.id} row={row} locale={locale} /> :
       <View className="gap-2">
         <Text accessibilityRole="alert" className="text-fg">{t("routeStop")}</Text>
         {row.alert_title && <Text className="text-fg">{row.alert_title}</Text>}

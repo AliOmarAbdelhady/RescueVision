@@ -96,3 +96,9 @@ during refresh. Native rendering still needs device verification.
 
 Only exact finite longitude and latitude pairs reach the native map.
 An invalid pair disables the outline and leaves the segment list intact.
+
+The route outline can show one contextual layer at a time. INC-09 is
+incident-wide. RD-01 closed roads and HZ-01 require a validated route
+bounding box. Context uses two cached pages at most and a 20,000-point
+rendering cap. The list retains hazard origin and review status. No
+context layer can approve an observation or alter an assigned route.
