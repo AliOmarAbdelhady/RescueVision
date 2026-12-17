@@ -69,7 +69,7 @@ test("denied detail contains no model evidence", async () => {
   expect(view.queryByText(/Candidate/)).toBeNull();
 });
 
-test.each(["allowed", "wrong image", "wrong path", "overrun"])("original evidence authorization and bounded box: %s", async mode => {
+test.each(["allowed", "allowed Arabic", "wrong image", "wrong path", "overrun"])("original evidence authorization and bounded box: %s", async mode => {
   const origin = "https://objects.example";
   vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
   const read = vi.fn().mockResolvedValue(new Response("data", { headers: { "Content-Length": "4", "Content-Type": "image/jpeg" } }));
@@ -82,7 +82,7 @@ test.each(["allowed", "wrong image", "wrong path", "overrun"])("original evidenc
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
   const signed = origin + "/bucket/incidents/" + (mode === "wrong path" ? id : incident) + "/captures/" + id +
     "/raw/" + incident + "?X-Amz-Date=" + stamp + "&X-Amz-Expires=60&X-Amz-Signature=test";
-  const { click, t, view } = setup(language("en"), url => url.searchParams.get("include_download_url") === "true" ?
+  const { click, t, view } = setup(language(mode === "allowed Arabic" ? "ar" : "en"), url => url.searchParams.get("include_download_url") === "true" ?
     Response.json({ id: mode === "wrong image" ? id : incident, session_id: id, media_kind: "PHOTO", frame_index: null,
       width_px: mode === "overrun" ? 8 : 320, height_px: 240, spectral_band: "RGB", captured_at: time, camera_position: null,
       altitude_agl_m: null, gps_accuracy_m: null, gimbal_pitch: null, gimbal_yaw: null, gimbal_roll: null, gsd_cm: null,
@@ -90,10 +90,15 @@ test.each(["allowed", "wrong image", "wrong path", "overrun"])("original evidenc
   await click("23");
   expect(read).not.toHaveBeenCalled();
   await click(t("detectionOriginal"));
-  if (mode === "allowed") {
+  if (mode === "allowed" || mode === "allowed Arabic") {
     const overlay = await view.findByRole("img", { name: t("detectionOverlay") });
     expect(overlay.querySelector("rect")?.getAttribute("width")).toBe("10");
     expect(read).toHaveBeenCalledWith(expect.any(URL), expect.objectContaining({ credentials: "omit" }));
+    await click(t("detectionZoom"));
+    expect(view.getByRole("img", { name: t("detectionCrop") }).getAttribute("viewBox")).toBe("3 4 10 21");
+    await click(t("detectionFull"));
+    expect(overlay.getAttribute("viewBox")).toBe("0 0 320 240");
+    expect(read).toHaveBeenCalledTimes(1);
     await click("23");
     expect(revoke).toHaveBeenCalledWith("blob:preview");
   } else {
