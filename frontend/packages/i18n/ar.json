@@ -510,6 +510,7 @@
   "manageAsset": "إدارة هذا الأصل",
   "compoundAlerts": "تنبيهات أخطار الحادث",
   "alertActive": "التنبيهات النشطة",
+  "reviewActiveAlerts": "مراجعة التنبيهات النشطة",
   "alertSeen": "التنبيهات المُقرّ باستلامها",
   "alertHistory": "عرض التنبيهات المغلقة",
   "alertHideHistory": "إخفاء التنبيهات المغلقة",
