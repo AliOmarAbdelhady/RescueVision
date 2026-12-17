@@ -139,3 +139,13 @@ CS-02 offers a map of one selected detection using its reported coordinates
 and error in metres. A 64-sided spherical approximation represents positive
 radii up to 100 km. Zero gives a point only. Polar, wrapped and larger
 extents retain text evidence. No detection review or conversion is implied.
+
+DEC-06 prepared tile inspection opens from a selected IMG-10 mesh on the
+console HTTPS origin. Each selection renews authorization and reads the
+stored ZIP directory, root manifest and one GLB with checked byte ranges.
+The lazy Three.js view is local to one tile. It does not assemble adjacent
+tiles, apply geographic transforms or assert a field position. Rotate and
+zoom via buttons or orbit controls. Unsupported encodings, external files,
+expired grants or unavailable WebGL leave the original download available.
+Reopen for a fresh grant. Check a real prepared archive on the target GPU
+before deployment. The CI fixtures exercise archive reads and UI lifecycle.
