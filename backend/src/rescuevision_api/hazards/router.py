@@ -16,7 +16,7 @@ from rescuevision_api.core.auth import (
 )
 from rescuevision_api.core.errors import CORRELATION_STATE_KEY, ForbiddenError
 from rescuevision_api.core.idempotency import idempotency_key
-from rescuevision_api.core.pagination import CursorCodec, Page, cursor_codec
+from rescuevision_api.core.pagination import CursorCodec, Page, PageQuery, cursor_codec
 from rescuevision_api.core.ratelimit import LimitedRoute, limited
 from rescuevision_api.hazards import schemas as m
 from rescuevision_api.hazards.service import Operations
@@ -97,6 +97,11 @@ async def utility_unavailable() -> None:
 
 ALERT = "/incidents/{incident_id}/alerts"
 RESOLVE = [*limited("write"), Depends(require("alert.resolve"))]
+
+
+@router.get("/alerts/active", dependencies=READ)
+async def active_alerts(query: Annotated[PageQuery, Query()], ops: Ops) -> Page[m.ActiveAlert]:
+    return await ops.active_alerts(query)
 
 
 @router.get(ALERT, dependencies=READ)
