@@ -6,7 +6,7 @@ import { palette } from "./palette";
 import type { Collection } from "./features";
 
 type Locale = ReturnType<typeof language>;
-interface Props { data: Collection; selected?: string; select: (id: string) => void; locale: Locale; label: string }
+interface Props { raised?: boolean; data: Collection; selected?: string; select: (id: string) => void; locale: Locale; label: string }
 
 // Map style exception (FRONTEND.md): colours come from theme tokens at build time; the paint widths,
 // radii and opacity below are MapLibre style values, not interface sizes.
@@ -39,15 +39,15 @@ function bounds(data: Collection): [number, number, number, number] | undefined 
   if (west <= east) return [west, south, east, north];
 }
 
-export default function Canvas({ data, selected, select, locale, label }: Props) {
+export default function Canvas({ raised = false, data, selected, select, locale, label }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<Surface>(undefined);
   const [theme, choose] = useState<string>();
   const [failed, fail] = useState(false);
-  const latest = useRef({ data, selected, select });
+  const latest = useRef({ data, selected, select, raised });
   useEffect(() => {
-    latest.current = { data, selected, select };
-  }, [data, selected, select]);
+    latest.current = { data, selected, select, raised };
+  }, [data, selected, select, raised]);
 
   useEffect(() => {
     const element = host.current;
@@ -86,6 +86,10 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
         instance.addLayer({ id: layers[0], type: "fill", source, filter: polygon, paint: { "fill-color": accent, "fill-opacity": 0.2 } });
         instance.addLayer({ id: layers[1], type: "line", source, filter: polygon, paint: { "line-color": accent, "line-width": 2 } });
         instance.addLayer({ id: layers[2], type: "circle", source, filter: point, paint: { "circle-color": accent, "circle-radius": 6 } });
+        instance.addLayer({ id: "building-height", type: "fill-extrusion", source, filter: ["all", polygon, ["has", "height"]],
+          layout: { visibility: latest.current.raised ? "visible" : "none" },
+          paint: { "fill-extrusion-color": accent, "fill-extrusion-height": ["get", "height"], "fill-extrusion-opacity": 0.8 } });
+        if (latest.current.raised) instance.setPitch(45);
         const chosen = ["==", ["get", "id"], latest.current.selected ?? ""] as ["==", ["get", string], string];
         instance.addLayer({ id: layers[3], type: "line", source, filter: ["all", ["any", polygon, road], chosen], paint: { "line-color": ink, "line-width": 5, "line-gap-width": 4 } });
         instance.addLayer({ id: layers[4], type: "circle", source, filter: ["all", point, chosen],
@@ -95,7 +99,7 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
       });
       instance.on("click", event => {
         if (!instance.getLayer(layers[2])) return;
-        const [hit] = instance.queryRenderedFeatures(event.point, { layers: [layers[0], layers[2], "road-line", "road-closed", "mission-route"] });
+        const [hit] = instance.queryRenderedFeatures(event.point, { layers: ["building-height", layers[0], layers[2], "road-line", "road-closed", "mission-route"] });
         const id: unknown = hit?.properties.id;
         if (typeof id === "string") latest.current.select(id);
       });
@@ -122,6 +126,13 @@ export default function Canvas({ data, selected, select, locale, label }: Props)
     instance.setFilter(layers[3], ["all", ["!=", ["geometry-type"], "Point"], chosen]);
     instance.setFilter(layers[4], ["all", ["==", ["geometry-type"], "Point"], chosen]);
   }, [selected]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance?.getLayer("building-height")) return;
+    instance.setLayoutProperty("building-height", "visibility", raised ? "visible" : "none");
+    instance.setPitch(raised ? 45 : 0);
+  }, [raised]);
 
   return <>
     {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}

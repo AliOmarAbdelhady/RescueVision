@@ -4,7 +4,7 @@ type Zone = Awaited<ReturnType<Zones["create"]>>;
 type Geometry = Zone["geom"] | { type: "LineString"; coordinates: number[][] };
 export interface Collection {
   type: "FeatureCollection";
-  features: { type: "Feature"; geometry: Geometry; properties: { id: string; zone_type?: string; closed?: boolean; route?: boolean } }[];
+  features: { type: "Feature"; geometry: Geometry; properties: { id: string; height?: number; zone_type?: string; closed?: boolean; route?: boolean } }[];
 }
 
 // The zone list as GeoJSON for the map. Only IDs and types go to the map; names stay in the list.
@@ -49,10 +49,10 @@ export function routeLine(id: string, coordinates: number[][]): Collection | und
 export type AreaGeometry = { type: "Point"; coordinates: number[] } | { type: "LineString"; coordinates: number[][] }
   | { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
 
-export function areaFeatures(rows: readonly { id: string; geom: AreaGeometry }[]): Collection | undefined {
+export function areaFeatures(rows: readonly { id: string; geom: AreaGeometry; height?: number | null }[]): Collection | undefined {
   const features: Collection["features"] = [];
   let count = 0;
-  for (const { id, geom } of rows) {
+  for (const { id, geom, height } of rows) {
     const parts = geom.type === "MultiPolygon" ? geom.coordinates : [undefined];
     for (const part of parts) {
       const geometry = geom.type === "MultiPolygon" ? { type: "Polygon" as const, coordinates: part ?? [] } : geom;
@@ -68,7 +68,8 @@ export function areaFeatures(rows: readonly { id: string; geom: AreaGeometry }[]
           if (!(lon >= -180 && lon <= 180 && lat >= -90 && lat <= 90)) return;
         }
       }
-      features.push({ type: "Feature", geometry, properties: { id } });
+      const known = geometry.type === "Polygon" && typeof height === "number" && height > 0 && height <= 1000;
+      features.push({ type: "Feature", geometry, properties: known ? { id, height } : { id } });
     }
   }
   return features.length ? { type: "FeatureCollection", features } : undefined;
