@@ -9341,6 +9341,11 @@
             ],
             "title": "Review Note"
           },
+          "revision": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
           "scope_zone_id": {
             "anyOf": [
               {
@@ -9391,6 +9396,7 @@
           "status",
           "created_at",
           "pdf_ready",
+          "revision",
           "stats_snapshot",
           "disclaimer",
           "commentary",
@@ -24580,6 +24586,23 @@
               "title": "Report Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Report-Revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Report-Revision"
+            }
           }
         ],
         "requestBody": {
@@ -24652,6 +24675,23 @@
               "format": "uuid",
               "title": "Report Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Report-Revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Report-Revision"
             }
           }
         ],
@@ -24880,6 +24920,23 @@
               "title": "Report Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Report-Revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Report-Revision"
+            }
           }
         ],
         "responses": {
@@ -24942,6 +24999,23 @@
               "format": "uuid",
               "title": "Report Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Report-Revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Report-Revision"
             }
           }
         ],
@@ -25016,6 +25090,23 @@
               "title": "Report Id",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "X-Report-Revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Report-Revision"
+            }
           }
         ],
         "requestBody": {
@@ -25088,6 +25179,23 @@
               "format": "uuid",
               "title": "Report Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Report-Revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Report-Revision"
             }
           }
         ],
