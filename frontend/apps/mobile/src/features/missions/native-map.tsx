@@ -22,7 +22,7 @@ export default function FieldMap({ points, unavailable }: { points: [number, num
       { id: "route", type: "line", source: "route", paint: { "line-color": ink, "line-width": 4 } },
     ],
   };
-  return <View className="h-64">
+  return <View className="block-64">
     <Map mapStyle={mapStyle} touchRotate={false} touchPitch={false} onDidFailLoadingMap={() => { fail(true); }}>
       <Camera initialViewState={{ bounds }} />
     </Map>
