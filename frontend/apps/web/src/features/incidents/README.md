@@ -112,3 +112,9 @@ Use PMTiles v3 with 256-pixel PNG or JPEG tiles and plain-text attribution
 in the archive metadata. Missing, incompatible or uncredited archives show
 a localized notice. Incident features and their list alternatives remain
 independent. No external map provider is contacted.
+
+EV-01 track.stationary version 1 supplies one latest review target per
+incident through either SSE or catch-up. While live, staff can explicitly
+open that track. CS-05 supplies the displayed state and age. A stale
+sighting suppresses stationarity and conversion. The event never creates
+an assistance case or retrieves an original image.
