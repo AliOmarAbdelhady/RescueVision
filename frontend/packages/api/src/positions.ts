@@ -3,7 +3,7 @@ import type { Gateway } from "./client";
 import type { Scope } from "./pages";
 import { latestPosition, positionSample } from "./generated/directory.gen";
 import type { components } from "./generated/openapi";
-import { scoped, uuid } from "./rows";
+import { checked, scoped, uuid } from "./rows";
 
 type Model = components["schemas"];
 export type LatestPosition = Model["Latest"];
@@ -42,9 +42,15 @@ export function positions(client: Gateway, scope: Scope, incident: string) {
       const [w, s, e, n] = bbox.split(",").map(Number);
       const valid = validFix.refine(({ geom }) => w !== undefined && s !== undefined && e !== undefined && n !== undefined &&
         geom.lon >= w && geom.lon <= e && geom.lat >= s && geom.lat <= n);
-      return useRows<LatestPosition>("all", latestPosition.and(valid), (query, signal) =>
-        client.GET("/api/v1/incidents/{incident_id}/positions/latest",
-          { params: { path, query: { ...query, bbox: viewport.parse(bbox) } }, signal }));
+      const schema = latestPosition.and(valid);
+      return useRows<LatestPosition & { receivedAt: number }>("all", schema, async (query, signal) => {
+        const { data } = await client.GET("/api/v1/incidents/{incident_id}/positions/latest",
+          { params: { path, query: { ...query, bbox: viewport.parse(bbox) } }, signal });
+        const page = checked(z.object({ items: z.array(schema).max(25) }), data);
+        // A later cursor changes the query timestamp, never the age of earlier fixes.
+        const receivedAt = Date.now();
+        return { data: { ...page, items: page.items.map(row => ({ ...row, receivedAt })) } };
+      });
     },
     useHistory(range: z.infer<typeof historyWindow>) {
       const { useRows } = scoped([...base, "history", range], 0);
