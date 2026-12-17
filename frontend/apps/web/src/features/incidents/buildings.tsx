@@ -66,7 +66,7 @@ function Inventory({ reviewer, writable, api, locale, area }: Panel & { area?: s
   const [id, select] = useState<string>();
   const rows = useMemo(() => query.isSuccess && query.isFetchedAfterMount ?
     query.data.pages.flatMap(page => page.items) : [], [query.data, query.isFetchedAfterMount, query.isSuccess]);
-  const shapes = useMemo(() => rows.map(row => ({ id: row.id, geom: row.footprint })), [rows]);
+  const shapes = useMemo(() => rows.map(row => ({ id: row.id, geom: row.footprint, height: row.height_m })), [rows]);
   if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{locale.t("loading")}</p>;
   return <Results query={query} locale={locale} empty={!rows.length}>
     <MapContent layer="damage"><RecoveryBoundary locale={locale}>
