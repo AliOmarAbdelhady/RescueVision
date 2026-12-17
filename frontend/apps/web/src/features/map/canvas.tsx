@@ -22,7 +22,7 @@ export function webgl() {
   }
 }
 
-function bounds(data: Collection): [number, number, number, number] | undefined {
+export function bounds(data: Collection): [number, number, number, number] | undefined {
   let west = Infinity, south = Infinity, east = -Infinity, north = -Infinity;
   for (const { geometry } of data.features) {
     const rings = geometry.type === "Point" ? [[geometry.coordinates]] :
