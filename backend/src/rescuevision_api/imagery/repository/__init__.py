@@ -249,7 +249,8 @@ async def image(
 
 _MODELS = """
  SELECT id,name,version,task,architecture,training_datasets,
-        weights_sha256,metrics,is_active,created_at
+        weights_sha256,metrics,is_active,created_at,
+        encode(sha256(convert_to(to_jsonb(ai_models)::text,'UTF8')),'hex') AS revision
  FROM ai_models
 """
 
@@ -324,13 +325,27 @@ async def edit_model(session: AsyncSession, identifier: UUID, body: c.Evidence) 
     return updated is not None
 
 
-async def activate(session: AsyncSession, candidate: c.Model) -> bool:
+async def lock_candidate(session: AsyncSession, candidate: c.Model) -> c.Model | None:
     await session.execute(
         text("""
       SELECT pg_advisory_xact_lock(hashtextextended('model:'||CAST(:task AS text),0))
     """),
         {"task": candidate.task},
     )
+    row = (
+        (
+            await session.execute(
+                text(_MODELS + " WHERE id=:id AND task=:task FOR UPDATE"),
+                {"id": candidate.id, "task": candidate.task},
+            )
+        )
+        .mappings()
+        .one_or_none()
+    )
+    return c.Model.model_validate(row) if row else None
+
+
+async def activate(session: AsyncSession, candidate: c.Model) -> bool:
     ready = await session.scalar(
         text("""
       SELECT id FROM ai_models WHERE id=:id AND task=:task AND weights_uri IS NOT NULL

@@ -6,7 +6,7 @@ const { t } = locale;
 const platform = { ...admin, agency: null, role_code: "PLATFORM_ADMIN", permissions: ["model.manage"] };
 const digest = "a".repeat(64);
 const row = { id: teamId, name: "Survey", version: "v1", task: "BUILDING_SEGMENTATION", architecture: "U-Net",
-  training_datasets: ["Dataset"], weights_sha256: digest, metrics: { iou: 0.5 }, is_active: false, created_at: "2026-12-14T09:21:07Z" };
+  revision: "c".repeat(64), training_datasets: ["Dataset"], weights_sha256: digest, metrics: { iou: 0.5 }, is_active: false, created_at: "2026-12-14T09:21:07Z" };
 const label = row.name + " · " + row.version;
 test("a model permission alone cannot access platform administration", () => {
   const { view } = setup(() => page([]), { ...admin, permissions: ["model.manage"] });
@@ -38,6 +38,7 @@ test.each(["active", "stale", "denied"])("require reviewed version, digest and f
   await click(t("continueAction"));
   if (scenario === "active") {
     await view.findByText(t("ACTIVE"));
+    expect(writes[0]?.headers.get("X-Model-Revision")).toBe(row.revision);
     expect(writes.map(r => new URL(r.url).pathname)).toEqual(["/api/v1/admin/ai-models/" + teamId + "/activate"]);
     expect(view.queryByText(t("modelEdit"))).toBeNull();
   } else {

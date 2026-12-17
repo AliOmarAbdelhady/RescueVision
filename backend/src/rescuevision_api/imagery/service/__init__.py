@@ -258,11 +258,16 @@ class Inventory:
                 raise ConflictError("model_active")
             return await _model(session, identifier)
 
-    async def activate(self, identifier: UUID) -> c.Model:
+    async def activate(self, identifier: UUID, revision: str | None = None) -> c.Model:
         self._admin()
         async with self.services.db.as_user(self.actor.user_id) as session:
             candidate = await _model(session, identifier)
-            if not await repo.activate(session, candidate):
+            locked = await repo.lock_candidate(session, candidate)
+            if locked is None:
+                raise NotFoundError("model_missing")
+            if revision is not None and locked.revision != revision:
+                raise ConflictError
+            if not await repo.activate(session, locked):
                 raise ConflictError("model_incomplete")
             return await _model(session, identifier)
 

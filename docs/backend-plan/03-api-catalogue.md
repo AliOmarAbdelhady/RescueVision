@@ -696,3 +696,7 @@ Enrolled users receive only challenge_token from ID-01. Submit the challenge to 
 ### Report revision preconditions
 
 RP-03 and all report detail responses expose an opaque revision. Send this 64-character lowercase hexadecimal value in X-Report-Revision on RP-04 through RP-09. The console always supplies it. Older clients may omit it. The service checks authorization first, locks the row, then compares the current report and ordered recipient set. A mismatch returns 409 conflict without a write or event. Reload and review before retrying.
+
+### Model review preconditions
+
+For IMG-19 the console sends the opaque revision returned by IMG-16 in X-Model-Revision. The server checks it after locking the task and candidate and before deactivating the current model. Any evidence change invalidates review, returning 409 conflict. Older clients may omit this header. The response never exposes the weights location.
