@@ -84,7 +84,7 @@ function Summary({ analyst, api, locale, id, upload, registration }: Panel & { i
       {row.provider && <bdi>{row.provider}</bdi>}
       {row.mission_id && <bdi>{row.mission_id}</bdi>}
       {registration && <RecoveryBoundary locale={locale}>
-        <Submit {...registration} session={id} locale={locale} />
+        <Submit crop={analyst && row.phase === "POST_EVENT" && row.raster_count > 0 ? api : undefined} {...registration} session={id} locale={locale} />
       </RecoveryBoundary>}
       {registration && <RecoveryBoundary locale={locale}>
         <RasterRegistration {...registration} session={id} locale={locale} />

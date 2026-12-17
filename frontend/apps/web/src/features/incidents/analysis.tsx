@@ -1,18 +1,20 @@
 import { useState } from "react";
 import { z } from "zod";
 import { intent } from "@rescuevision/api";
-import { analysis, analysisTasks } from "@rescuevision/api/src/imagery";
+import { Similar } from "./similar";
+import { analysis, analysisTasks, type Captures } from "@rescuevision/api/src/imagery";
 import { Action, Command } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { ImportJob, jobStates } from "./import-job";
 import { pick, type Props } from "./manage";
 
 interface Panel extends Omit<Props, "user"> { incident: string }
-export function Submit({ client, scope, incident, session, locale }: Panel & { session: string }) {
+export function Submit({ client, scope, incident, session, locale, crop }: Panel & { session: string; crop?: Captures }) {
   const { t } = locale;
   const api = analysis(client, scope, incident);
   const [attempt] = useState(() => intent());
-  const [job, follow] = useState<Awaited<ReturnType<typeof api.queue>>>();
+  const [cropAttempt] = useState(() => intent());
+  const [job, follow] = useState<Awaited<ReturnType<typeof api.queue>> & { building?: string }>();
   const [busy, lock] = useState(false);
   return <>
     <p>{t("STITCH")} · {t("errors.job_type_disabled")}</p>
@@ -22,7 +24,20 @@ export function Submit({ client, scope, incident, session, locale }: Panel & { s
         follow(await attempt.send({ task, session }, key => api.queue(session, task, key)));
         return t("jobQueued");
       }} />}
-    {job && <ImportJob key={job.id} kind={job.kind} initial={job.id} locale={locale} api={api.jobs} lock={lock} />}
+    {crop && !busy && <>
+      <p>{t("similarCoverage")}</p>
+      <Command locale={locale} label={t("similarPrepare")} inputs={[
+        { key: "building", label: t("caseBuildingId"), limit: 36, schema: z.uuid() },
+      ]} describe={cause => describe(locale, cause)} after={() => Promise.resolve()} run={async input => {
+        const building = z.uuid().parse(input.building);
+        const result = await cropAttempt.send({ session, building }, key => api.queue(session, "IMAGE_EMBEDDING", key, building));
+        follow({ ...result, building });
+        return t("jobQueued");
+      }} />
+    </>}
+    {job && <ImportJob key={job.id} kind={job.kind} initial={job.id} locale={locale} api={api.jobs} lock={lock}>
+      {crop && job.building && <Similar api={crop} locale={locale} image={job.building} building />}
+    </ImportJob>}
   </>;
 }
 
