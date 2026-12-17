@@ -13,7 +13,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 test.each(["en", "ar"])("unplaced preview, abort and access loss (%s)", async code => {
   const locale = language(code);
   const put = vi.fn();
-  vi.stubGlobal("ImageData", class {});
+  vi.stubGlobal("ImageData", vi.fn());
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(vi.fn().mockReturnValue({ putImageData: put }));
   const open = vi.fn((signal: AbortSignal) => { signal.throwIfAborted(); return Promise.resolve({ size: 1, read: () => Promise.resolve(new ArrayBuffer(1)) }); });
   const view = render(<Mosaic locale={locale} open={open} />);
