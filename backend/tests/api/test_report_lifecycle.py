@@ -55,3 +55,30 @@ async def test_only_authoring_commanders_publish_and_share(
     assert shared.json()["shares"] == [str(recipient)]
     assert (await db_client.get(path, headers=reader.headers)).status_code == 200
     assert (await db_client.patch(path, json={"title": "Changed"})).status_code == 409
+
+
+async def test_stale_report_revision_cannot_overwrite_or_submit(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    home = await factory.agency()
+    incident = await factory.incident(lead_agency_id=home)
+    actor = await signed_in(db_client, factory, agency_id=home, role="COMMANDER")
+    db_client.headers.update(actor.headers)
+    root = f"/api/v1/incidents/{incident}/reports"
+    created = await db_client.post(
+        root, json={"report_type": "SITUATION_REPORT", "title": "Initial"}
+    )
+    report = created.json()
+    path = root + "/" + report["id"]
+    old = {"X-Report-Revision": report["revision"]}
+    edited = await db_client.patch(path, headers=old, json={"title": "New title"})
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["revision"] != report["revision"]
+    for stale in (
+        await db_client.patch(path, headers=old, json={"title": "Lost update"}),
+        await db_client.post(path + "/submit", headers=old),
+    ):
+        assert stale.status_code == 409 and stale.json()["code"] == "conflict"
+    assert (await db_client.get(path)).json() == edited.json()
+    fresh = {"X-Report-Revision": edited.json()["revision"]}
+    assert (await db_client.post(path + "/submit", headers=fresh)).status_code == 200

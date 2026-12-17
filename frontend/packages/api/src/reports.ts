@@ -38,6 +38,7 @@ export function reports(client: Gateway, scope: Scope, incident: string) {
   const detail = reportDetail.and(summary).and(z.object({ stats_snapshot: snapshot }));
   const { useRows, useOne } = scoped([{ ...scope, incident }, "reports"], 0);
   const target = (id: string) => ({ path: { ...path, report_id: uuid(id) } });
+  const mutation = (row: Report) => ({ ...target(row.id), header: { "X-Report-Revision": row.revision } });
   const result = (row: Report, status: Report["status"], data?: Report) =>
     checked(detail.and(z.object({ id: z.literal(row.id), status: z.literal(status), pdf_ready: z.literal(false) })), data);
   return {
@@ -80,29 +81,29 @@ export function reports(client: Gateway, scope: Scope, incident: string) {
     },
     async edit(row: Report, input: Model["ReportEdit"]) {
       const { data } = await client.PATCH("/api/v1/incidents/{incident_id}/reports/{report_id}", {
-        params: target(row.id), body: checked(reportEdit, input),
+        params: mutation(row), body: checked(reportEdit, input),
       });
       return result(row, "DRAFT", data);
     },
     async submit(row: Report) {
-      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/submit", { params: target(row.id) });
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/submit", { params: mutation(row) });
       return result(row, "PENDING_APPROVAL", data);
     },
     async sendBack(row: Report, review_note: string) {
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/return", {
-        params: target(row.id), body: checked(returnReport, { review_note }),
+        params: mutation(row), body: checked(returnReport, { review_note }),
       });
       return result(row, "DRAFT", data);
     },
     useAgencies: (actor: Profile) => directory(client, actor).useAgencies(),
     async publish(row: Report) {
-      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/publish", { params: target(row.id) });
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/publish", { params: mutation(row) });
       return result(row, "PUBLISHED", data);
     },
     async share(row: Report, ids: string[]) {
       const body = checked(reportShare, { agency_ids: recipients.parse(ids) });
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/shares", {
-        params: target(row.id), body,
+        params: mutation(row), body,
       });
       return checked(detail.and(z.object({ id: z.literal(row.id), status: z.literal("PUBLISHED"),
         shares: z.array(z.uuid()).refine(list => ids.every(id => list.includes(id))),
@@ -110,7 +111,7 @@ export function reports(client: Gateway, scope: Scope, incident: string) {
     },
     async approve(row: Report, review_note?: string) {
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/reports/{report_id}/approve", {
-        params: target(row.id), body: checked(approveReport, { review_note }),
+        params: mutation(row), body: checked(approveReport, { review_note }),
       });
       return result(row, "APPROVED", data);
     },

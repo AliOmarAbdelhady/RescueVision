@@ -60,6 +60,7 @@ class ReportSummary(BaseModel):
 
 
 class ReportDetail(ReportSummary):
+    revision: str = Field(pattern=r"^[0-9a-f]{64}$")
     stats_snapshot: dict[str, JsonValue]
     disclaimer: str
     commentary: str | None

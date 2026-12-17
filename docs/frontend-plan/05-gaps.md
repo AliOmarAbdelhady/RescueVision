@@ -61,7 +61,7 @@ The remaining work depends on native verification, deployment or new contract su
 
 ### Report decision preconditions
 
-RP-03 omits the authoring agency and a revision token. The console checks participation, role, grants and a fresh matching snapshot before changing a report. RP-04–09 remain authoritative for agency denial and state conflicts. A change after the fresh read cannot be excluded atomically by the client.
+RP-03 omits the authoring agency. The console checks participation, role, grants and a fresh matching snapshot. RP-04–09 also compare X-Report-Revision under the report lock and remain authoritative for agency denial and state conflicts.
 
 ### Incident alert visibility
 

@@ -43,6 +43,9 @@ async def detail(
             await session.execute(
                 text("""
       SELECT r.*,
+        encode(sha256(convert_to(jsonb_build_array(to_jsonb(r),
+          ARRAY(SELECT agency_id FROM report_shares WHERE report_id=r.id ORDER BY agency_id)
+        )::text,'UTF8')),'hex') AS revision,
              pdf_storage_key IS NOT NULL AS pdf_ready,
         ARRAY(SELECT agency_id FROM report_shares WHERE report_id=r.id ORDER BY agency_id) AS shares
       FROM reports r WHERE r.id=:id AND r.incident_id=:incident
