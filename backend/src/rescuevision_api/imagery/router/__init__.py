@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from rescuevision_api.core import upload_models as m
@@ -262,8 +262,14 @@ async def change_model(model_id: UUID, body: c.Evidence, catalog: Catalog) -> c.
 
 
 @router.post(MODELS + "/{model_id}/activate", dependencies=MODEL_ADMIN)
-async def activate_model(model_id: UUID, catalog: Catalog) -> c.Model:
-    return await catalog.activate(model_id)
+async def activate_model(
+    model_id: UUID,
+    catalog: Catalog,
+    revision: Annotated[
+        str | None, Header(alias="X-Model-Revision", pattern=r"^[0-9a-f]{64}$")
+    ] = None,
+) -> c.Model:
+    return await catalog.activate(model_id, revision)
 
 
 JOBS = "/incidents/{incident_id}/jobs"

@@ -43,6 +43,8 @@ export default function Canvas({ raised = false, data, selected, select, locale,
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<Surface>(undefined);
   const [theme, choose] = useState<string>();
+  const [credit, attribute] = useState<string>();
+  const [missing, unavailable] = useState(false);
   const [failed, fail] = useState(false);
   const latest = useRef({ data, selected, select, raised });
   useEffect(() => {
@@ -63,16 +65,26 @@ export default function Canvas({ raised = false, data, selected, select, locale,
     const element = host.current;
     if (!element) return;
     let live = true;
-    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map, setWorkerUrl }]) => {
+    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map, setWorkerUrl, addProtocol }]) => {
       if (!live) return;
       setWorkerUrl(new URL(workerUrl, document.baseURI).href);
       const { surface, accent, ink } = palette(theme);
       const instance = new Map({ container: element, locale: { "Map.Title": label }, attributionControl: false, style: { version: 8, sources: {},
         layers: [{ id: "background", type: "background", paint: { "background-color": surface } }] } });
       map.current = instance;
-      instance.on("error", () => { if (live) fail(true); });
+      instance.on("error", event => {
+        if (!live) return;
+        if ("sourceId" in event && event.sourceId === "basemap") unavailable(true);
+        else fail(true);
+      });
       instance.on("load", () => {
         if (!live) return;
+        import("./basemap").then(module => module.basemap(addProtocol)).then(result => {
+          if (!live) return;
+          instance.addSource("basemap", result.source);
+          instance.addLayer({ id: "basemap", source: "basemap", type: "raster" }, "road-line");
+          attribute(result.attribution);
+        }).catch(() => { if (live) unavailable(true); });
         instance.addSource(source, { type: "geojson", data: latest.current.data });
         const road = ["==", ["geometry-type"], "LineString"] as ["==", ["geometry-type"], string];
         instance.addLayer({ id: "road-line", type: "line", source, filter: ["all", road, ["any", ["==", ["get", "closed"], false], ["!", ["any", ["has", "route"], ["has", "closed"]]]]],
@@ -135,6 +147,8 @@ export default function Canvas({ raised = false, data, selected, select, locale,
   }, [raised]);
 
   return <>
+    {missing && <p role="status">{locale.t("basemapMissing")}</p>}
+    {credit && <p className="wrap-anywhere text-sm"><bdi>{credit}</bdi></p>}
     {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}
     <div ref={host} role="img" aria-label={label} className="block-96 min-inline-0 overflow-hidden rounded-lg bg-surface-raised" />
   </>;

@@ -106,3 +106,9 @@ HZ-11 danger-zone inspection draws the returned multipolygon on demand.
 The four outer bounds are a text alternative for orientation. They do not
 determine closure or safety. Check the affected road list. Stale or denied
 detail cannot keep a previous zone on screen.
+
+MapLibre loads the optional public /maps/basemap.pmtiles archive on demand.
+Use PMTiles v3 with 256-pixel PNG or JPEG tiles and plain-text attribution
+in the archive metadata. Missing, incompatible or uncredited archives show
+a localized notice. Incident features and their list alternatives remain
+independent. No external map provider is contacted.

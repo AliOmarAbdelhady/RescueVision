@@ -1,4 +1,4 @@
-// Contract SHA256 fd28cdbcaa176ad6d2613203e08a801750e35986194442787c2e0f765c178580
+// Contract SHA256 4064967f292bbe1181f13fa669e031331b418e60cc0b0767b7cac081bb7673ac
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -4833,6 +4833,8 @@ export interface components {
             } | null;
             /** Name */
             name: string;
+            /** Revision */
+            revision: string;
             /**
              * Task
              * @enum {string}
@@ -7385,7 +7387,9 @@ export interface operations {
     activate_model_api_v1_admin_ai_models__model_id__activate_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Model-Revision"?: string | null;
+            };
             path: {
                 model_id: string;
             };
