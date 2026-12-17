@@ -56,7 +56,7 @@ The remaining work depends on native verification, deployment or new contract su
 | Slice | Gap | Next step |
 |---|---|---|
 | 14b | In #66 and #107 explicit sign-out warns about pending work and purges the actor’s queue. The device outbox is still plain SQLite in the app sandbox. Cold start needs a successful profile and incident read before a new SOS can be queued. | Verify a native build and design a bounded offline incident cache with reauthorization. Encrypt with SQLCipher (`useSQLCipher` and a SecureStore key) once a device build can verify it. |
-| 16b | The map supports zones, roads, active routes, hazards, cases and building damage (#106, #113, #124, #149, #164, #201). ID-14 has no SOS layer. | Deployment needs a self-hosted PMTiles basemap through Caddy. Keep SOS in the dispatch panel until the preset supports it. |
+| 16b | The map supports zones, roads, active routes, hazards, cases and building damage (#106, #113, #124, #149, #164, #201). ID-14 has no SOS layer. | Caddy serves the optional public raster at `/maps/basemap.pmtiles` when provisioned (DEPLOY.md). Keep SOS in the dispatch panel until the preset supports it. |
 | 17 | ID-14 Layout.layers excludes positions and no position seed is planned (identity/router/admin.py lines 401–410). There is no shift authority. | #108 keeps INC-23 user-initiated in the foreground. #109 provides bounded INC-24 and INC-25 reads in the incident panel. Keep map positions and background tracking unavailable. |
 
 ### Report decision preconditions
