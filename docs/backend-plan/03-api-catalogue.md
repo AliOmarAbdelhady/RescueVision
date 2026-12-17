@@ -688,7 +688,7 @@ Only participating commanders of the authoring agency can change a draft under t
 
 ### Visual similarity
 
-RP-12 returns incident IDs and cosine similarity from the active embedding model. Supply an image or a building, never both. A scene query compares only scenes and a building crop compares only crops. Missing or excluded sources return 404. Only visible historical incidents qualify. The API and worker default RV_EMBEDDINGS_ENABLED to false and the switch expires on 30 June 2027. Disabled requests return 409 task_disabled. The EMBED job currently generates scene vectors from eligible frames, not building crops.
+RP-12 returns incident IDs and cosine similarity from the active embedding model. Supply an image or a building, never both. A scene query compares only scenes and a building crop compares only crops. Missing or excluded sources return 404. Only visible historical incidents qualify. The API and worker default RV_EMBEDDINGS_ENABLED to false and the switch expires on 30 June 2027. Disabled requests return 409 task_disabled. For IMG-12 EMBED with tasks [IMAGE_EMBEDDING], omit building_id to encode eligible scene frames. Supply one building_id to encode its bounding window on the latest covering post-event orthomosaic in session_id. The worker verifies the source digest, requires complete coverage and a window at most 1024 pixels on either axis, and removes the temporary object after inference. The result is a BUILDING_CROP vector with a model-pinned inference run. Only an explicit RP-12 request compares it to historical building vectors.
 
 ### MFA sign-in sequence
 

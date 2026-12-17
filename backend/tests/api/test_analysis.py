@@ -5,12 +5,15 @@ import hashlib
 from uuid import UUID, uuid4
 
 import httpx
+from asgi_lifespan import LifespanManager
 from rescuevision_api.core.storage import Quarantine
-from rescuevision_api.jobs import ai, damage, worker
+from rescuevision_api.jobs import ai, damage, embedding, worker
+from rescuevision_api.main import Replacements
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from tests.fixtures.analysis import geotiff, raster
+from tests.fixtures.app import build_app, ok_probe
 from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory
 from tests.fixtures.inference import InferenceService
@@ -131,3 +134,74 @@ async def test_disabled_tasks_and_missing_raster_never_enqueue(
         assert answer.status_code == 409, answer.text
         assert answer.json()["code"] == code
     assert (await db_client.get(path)).json()["items"] == []
+
+
+async def test_one_bounded_building_embedding_per_job(
+    factory: Factory,
+    owner: AsyncEngine,
+    database: IsolatedDatabase,
+    store: Quarantine,
+    fakes: Replacements,
+) -> None:
+    agency = await factory.agency()
+    incident = await factory.incident(lead_agency_id=agency)
+    capture = uuid4()
+    app = build_app(
+        database.settings(embeddings_enabled=True),
+        {"database": ok_probe, "storage": ok_probe},
+        fakes=fakes,
+    )
+    async with (
+        LifespanManager(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://test"
+        ) as client,
+    ):
+        actor = await signed_in(client, factory, agency_id=agency, role="ANALYST")
+        await _seed(owner, incident, actor.user_id, capture, store)
+        async with owner.begin() as conn:
+            building = await conn.scalar(
+                text("SELECT id FROM buildings WHERE incident_id=:id"), {"id": incident}
+            )
+            await conn.execute(
+                text("""
+                INSERT INTO ai_models(name,version,task,architecture,weights_uri,weights_sha256,
+                                      metrics,is_active)
+                VALUES ('crop','v1','IMAGE_EMBEDDING','Test','models/test.onnx',
+                        repeat('d',64),jsonb_build_object('recall',0.8),true)
+            """)
+            )
+        path = f"/api/v1/incidents/{incident}/jobs"
+        body = {"job_type": "EMBED", "tasks": ["IMAGE_EMBEDDING"], "session_id": str(capture)}
+        client.headers.update(actor.headers)
+        refused = await client.post(
+            path,
+            json={**body, "building_id": str(uuid4())},
+            headers={"Idempotency-Key": str(uuid4())},
+        )
+        assert refused.status_code == 409 and refused.json()["code"] == "analysis_input_missing"
+        queued = await client.post(
+            path,
+            json={**body, "building_id": str(building)},
+            headers={"Idempotency-Key": str(uuid4())},
+        )
+        assert queued.status_code == 202, queued.text
+    fake = InferenceService()
+    async with (
+        worker.worker_pool(database.login_url("rv_worker")) as pool,
+        httpx.AsyncClient(transport=httpx.MockTransport(fake)) as http,
+    ):
+        async with pool.connection() as conn:
+            job = await worker.claim(conn, UUID(queued.json()["job_id"]))
+        assert job
+        await embedding.embed_building(pool, store, ai.Client(http), job)
+        await embedding.embed_building(pool, store, ai.Client(http), job)
+    assert len(fake.requests) == 1
+    async with owner.connect() as conn:
+        result = await conn.execute(
+            text("""
+            SELECT building_id,source_kind FROM image_embeddings WHERE incident_id=:incident
+        """),
+            {"incident": incident},
+        )
+        assert result.all() == [(building, "BUILDING_CROP")]

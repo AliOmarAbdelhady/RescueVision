@@ -178,6 +178,7 @@ JobStatus = Literal["QUEUED", "RUNNING", "SUCCEEDED", "FAILED"]
 
 
 class Analyze(StrictInput):
+    building_id: UUID | None = None
     job_type: Literal["ANALYZE", "EMBED", "STITCH"]
     session_id: UUID
     pre_session_id: UUID | None = None
