@@ -153,3 +153,15 @@ before deployment. The CI fixtures exercise archive reads and UI lifecycle.
 RT-03 and RT-04 guidance requires idle incident, mission, route list and
 route detail reads. Pausing a refresh withdraws directions while the stream
 can still appear live. A resumed invalidated route shows its stop warning.
+
+IMG-10 orthomosaic preview accepts registered 8-bit RGB GeoTIFFs up to
+64 MiB and 16 megapixels. The longest preview side is at most 2048 pixels.
+Small north-up WGS84 rasters can be placed on MapLibre over the optional
+basemap. Projected or rotated products stay in image space. Use the
+original for measurements. Changing selection, refresh and access loss
+unmount the view and abort pending reads. No raster pixels are persisted.
+
+RT-01 offers a comparison map after planning. Highlighting a rank does
+not select it for dispatch. For small route extents, request paginated
+BLD-01 context on demand. Only recorded heights extrude. Larger extents
+retain 2D comparison and ordered segments. No road elevation is inferred.
