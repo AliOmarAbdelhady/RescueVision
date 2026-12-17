@@ -1,7 +1,7 @@
 import { Area } from "./area";
 import { AreaMap } from "../map/area-map";
 import { MapContent } from "../map/slot";
-import type { AreaGeometry as Geometry } from "../map/features";
+import { Location } from "./location";
 import { AssetActions, AssetShape } from "./asset-actions";
 import { Report, Review } from "./hazard-actions";
 import { useMemo, useState } from "react";
@@ -12,15 +12,6 @@ import type { Locale, Props } from "./manage";
 
 interface Panel { locale: Locale; api: Hazards; writer?: Props["user"] }
 interface Layer extends Panel { bbox?: string; mapped: boolean }
-
-function Location({ geom, locale }: { geom: Geometry; locale: Locale }) {
-  const pair = geom.type === "Point" ? geom.coordinates : geom.type === "LineString" ? geom.coordinates[0] :
-    geom.type === "Polygon" ? geom.coordinates[0]?.[0] : geom.coordinates[0]?.[0]?.[0];
-  const [lon, lat] = pair ?? [];
-  const format = (n: number) => n.toLocaleString(locale.locale, { maximumFractionDigits: 6 });
-  return lon !== undefined && lat !== undefined &&
-    <p>{fill(locale.t(geom.type === "Point" ? "zonePoint" : "geometryStart"), { lon: format(lon), lat: format(lat) })}</p>;
-}
 
 function Detail({ api, locale, id, writer }: Panel & { id: string }) {
   const query = api.useDetail(id);
