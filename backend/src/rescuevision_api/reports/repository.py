@@ -11,13 +11,15 @@ from rescuevision_api.reports import schemas as m
 
 
 async def listing(
-    session: AsyncSession, incident: UUID, q: m.Query, after: Position | None
+    session: AsyncSession, incident: UUID | None, q: m.Query, after: Position | None
 ) -> list[m.ReportSummary]:
     rows = await session.execute(
         text("""
       SELECT id,incident_id,title,report_type,status,created_at,
              pdf_storage_key IS NOT NULL AS pdf_ready
-      FROM reports WHERE incident_id=:incident
+      FROM reports WHERE (incident_id=:incident OR
+        (CAST(:incident AS uuid) IS NULL AND status='PUBLISHED'
+         AND id=ANY((SELECT app.shared_report_ids())::uuid[])))
       AND (CAST(:kind AS report_type) IS NULL OR report_type=:kind)
       AND (CAST(:status AS report_status) IS NULL OR status=:status)
       AND (CAST(:after AS uuid) IS NULL OR (created_at,id)<(:stamp,:after))

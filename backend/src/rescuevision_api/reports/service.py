@@ -49,10 +49,15 @@ class Reports:
             if not await repo.shared(session, incident):
                 raise
 
-    async def listing(self, incident: UUID, q: m.Query) -> Page[m.ReportSummary]:
-        scope = q.scope("reports.list", actor=self.actor.user_id, path={"incident": incident})
+    async def listing(self, incident: UUID | None, q: m.Query) -> Page[m.ReportSummary]:
+        scope = (
+            q.scope("reports.shared", actor=self.actor.user_id)
+            if incident is None
+            else q.scope("reports.list", actor=self.actor.user_id, path={"incident": incident})
+        )
         async with self.db.as_user(self.actor.user_id) as session:
-            await self._visible(session, incident)
+            if incident is not None:
+                await self._visible(session, incident)
             rows = await repo.listing(session, incident, q, position(q, scope, self.codec))
         return page_of(
             rows,

@@ -2,7 +2,7 @@
 
 Every path below follows `/api/v1`. IDs are shorthand for these exact operations throughout the plan. ID-A and ID-B are local aliases for two additional operations. Ranges include both ends.
 
-- **Merged** means the exact method and path exist in the checked-in OpenAPI document. The register covers 194 operations across 160 paths. 28 operations declare an Idempotency-Key header. Recheck request variants, roles and event versions independently after each rebase.
+- **Merged** means the exact method and path exist in the checked-in OpenAPI document. The register covers 195 operations across 161 paths. 28 operations declare an Idempotency-Key header. Recheck request variants, roles and event versions independently after each rebase.
 - **#** cites an introducing PR where recorded. **R** denotes a refusal for the action or a subset of callers. See [05](05-gaps.md) for owner decisions including OD-43.
 - **O** and **Key** point to the method and Idempotency-Key in merged OpenAPI. A dash excludes automatic replay. Human decisions always require explicit interaction.
 
@@ -21,27 +21,27 @@ Every path below follows `/api/v1`. IDs are shorthand for these exact operations
 | ID-11 | `POST /me/mfa/confirm` | Merged | 27584 | – |
 | ID-12 | `POST /me/devices` | Merged #42 ba00baa:7403 | 27450 | 27456 |
 | ID-13 | `DELETE /me/devices/{device_id}` | Merged #42 ba00baa:7474 | 27531 | – |
-| ID-14 | `GET /view-presets/current` | Merged #40 c63126c:8365 | 29599 | – |
-| ID-15 | `GET /roles` | Merged #34 76edc34:2264 | 28265 | – |
+| ID-14 | `GET /view-presets/current` | Merged #40 c63126c:8365 | 29717 | – |
+| ID-15 | `GET /roles` | Merged #34 76edc34:2264 | 28383 | – |
 | ID-16 | `GET /agencies` | Merged #34 76edc34:1652 | 14698 | – |
 | ID-17 | `POST /admin/agencies` | Merged #34 76edc34:1440 | 13895 | – |
 | ID-18 | `PATCH /agencies/{agency_id}` | Merged #34 76edc34:1808 | 14874 | – |
-| ID-19 | `GET /users` | Merged #34 76edc34:2285 | 28851 | – |
-| ID-20 | `GET /users/{user_id}` | Merged #34 76edc34:2458 | 29062 | – |
-| ID-21 | `POST /users` | Merged #34 76edc34:2417 | 29011 | – |
-| ID-22 | `PATCH /users/{user_id}` | Merged #34 76edc34:2499 | 29113 | – |
-| ID-23 | `POST /users/{user_id}/suspend` | Merged #34 76edc34:2638 | 29282 | – |
-| ID-24 | `POST /users/{user_id}/reactivate` | Merged #34 76edc34:2595 | 29229 | – |
-| ID-25 | `GET /teams` | Merged #35 5263257:2893 | 28296 | – |
-| ID-26 | `POST /teams` | Merged #35 5263257:3016 / R 10 | 28429 | – |
-| ID-27 | `PATCH /teams/{team_id}` | Merged #35 5263257:3057 / R 10 | 28480 | – |
-| ID-28 | `GET /teams/{team_id}/members` | Merged #35 5263257:3110 | 28543 | – |
-| ID-29 | `POST /teams/{team_id}/members` | Merged #35 5263257:3191 / R 10 | 28634 | – |
-| ID-30 | `PATCH /teams/{team_id}/members/{user_id}` | Merged #35 5263257:3255 / R 10 | 28715 | – |
-| ID-31 | `POST /teams/{team_id}/members/{user_id}/remove` | Merged #35 5263257:3318 / R 10 | 28788 | – |
-| ID-32 | `GET /vehicles` | Merged #35 5263257:3767 | 29335 | – |
-| ID-33 | `POST /vehicles` | Merged #35 5263257:3907 / R 10 | 29485 | – |
-| ID-34 | `PATCH /vehicles/{vehicle_id}` | Merged #35 5263257:3948 / R 10 | 29536 | – |
+| ID-19 | `GET /users` | Merged #34 76edc34:2285 | 28969 | – |
+| ID-20 | `GET /users/{user_id}` | Merged #34 76edc34:2458 | 29180 | – |
+| ID-21 | `POST /users` | Merged #34 76edc34:2417 | 29129 | – |
+| ID-22 | `PATCH /users/{user_id}` | Merged #34 76edc34:2499 | 29231 | – |
+| ID-23 | `POST /users/{user_id}/suspend` | Merged #34 76edc34:2638 | 29400 | – |
+| ID-24 | `POST /users/{user_id}/reactivate` | Merged #34 76edc34:2595 | 29347 | – |
+| ID-25 | `GET /teams` | Merged #35 5263257:2893 | 28414 | – |
+| ID-26 | `POST /teams` | Merged #35 5263257:3016 / R 10 | 28547 | – |
+| ID-27 | `PATCH /teams/{team_id}` | Merged #35 5263257:3057 / R 10 | 28598 | – |
+| ID-28 | `GET /teams/{team_id}/members` | Merged #35 5263257:3110 | 28661 | – |
+| ID-29 | `POST /teams/{team_id}/members` | Merged #35 5263257:3191 / R 10 | 28752 | – |
+| ID-30 | `PATCH /teams/{team_id}/members/{user_id}` | Merged #35 5263257:3255 / R 10 | 28833 | – |
+| ID-31 | `POST /teams/{team_id}/members/{user_id}/remove` | Merged #35 5263257:3318 / R 10 | 28906 | – |
+| ID-32 | `GET /vehicles` | Merged #35 5263257:3767 | 29453 | – |
+| ID-33 | `POST /vehicles` | Merged #35 5263257:3907 / R 10 | 29603 | – |
+| ID-34 | `PATCH /vehicles/{vehicle_id}` | Merged #35 5263257:3948 / R 10 | 29654 | – |
 | ID-35 | `GET /admin/audit-log` | Merged #34 76edc34:1481 | 14130 | – |
 | INC-01 | `GET /incidents` | Merged #36 ce9177e:3391 | 16737 | – |
 | INC-02 | `POST /incidents` | Merged #36 ce9177e:3536 | 16892 | – |
@@ -199,6 +199,7 @@ Every path below follows `/api/v1`. IDs are shorthand for these exact operations
 | RP-11 | `GET /incidents/{incident_id}/reports/{report_id}/pdf` | Merged | 24923 | – |
 | RP-12 | `POST /incidents/{incident_id}/similar-incidents` | Merged | 26170 | – |
 | RP-13 | `GET /incidents/{incident_id}/exports/geojson` | Merged | 21281 | – |
+| RP-14 | `GET /reports/shared` | Merged | 28265 | – |
 | EV-01 | `GET /incidents/{incident_id}/events` | Merged #33 cc9a864:740 | 21158 | – |
 | ID-A | `GET /agencies/{agency_id}` | Merged #34 76edc34:1767 | 14823 | – |
-| ID-B | `POST /users/{user_id}/invitation` | Merged #34 76edc34:2552 | 29176 | – |
+| ID-B | `POST /users/{user_id}/invitation` | Merged #34 76edc34:2552 | 29294 | – |
