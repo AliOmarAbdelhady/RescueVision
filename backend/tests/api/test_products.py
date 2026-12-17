@@ -114,3 +114,57 @@ async def test_register_once_and_export_only_public_fields(
     (feature,) = export.json()["features"]
     assert feature["properties"] == {"category": "MANUAL"}
     assert export.headers["cache-control"] == "private, no-store"
+
+
+async def test_mask_provenance_uses_the_recorded_run_digest_in_scope(
+    db_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    agency = await factory.agency()
+    actor = await signed_in(db_client, factory, agency_id=agency, role="ANALYST")
+    incident = await factory.incident(lead_agency_id=agency)
+    other = await factory.incident(lead_agency_id=agency)
+    async with owner.begin() as conn:
+        model = await conn.scalar(
+            text("""
+                INSERT INTO ai_models(name,version,task,architecture)
+                VALUES ('Evidence','v1','DAMAGE_CLASSIFICATION','Test') RETURNING id
+            """)
+        )
+        for source in (incident, other):
+            await conn.execute(
+                text("""
+                WITH capture AS (
+                  INSERT INTO capture_sessions(incident_id,source_type,phase)
+                  VALUES (:id,'DRONE','POST_EVENT') RETURNING id
+                ), inputs AS (
+                  INSERT INTO capture_sessions(incident_id,source_type,phase)
+                  VALUES (:source,'DRONE','POST_EVENT') RETURNING id
+                ), raster AS (
+                  INSERT INTO raster_products(session_id,product_type,storage_key,bounds)
+                  SELECT id,'ORTHOMOSAIC','raster/input',ST_MakeEnvelope(1,1,2,2,4326)
+                  FROM inputs RETURNING id
+                ), job AS (
+                  INSERT INTO processing_jobs(incident_id,job_type)
+                  VALUES (:id,'ANALYZE') RETURNING id
+                ), run AS (
+                  INSERT INTO inference_runs(job_id,model_id,post_raster_id,status,model_digest)
+                  SELECT job.id,:model,raster.id,'SUCCEEDED',repeat('c',64)
+                  FROM job,raster RETURNING id
+                )
+                INSERT INTO raster_products(session_id,product_type,storage_key,bounds,
+                                            produced_by_run_id)
+                SELECT capture.id,'DAMAGE_MASK','raster/mask',ST_MakeEnvelope(1,1,2,2,4326),run.id
+                FROM capture,run
+                """),
+                {"id": incident, "source": source, "model": model},
+            )
+    result = await db_client.get(
+        f"/api/v1/incidents/{incident}/rasters?product_type=DAMAGE_MASK", headers=actor.headers
+    )
+    assert result.status_code == 200, result.text
+    items = result.json()["items"]
+    assert len(items) == 2
+    (evidence,) = [item["provenance"] for item in items if item["provenance"] is not None]
+    assert evidence["model_digest"] == "c" * 64
+    assert evidence["task"] == "DAMAGE_CLASSIFICATION"
+    assert UUID(evidence["run_id"]) != UUID(evidence["source_raster_id"])
