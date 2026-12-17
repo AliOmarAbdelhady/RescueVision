@@ -974,6 +974,7 @@
   "detectionBox": "Image box in pixels (x, y, width, height)",
   "detectionScore": "Confidence",
   "detectionOcclusion": "Occlusion",
+  "trackReviewHint": "Review the latest flagged track",
   "trackAge": "Seconds since last observation",
   "trackPath": "Recent observations in time order",
   "trackRequests": "Nearby requests awaiting review",

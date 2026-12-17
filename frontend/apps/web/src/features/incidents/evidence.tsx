@@ -96,11 +96,14 @@ function Tracks({ compare, api, locale, area }: Panel & { area?: string }) {
   </Results>;
 }
 
-export default function EvidencePanel({ writable, client, scope, incident, locale }: Omit<Props, "user"> & { incident: string; writable?: boolean }) {
+export default function EvidencePanel({ review, writable, client, scope, incident, locale }: Omit<Props, "user"> & { incident: string; writable?: boolean; review?: string }) {
   const { t } = locale;
   const api = evidence(client, scope, incident);
   const [area, apply] = useState<string>();
   const [tracks, toggle] = useState(false);
+  if (review) return <RecoveryBoundary locale={locale}>
+      <Track key={review} id={review} api={api} locale={locale} compare={writable ? cases(client, scope, incident) : undefined} />
+    </RecoveryBoundary>;
   return <section className="grid min-inline-0 gap-2 wrap-anywhere" aria-label={t("evidencePanel")}>
     <Area locale={locale} label={t("positionArea")} apply={apply} />
     {area && <><bdi>{area}</bdi><Action label={t("removeBounds")} onPress={() => { apply(undefined); }} /></>}
