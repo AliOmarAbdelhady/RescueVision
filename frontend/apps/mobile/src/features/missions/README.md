@@ -71,3 +71,8 @@ note locally. Review one saved report at a time and explicitly send that
 record. Closing the panel drops unsaved input. Reopen it to recover saved
 work for the same actor and incident. Only a server receipt identifies the
 created case. Set an unresolved report aside before removing it locally.
+
+Route guidance requires idle reads for the mission list, selected mission,
+incident access and assigned route. An offline pause can leave the previous
+response in cache. Hide directions through the pause and refresh, and show
+the stop warning if the resumed read reports invalidation.
