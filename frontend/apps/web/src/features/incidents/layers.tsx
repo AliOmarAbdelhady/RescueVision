@@ -1,12 +1,14 @@
 import { download } from "./download";
 import { Rasters } from "./rasters";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { layers, mapProducts } from "@rescuevision/api/src/imagery";
-import { Action, Command } from "@rescuevision/ui";
+import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { Area } from "./area";
 import { pick, type Props } from "./manage";
+
+const Overlay = lazy(() => import("./overlay"));
 
 type Api = ReturnType<typeof mapProducts>;
 function Export({ api, locale, names }: Pick<Props, "locale"> & { api: Api; names: (typeof layers[number])[] }) {
@@ -18,6 +20,11 @@ function Export({ api, locale, names }: Pick<Props, "locale"> & { api: Api; name
     <p>{t("exportNotice")}</p>
     <Area locale={locale} label={t("positionArea")} apply={apply} />
     {area && <><bdi>{area}</bdi><Action label={t("exportWhole")} onPress={() => { apply(undefined); }} /></>}
+    {area && <RecoveryBoundary locale={locale}>
+      <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Overlay key={area} api={api} locale={locale} names={names} area={area} />
+      </Suspense>
+    </RecoveryBoundary>}
     <Command key={area} locale={locale} label={t("exportLayer")} inputs={[pick(t, "layer", t("exportLayerName"), names)]}
       describe={cause => describe(locale, cause)} after={() => Promise.resolve()} run={async input => {
         const name = z.enum(layers).parse(input.layer);
