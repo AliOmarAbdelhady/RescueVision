@@ -9,11 +9,12 @@ interface Options {
   client: Gateway;
   incident: string;
   signal: AbortSignal;
+  review?: (track: string) => void;
   update: (state: LiveState) => void;
   refresh: (reset: boolean) => Promise<void>;
 }
 
-async function catchUp({ client, incident, signal, refresh }: Options, since: string) {
+async function catchUp({ client, incident, signal, refresh, review }: Options, since: string) {
   let cursor = since;
   for (let count = 0; count < 10; count++) {
     const { data } = await client.GET(path, {
@@ -26,6 +27,12 @@ async function catchUp({ client, incident, signal, refresh }: Options, since: st
     const result = catchUpPage(data, incident, cursor);
     signal.throwIfAborted();
     if (result.events.length || result.resync_required) await refresh(result.resync_required);
+    signal.throwIfAborted();
+    if (!result.resync_required) {
+      for (const event of result.events) {
+        if (event.type === "track.stationary" && typeof event.payload.track_id === "string") review?.(event.payload.track_id);
+      }
+    }
     cursor = result.next_since;
     if (result.resync_required || result.events.length < 25) break;
   }
@@ -79,7 +86,10 @@ export function subscribe(options: Options) {
         await reconcile(reset);
       }
       signal.throwIfAborted();
-      if (reset || cursor === undefined || BigInt(event.id) > BigInt(cursor)) cursor = event.id;
+      if (reset || cursor === undefined || BigInt(event.id) > BigInt(cursor)) {
+        cursor = event.id;
+        if (event.kind === "event" && typeof event.track === "string") options.review?.(event.track);
+      }
       if (reset) break;
       if ((opening || recovering) && !stale) update("live");
       opening = false;

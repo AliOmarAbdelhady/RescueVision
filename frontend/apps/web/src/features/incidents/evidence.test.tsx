@@ -22,7 +22,7 @@ const history = { ...track, detection_ids: [23], path: [location], nearby_reques
 const cache = new QueryClient();
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
 afterEach(() => { cleanup(); cache.clear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
-function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined, writable = false) {
+function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined, writable = false, review?: string) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     seen.push(request);
@@ -31,7 +31,7 @@ function setup(locale = language("ar"), reply?: (url: URL) => Response | undefin
       url.pathname.endsWith(id) ? Response.json(history) : url.pathname.endsWith("/23") ? Response.json(detail) : page([detection])));
   } });
   const view = render(<QueryClientProvider client={cache}>
-    <EvidencePanel writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
+    <EvidencePanel review={review} writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
   </QueryClientProvider>);
   const person = userEvent.setup();
   return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
@@ -160,5 +160,13 @@ test("stale track at confirmation blocks the write", async () => {
   await userEvent.type(await view.findByLabelText(t("casePeople")), "1");
   await click(t("continueAction"));
   await view.findByText(new RegExp(t("caseOld")));
+  expect(seen.every(request => request.method === "GET")).toBe(true);
+});
+
+test.each(["en", "ar"])("a flagged track rechecks detail and suppresses stale stationarity (%s)", async code => {
+  const { view, seen, t } = setup(language(code), undefined, false, id);
+  await view.findByText(new RegExp(t("caseOld")));
+  expect(view.queryByText(new RegExp(t("STATIONARY")))).toBeNull();
+  expect(seen.some(request => request.url.endsWith("/tracks/" + id))).toBe(true);
   expect(seen.every(request => request.method === "GET")).toBe(true);
 });

@@ -97,3 +97,19 @@ test.each([403, 404])("a child %s keeps the authorized transport open for later 
   await vi.advanceTimersByTimeAsync(60000);
   expect(send).toHaveBeenCalledTimes(1);
 });
+
+test("stationary events carry only a validated review target across stream and catch-up", async () => {
+  vi.useFakeTimers();
+  const track = fixture.correlation_id;
+  const first = { ...existing, type: "track.stationary", payload: { track_id: track } };
+  const second = { ...first, id: 1844, payload: { track_id: incident } };
+  const body = "event: track.stationary\nid: 1843\ndata: " + JSON.stringify(first) + "\n\n";
+  const send = vi.fn().mockResolvedValueOnce(new Response(bytes(body), { headers: { "Content-Type": "text/event-stream" } }))
+    .mockResolvedValueOnce(Response.json({ events: [second], next_since: 1844, resync_required: false }))
+    .mockResolvedValueOnce(new Response(null, { status: 403 }));
+  const review = vi.fn();
+  subscribe({ client: gateway({ baseUrl, send }), incident, signal: new AbortController().signal,
+    update: vi.fn(), refresh: () => Promise.resolve(), review });
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(review.mock.calls).toEqual([[track], [incident]]);
+});
