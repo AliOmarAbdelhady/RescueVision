@@ -4,7 +4,7 @@ import { Action, RecoveryBoundary } from "@rescuevision/ui";
 import { Results } from "../common";
 import type { Locale } from "./manage";
 
-interface Props { api: Captures; locale: Locale; image: string }
+interface Props { api: Captures; locale: Locale; image: string; building?: boolean }
 function Reference({ api, locale, id }: Omit<Props, "image"> & { id: string }) {
   const query = api.useReference(id);
   const row = query.isSuccess && query.isFetchedAfterMount ? query.data.pages[0] : undefined;
@@ -16,8 +16,8 @@ function Reference({ api, locale, id }: Omit<Props, "image"> & { id: string }) {
     </> : <p role="alert">{locale.t("errors.unknown")}</p>)}
   </Results>;
 }
-function Matches({ api, locale, image }: Props) {
-  const query = api.useSimilar(image);
+function Matches({ api, locale, image, building }: Props) {
+  const query = api.useSimilar(image, building);
   const [selected, choose] = useState<string>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
   return <Results locale={locale} query={query} empty={rows?.length === 0}>
@@ -32,7 +32,7 @@ function Matches({ api, locale, image }: Props) {
 export function Similar(props: Props) {
   const [open, toggle] = useState(false);
   return <RecoveryBoundary locale={props.locale}>
-    <Action label={props.locale.t(open ? "similarClose" : "similarFind")} onPress={() => { toggle(!open); }} />
+    <Action label={props.locale.t(open ? "similarClose" : props.building ? "similarBuilding" : "similarFind")} onPress={() => { toggle(!open); }} />
     {open && <Matches {...props} />}
   </RecoveryBoundary>;
 }

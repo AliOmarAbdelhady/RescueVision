@@ -124,3 +124,9 @@ incident through either SSE or catch-up. While live, staff can explicitly
 open that track. CS-05 supplies the displayed state and age. A stale
 sighting suppresses stationarity and conversion. The event never creates
 an assistance case or retrieves an original image.
+
+For building similarity an authorized analyst opens a post-event capture
+with registered rasters, enters one building ID and submits IMG-12 EMBED.
+The server verifies coverage and task availability. A successful job offers
+a separate RP-12 building lookup. The user chooses whether to inspect a
+historical reference. Scene and building queries use separate cache keys.
