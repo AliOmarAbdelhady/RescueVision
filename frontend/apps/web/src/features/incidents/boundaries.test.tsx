@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { gateway, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test, vi } from "vitest";
-import { IncidentDetail } from "./incidents";
+import IncidentDetail from "./incident-detail";
 
 const failure = vi.hoisted(() => ({ panel: "" }));
 function panel(name: string) {
