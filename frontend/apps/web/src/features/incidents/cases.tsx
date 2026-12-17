@@ -3,7 +3,7 @@ import { AreaMap } from "../map/area-map";
 import { MapContent } from "../map/slot";
 import { Correction } from "./case-correction";
 import { Decisions } from "./case-decisions";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cases, intent, missions, type AssistanceCase, type Cases } from "@rescuevision/api";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results } from "../common";
@@ -129,11 +129,15 @@ export function CasePanel({ client, scope, user, incident, locale, navigation, c
   const { selection, select } = navigation;
   const { t } = locale;
   const [api] = useState(() => cases(client, scope, incident));
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selection.caseId) panel.current?.focus();
+  }, [selection.caseId]);
   const [openOnly, filter] = useState(true);
   const [bbox, apply] = useState<string>();
   const [open, toggle] = useState(Boolean(selection.caseId));
   if (!user.permissions.includes("incident.view")) return null;
-  return <section aria-label={t("cases")} className="grid gap-3">
+  return <section ref={panel} tabIndex={-1} aria-label={t("cases")} className="grid gap-3">
     {selection.caseId ? <>
       <Action label={t("caseBack")} variant="secondary" onPress={() => { toggle(true); select({ ...selection, caseId: undefined }); }} />
       <RecoveryBoundary locale={locale}>
