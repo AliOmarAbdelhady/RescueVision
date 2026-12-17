@@ -50,9 +50,17 @@ async def test_only_authoring_commanders_publish_and_share(
     assert (await db_client.post(path + "/publish", headers=guest.headers)).status_code == 403
     assert (await db_client.get(path, headers=reader.headers)).status_code == 404
     assert (await db_client.post(path + "/publish")).status_code == 200
+    inbox = "/api/v1/reports/shared"
+    assert (await db_client.get(inbox, headers=reader.headers)).json()["items"] == []
     shared = await db_client.post(path + "/shares", json=targets)
     assert shared.status_code == 201, shared.text
     assert shared.json()["shares"] == [str(recipient)]
+    assert (await db_client.get(inbox, headers=guest.headers)).json()["items"] == []
+    received = await db_client.get(inbox, headers=reader.headers)
+    assert received.status_code == 200, received.text
+    (item,) = received.json()["items"]
+    assert item["incident_id"] == str(incident) and item["id"] == created.json()["id"]
+    assert item["status"] == "PUBLISHED" and "commentary" not in item
     assert (await db_client.get(path, headers=reader.headers)).status_code == 200
     assert (await db_client.patch(path, json={"title": "Changed"})).status_code == 409
 

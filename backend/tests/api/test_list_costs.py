@@ -173,6 +173,21 @@ async def test_imagery_and_reporting_pages(
     await _page(db_client, root + "/jobs")
     await _page(db_client, root + "/rasters")
     await _page(db_client, root + "/reports")
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+            WITH published AS (
+              INSERT INTO reports(incident_id,report_type,title,generated_by,status,
+                                  approved_by,approved_at)
+              SELECT :incident,'SITUATION_REPORT','Shared '||i,:actor,'PUBLISHED',:actor,now()
+              FROM generate_series(1,26) i RETURNING id
+            )
+            INSERT INTO report_shares(report_id,agency_id,shared_by)
+            SELECT id,:agency,:actor FROM published
+            """),
+            {"incident": incident, "actor": actor.user_id, "agency": agency},
+        )
+    await _page(db_client, "/api/v1/reports/shared")
     await _page(db_client, "/api/v1/ai-models")
 
 
