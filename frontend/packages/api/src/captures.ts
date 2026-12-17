@@ -23,11 +23,11 @@ export function captures(client: Gateway, scope: Scope, incident: string) {
       lon: z.number().min(-180).max(180) }).nullable() });
   return {
     useReference: (id: string) => useIncident(client, scope, id),
-    useSimilar: (imageId: string) => useQuery({
-      queryKey: [...base, "similar", imageId], gcTime: 0, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    useSimilar: (imageId: string, building = false) => useQuery({
+      queryKey: [...base, "similar", building, imageId], gcTime: 0, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
       queryFn: async ({ signal }) => {
         const { data } = await client.POST("/api/v1/incidents/{incident_id}/similar-incidents", {
-          params: { path }, body: { image_id: uuid(imageId), limit: 5 }, signal,
+          params: { path }, body: building ? { building_id: uuid(imageId), limit: 5 } : { image_id: uuid(imageId), limit: 5 }, signal,
         });
         return checked(z.array(similarMatch.and(z.object({ incident_id: z.uuid().refine(id => id !== incident),
           similarity: z.number().min(-1).max(1) }))).max(5)

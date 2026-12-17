@@ -15,11 +15,12 @@ export function analysis(client: Gateway, scope: Scope, incident: string) {
     jobs: jobs(client, scope, incident),
     useList: () => useRows("jobs", valid, (query, signal) => client.GET("/api/v1/incidents/{incident_id}/jobs",
       { params: { path, query }, signal })),
-    async queue(session: string, task: typeof analysisTasks[number], key: string) {
+    async queue(session: string, task: typeof analysisTasks[number], key: string, building?: string) {
       const kind = task === "IMAGE_EMBEDDING" ? "EMBED" as const : "ANALYZE" as const;
+      if (building && kind !== "EMBED") throw new Error("Unexpected crop task");
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/jobs", {
         params: { path, header: { "Idempotency-Key": uuid(key) } },
-        body: { session_id: uuid(session), job_type: kind, tasks: [z.enum(analysisTasks).parse(task)] },
+        body: { ...(building ? { building_id: uuid(building) } : {}), session_id: uuid(session), job_type: kind, tasks: [z.enum(analysisTasks).parse(task)] },
       });
       return { kind, id: checked(jobAccepted, data).job_id };
     },
