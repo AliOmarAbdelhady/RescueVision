@@ -31,7 +31,9 @@ export function models(client: Gateway, scope: Scope) {
       return checked(valid.and(z.object({ id: z.literal(id), is_active: z.literal(false) })), data);
     },
     async activate(row: Model) {
-      const { data } = await client.POST("/api/v1/admin/ai-models/{model_id}/activate", { params: params(row.id) });
+      const { data } = await client.POST("/api/v1/admin/ai-models/{model_id}/activate", {
+        params: { ...params(row.id), header: { "X-Model-Revision": row.revision } },
+      });
       return checked(valid.and(z.object({ id: z.literal(row.id), is_active: z.literal(true),
         weights_sha256: z.literal(digest.parse(row.weights_sha256)), version: z.literal(row.version) })), data);
     },

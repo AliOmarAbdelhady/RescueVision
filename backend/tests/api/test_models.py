@@ -47,3 +47,26 @@ async def test_activation_rollback_and_evidence_invalidation(
     ]
     for invalid in invalid_edits:
         assert (await db_client.patch(paths[1], json=invalid)).status_code == 422
+
+
+async def test_changed_metrics_refuse_reviewed_activation(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    actor = await signed_in(db_client, factory, agency_id=None, role="PLATFORM_ADMIN")
+    db_client.headers.update(actor.headers)
+    created = await db_client.post(ROOT, json={**BASE, **WEIGHTS, **SCORES, "version": "one"})
+    assert created.status_code == 201, created.text
+    path = ROOT + "/" + created.json()["id"]
+    changed = await db_client.patch(path, json={"metrics": {"recall": 0.7}})
+    assert changed.status_code == 200, changed.text
+    assert created.json()["revision"] != changed.json()["revision"]
+    stale = await db_client.post(
+        path + "/activate", headers={"X-Model-Revision": created.json()["revision"]}
+    )
+    assert stale.status_code == 409 and stale.json()["code"] == "conflict"
+    listing = await db_client.get("/api/v1/ai-models?is_active=true")
+    assert listing.json()["items"] == []
+    approved = await db_client.post(
+        path + "/activate", headers={"X-Model-Revision": changed.json()["revision"]}
+    )
+    assert approved.status_code == 200 and approved.json()["is_active"]
