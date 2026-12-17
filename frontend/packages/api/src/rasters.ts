@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Gateway } from "./client";
 import { rasterRow } from "./generated/imagery.gen";
-import { destination, signedFile, type ObjectFetch } from "./objects";
+import { destination, signedFile, signedRanges, type ObjectFetch } from "./objects";
 import { bounds, type Scope } from "./pages";
 import { viewport } from "./positions";
 import { ApiError } from "./problem";
@@ -21,20 +21,29 @@ export function rasters(client: Gateway, scope: Scope, incident: string, area: s
     });
     return checked(valid, data);
   }
+  async function grant(origin: string, id: string, cursor: string | undefined, signal: AbortSignal) {
+    const start = Date.now();
+    const page = await read(bounds.parse({ cursor }), signal);
+    const row = page.items.find(item => item.id === id);
+    if (!row?.download_url) throw new ApiError(0);
+    const url = destination(origin, row.download_url);
+    const [, bucket, group, owner, folder, media, ...rest] = url.pathname.split("/");
+    if (!bucket || group !== "incidents" || owner !== incident || folder !== "media" || !z.uuid().safeParse(media).success || rest.length) throw new ApiError(0);
+    return { url, start, type: row.product_type };
+  }
   return {
+    async preview(origin: string, id: string, cursor: string | undefined, type: "MESH_3D_TILES" | "ORTHOMOSAIC", signal: AbortSignal) {
+      const item = await grant(origin, id, cursor, signal);
+      if (item.type !== type) throw new ApiError(0);
+      return signedRanges(item.url, item.start, signal, send);
+    },
     useList: () => useRows("list", product, async (query, signal) => {
       const page = await read(query, signal);
       const items = page.items.map(({ download_url, ...row }) => ({ ...row, available: Boolean(download_url) }));
       return { data: { items, next_cursor: page.next_cursor } };
     }),
     async download(origin: string, id: string, cursor: string | undefined, signal: AbortSignal) {
-      const start = Date.now();
-      const page = await read(bounds.parse({ cursor }), signal);
-      const row = page.items.find(item => item.id === id);
-      if (!row?.download_url) throw new ApiError(0);
-      const url = destination(origin, row.download_url);
-      const [, bucket, group, owner, folder, media, ...rest] = url.pathname.split("/");
-      if (!bucket || group !== "incidents" || owner !== incident || folder !== "media" || !z.uuid().safeParse(media).success || rest.length) throw new ApiError(0);
+      const { url, start } = await grant(origin, id, cursor, signal);
       const blob = await signedFile(url, start, 2048, signal, send);
       return blob.slice(0, blob.size, "application/octet-stream");
     },
