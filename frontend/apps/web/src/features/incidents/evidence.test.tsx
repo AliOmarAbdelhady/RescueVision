@@ -175,3 +175,19 @@ test.each(["en", "ar"])("a flagged track rechecks detail and suppresses stale st
   expect(seen.some(request => request.url.endsWith("/tracks/" + id))).toBe(true);
   expect(seen.every(request => request.method === "GET")).toBe(true);
 });
+
+test.each(["en", "ar"])("detection map falls back to evidence and closes on denial (%s)", async code => {
+  let denied = false;
+  const { click, view, t, seen } = setup(language(code), url =>
+    denied && url.pathname.endsWith("/23") ? new Response(null, { status: 403 }) : undefined);
+  await click("23");
+  await click(t("showDetection"));
+  await view.findByText(t("detectionMapMissing"));
+  expect(view.getByText(t("caseAccuracy").replace("{distance}", "5"))).toBeTruthy();
+  expect(seen).toHaveLength(2);
+  denied = true;
+  await cache.invalidateQueries();
+  await view.findByRole("alert");
+  expect(view.queryByText(t("detectionMapMissing"))).toBeNull();
+  expect(view.queryByText(t("showDetection"))).toBeNull();
+});
