@@ -16,8 +16,20 @@ async def products(
     rows = await session.execute(
         text("""
       SELECT r.id,r.session_id,r.product_type,r.resolution_m,r.created_at,r.storage_key,
-             ST_AsGeoJSON(r.bounds,15)::jsonb AS bounds
+             ST_AsGeoJSON(r.bounds,15)::jsonb AS bounds,
+             CASE WHEN j.id IS NOT NULL AND source_session.id IS NOT NULL AND model.id IS NOT NULL
+               THEN jsonb_build_object('run_id',run.id,'source_raster_id',src.id,
+                    'model_name',model.name,'model_version',model.version,
+                    'model_digest',run.model_digest,'task',model.task) END AS provenance
       FROM raster_products r JOIN capture_sessions s ON s.id=r.session_id
+      LEFT JOIN inference_runs run ON run.id=r.produced_by_run_id AND run.status='SUCCEEDED'
+        AND run.model_digest ~ '^[a-f0-9]{64}$'
+        AND r.product_type IN ('DAMAGE_MASK','CHANGE_MASK','FLOOD_MASK')
+      LEFT JOIN processing_jobs j ON j.id=run.job_id AND j.incident_id=s.incident_id
+      LEFT JOIN raster_products src ON src.id=run.post_raster_id AND src.id<>r.id
+      LEFT JOIN capture_sessions source_session ON source_session.id=src.session_id
+        AND source_session.incident_id=s.incident_id
+      LEFT JOIN ai_models model ON model.id=run.model_id
       WHERE s.incident_id=:incident AND (CAST(:kind AS raster_type) IS NULL OR r.product_type=:kind)
         AND (CAST(:phase AS capture_phase) IS NULL OR s.phase=:phase)
         AND (CAST(:session AS uuid) IS NULL OR r.session_id=:session)

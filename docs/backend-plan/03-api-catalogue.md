@@ -323,7 +323,7 @@ Owns `person_detections`, `person_tracks`, `assistance_cases`, `case_events`, an
 | ID | Method and path | Purpose | Guard (permission + object checks) | Serves (UC / FR) | Request body or query (key fields with bounds) | Success and error codes | Idem. | Events | Job | Bucket | Blocked by |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | CS-01 | `GET /api/v1/incidents/{incident_id}/detections` | List person detections (`?bbox=` or paginated; hides `REJECTED` by default) | `require("incident.view")`; active incident member | UC-05, UC-12, FR-PD-03/08/10 | `?bbox=&cursor=&limit=&visibility=&min_confidence=&posture=&review_status=&track_id=&image_id=` | 200, 401, 403, 404, 422 | No | — | — | `read` | MIG-08 |
-| CS-02 | `GET /api/v1/incidents/{incident_id}/detections/{detection_id}` | Get detection detail (bbox, confidence, visibility, occlusion, posture, `location_error_m`, model, signed crop URL) | `require("incident.view")`; active incident member | UC-05, FR-PD-03/05/08/10 | Path: `detection_id` (int64) | 200, 401, 403, 404 | No | — | — | `read` | MIG-08 |
+| CS-02 | `GET /api/v1/incidents/{incident_id}/detections/{detection_id}` | Get detection detail (bbox, confidence, visibility, occlusion, posture, `location_error_m`, model, authorized source image ID for local cropping) | `require("incident.view")`; active incident member | UC-05, FR-PD-03/05/08/10 | Path: `detection_id` (int64) | 200, 401, 403, 404 | No | — | — | `read` | MIG-08 |
 | CS-03 | `POST /api/v1/incidents/{incident_id}/detections/{detection_id}/review` | Confirm or dismiss (`CONFIRMED\|REJECTED`) a person detection while preserving AI fields and track link | `require("case.verify")`; participating agency member | UC-05, FR-PD-09, FR-IM-08 | `decision` (`CONFIRMED\|REJECTED`), `note?` (<=500) | 200, 401, 403, 404, 409, 422 | No | `detection.reviewed` | — | `write` | OD-07, OD-27, MIG-01, MIG-08 |
 | CS-04 | `GET /api/v1/incidents/{incident_id}/tracks` | List person tracks (`?sort=priority` orders `STATIONARY` first; returns `age_seconds` and `is_outdated`) | `require("incident.view")`; active incident member | UC-06, UC-12, FR-PT-02..05 | `?bbox=&cursor=&limit=&movement_state=&sort=priority\|last_seen&outdated_only=` | 200, 401, 403, 404, 422 | No | — | — | `read` | — |
 | CS-05 | `GET /api/v1/incidents/{incident_id}/tracks/{track_id}` | Get track path, ordered detections, `age_seconds`/`is_outdated`, and nearby citizen-request link candidates | `require("incident.view")`; active incident member | UC-06, FR-PT-02/05 | Path: `track_id` (UUID) | 200, 401, 403, 404 | No | — | — | `read` | — |
@@ -590,7 +590,7 @@ Only platform administrators with rule.manage may change or deactivate rules.
 ### CS-01 through CS-05 under current policies
 
 Review returns detection_review_owner_required until OD-07. Detail returns
-the image identifier and bounding box. A crop object is not available yet.
+the image identifier and bounding box. Use the authorized original for local cropping. No second private object is stored.
 Track detail returns the latest 200 non-rejected detections in time order
 and at most 10 nearby request IDs already visible under the caller's RLS.
 The provisional stale interval is five minutes.
@@ -700,3 +700,7 @@ RP-03 and all report detail responses expose an opaque revision. Send this 64-ch
 ### Model review preconditions
 
 For IMG-19 the console sends the opaque revision returned by IMG-16 in X-Model-Revision. The server checks it after locking the task and candidate and before deactivating the current model. Any evidence change invalidates review, returning 409 conflict. Older clients may omit this header. The response never exposes the weights location.
+
+### IMG-10 mask provenance
+
+Existing DAMAGE_MASK, CHANGE_MASK and FLOOD_MASK products include nullable provenance. A successful producing run, a valid recorded model digest, an incident-matched job and a source raster in the same incident are required. The evidence includes run_id, source_raster_id (post-event input), task, model_name, model_version and the digest recorded during inference. Never infer provenance from the currently active weights. The classifier contract returns bounding boxes and class probabilities. Pixel masks require a separate model producer.

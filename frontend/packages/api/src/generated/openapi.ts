@@ -1,4 +1,4 @@
-// Contract SHA256 4064967f292bbe1181f13fa669e031331b418e60cc0b0767b7cac081bb7673ac
+// Contract SHA256 e72ae5d4ca6f845478d75e629f98122a40e5b36f7d708f0a09d7dcda9a0ea17e
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -4674,6 +4674,30 @@ export interface components {
             /** Updated */
             updated: number;
         };
+        /** MaskProvenance */
+        MaskProvenance: {
+            /** Model Digest */
+            model_digest: string;
+            /** Model Name */
+            model_name: string;
+            /** Model Version */
+            model_version: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Source Raster Id
+             * Format: uuid
+             */
+            source_raster_id: string;
+            /**
+             * Task
+             * @enum {string}
+             */
+            task: "BUILDING_SEGMENTATION" | "DAMAGE_CLASSIFICATION" | "CHANGE_DETECTION" | "PERSON_DETECTION" | "PERSON_TRACKING" | "ROAD_CONDITION" | "HAZARD_SEGMENTATION" | "FIRE_SMOKE_DETECTION" | "IMAGE_EMBEDDING";
+        };
         /** Match */
         Match: {
             /**
@@ -5635,6 +5659,7 @@ export interface components {
              * @enum {string}
              */
             product_type: "ORTHOMOSAIC" | "DSM" | "DTM" | "POINT_CLOUD" | "MESH_3D_TILES" | "DAMAGE_MASK" | "CHANGE_MASK" | "FLOOD_MASK";
+            provenance?: components["schemas"]["MaskProvenance"] | null;
             /** Resolution M */
             resolution_m: number | null;
             /**
