@@ -122,3 +122,10 @@ export function reports(client: Gateway, scope: Scope, incident: string) {
   };
 }
 export type Reports = ReturnType<typeof reports>;
+
+// RP-14 uses the recipient agency scope. Never enumerate incidents to discover shares.
+export function useSharedReports(client: Gateway, scope: Scope) {
+  const { useRows } = scoped([scope, "sharedReports"], 0);
+  return useRows("published", reportSummary.and(z.object({ status: z.literal("PUBLISHED") })),
+    (query, signal) => client.GET("/api/v1/reports/shared", { params: { query }, signal }));
+}

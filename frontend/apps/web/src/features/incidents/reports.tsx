@@ -2,7 +2,7 @@ import { Pdf } from "./pdf";
 import { Draft, ReportActions } from "./report-actions";
 import { useState } from "react";
 import { z } from "zod";
-import { reports, snapshot, type Reports } from "@rescuevision/api/src/reports";
+import { reports, snapshot, useSharedReports, type Reports } from "@rescuevision/api/src/reports";
 import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, fill, Results } from "../common";
 import type { Locale, Props } from "./manage";
@@ -74,19 +74,41 @@ function List({ actor, api, locale }: Panel) {
   </Results></>;
 }
 
+function Received({ client, scope, locale }: Source) {
+  const query = useSharedReports(client, scope);
+  const [chosen, select] = useState<string>();
+  const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
+  return <Results query={query} locale={locale} empty={rows?.length === 0}>
+    {rows?.map(row => <article key={row.id} className="grid gap-2">
+      <Action label={row.title} variant="secondary" disabled={query.fetchStatus !== "idle"}
+        onPress={() => { select(chosen === row.id ? undefined : row.id); }} />
+      <p>{locale.t(row.report_type)} · <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time></p>
+      {chosen === row.id && query.fetchStatus === "idle" &&
+        <Detail api={reports(client, scope, row.incident_id)} id={row.id} locale={locale} />}
+    </article>)}
+  </Results>;
+}
+
 function Shared({ client, scope, locale }: Source) {
+  const [browse, toggle] = useState(false);
   const [reference, set] = useState<{ incident: string; id: string }>();
   const { t } = locale;
+  if (browse) return <>
+    <Action variant="secondary" label={t("back")} onPress={() => { toggle(false); }} />
+    <Received client={client} scope={scope} locale={locale} />
+  </>;
   return reference ? <>
     <Action variant="secondary" label={t("back")} onPress={() => { set(undefined); }} />
     <Detail api={reports(client, scope, reference.incident)} id={reference.id} locale={locale} />
-  </> : <Command locale={locale} label={t("reports")} inputs={[
+  </> : <>
+    <Action label={t("reportBrowse")} onPress={() => { toggle(true); }} />
+    <Command locale={locale} label={t("reports")} inputs={[
     { key: "incident", label: t("reportIncident"), limit: 36, schema: z.uuid() },
     { key: "report", label: t("reportId"), limit: 36, schema: z.uuid() },
   ]} describe={error => describe(locale, error)} after={() => Promise.resolve()} run={values => {
     set({ incident: z.uuid().parse(values.incident), id: z.uuid().parse(values.report) });
     return Promise.resolve(t("done"));
-  }} />;
+  }} /></>;
 }
 export default function ReportPanel({ actor, incident, client, locale, scope }: Source & { incident?: string; actor?: Props["user"] }) {
   return <section className="grid min-inline-0 gap-2 wrap-anywhere" aria-label={locale.t("reports")}>
