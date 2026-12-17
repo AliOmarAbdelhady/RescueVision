@@ -6345,6 +6345,11 @@
             "title": "Name",
             "type": "string"
           },
+          "revision": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Revision",
+            "type": "string"
+          },
           "task": {
             "enum": [
               "BUILDING_SEGMENTATION",
@@ -6384,6 +6389,7 @@
           }
         },
         "required": [
+          "revision",
           "id",
           "name",
           "version",
@@ -14000,6 +14006,23 @@
               "format": "uuid",
               "title": "Model Id",
               "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Model-Revision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Model-Revision"
             }
           }
         ],
