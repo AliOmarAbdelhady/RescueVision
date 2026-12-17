@@ -8,7 +8,11 @@ import { compareLegacy, serialized } from "./queue-storage";
 const legacy = "rescuevision-outbox.db";
 const filename = "rescuevision-outbox-v2.db";
 const slot = "rescuevision.outbox.v2";
-const path = (name: string) => SQLite.defaultDatabaseDirectory + "/" + name;
+function path(name: string) {
+  const directory: unknown = SQLite.defaultDatabaseDirectory;
+  if (typeof directory !== "string" || !directory.trim()) throw new Error("Queue directory unavailable");
+  return directory + "/" + name;
+}
 const exists = (name: string) => new File("file://" + path(name)).exists;
 
 async function remember(stage: "new" | "copy" | "verified" | "ready", key: string) {
@@ -67,7 +71,7 @@ export async function openOutbox() {
   const db = await keyed(key);
   try {
     const version = await db.getFirstAsync<{ version: number }>("SELECT version FROM outbox_schema");
-    if (!version || version.version !== 1) throw new Error("Invalid encrypted queue");
+    if (version?.version !== 1) throw new Error("Invalid encrypted queue");
     if (stage !== "ready") {
       const check = await db.getFirstAsync<{ integrity_check: string }>("PRAGMA integrity_check");
       if (check?.integrity_check !== "ok") throw new Error("Queue verification failed");

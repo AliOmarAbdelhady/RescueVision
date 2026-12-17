@@ -7,6 +7,7 @@ import { sqlite } from "@rescuevision/api/src/test-sqlite";
 import { openOutbox } from "../src/services/outbox";
 
 let mockDir: string;
+let mockMissingDirectory = false;
 let mockSlot: string | null;
 let mockCipher: boolean;
 let mockInterrupt: boolean;
@@ -35,7 +36,7 @@ jest.mock("expo-secure-store", () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 1,
 }));
 jest.mock("expo-sqlite", () => ({
-  get defaultDatabaseDirectory() { return mockDir; },
+  get defaultDatabaseDirectory() { return mockMissingDirectory ? undefined : mockDir; },
   openDatabaseAsync: (name: string) => Promise.resolve(mockOpen(name)),
   deleteDatabaseAsync: (name: string) => {
     if (mockInterrupt) throw new Error("interrupted retirement");
@@ -70,6 +71,7 @@ function mockOpen(name: string) {
   };
 }
 beforeEach(() => {
+  mockMissingDirectory = false;
   mockDir = mkdtempSync(join(tmpdir(), "rv-device-"));
   mockSlot = null;
   mockCipher = true;
@@ -146,5 +148,12 @@ test("a missing ready file cannot silently start an empty queue", async () => {
   mockConnections.clear();
   rmSync(join(mockDir, encrypted));
   await expect(openOutbox()).rejects.toThrow("storage state");
+  expect(existsSync(join(mockDir, encrypted))).toBe(false);
+});
+
+test("missing database directory fails before creating a queue key or database", async () => {
+  mockMissingDirectory = true;
+  await expect(openOutbox()).rejects.toThrow("Queue directory unavailable");
+  expect(mockSlot).toBeNull();
   expect(existsSync(join(mockDir, encrypted))).toBe(false);
 });
