@@ -125,3 +125,28 @@ Each CS-09 responder report is independent. Persist its original body and
 key before sending and scope selection and review by actor, incident and
 local report ID. A different saved report never substitutes for the one
 selected. Confirmation retains the new case ID and removes the payload.
+
+### Encrypted field and citizen queue
+
+Install a new Expo development build with the [SQLCipher plugin](https://docs.expo.dev/versions/latest/sdk/sqlite/#sqlcipher).
+The device-only SecureStore entry belongs to this installation. The outbox
+uses a private keyed connection, serializes transactions and refuses a
+missing cipher, missing ready file, lost key or conflicting queue. Do not
+clear storage, reset the key, log SQL or install a plaintext build over a
+migrated device. Preserve the installation for assisted recovery.
+
+On first upgrade the encrypted file receives all rows in insertion order.
+Before retiring the old file the app closes and reopens the keyed database,
+checks integrity and compares every column and insertion order in both
+directions. Only after verification does it delete the legacy database
+and recover interrupted sending leases. A failed comparison leaves both
+files in place. SQLCipher supports [attaching a plaintext database](https://www.zetetic.net/sqlcipher/sqlcipher-api/#attach).
+
+Native verification remains pending on iOS and Android. With synthetic
+actors, interrupt before and after copy, reopen, verification and retirement.
+Check that unkeyed reads cannot open the new file and that every actor's
+pending IDs, keys, bytes and ordering survive restart. Test revocation and
+key loss on separate disposable installations. The Node tests simulate
+cipher availability and exercise SQLite recovery, not cryptography. Roll
+back only before migration. After migration, deploy a compatible keyed
+build that preserves the queue.
