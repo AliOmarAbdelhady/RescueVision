@@ -302,3 +302,9 @@ MESH_3D_TILES is a ZIP_STORED archive of at most 4,096 members with a root tiles
 ### Frozen PDF geography
 
 RP-01 records coverage_map in stats_snapshot for nonempty building inventories. Each building contributes once at a point on its footprint. An eight-by-eight WGS84 grid with a minimum 0.01 degree step stores only the southwest origin, step and occupied cells with reviewed and total counts. RP-10 renders north up, longitude before latitude. Review counts include confirmed and corrected current assessments only. The map uses the same scope and dates as the table. Empty inventories and earlier snapshots omit this page. The grid is unsuitable for navigation.
+
+### Stationary review hints
+
+Leave RV_STATIONARY_POLICY unset until the detector supplies persistent track IDs within each run and the observation policy has been validated. With vision enabled the worker accepts a JSON object containing duration_s (1–86400), max_gap_s (1–300) and radius_m (positive, at most 1000). A candidate needs at least three distinct observation times with no duplicate timestamps, a sufficient span, no excessive gap and a last sighting within the previous five minutes. Every distance to the final fix plus both location uncertainties must fit the radius. Otherwise movement stays UNKNOWN.
+
+The worker records STATIONARY and track.stationary@1 with only track_id in the same transaction. Fetch CS-05 under current membership, check freshness again and review the imagery. This flag is a prompt to review a possible sighting. Detection review stays pending and case creation remains a separate human decision.

@@ -4,8 +4,10 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import httpx
+import pytest
 from asgi_lifespan import LifespanManager
 from rescuevision_api.core.features import VISION
+from rescuevision_api.core.settings import StationaryPolicy
 from rescuevision_api.jobs import ai, vision, worker
 from rescuevision_api.main import Replacements
 from sqlalchemy import text
@@ -119,4 +121,93 @@ async def test_vision_boundary(
             {"id": incident},
         )
         assert rows.all() == [("PENDING", "PARTIAL", 100, 160, True)]
+        assert await conn.scalar(text("SELECT count(*) FROM assistance_cases")) == 0
+
+
+@pytest.fixture
+async def vision_job(
+    db_client: httpx.AsyncClient,
+    owner: AsyncEngine,
+    factory: Factory,
+    database: IsolatedDatabase,
+    fakes: Replacements,
+) -> tuple[UUID, UUID]:
+    agency = await factory.agency()
+    incident = await factory.incident(lead_agency_id=agency)
+    capture = await _images(owner, incident)
+    async with owner.begin() as conn:
+        for seconds in (30, 60):
+            identifier = uuid4()
+            await conn.execute(
+                text("""
+                INSERT INTO images(id,session_id,storage_key,sha256,width_px,height_px,
+                                   captured_at,gsd_cm,footprint)
+                SELECT :id,session_id,:key,:sha,width_px,height_px,
+                       captured_at-make_interval(secs=>:seconds),gsd_cm,footprint
+                FROM images WHERE session_id=:capture AND gsd_cm=5 ORDER BY captured_at DESC LIMIT 1
+                """),
+                {
+                    "id": identifier,
+                    "key": f"incidents/{incident}/captures/{capture}/raw/{identifier}",
+                    "sha": identifier.hex * 2,
+                    "capture": capture,
+                    "seconds": seconds,
+                },
+            )
+    actor = await signed_in(db_client, factory, agency_id=agency, role="ANALYST")
+    app = build_app(
+        database.settings(vision_enabled=True),
+        {"database": ok_probe, "storage": ok_probe},
+        fakes=fakes,
+    )
+    async with (
+        LifespanManager(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="https://test"
+        ) as client,
+    ):
+        response = await client.post(
+            f"/api/v1/incidents/{incident}/jobs",
+            json={"job_type": "ANALYZE", "session_id": str(capture), "tasks": ["PERSON_DETECTION"]},
+            headers={**actor.headers, "Idempotency-Key": str(uuid4())},
+        )
+        assert response.status_code == 202, response.text
+    return incident, UUID(response.json()["job_id"])
+
+
+@pytest.mark.parametrize("scenario", [(11, 31, 1), (9, 31, 0), (11, 29, 0)])
+async def test_repeated_sightings_only_flag_for_review(
+    owner: AsyncEngine,
+    database: IsolatedDatabase,
+    vision_job: tuple[UUID, UUID],
+    scenario: tuple[int, int, int],
+) -> None:
+    incident, identifier = vision_job
+    radius, gap, expected = scenario
+    policy = StationaryPolicy(duration_s=60, max_gap_s=gap, radius_m=radius)
+    async with (
+        worker.worker_pool(database.login_url("rv_worker")) as pool,
+        httpx.AsyncClient(transport=httpx.MockTransport(InferenceService())) as http,
+    ):
+        async with pool.connection() as conn:
+            job = await worker.claim(conn, identifier)
+        assert job
+        await vision.detect(pool, ai.Client(http), job, policy=policy)
+        await vision.detect(pool, ai.Client(http), job, policy=policy)
+    async with owner.connect() as conn:
+        events = await conn.scalars(
+            text(
+                "SELECT payload FROM platform.incident_events "
+                "WHERE type='track.stationary' AND incident_id=:id"
+            ),
+            {"id": incident},
+        )
+        track = (
+            await conn.execute(
+                text("SELECT id,movement_state FROM person_tracks WHERE incident_id=:id"),
+                {"id": incident},
+            )
+        ).one()
+        assert track.movement_state == ("STATIONARY" if expected else "UNKNOWN")
+        assert events.all() == [{"track_id": str(track.id)}] * expected
         assert await conn.scalar(text("SELECT count(*) FROM assistance_cases")) == 0
