@@ -7,18 +7,20 @@ import { Area } from "./area";
 import { download } from "./download";
 import type { Locale, Props } from "./manage";
 
+const Mosaic = lazy(() => import("./mosaic"));
 const Mesh = lazy(() => import("./mesh"));
 const isMask = (product: string) => product.endsWith("_MASK");
 
 interface FileProps {
-  locale: Locale; api: ReturnType<typeof rasters>; id: string; cursor?: string; mesh: boolean;
+  locale: Locale; api: ReturnType<typeof rasters>; id: string; cursor?: string; product: string;
 }
-function File({ locale, api, id, cursor, mesh }: FileProps) {
+function File({ locale, api, id, cursor, product }: FileProps) {
+  const mesh = product === "MESH_3D_TILES";
   const { t } = locale;
   const origin = storageOrigin(import.meta.env.VITE_STORAGE_ORIGIN as unknown);
   const [error, fail] = useState<string>();
   const [preview, toggle] = useState(false);
-  const [source] = useState(() => (signal: AbortSignal) => api.preview(origin ?? "", id, cursor, "MESH_3D_TILES", signal));
+  const [source] = useState(() => (signal: AbortSignal) => api.preview(origin ?? "", id, cursor, mesh ? "MESH_3D_TILES" : "ORTHOMOSAIC", signal));
   const [busy, wait] = useState(false);
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => { running.current?.abort(); }, []);
@@ -37,11 +39,11 @@ function File({ locale, api, id, cursor, mesh }: FileProps) {
   }
   return <>
     <Action label={t(busy ? "loading" : "rasterDownload")} disabled={busy} onPress={start} />
-    {mesh && origin === window.location.origin && <>
-      <Action label={t(preview ? "meshClose" : "meshTitle")} variant="secondary" onPress={() => { toggle(!preview); }} />
+    {(mesh || product === "ORTHOMOSAIC") && origin === window.location.origin && <>
+      <Action label={t(mesh ? preview ? "meshClose" : "meshTitle" : preview ? "mosaicClose" : "mosaicTitle")} variant="secondary" onPress={() => { toggle(!preview); }} />
       {preview && <RecoveryBoundary locale={locale}>
         <Suspense fallback={<p role="status">{t("loading")}</p>}>
-          <Mesh locale={locale} open={source} />
+          {mesh ? <Mesh locale={locale} open={source} /> : <Mosaic locale={locale} open={source} />}
         </Suspense>
       </RecoveryBoundary>}
     </>}
@@ -76,7 +78,7 @@ export function Rasters({ client, scope, incident, locale }: Omit<Props, "user">
                 <dt>{t("modelVersion")}</dt><dd><bdi>{row.provenance.model_name} · {row.provenance.model_version}</bdi></dd>
                 <dt>{t("modelDigest")}</dt><dd><bdi>{row.provenance.model_digest}</bdi></dd>
               </dl> : <p>{t("maskMissing")}</p>)}
-            {row.available ? query.fetchStatus === "idle" && <File api={api} locale={locale} id={row.id} cursor={data.pages[i - 1]?.next_cursor ?? undefined} mesh={row.product_type === "MESH_3D_TILES"} /> :
+            {row.available ? query.fetchStatus === "idle" && <File api={api} locale={locale} id={row.id} cursor={data.pages[i - 1]?.next_cursor ?? undefined} product={row.product_type} /> :
               <p>{t("rasterUnavailable")}</p>}
           </>}
         </article>))}
