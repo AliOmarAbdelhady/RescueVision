@@ -116,6 +116,7 @@ async def test_hazard_pages(
     root = f"/api/v1/incidents/{incident}"
     await _page(db_client, root + "/hazards", VIEW)
     await _page(db_client, root + "/infrastructure-assets", VIEW)
+    await _page(db_client, "/api/v1/alerts/active")
     await _page(db_client, root + "/alerts")
     await _page(db_client, "/api/v1/hazard-rules")
 
