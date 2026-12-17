@@ -150,3 +150,6 @@ key loss on separate disposable installations. The Node tests simulate
 cipher availability and exercise SQLite recovery, not cryptography. Roll
 back only before migration. After migration, deploy a compatible keyed
 build that preserves the queue.
+
+If SQLite cannot supply its directory, startup stops before creating a
+key or database. Retry after native storage becomes available.
