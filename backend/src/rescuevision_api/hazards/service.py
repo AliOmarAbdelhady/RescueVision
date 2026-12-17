@@ -15,7 +15,14 @@ from rescuevision_api.core.errors import (
     NotFoundError,
 )
 from rescuevision_api.core.idempotency import Answer, claim, run_once
-from rescuevision_api.core.pagination import CursorCodec, Page, Position, page_of, position
+from rescuevision_api.core.pagination import (
+    CursorCodec,
+    Page,
+    PageQuery,
+    Position,
+    page_of,
+    position,
+)
 from rescuevision_api.events.schemas import (
     AlertAcknowledged,
     AlertResolved,
@@ -153,6 +160,18 @@ class Operations:
                 evaluate=isinstance(body, m.SetPower) or body.geom is not None,
             )
             return row
+
+    async def active_alerts(self, query: PageQuery) -> Page[m.ActiveAlert]:
+        scope = query.scope("alerts.active", actor=self.actor.user_id)
+        async with self.services.db.as_user(self.actor.user_id) as session:
+            rows = await repo.active_alerts(session, query, position(query, scope, self.codec))
+        return page_of(
+            rows,
+            query=query,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda row: Position(row.triggered_at, row.id),
+        )
 
     async def alerts(self, incident: UUID, query: m.AlertQuery) -> Page[m.Alert]:
         scope = query.scope("alerts.list", actor=self.actor.user_id, path={"incident": incident})
