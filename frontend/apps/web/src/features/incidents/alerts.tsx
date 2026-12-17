@@ -1,10 +1,12 @@
 import { Area } from "./area";
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { z } from "zod";
 import { ApiError, alerts, type Alerts, type components } from "@rescuevision/api";
-import { Action, Command } from "@rescuevision/ui";
+import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results, useCommand } from "../common";
 import type { Locale, Props } from "./manage";
+
+const DangerZone = lazy(() => import("./danger-zone"));
 
 type Row = components["schemas"]["AlertDetail"];
 const sections = { ACTIVE: "alertActive", ACKNOWLEDGED: "alertSeen", RESOLVED: "alertClosed", FALSE_ALARM: "alertFalse" } as const;
@@ -44,6 +46,7 @@ function Response({ api, locale, notify, row }: Panel & { row: Pick<Row, "id" | 
 function Detail(props: Group & { id: string }) {
   const { api, locale, id, writable, status } = props;
   const { t } = locale;
+  const [zone, showZone] = useState(false);
   const query = api.useDetail(id);
   const row = query.data;
   return <Results locale={locale} query={query}>
@@ -62,6 +65,12 @@ function Detail(props: Group & { id: string }) {
           <p>{t(asset.power_state === "UNKNOWN" ? "powerUnknown" : asset.power_state)}</p>
           {asset.treated_as_energized && <strong>{t("alertTreatedLive")}</strong>}
         </li>)}</ul>
+      </>}
+      {query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" && row.status === status && <>
+        <Action label={t(zone ? "alertZoneHide" : "alertZone")} variant="secondary" onPress={() => { showZone(!zone); }} />
+        {zone && <RecoveryBoundary locale={locale}>
+          <Suspense fallback={<p role="status">{t("loading")}</p>}><DangerZone row={row} locale={locale} /></Suspense>
+        </RecoveryBoundary>}
       </>}
       <h5>{t("alertSegments")}</h5>
       {!row.closed_segments.length && <p>{t("noRecords")}</p>}

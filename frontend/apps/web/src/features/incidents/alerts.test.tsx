@@ -26,7 +26,7 @@ const segment = { id: 91, name: "شارع النيل", condition: "HAZARD_CLOSED
   cost: -1, reverse_cost: -1, water_depth_cm: 20, length_m: 91, road_class: "SERVICE", distance_m: null };
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
 
-function setup(user = commander, roads = false, mismatch = false) {
+function setup(user = commander, roads = false, mismatch = false, copy = locale, zone: { type: string; coordinates: number[][][][] } = detail.danger_zone) {
   const calls: Request[] = [];
   const writes: Request[] = [];
   let status = "ACTIVE";
@@ -43,10 +43,10 @@ function setup(user = commander, roads = false, mismatch = false) {
       status = body ? body.false_alarm ? "FALSE_ALARM" : "RESOLVED" : "ACKNOWLEDGED";
       return Response.json({ alert_id: mismatch ? other : id, status, reopened: 0 });
     }
-    if (url.pathname.endsWith("/" + id)) return Response.json({ ...detail, status });
+    if (url.pathname.endsWith("/" + id)) return Response.json({ ...detail, status, danger_zone: zone });
     return page(url.searchParams.get("status") === status ? [{ ...alert, status }] : []);
   } });
-  const props = { client, scope: { channel: "web" as const, actor }, user, incident, locale, writable: true };
+  const props = { client, scope: { channel: "web" as const, actor }, user, incident, locale: copy, writable: true };
   const view = render(<QueryClientProvider client={new QueryClient()}>
     <AlertBanner {...props} />
     {roads && <RoadPanel {...props} />}
@@ -179,4 +179,22 @@ test.each(["en", "ar"])("incident warning persists through failure and clears on
   await cache.invalidateQueries();
   await view.findAllByText(active.t("noRecords"));
   expect(view.queryByRole("button", { name })).toBeNull();
+});
+
+test.each(["ar", "en"])("danger zone has readable bounds without WebGL and disappears on denial (%s)", async code => {
+  const copy = language(code);
+  const zone = { type: "MultiPolygon", coordinates: [[[[31, 30], [32, 30], [31, 31], [31, 30]]]] };
+  const { view, actions, deny } = setup(commander, false, false, copy, zone);
+  await actions.click(await view.findByText(alert.title));
+  await actions.click(await view.findByText(copy.t("alertZone")));
+  await view.findByText(copy.t("alertZoneBounds"));
+  expect(view.getByText(copy.t("east")).nextElementSibling?.textContent).toBe((32).toLocaleString(copy.locale));
+  expect(view.getByText(copy.t("mapUnavailable"))).toBeTruthy();
+  deny();
+  const active = within(view.getByRole("region", { name: copy.t("alertActive") }));
+  const refresh = active.getAllByText(copy.t("refresh"))[0];
+  if (!refresh) throw new Error("Missing refresh");
+  await actions.click(refresh);
+  await active.findByRole("alert");
+  expect(view.queryByText(copy.t("alertZoneBounds"))).toBeNull();
 });
