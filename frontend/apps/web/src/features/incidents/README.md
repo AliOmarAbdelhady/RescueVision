@@ -101,3 +101,8 @@ The damage layer switches between flat footprints and DEC-06 browser
 extrusion on the same map. BLD-01 height_m supplies metres. Unknown heights
 remain flat and the list retains the selected building and numeric height.
 Prepared OpenDroneMap 3D Tiles are a separate product.
+
+HZ-11 danger-zone inspection draws the returned multipolygon on demand.
+The four outer bounds are a text alternative for orientation. They do not
+determine closure or safety. Check the affected road list. Stale or denied
+detail cannot keep a previous zone on screen.
