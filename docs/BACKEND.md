@@ -292,3 +292,9 @@ The following tests use Docker PostgreSQL with PostGIS and real application role
 | Report workflow | `uv run pytest tests/api/test_reports.py tests/api/test_report_lifecycle.py` | Frozen totals, Arabic PDF, review and published sharing |
 
 Focused commands may fail the project-wide coverage threshold even when all selected assertions pass. Use `make check` from the repository root for full evidence. The [decision register](backend-plan/00-owner-decisions.md) remains active. New citizen registration is the highest priority. Current registration, agency, incident, hazard, report and media limitations are listed in [the API catalogue](backend-plan/03-api-catalogue.md). Vision and embedding jobs default off and require independent model approval.
+
+### Prepared map assets
+
+IMG-10 issues a 60-second signed GET for each authorized incident product with a canonical media key. Re-fetch the page to renew access. Use single byte ranges on that URL and verify 206, Content-Range and the expected byte count before decoding. Never forward the signature to another origin or derive sibling URLs. The extended flow-one test checks both prefix and suffix ranges through Caddy and SeaweedFS.
+
+MESH_3D_TILES is a ZIP_STORED archive of at most 4,096 members with a root tileset.json (1 MiB maximum) referencing relative GLBs (64 MiB maximum each). Read the central directory from the tail, resolve only archive members and verify local offsets and checksums. GLBs must embed their buffers and images. Reject external resources, unsupported extensions and unknown formats. ORTHOMOSAIC uses georeferenced TIFF. An arbitrary TIFF need not be tiled or optimized for random reads.

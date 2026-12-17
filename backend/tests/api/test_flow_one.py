@@ -195,6 +195,12 @@ async def test_flow_one(
                 result = await direct.get(download)
                 assert result.status_code == 200
                 assert result.content == await asyncio.to_thread(geotiff)
+                size = len(result.content)
+                for span, start, end in (("0-7", 0, 7), ("-22", size - 22, size - 1)):
+                    part = await direct.get(download, headers={"Range": f"bytes={span}"})
+                    assert part.status_code == 206
+                    assert part.headers["content-range"] == f"bytes {start}-{end}/{size}"
+                    assert part.content == result.content[start : end + 1]
             body = {
                 "job_type": "ANALYZE",
                 "session_id": capture,
