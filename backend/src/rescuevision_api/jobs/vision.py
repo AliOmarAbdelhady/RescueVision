@@ -12,6 +12,7 @@ from rescuevision_api.jobs import ai
 from rescuevision_api.jobs.damage import InvalidAnalysisError
 
 if TYPE_CHECKING:
+    from rescuevision_api.core.settings import StationaryPolicy
     from rescuevision_api.jobs.worker import Connection, Job, Pool
 
 MAX_IMAGES = 512
@@ -110,8 +111,37 @@ _INSERT = """
 """
 
 
+_STATIONARY = """
+ WITH evidence AS (
+   SELECT d.track_id,d.detected_at,
+          d.detected_at-lag(d.detected_at) OVER (
+            PARTITION BY d.track_id ORDER BY d.detected_at) AS gap,
+          ST_Distance(d.location::geography,t.last_position::geography)
+            + d.location_error_m + t.last_position_error_m AS radius
+   FROM person_detections d JOIN person_tracks t ON t.id=d.track_id
+   WHERE t.inference_run_id=%s AND t.incident_id=%s AND d.inference_run_id=t.inference_run_id
+     AND d.incident_id=t.incident_id AND t.last_seen_at BETWEEN now()-interval '5 minutes' AND now()
+ ), candidates AS (
+   SELECT track_id FROM evidence GROUP BY track_id
+   HAVING count(*)>=3 AND count(DISTINCT detected_at)=count(*) AND count(radius)=count(*)
+     AND max(detected_at)-min(detected_at)>=make_interval(secs=>%s)
+     AND max(gap)<=make_interval(secs=>%s) AND max(radius)<=%s
+ ), marked AS (
+   UPDATE person_tracks SET movement_state='STATIONARY'
+   WHERE id IN (SELECT track_id FROM candidates) AND movement_state='UNKNOWN'
+   RETURNING id,incident_id
+ )
+ SELECT platform.append_event_worker(incident_id,'track.stationary',1,'[{"all":true}]',
+          jsonb_build_object('track_id',id),%s,NULL) FROM marked
+"""
+
+
 async def _install(
-    conn: Connection, job: Job, frames: list[Frame], rows: list[dict[str, object]]
+    conn: Connection,
+    job: Job,
+    frames: list[Frame],
+    rows: list[dict[str, object]],
+    policy: StationaryPolicy | None,
 ) -> None:
     source = frames[0]
     async with conn.transaction():
@@ -144,6 +174,18 @@ async def _install(
         )
         if inserted.rowcount != len(rows):
             raise InvalidAnalysisError
+        if policy is not None:
+            await conn.execute(
+                _STATIONARY,
+                (
+                    run[0],
+                    job.incident,
+                    policy.duration_s,
+                    policy.max_gap_s,
+                    policy.radius_m,
+                    source.correlation,
+                ),
+            )
         await conn.execute(
             """
            SELECT platform.append_event_worker(%s,'layer.available',1,'[{"all":true}]',
@@ -153,7 +195,9 @@ async def _install(
         )
 
 
-async def detect(pool: Pool, client: ai.Client, job: Job) -> None:
+async def detect(
+    pool: Pool, client: ai.Client, job: Job, *, policy: StationaryPolicy | None = None
+) -> None:
     async with pool.connection() as conn, conn.transaction():
         frames = await frames_for(conn, job)
         if await (
@@ -177,4 +221,4 @@ async def detect(pool: Pool, client: ai.Client, job: Job) -> None:
         if len(rows) > MAX_DETECTIONS:
             raise InvalidAnalysisError
     async with pool.connection() as conn:
-        await _install(conn, job, frames, rows)
+        await _install(conn, job, frames, rows, policy)
