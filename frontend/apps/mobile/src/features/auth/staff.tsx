@@ -1,5 +1,5 @@
 import { useLayoutEffect, useEffect, useRef, useState } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { AppState, FlatList, ScrollView, Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
@@ -9,6 +9,8 @@ import { needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type P
 import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
+import { deviceQueue } from "../services";
+import { report as reportFailure } from "../status";
 import { useQueue } from "../sos/queue";
 import { useInboxRows } from "../inbox/list";
 import { Device } from "../inbox/device";
@@ -45,6 +47,25 @@ function FieldList({ session, locale, user, header, saving, footer, sos }: Props
   </View>;
 }
 
+function PendingWork({ actor, locale }: Pick<Props, "locale"> & { actor: string }) {
+  const query = useQuery({
+    queryKey: ["localPending", actor], networkMode: "always", retry: false, gcTime: 0,
+    queryFn: async () => (await deviceQueue()).pending(actor),
+  });
+  const { refetch } = query;
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", state => {
+      if (state === "active") refetch().catch(reportFailure);
+    });
+    return () => { listener.remove(); };
+  }, [refetch]);
+  if (query.isError) return <Text accessibilityRole="alert" className="text-fg">{locale.t("fieldStorage")}</Text>;
+  return <Text accessibilityLiveRegion="polite" className="text-fg">
+    {query.isPending || query.isFetching ? locale.t("loading") :
+      locale.t("fieldPending").replace("{count}", query.data.toLocaleString(locale.locale))}
+  </Text>;
+}
+
 // A fresh query cache per signed-in user: switching accounts never shows the previous user's data (M4).
 function Signed({ session, locale, actor, user, logout, busy, stopRestore, account }: Props & {
   account: ReactElement;
@@ -63,6 +84,10 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
   const [failed, fail] = useState(false);
   const header = <View className="gap-4 py-6">
     {account}
+    {user && !busy && !leaving && !queue.warning && !queue.busy && !progress &&
+      (enabled || positions || reports || user.permissions.some(permission =>
+        permission === "case.update" || permission === "case.verify" || permission === "mission.update_status")) &&
+      <RecoveryBoundary locale={locale}><PendingWork actor={actor} locale={locale} /></RecoveryBoundary>}
     {(failed || queue.error) && <Text accessibilityRole="alert" className="text-fg">{t(queue.error ?? "sosStorage")}</Text>}
     {queue.warning && <>
       <Text accessibilityRole="alert" className="text-fg">{t("sosPurgeWarning")}</Text>
