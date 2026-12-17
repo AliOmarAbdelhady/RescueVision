@@ -746,6 +746,7 @@
   "caseOld": "آخر مشاهدة قديمة.",
   "caseSeen": "آخر مشاهدة {time}",
   "caseVerified": "تم التحقق {time}",
+  "casePlanRoute": "تخطيط مسار إلى هذه الحالة",
   "caseMission": "المهمة المسندة",
   "caseSource": "المصدر",
   "caseBuilding": "المبنى",

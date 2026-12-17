@@ -17,7 +17,7 @@ const { t } = locale;
 const viewer: Profile = { id, email: "v@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST",
   agency: null, mfa_enabled: false, permissions: ["incident.view"] };
 const page = (items: unknown[], next_cursor: string | null = null) => Response.json({ items, next_cursor });
-function setup(reply: (url: URL, request: Request) => Response | Promise<Response>, caseId?: string, user = viewer, cache = new QueryClient(), writable = true) {
+function setup(reply: (url: URL, request: Request) => Response | Promise<Response>, caseId?: string, user = viewer, cache = new QueryClient(), writable = true, copy = locale) {
   const hits: URL[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     const url = new URL(request.url);
@@ -27,7 +27,7 @@ function setup(reply: (url: URL, request: Request) => Response | Promise<Respons
   function Screen() {
     const [selection, select] = useState<Selection>(incidentSearch({ incident, caseId }));
     return <CasePanel writable={writable} client={client} incident={incident} scope={{ channel: "web", actor: id }} user={user}
-      locale={locale} navigation={{ selection, select }} />;
+      connected locale={copy} navigation={{ selection, select }} />;
   }
   const view = render(<QueryClientProvider client={cache}><Screen /></QueryClientProvider>);
   return { view, hits, actions: userEvent.setup() };
@@ -235,4 +235,30 @@ test("a field permission alone cannot correct arbitrary cases in the console", a
   const { view } = setup(() => Response.json(row), id, { ...viewer, permissions: ["incident.view", "case.update"] });
   await view.findByText(row.code);
   expect(view.queryByText(t("caseCorrect"))).toBeNull();
+});
+
+test.each(["en", "ar"])("a current case hands its ID to the assigned mission planner only after review (%s)", async code => {
+  const copy = language(code);
+  const mission = "01939a00-0000-7000-8000-0000000000f3";
+  const assigned = { ...row, status: "ASSIGNED", assigned_mission_id: mission };
+  const user = { ...viewer, agency: { id, name: "Own" }, permissions: ["incident.view", "route.plan"] };
+  const cache = new QueryClient();
+  let denied = false;
+  const { view, actions, hits } = setup(url => {
+    if (url.pathname.endsWith(mission)) return denied ? new Response(null, { status: 403 }) : Response.json({
+      id: mission, incident_id: incident, agency_id: id, code: "MSN-1", title: "Search", mission_type: "SEARCH_RESCUE",
+      priority: 2, status: "ASSIGNED", target_zone_id: null, target_geom: null, started_at: null, completed_at: null,
+      active_route_id: null, linked_cases: 1, next_cursor: null, assignments: [],
+    });
+    return url.pathname.endsWith(id) ? Response.json(assigned) : page([]);
+  }, id, user, cache, true, copy);
+  await actions.click(await view.findByText(copy.t("casePlanRoute")));
+  await actions.click(await view.findByText(copy.t("planRoute")));
+  expect((view.getByLabelText(copy.t("planId")) as HTMLInputElement).value).toBe(id);
+  expect((view.getByLabelText(copy.t("planDestination")) as HTMLSelectElement).value).toBe("planCase");
+  expect(hits.some(url => url.pathname.endsWith("/plan"))).toBe(false);
+  denied = true;
+  await cache.invalidateQueries({ queryKey: [{ incident }, "missions"] });
+  await view.findByRole("alert");
+  expect(view.queryByLabelText(copy.t("planId"))).toBeNull();
 });
