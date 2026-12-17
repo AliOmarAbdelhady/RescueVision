@@ -744,6 +744,7 @@
   "caseOld": "The last sighting is out of date.",
   "caseSeen": "Last seen {time}",
   "caseVerified": "Verified {time}",
+  "casePlanRoute": "Plan a route to this case",
   "caseMission": "Assigned mission",
   "caseSource": "Source",
   "caseBuilding": "Building",
