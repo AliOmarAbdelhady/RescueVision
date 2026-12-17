@@ -96,3 +96,8 @@ incident is live and writable. The console reads the assigned mission on
 demand, checks agency and status and preselects the case as destination.
 Origin, vehicle, planning, alternative selection and saving remain explicit.
 A changed assignment, stale read or loss of access removes the planner.
+
+The damage layer switches between flat footprints and DEC-06 browser
+extrusion on the same map. BLD-01 height_m supplies metres. Unknown heights
+remain flat and the list retains the selected building and numeric height.
+Prepared OpenDroneMap 3D Tiles are a separate product.
