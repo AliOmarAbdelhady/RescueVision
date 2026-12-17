@@ -462,6 +462,26 @@ async def vision_input(
     return row[0], row[1], row[2]
 
 
+async def crop_input(
+    session: AsyncSession, incident: UUID, capture: UUID, building: UUID
+) -> tuple[UUID, UUID] | None:
+    row = (
+        await session.execute(
+            text("""
+        SELECT r.id,m.id FROM capture_sessions s
+        JOIN raster_products r ON r.session_id=s.id
+        JOIN buildings b ON b.incident_id=s.incident_id AND b.id=:building
+        JOIN ai_models m ON m.task='IMAGE_EMBEDDING' AND m.is_active
+        WHERE s.incident_id=:incident AND s.id=:capture AND s.phase='POST_EVENT'
+          AND r.product_type='ORTHOMOSAIC' AND r.resolution_m>0 AND ST_Covers(r.bounds,b.footprint)
+        ORDER BY r.created_at DESC,r.id DESC LIMIT 1
+        """),
+            {"incident": incident, "capture": capture, "building": building},
+        )
+    ).one_or_none()
+    return (row[0], row[1]) if row else None
+
+
 async def embedding_input(
     session: AsyncSession, incident: UUID, capture: UUID
 ) -> tuple[UUID | None, int]:
