@@ -1072,6 +1072,7 @@
   "estimateRatios": "Repair ratios",
   "estimatePast": "Previous assessment",
   "reports": "Incident reports",
+  "reportBrowse": "Browse reports shared with my agency",
   "reportShared": "Open a shared report",
   "reportIncident": "Incident ID",
   "reportId": "Report ID",

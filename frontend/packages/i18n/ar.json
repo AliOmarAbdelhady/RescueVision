@@ -1072,6 +1072,7 @@
   "estimateRatios": "نسب الإصلاح",
   "estimatePast": "تقييم سابق",
   "reports": "تقارير الحادث",
+  "reportBrowse": "تصفّح التقارير التي تمت مشاركتها مع جهتي",
   "reportShared": "فتح تقرير مشترك",
   "reportIncident": "معرّف الحادث",
   "reportId": "معرّف التقرير",

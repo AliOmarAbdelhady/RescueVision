@@ -113,6 +113,12 @@ in the archive metadata. Missing, incompatible or uncredited archives show
 a localized notice. Incident features and their list alternatives remain
 independent. No external map provider is contacted.
 
+The shared-report panel offers RP-14 discovery or a direct reference.
+Discovery reads one authorized page at a time and accepts only published
+summaries. Opening a title fetches RP-03 with its incident and report IDs.
+A failed or denied list refresh removes its details. Discovery never
+requests the recipient's incident directory or enables author actions.
+
 EV-01 track.stationary version 1 supplies one latest review target per
 incident through either SSE or catch-up. While live, staff can explicitly
 open that track. CS-05 supplies the displayed state and age. A stale
