@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, within } from "@testing-library/react";
+import { cleanup, render, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { gateway, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
@@ -147,4 +147,36 @@ test("area results preserve incident warnings and do not duplicate response comm
   await actions.click(area.getByText(t("removeBounds")));
   expect(view.queryByText(t("alertAreaResults"))).toBeNull();
   expect(writes).toHaveLength(0);
+});
+
+test.each(["en", "ar"])("incident warning persists through failure and clears on denial or empty results (%s)", async code => {
+  const active = language(code);
+  let state = "active";
+  const client = gateway({ baseUrl: "https://console.example", send: async request => {
+    if (state === "denied") return new Response(null, { status: 403 });
+    if (state === "error") return new Response(null, { status: 500 });
+    return page(state === "active" && new URL(request.url).searchParams.get("status") === "ACTIVE"
+      ? [{ ...alert, status: "ACTIVE" }] : []);
+  } });
+  const cache = new QueryClient();
+  const view = render(<QueryClientProvider client={cache}>
+    <AlertBanner client={client} scope={{ channel: "web", actor }} user={commander} incident={incident} locale={active} writable={false} />
+  </QueryClientProvider>);
+  const name = active.t("reviewActiveAlerts");
+  expect(view.getAllByText(active.t("loading")).length).toBeGreaterThan(0);
+  expect(view.queryByRole("button", { name })).toBeNull();
+  const button = await view.findByRole("button", { name });
+  await userEvent.click(button);
+  expect(document.activeElement).toBe(view.getByRole("heading", { name: active.t("compoundAlerts") }));
+  state = "error";
+  await cache.invalidateQueries();
+  await within(view.getByRole("button", { name }).parentElement ?? view.container).findByText(active.t("stale"));
+  state = "denied";
+  await cache.invalidateQueries();
+  await waitFor(() => { expect(view.queryByRole("button", { name })).toBeNull(); });
+  expect(view.queryByRole("button", { name })).toBeNull();
+  state = "empty";
+  await cache.invalidateQueries();
+  await view.findAllByText(active.t("noRecords"));
+  expect(view.queryByRole("button", { name })).toBeNull();
 });
