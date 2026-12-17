@@ -1,0 +1,42 @@
+import { useState, type ReactNode } from "react";
+import { intent, type components, type Jobs } from "@rescuevision/api";
+import { Command } from "@rescuevision/ui";
+import { describe, fill, Results } from "../common";
+import type { Locale } from "./manage";
+
+export const jobStates = { QUEUED: "jobQueued", RUNNING: "jobRunning", FAILED: "jobFailed", SUCCEEDED: "jobSucceeded" } as const;
+
+export function ImportJob({ api, locale, initial, lock, children, writable = true, kind = "IMPORT_ROADS" }: {
+  children?: ReactNode; writable?: boolean; kind?: components["schemas"]["Job"]["job_type"]; api: Jobs; locale: Locale; initial: string; lock: (busy: boolean) => void;
+}) {
+  const { t } = locale;
+  const [attempt] = useState(() => intent());
+  const [job, follow] = useState<{ id: string; previous?: string }>({ id: initial });
+  const query = api.useJob(job.id, kind, job.previous);
+  const row = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
+  return <div className="grid gap-2 wrap-anywhere">
+    <p>{fill(t(kind === "IMPORT_ROADS" ? "roadQueued" : "processingJob"), { id: job.id })}</p>
+    <Results locale={locale} query={query}>
+      {row && <>
+        {row.retried_from_job_id && <p>{fill(t("jobReplaces"), { id: row.retried_from_job_id })}</p>}
+        <p role="status">{t(jobStates[row.status])} · {(row.progress_pct / 100).toLocaleString(locale.locale, { style: "percent" })}</p>
+        {row.error_code && <bdi role="alert">{row.error_code}</bdi>}
+        {row.session_id && <bdi>{row.session_id}</bdi>}
+        {Boolean(row.skipped_low_resolution) && <p>{t("analysisSkipped")} · {row.skipped_low_resolution}</p>}
+        {row.inference_run_ids.length > 0 && <p>{t("analysisRuns")} · {row.inference_run_ids.length}</p>}
+        {row.status === "SUCCEEDED" && (kind === "ANALYZE" || kind === "EMBED") && <p>{t("analysisReview")}</p>}
+        {row.status === "SUCCEEDED" && query.fetchStatus === "idle" && children}
+        {writable && ["ANALYZE", "EMBED", "IMPORT_ROADS", "REGISTER_RASTER", "IMPORT_BUILDINGS"].includes(kind) && row.status === "FAILED" && !query.isFetching && <Command locale={locale} label={t("jobRetry")}
+          describe={(error, keys) => describe(locale, error, keys)} after={() => Promise.resolve()}
+          run={async () => {
+            lock(true);
+            try {
+              const id = await attempt.send({ job: row.id }, key => api.retry(row.id, key));
+              follow({ id, previous: row.id });
+              return t("done");
+            } finally { lock(false); }
+          }} />}
+      </>}
+    </Results>
+  </div>;
+}

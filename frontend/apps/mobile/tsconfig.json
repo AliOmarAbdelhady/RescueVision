@@ -1,0 +1,27 @@
+{
+  "extends": [
+    "expo/tsconfig.base",
+    "../../tsconfig.base.json"
+  ],
+  "compilerOptions": {
+    "types": [
+      "react-native",
+      "jest",
+      "node",
+      "nativewind/types"
+    ]
+  },
+  "include": [
+    "app",
+    "src",
+    "tests",
+    "metro.config.mjs",
+    "nativewind-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "ios",
+    "android",
+    "dist"
+  ]
+}

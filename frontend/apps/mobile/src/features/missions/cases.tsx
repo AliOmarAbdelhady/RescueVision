@@ -1,0 +1,83 @@
+import type { CasePhoto } from "../sos/photo";
+import { Changes } from "./changes";
+import { Timeline } from "./timeline";
+import { useEffect, useState } from "react";
+import { AppState, Text, View } from "react-native";
+import { useLiveIncident, assignedCases, cases, type AssistanceCase, type Gateway, type Profile, type Scope } from "@rescuevision/api";
+import type { language } from "@rescuevision/i18n";
+import { Action } from "@rescuevision/ui/native";
+import { report, Status } from "../status";
+
+interface Props { saving?: (active: boolean) => void; client: Gateway; locale: ReturnType<typeof language>; user: Profile }
+
+function Inspect({ client, scope, row, locale, user, saving, photo }: Props & { photo: CasePhoto; scope: Scope; row: AssistanceCase }) {
+  const { t } = locale;
+  const [api] = useState(() => cases(client, scope, row.incident_id));
+  const query = api.useCase(row.id);
+  const current = query.isSuccess && query.isFetchedAfterMount && !query.isFetching ? query.data : undefined;
+  const count = current && t("caseCount").replace("{count}", current.people_count.toLocaleString(locale.locale));
+  const location = current && t("zonePoint").replace("{lat}", String(current.location.lat)).replace("{lon}", String(current.location.lon));
+  const accuracy = current && current.location_error_m !== null
+    ? t("caseAccuracy").replace("{distance}", current.location_error_m.toLocaleString(locale.locale)) : undefined;
+  const seen = current?.last_seen_at && t("caseSeen").replace("{time}", new Date(current.last_seen_at).toLocaleString(locale.locale));
+  return <View className="gap-2">
+    <Status query={query} locale={locale} />
+    {current && (current.assigned_mission_id === row.assigned_mission_id ? <>
+      <Text className="text-fg">{t(current.status)} · {t(current.triage)} · {t(current.source)}</Text>
+      {current.inside_danger_zone && <Text accessibilityRole="alert" className="text-fg">{t("caseDanger")}</Text>}
+      {current.is_outdated && <Text accessibilityRole="alert" className="text-fg">{t("caseOld")}</Text>}
+      <Text className="text-fg">{count}</Text>
+      <Text className="text-fg">{location}</Text>
+      {accuracy && <Text className="text-fg">{accuracy}</Text>}
+      {seen && <Text className="text-fg">{seen}</Text>}
+      {(user.permissions.includes("case.update") || user.permissions.includes("case.verify")) &&
+        <Changes photo={photo} row={current} locale={locale} scope={scope} client={client} user={user} saving={saving} />}
+      <Timeline api={api} id={current.id} locale={locale} />
+    </> : <Text accessibilityRole="alert" className="text-fg">{t("caseMoved")}</Text>)}
+  </View>;
+}
+
+export function useCaseRows(props: Props) {
+  const { user, client, locale } = props;
+  const { t } = locale;
+  const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
+  const [api] = useState(() => assignedCases(client, scope));
+  const [open, toggle] = useState(false);
+  const [selected, select] = useState<string>();
+  const [staged, stage] = useState<{ id: string; incident: string; draft: CasePhoto["draft"] }>();
+  const allowed = user.permissions.includes("incident.view");
+  const query = api.useAssigned(allowed && open);
+  const current = allowed && open && query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
+  const target = current?.find(item => item.id === selected);
+  const live = useLiveIncident(client, scope, target?.incident_id ?? "", Boolean(target));
+  if (selected && (!allowed || (!target && !query.isFetching))) select(undefined);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", state => {
+      if (state !== "active") { toggle(false); select(undefined); }
+    });
+    return () => { subscription.remove(); };
+  }, []);
+  if (!allowed) return [];
+  const rows = live !== "denied" && !query.isFetching ? current : undefined;
+  return [<View key="case-header" className="gap-2">
+    <Action variant="secondary" label={t(open ? "caseHide" : "myCases")} onPress={() => { select(undefined); toggle(!open); }} />
+    {target && <Text className="text-fg">{t(live)}</Text>}
+    {open && <Status locale={locale} query={query} />}
+    {rows && !rows.length && <Text className="text-fg">{t("noRecords")}</Text>}
+    {open && query.shifted && <Action variant="secondary" label={t("firstPage")} disabled={query.isFetching}
+      onPress={() => { select(undefined); query.restart().catch(report); }} />}
+  </View>, ...(rows ?? []).map(row => <View key={"case-" + row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
+    <Action variant="secondary" label={row.code} onPress={() => {
+      if (selected === row.id) select(undefined);
+      else { select(row.id); query.refetch().catch(report); }
+    }} />
+    {selected === row.id ? <Inspect {...props} scope={scope} row={row} photo={{
+      draft: staged?.id === row.id && staged.incident === row.incident_id ? staged.draft : undefined,
+      stage: draft => { stage(draft ? { id: row.id, incident: row.incident_id, draft } : undefined); },
+    }} /> :
+      <Text className="text-fg">{t(row.status)} · {t(row.triage)}</Text>}
+  </View>), ...(open && query.hasNextPage && !query.error ? [<View key="case-footer">
+    <Action label={t("more")} disabled={query.isFetching}
+      onPress={() => { query.fetchNextPage().catch(report); }} />
+  </View>] : [])];
+}

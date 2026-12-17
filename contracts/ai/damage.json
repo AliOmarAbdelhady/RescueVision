@@ -1,0 +1,13 @@
+{
+  "job_id": "00000000-0000-4000-8000-000000000001",
+  "tile_id": "00000000-0000-4000-8000-000000000002",
+  "input_key": "incidents/00000000-0000-4000-8000-000000000003/tiles/tile-2.tif",
+  "input_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "crs": "EPSG:4326",
+  "units": "m",
+  "gsd_m": 0.03,
+  "model": "fixture",
+  "model_version": "v1",
+  "model_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "deadline": "2030-01-01T00:00:10Z"
+}

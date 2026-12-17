@@ -1,0 +1,352 @@
+{
+  "$defs": {
+    "Damage": {
+      "additionalProperties": false,
+      "properties": {
+        "bbox": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Bbox",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "grade": {
+          "enum": [
+            "NO_DAMAGE",
+            "MINOR",
+            "MAJOR",
+            "DESTROYED",
+            "UNCLASSIFIED"
+          ],
+          "title": "Grade",
+          "type": "string"
+        },
+        "kind": {
+          "const": "damage",
+          "title": "Kind",
+          "type": "string"
+        },
+        "probabilities": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Probabilities",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "confidence",
+        "probabilities",
+        "grade",
+        "bbox"
+      ],
+      "title": "Damage",
+      "type": "object"
+    },
+    "Detection": {
+      "additionalProperties": false,
+      "properties": {
+        "bbox": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            }
+          ],
+          "title": "Bbox",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "error_m": {
+          "exclusiveMinimum": 0,
+          "maximum": 10000,
+          "title": "Error M",
+          "type": "number"
+        },
+        "kind": {
+          "const": "person",
+          "title": "Kind",
+          "type": "string"
+        },
+        "lat": {
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "lon": {
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        },
+        "posture": {
+          "enum": [
+            "STANDING",
+            "SITTING",
+            "LYING",
+            "UNKNOWN"
+          ],
+          "title": "Posture",
+          "type": "string"
+        },
+        "track": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Track"
+        },
+        "visibility": {
+          "enum": [
+            "FULL",
+            "PARTIAL",
+            "HEAD_ONLY",
+            "LIMBS_ONLY"
+          ],
+          "title": "Visibility",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "visibility",
+        "posture",
+        "lon",
+        "lat",
+        "error_m",
+        "confidence",
+        "bbox"
+      ],
+      "title": "Detection",
+      "type": "object"
+    },
+    "Embedding": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "kind": {
+          "const": "embedding",
+          "title": "Kind",
+          "type": "string"
+        },
+        "vector": {
+          "items": {
+            "maximum": 1000000.0,
+            "minimum": -1000000.0,
+            "type": "number"
+          },
+          "maxItems": 768,
+          "minItems": 768,
+          "title": "Vector",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "confidence",
+        "vector"
+      ],
+      "title": "Embedding",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "latency_ms": {
+          "maximum": 3600000,
+          "minimum": 0,
+          "title": "Latency Ms",
+          "type": "integer"
+        },
+        "model": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Model",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 100,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "model",
+        "version",
+        "digest",
+        "latency_ms"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "failure": {
+      "anyOf": [
+        {
+          "enum": [
+            "unknown_model",
+            "digest_mismatch",
+            "bad_input",
+            "unit_mismatch",
+            "timeout",
+            "overloaded"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Failure"
+    },
+    "job_id": {
+      "format": "uuid",
+      "title": "Job Id",
+      "type": "string"
+    },
+    "provenance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Provenance"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "results": {
+      "anyOf": [
+        {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Damage"
+              },
+              {
+                "$ref": "#/$defs/Detection"
+              },
+              {
+                "$ref": "#/$defs/Embedding"
+              }
+            ]
+          },
+          "maxItems": 1024,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Results"
+    },
+    "tile_id": {
+      "format": "uuid",
+      "title": "Tile Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "job_id",
+    "tile_id"
+  ],
+  "title": "Reply",
+  "type": "object"
+}

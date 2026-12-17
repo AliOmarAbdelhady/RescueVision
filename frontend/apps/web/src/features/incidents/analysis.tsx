@@ -1,0 +1,67 @@
+import { useState } from "react";
+import { z } from "zod";
+import { intent } from "@rescuevision/api";
+import { Similar } from "./similar";
+import { analysis, analysisTasks, type Captures } from "@rescuevision/api/src/imagery";
+import { Action, Command } from "@rescuevision/ui";
+import { describe, Results } from "../common";
+import { ImportJob, jobStates } from "./import-job";
+import { pick, type Props } from "./manage";
+
+interface Panel extends Omit<Props, "user"> { incident: string }
+export function Submit({ client, scope, incident, session, locale, crop }: Panel & { session: string; crop?: Captures }) {
+  const { t } = locale;
+  const api = analysis(client, scope, incident);
+  const [attempt] = useState(() => intent());
+  const [cropAttempt] = useState(() => intent());
+  const [job, follow] = useState<Awaited<ReturnType<typeof api.queue>> & { building?: string }>();
+  const [busy, lock] = useState(false);
+  return <>
+    <p>{t("STITCH")} · {t("errors.job_type_disabled")}</p>
+    {!busy && <Command locale={locale} label={t("analysisSubmit")} inputs={[pick(t, "task", t("modelTask"), analysisTasks)]}
+      describe={cause => describe(locale, cause)} after={() => Promise.resolve()} run={async input => {
+        const task = z.enum(analysisTasks).parse(input.task);
+        follow(await attempt.send({ task, session }, key => api.queue(session, task, key)));
+        return t("jobQueued");
+      }} />}
+    {crop && !busy && <>
+      <p>{t("similarCoverage")}</p>
+      <Command locale={locale} label={t("similarPrepare")} inputs={[
+        { key: "building", label: t("caseBuildingId"), limit: 36, schema: z.uuid() },
+      ]} describe={cause => describe(locale, cause)} after={() => Promise.resolve()} run={async input => {
+        const building = z.uuid().parse(input.building);
+        const result = await cropAttempt.send({ session, building }, key => api.queue(session, "IMAGE_EMBEDDING", key, building));
+        follow({ ...result, building });
+        return t("jobQueued");
+      }} />
+    </>}
+    {job && <ImportJob key={job.id} kind={job.kind} initial={job.id} locale={locale} api={api.jobs} lock={lock}>
+      {crop && job.building && <Similar api={crop} locale={locale} image={job.building} building />}
+    </ImportJob>}
+  </>;
+}
+
+export function JobList(props: Panel & { writable: boolean }) {
+  const [open, toggle] = useState(false);
+  return <>
+    <Action label={props.locale.t("analysisJobs")} variant="secondary" onPress={() => { toggle(!open); }} />
+    {open && <List {...props} />}
+  </>;
+}
+
+function List({ client, scope, incident, locale, writable }: Panel & { writable: boolean }) {
+  const { t } = locale;
+  const api = analysis(client, scope, incident);
+  const query = api.useList();
+  const [selected, select] = useState<string>();
+  const [busy, lock] = useState(false);
+  const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
+  return <Results query={query} locale={locale} empty={rows?.length === 0}>
+    {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
+      <Action variant="secondary" label={row.id} disabled={busy} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+      <p>{t(row.job_type)} · {new Date(row.queued_at).toLocaleString(locale.locale)}</p>
+      {selected === row.id ? <ImportJob initial={row.id} kind={row.job_type} api={api.jobs} locale={locale} lock={lock} writable={writable} /> :
+        <p>{t(jobStates[row.status])} · {(row.progress_pct / 100).toLocaleString(locale.locale, { style: "percent" })}</p>}
+    </article>)}
+  </Results>;
+}

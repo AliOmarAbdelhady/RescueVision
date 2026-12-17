@@ -7,3 +7,6 @@ build/
 .env.local
 .expo/
 # generated API types ARE committed (packages/api/src/generated) for reviewable diffs
+
+/apps/mobile/ios/
+/apps/mobile/android/

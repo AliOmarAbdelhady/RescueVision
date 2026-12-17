@@ -1,0 +1,70 @@
+import { useState } from "react";
+import { Text, View } from "react-native";
+import { alerts, type Alerts, type Gateway, type Scope } from "@rescuevision/api";
+import type { language } from "@rescuevision/i18n";
+import { Action } from "@rescuevision/ui/native";
+import { useFieldLive } from "../field-live";
+import { report, Status } from "../status";
+
+type Locale = ReturnType<typeof language>;
+interface Panel { api: Alerts; locale: Locale; status: "ACTIVE" | "ACKNOWLEDGED" }
+
+function Closure({ api, locale, status, id }: Panel & { id: string }) {
+  const query = api.useDetail(id);
+  const [offset, move] = useState(0);
+  const { t } = locale;
+  const row = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" ? query.data : undefined;
+  const road = (value: number) => t("roadId").replace("{id}", String(value));
+  return <View className="gap-2">
+    <Status locale={locale} query={query} />
+    {row && (row.status !== status ? <Text accessibilityRole="alert" className="text-fg">{t("stale")}</Text> : <>
+      <Text className="text-fg">{row.rule_code}</Text>
+      {row.assets.some(asset => asset.power_state === "UNKNOWN") && <Text className="text-fg">{t("powerUnknown")}</Text>}
+      {row.assets.some(asset => asset.treated_as_energized) && <Text accessibilityRole="alert" className="text-fg">{t("alertTreatedLive")}</Text>}
+      <Text accessibilityRole="header" className="text-fg">{t("alertSegments")}</Text>
+      {!row.closed_segments.length && <Text className="text-fg">{t("noRecords")}</Text>}
+      {row.closed_segments.slice(offset, offset + 25).map(segment => <Text key={segment} className="text-fg">{road(segment)}</Text>)}
+      {offset > 0 && <Action variant="secondary" label={t("previousSegments")} onPress={() => { move(offset - 25); }} />}
+      {offset + 25 < row.closed_segments.length && <Action variant="secondary" label={t("nextSegments")} onPress={() => { move(offset + 25); }} />}
+    </>)}
+  </View>;
+}
+
+function Warnings({ api, locale, status, live }: Panel & { live: boolean }) {
+  const { t } = locale;
+  const query = api.useAlerts(status);
+  const [selected, choose] = useState<string>();
+  const [expanded, expand] = useState(false);
+  const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
+  const first = rows?.[0];
+  return <View className="gap-2">
+    {first && <Text accessibilityRole="alert" className="text-fg">{t(status === "ACTIVE" ? "alertActive" : "alertSeen")} · {first.title}</Text>}
+    <Action variant="secondary" label={t(expanded ? "back" : status === "ACTIVE" ? "reviewActiveAlerts" : "alertSeen")}
+      onPress={() => { choose(undefined); expand(!expanded); }} />
+    {(expanded || query.isError || query.isPending) && <Status locale={locale} query={query} />}
+    {expanded && rows && <>
+      {!rows.length && <Text className="text-fg">{t("noRecords")}</Text>}
+      {query.shifted && <Action variant="secondary" label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}
+      {rows.map(row => <View key={row.id} className="gap-2">
+        <Action variant="secondary" label={row.title} disabled={!live || query.fetchStatus !== "idle"}
+          onPress={() => { choose(selected === row.id ? undefined : row.id); }} />
+        {live && selected === row.id && query.fetchStatus === "idle" && <Closure api={api} locale={locale} status={status} id={row.id} />}
+      </View>)}
+      {query.hasNextPage && <Action variant="secondary" disabled={query.isFetching} label={t("more")}
+        onPress={() => { query.fetchNextPage().catch(report); }} />}
+    </>}
+  </View>;
+}
+
+export function MissionAlerts({ client, scope, locale, incident }: {
+  client: Gateway; scope: Scope; locale: Locale; incident: string;
+}) {
+  const live = useFieldLive(client, scope, incident);
+  const api = alerts(client, scope, incident);
+  if (live === "denied") return <Text accessibilityRole="alert" className="text-fg">{locale.t("denied")}</Text>;
+  return <View className="gap-2">
+    {live !== "live" && <Text accessibilityRole="alert" className="text-fg">{locale.t(live)}</Text>}
+    <Warnings api={api} locale={locale} status="ACTIVE" live={live === "live"} />
+    <Warnings api={api} locale={locale} status="ACKNOWLEDGED" live={live === "live"} />
+  </View>;
+}

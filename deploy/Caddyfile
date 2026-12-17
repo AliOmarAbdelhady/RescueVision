@@ -1,0 +1,105 @@
+{
+	admin off
+	http_port 8080
+	https_port 8443
+	skip_install_trust
+	log default {
+		exclude http
+	}
+}
+
+(local) {
+	tls internal
+}
+(public) {
+	tls {
+		issuer acme
+	}
+}
+(plain) {
+	# HTTP-only integration fixtures.
+}
+
+{$RV_EDGE_ADDRESS} {
+	import {$RV_TLS_MODE}
+	# The application logs route templates and timing. Raw request URLs,
+	# including coordinate filters and signed query parameters, stay private.
+	log {
+		output discard
+	}
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+		>Cache-Control no-store
+	}
+
+	@object {
+		path /{$RV_S3_BUCKET:rescuevision}/*
+		method GET PUT HEAD
+		query X-Amz-Signature=*
+	}
+	handle @object {
+		# 100 MiB is the largest single PUT. Multipart parts are 8 MiB.
+		request_body {
+			max_size 104857600
+		}
+		reverse_proxy {$RV_STORAGE_UPSTREAM:seaweedfs:8333} {
+			header_up -Cookie
+			header_up -Authorization
+			header_up -Forwarded
+			header_down -Set-Cookie
+		}
+	}
+	@backend path /api/* /healthz /readyz
+	handle @backend {
+		request_body {
+			max_size 1048576
+		}
+		reverse_proxy {$RV_API_UPSTREAM:api:8000} {
+			header_up -Forwarded
+		}
+	}
+	@bucket path /{$RV_S3_BUCKET:rescuevision}/*
+	handle @bucket {
+		respond 404
+	}
+	@basemap {
+		method GET HEAD
+		path /maps/basemap.pmtiles
+	}
+	handle @basemap {
+		root * /srv/console
+		header Content-Type application/vnd.pmtiles
+		file_server
+	}
+	@otherMaps path /maps/*
+	handle @otherMaps {
+		respond 404
+	}
+	@console {
+		file {
+			root /srv/console
+			try_files /index.html
+		}
+		method GET HEAD
+		not path /api /api/* /healthz /readyz
+	}
+	handle @console {
+		root * /srv/console
+		header >Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+		@navigation {
+			header Accept *text/html*
+			not path /assets/* /favicon.ico
+			not file {path}
+		}
+		rewrite @navigation /index.html
+		file_server
+	}
+	handle {
+		respond 404
+	}
+}

@@ -1,39 +1,22 @@
-# RescueVision Frontend Platform
+# RescueVision frontend
 
-Monorepo for everything the user touches: the **Expo field app** (emergency, SOS,
-tracking, missions), the **React web dashboard** (statistics, buildings, cases,
-reports, live map), and the **shared typed API gateway** both consume.
+Use Node 22.13+, 24.3+ or 26+ and pnpm 9.15.0 in this directory. Run
+`pnpm install --frozen-lockfile`, then `pnpm dev:web` for the Vite console.
+For the Expo development client, run `pnpm --filter mobile exec expo run:ios`
+or `pnpm --filter mobile exec expo run:android` with the corresponding native
+toolchain installed. Reconnect an installed client with `pnpm dev:mobile`.
 
-```
-frontend/
-├── apps/
-│   ├── mobile/     # Expo (React Native) — responder field app
-│   └── web/        # React + Vite SPA — ops dashboard
-├── packages/
-│   ├── api/        # ★ THE GATEWAY: generated typed SDK + WS client + query hooks
-│   ├── contracts/  # shared domain language (damage classes, urgency, roles, events)
-│   ├── config/     # shared tsconfig / eslint / tailwind presets
-│   └── utils/      # pure helpers (geo math, formatting)
-└── tooling/        # generate-api script, docker configs
-```
+`pnpm build` creates the web distribution and both native JavaScript bundles.
+Native signing and installation are separate. From the repository root,
+`make check-ui` installs the lockfile and runs lint, TypeScript and tests for
+each workspace package. The web and native entry tests use Testing Library.
+The shared i18n package checks English and Arabic key and placeholder parity.
 
-**Read [`docs/FRONTEND.md`](../docs/FRONTEND.md) before
-writing code** — it defines the dependency law, folder responsibilities, data flows,
-and the decisions behind them.
+See [frontend rules](../docs/FRONTEND.md) and the [roadmap](../docs/frontend-plan/07-roadmap.md).
+The initial routes identify the app in the device language. Operational data
+must come through the shared API package.
 
-## Commands (run from here, always)
-
-```bash
-pnpm install          # once
-pnpm generate:api     # after any backend schema change (needs FastAPI running)
-pnpm dev:web          # web dashboard only
-pnpm dev:mobile       # Expo dev server
-pnpm build            # all packages + apps (topological order, cached)
-pnpm typecheck        # both apps + all packages
-pnpm lint
-```
-
-## The one rule
-
-Apps import packages. Packages never import apps. All HTTP and SSE traffic goes
-through `packages/api` — no `fetch`/`axios` in feature code, ever.
+The workspace pins patched file matching dependencies used by Expo fingerprinting
+and Jest coverage. On upgrades, check both with `pnpm audit --prod`,
+`pnpm --filter mobile exec jest --coverage --runInBand` and
+`pnpm --filter mobile exec fingerprint fingerprint:generate` before removing overrides.

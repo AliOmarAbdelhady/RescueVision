@@ -1,0 +1,32 @@
+{
+  "ASSIGNMENT": {
+    "body_key": "notifications.assignment.body",
+    "meaning": "A mission was assigned to the recipient or their team, or, for commanders, an assignee declined it.",
+    "title_key": "notifications.assignment.title"
+  },
+  "CASE_UPDATE": {
+    "body_key": null,
+    "meaning": "Reserved; the server writes none yet.",
+    "title_key": null
+  },
+  "HAZARD_ALERT": {
+    "body_key": null,
+    "meaning": "A hazard rule fired: the title is the rule's name and the body its warning.",
+    "title_key": null
+  },
+  "INVITATION": {
+    "body_key": "notifications.invitation.body",
+    "meaning": "The recipient's agency was invited to an incident.",
+    "title_key": "notifications.invitation.title"
+  },
+  "ROUTE_CHANGED": {
+    "body_key": "notifications.route_changed.body",
+    "meaning": "A new route was created for the mission or a road closure invalidated an active route. Check the current mission and route status before travel.",
+    "title_key": "notifications.route_changed.title"
+  },
+  "SOS": {
+    "body_key": "notifications.sos.body",
+    "meaning": "A responder raised an SOS the recipient should answer.",
+    "title_key": "notifications.sos.title"
+  }
+}

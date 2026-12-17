@@ -1,0 +1,958 @@
+{
+  "catch_up": {
+    "$defs": {
+      "EventOut": {
+        "description": "The envelope of one event, as sent on the stream and in a catch-up.",
+        "properties": {
+          "correlation_id": {
+            "format": "uuid",
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "id": {
+            "description": "The per-incident cursor, gap-free in commit order.",
+            "maximum": 9223372036854775807,
+            "minimum": 1,
+            "title": "Id",
+            "type": "integer"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": {
+              "$ref": "#/$defs/JsonValue"
+            },
+            "title": "Payload",
+            "type": "object"
+          },
+          "schema_version": {
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "type": {
+            "pattern": "^[a-z][a-z_]{0,31}(\\.[a-z][a-z_]{0,31}){1,2}$",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "schema_version",
+          "incident_id",
+          "type",
+          "occurred_at",
+          "correlation_id",
+          "payload"
+        ],
+        "title": "EventOut",
+        "type": "object"
+      },
+      "JsonValue": {}
+    },
+    "description": "Missed events after ``since``, filtered exactly like the stream.",
+    "properties": {
+      "events": {
+        "items": {
+          "$ref": "#/$defs/EventOut"
+        },
+        "title": "Events",
+        "type": "array"
+      },
+      "next_since": {
+        "description": "Send as ?since= next time; moves past filtered events.",
+        "maximum": 9223372036854775807,
+        "minimum": 0,
+        "title": "Next Since",
+        "type": "integer"
+      },
+      "resync_required": {
+        "description": "The cursor is older than the retained events: reload the incident, then continue from next_since.",
+        "title": "Resync Required",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "events",
+      "next_since",
+      "resync_required"
+    ],
+    "title": "CatchUpOut",
+    "type": "object"
+  },
+  "envelope": {
+    "$defs": {
+      "JsonValue": {}
+    },
+    "description": "The envelope of one event, as sent on the stream and in a catch-up.",
+    "properties": {
+      "correlation_id": {
+        "format": "uuid",
+        "title": "Correlation Id",
+        "type": "string"
+      },
+      "id": {
+        "description": "The per-incident cursor, gap-free in commit order.",
+        "maximum": 9223372036854775807,
+        "minimum": 1,
+        "title": "Id",
+        "type": "integer"
+      },
+      "incident_id": {
+        "format": "uuid",
+        "title": "Incident Id",
+        "type": "string"
+      },
+      "occurred_at": {
+        "format": "date-time",
+        "title": "Occurred At",
+        "type": "string"
+      },
+      "payload": {
+        "additionalProperties": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "title": "Payload",
+        "type": "object"
+      },
+      "schema_version": {
+        "maximum": 100,
+        "minimum": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "type": {
+        "pattern": "^[a-z][a-z_]{0,31}(\\.[a-z][a-z_]{0,31}){1,2}$",
+        "title": "Type",
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "schema_version",
+      "incident_id",
+      "type",
+      "occurred_at",
+      "correlation_id",
+      "payload"
+    ],
+    "title": "EventOut",
+    "type": "object"
+  },
+  "payloads": {
+    "alert.acknowledged@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id"
+        ],
+        "title": "AlertAcknowledged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "alert.acknowledged"
+    },
+    "alert.raised@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id"
+        ],
+        "title": "AlertRaised",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "alert.raised"
+    },
+    "alert.resolved@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "false_alarm": {
+            "title": "False Alarm",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "alert_id",
+          "false_alarm"
+        ],
+        "title": "AlertResolved",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "alert.resolved"
+    },
+    "assessment.reviewed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "building_id": {
+            "format": "uuid",
+            "title": "Building Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "building_id",
+          "assessment_id"
+        ],
+        "title": "AssessmentReviewed",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "assessment.reviewed"
+    },
+    "asset.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id"
+        ],
+        "title": "AssetUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "asset.updated"
+    },
+    "assignment.created@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "assignment_id": {
+            "format": "uuid",
+            "title": "Assignment Id",
+            "type": "string"
+          },
+          "mission_id": {
+            "format": "uuid",
+            "title": "Mission Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mission_id",
+          "assignment_id"
+        ],
+        "title": "AssignmentCreated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "assignment.created"
+    },
+    "assignment.responded@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "assignment_id": {
+            "format": "uuid",
+            "title": "Assignment Id",
+            "type": "string"
+          },
+          "mission_id": {
+            "format": "uuid",
+            "title": "Mission Id",
+            "type": "string"
+          },
+          "response": {
+            "enum": [
+              "ACCEPTED",
+              "DECLINED"
+            ],
+            "title": "Response",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mission_id",
+          "assignment_id",
+          "response"
+        ],
+        "title": "AssignmentResponded",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "assignment.responded"
+    },
+    "case.closed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "format": "uuid",
+            "title": "Case Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "CaseClosed",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "case.closed"
+    },
+    "case.created@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "format": "uuid",
+            "title": "Case Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "CaseCreated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "case.created"
+    },
+    "case.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "format": "uuid",
+            "title": "Case Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "CaseUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "case.updated"
+    },
+    "citizen_request.received@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "citizen_request_id": {
+            "format": "uuid",
+            "title": "Citizen Request Id",
+            "type": "string"
+          },
+          "request_type": {
+            "title": "Request Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "citizen_request_id",
+          "request_type"
+        ],
+        "title": "CitizenRequestReceived",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "citizen_request.received"
+    },
+    "citizen_request.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "citizen_request_id": {
+            "format": "uuid",
+            "title": "Citizen Request Id",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "citizen_request_id",
+          "status"
+        ],
+        "title": "CitizenRequestUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "citizen_request.updated"
+    },
+    "cost.estimated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "building_id": {
+            "format": "uuid",
+            "title": "Building Id",
+            "type": "string"
+          },
+          "estimate_id": {
+            "format": "uuid",
+            "title": "Estimate Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "building_id",
+          "estimate_id"
+        ],
+        "title": "CostEstimated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "cost.estimated"
+    },
+    "hazard.reported@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "hazard_id": {
+            "format": "uuid",
+            "title": "Hazard Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hazard_id"
+        ],
+        "title": "HazardReported",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "hazard.reported"
+    },
+    "hazard.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "hazard_id": {
+            "format": "uuid",
+            "title": "Hazard Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hazard_id"
+        ],
+        "title": "HazardUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "hazard.updated"
+    },
+    "incident.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "CONTAINED",
+              "CLOSED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "IncidentUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "incident.updated"
+    },
+    "job.finished@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "SUCCEEDED",
+              "FAILED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "status"
+        ],
+        "title": "JobFinished",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "job.finished"
+    },
+    "job.progress@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "progress_pct": {
+            "title": "Progress Pct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job_id",
+          "progress_pct"
+        ],
+        "title": "JobProgress",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "job.progress"
+    },
+    "layer.available@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "layer": {
+            "enum": [
+              "roads",
+              "damage",
+              "detections",
+              "buildings",
+              "rasters"
+            ],
+            "title": "Layer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "layer"
+        ],
+        "title": "LayerAvailable",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "layer.available"
+    },
+    "mission.created@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "mission_id": {
+            "format": "uuid",
+            "title": "Mission Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mission_id"
+        ],
+        "title": "MissionCreated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "mission.created"
+    },
+    "mission.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "mission_id": {
+            "format": "uuid",
+            "title": "Mission Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PLANNED",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mission_id",
+          "status"
+        ],
+        "title": "MissionUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "mission.updated"
+    },
+    "participation.changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "agency_id": {
+            "format": "uuid",
+            "title": "Agency Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "INVITED",
+              "WITHDRAWN"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agency_id",
+          "status"
+        ],
+        "title": "ParticipationChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "participation.changed"
+    },
+    "position.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "PositionUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "position.updated"
+    },
+    "report.updated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "report_id": {
+            "format": "uuid",
+            "title": "Report Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PENDING_APPROVAL",
+              "APPROVED",
+              "PUBLISHED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "report_id",
+          "status"
+        ],
+        "title": "ReportUpdated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "report.updated"
+    },
+    "road.condition_changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "segment_id": {
+            "title": "Segment Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "segment_id"
+        ],
+        "title": "RoadConditionChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "road.condition_changed"
+    },
+    "roads.closed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "alert_id"
+        ],
+        "title": "RoadsClosed",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "roads.closed"
+    },
+    "roads.reopened@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alert_id": {
+            "format": "uuid",
+            "title": "Alert Id",
+            "type": "string"
+          },
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alert_id",
+          "count"
+        ],
+        "title": "RoadsReopened",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "roads.reopened"
+    },
+    "route.invalidated@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "route_id": {
+            "format": "uuid",
+            "title": "Route Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "route_id"
+        ],
+        "title": "RouteInvalidated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "route.invalidated"
+    },
+    "route.planned@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "mission_id": {
+            "format": "uuid",
+            "title": "Mission Id",
+            "type": "string"
+          },
+          "route_id": {
+            "format": "uuid",
+            "title": "Route Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mission_id",
+          "route_id"
+        ],
+        "title": "RoutePlanned",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "route.planned"
+    },
+    "sos.acknowledged@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "sos_id": {
+            "format": "uuid",
+            "title": "Sos Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sos_id"
+        ],
+        "title": "SosAcknowledged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "sos.acknowledged"
+    },
+    "sos.raised@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "sos_id": {
+            "format": "uuid",
+            "title": "Sos Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sos_id"
+        ],
+        "title": "SosRaised",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "sos.raised"
+    },
+    "sos.resolved@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "sos_id": {
+            "format": "uuid",
+            "title": "Sos Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sos_id"
+        ],
+        "title": "SosResolved",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "sos.resolved"
+    },
+    "track.stationary@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "track_id": {
+            "format": "uuid",
+            "title": "Track Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "track_id"
+        ],
+        "title": "TrackStationary",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "track.stationary"
+    },
+    "zone.changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "created",
+              "updated",
+              "deleted"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "zone_id": {
+            "format": "uuid",
+            "title": "Zone Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "zone_id",
+          "action"
+        ],
+        "title": "ZoneChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "zone.changed"
+    }
+  },
+  "resync_required": {
+    "description": "The ``resync.required`` frame of a stream whose cursor is older than the\nretained events (or newer than the log). Reload the incident, then continue\nfrom ``next_since``; the frame's ``id`` is set to it. Never stored.",
+    "properties": {
+      "incident_id": {
+        "format": "uuid",
+        "title": "Incident Id",
+        "type": "string"
+      },
+      "next_since": {
+        "maximum": 9223372036854775807,
+        "minimum": 0,
+        "title": "Next Since",
+        "type": "integer"
+      },
+      "type": {
+        "const": "resync.required",
+        "default": "resync.required",
+        "title": "Type",
+        "type": "string"
+      }
+    },
+    "required": [
+      "incident_id",
+      "next_since"
+    ],
+    "title": "ResyncOut",
+    "type": "object"
+  }
+}

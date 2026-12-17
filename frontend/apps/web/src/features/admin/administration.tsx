@@ -1,0 +1,146 @@
+import { Jurisdiction } from "./jurisdiction";
+import { lazy, Suspense, useState } from "react";
+import { z } from "zod";
+import { directory, teams, type Gateway } from "@rescuevision/api";
+import { Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
+import { type AdminProps, Results, text, useCommand, value } from "../common";
+import { People } from "./people";
+import { TeamsPanel, VehiclesPanel } from "./resources";
+
+const types = ["GOVERNMENT", "EMS", "POLICE", "FIRE"] as const;
+
+const phone = z.union([z.literal(""), z.string().trim().min(1).max(32).regex(/^[0-9+()](?:[0-9+() -]*[0-9+()])?$/).regex(/[0-9]/)]);
+
+function Agency(props: AdminProps & { id: string; parents: { id: string; name: string }[]; loading: boolean }) {
+  const { api, locale, user, id } = props;
+  const { t } = locale;
+  const query = api.useAgency(id);
+  const agency = query.isSuccess ? query.data : undefined;
+  const command = useCommand(props);
+  const platform = user.permissions.includes("agency.manage");
+  return <Results locale={locale} query={query}>
+    {agency && <>
+      <p>{t(agency.agency_type)} · {t(agency.is_active ? "ACTIVE" : "inactive")}</p>
+      {agency.phone && <bdi>{agency.phone}</bdi>}
+      {agency.parent_agency_id && <p>{t("parentAgency")} · <bdi className="wrap-anywhere">
+        {props.parents.find(row => row.id === agency.parent_agency_id)?.name ?? agency.parent_agency_id}</bdi></p>}
+      {!query.isFetching && (platform || user.agency?.id === id) && <Command {...command} label={t("editAgency")}
+        inputs={[text("name", t("name"), agency.name),
+          { key: "phone", label: t("phone"), initial: agency.phone ?? "", limit: 32, schema: phone },
+          { key: "parent_agency_id", label: t("parentAgency"), initial: "keep", limit: 36,
+            schema: z.union([z.literal("keep"), z.literal("clear"), z.uuid()]),
+            choices: [{ value: "keep", label: t("keepParent") },
+              ...(agency.parent_agency_id ? [{ value: "clear", label: t("clearParent") }] : []),
+              ...props.parents.map(row => ({ value: row.id, label: row.name }))] },
+        ]} run={async values => {
+          const name = value(values, "name");
+          const number = phone.parse(values.phone) || null;
+          const parent = values.parent_agency_id;
+          if (parent !== "keep" && parent !== "clear" && (props.loading || !props.parents.some(row => row.id === parent))) {
+            throw new Invalid({ parent_agency_id: t("invalidField") });
+          }
+          await api.update(id, {
+            ...(name !== agency.name && { name }),
+            ...(number !== agency.phone && { phone: number }),
+            ...(parent !== "keep" && { parent_agency_id: parent === "clear" ? null : z.uuid().parse(parent) }),
+          });
+          return t("done");
+        }} />}
+      {!query.isFetching && <Jurisdiction {...props} current={agency.jurisdiction} editable={platform || user.agency?.id === id} />}
+      {platform && <Command {...command} label={t(agency.is_active ? "deactivateAgency" : "activateAgency")}
+        run={async () => {
+          await api.update(id, { is_active: !agency.is_active });
+          return t("done");
+        }} />}
+    </>}
+  </Results>;
+}
+
+export function Agencies(props: AdminProps) {
+  const { api, locale, user } = props;
+  const { t } = locale;
+  const [selected, select] = useState<string>();
+  const query = api.useAgencies();
+  const rows = query.data?.pages.flatMap(page => page.items);
+  const command = useCommand(props);
+  return <>
+    {user.permissions.includes("agency.manage") && <Command {...command} label={t("addAgency")}
+      inputs={[text("name", t("name")), {
+        key: "agency_type", label: t("agencyType"), limit: 16, schema: z.enum(types),
+        choices: types.map(code => ({ value: code, label: t(code) })),
+      }]} run={async values => {
+        await api.create({ name: value(values, "name"), agency_type: z.enum(types).parse(values.agency_type) });
+        return t("done");
+      }} />}
+    <Results locale={locale} query={query} empty={!rows?.length}>
+      {rows?.map(row => <div className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
+        <Action variant="secondary" label={row.name} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+        {selected === row.id && query.isSuccess && <Agency {...props} id={row.id} loading={query.isFetching}
+          parents={rows.filter(parent => parent.id !== row.id && parent.is_active)} />}
+      </div>)}
+    </Results>
+  </>;
+}
+
+export function Audit({ locale, api }: AdminProps) {
+  const query = api.useAudit();
+  const rows = query.data?.pages.flatMap(page => page.items);
+  return <Results locale={locale} query={query} empty={!rows?.length}>
+    {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
+      <bdi>{row.action}</bdi>
+      <bdi>{row.entity_table}</bdi>
+      {row.entity_id && <bdi className="wrap-anywhere">{row.entity_id}</bdi>}
+      <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+    </article>)}
+  </Results>;
+}
+
+const Prices = lazy(() => import("./prices"));
+const Models = lazy(() => import("./models"));
+const Rules = lazy(() => import("./rules"));
+const Facilities = lazy(() => import("./facilities"));
+
+type Panel = "costProfiles" | "aiModels" | "hazardRules" | "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
+export function Administration({ user, locale, client, supplemental = false }: Omit<AdminProps, "api"> & { client: Gateway; supplemental?: boolean }) {
+  const { t } = locale;
+  const [panel, select] = useState<Panel>();
+  const [api] = useState(() => directory(client, user));
+  const [resources] = useState(() => teams(client, user));
+  const people = user.permissions.includes("user.manage");
+  const teamsAllowed = user.permissions.includes("team.manage");
+  const props = { user, locale, api };
+  const platform = user.permissions.includes("agency.manage");
+  const rules = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("rule.manage");
+  const models = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("model.manage");
+  const pricing = user.permissions.includes("cost.edit_profile");
+  const permitted: Panel[] = [...(pricing ? ["costProfiles"] as const : []), ...(models ? ["aiModels"] as const : []), ...(rules ? ["hazardRules"] as const : []), ...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
+    ...(teamsAllowed ? ["teams", "vehicles", "facilities"] as const : [])];
+  const panels = permitted.filter(name => !supplemental || name === "costProfiles" || name === "facilities" || name === "hazardRules" || name === "aiModels");
+  if (!panels.length) return null;
+  return <RecoveryBoundary locale={locale}>
+    <section className="grid min-inline-0 gap-3" aria-label={t("administration")}>
+      <h2 className="text-2xl font-semibold">{t("administration")}</h2>
+      <div className="flex flex-wrap gap-2">
+        {panels.map(name => <Action key={name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
+          onPress={() => { select(name); }} />)}
+      </div>
+      {panel === "agencies" && people && <Agencies {...props} />}
+      {panel === "users" && people && <People {...props} />}
+      {panel === "audit" && platform && <Audit {...props} />}
+      {panel === "teams" && teamsAllowed && <TeamsPanel user={user} locale={locale} api={resources} />}
+      {panel === "vehicles" && teamsAllowed && <VehiclesPanel user={user} locale={locale} api={resources} />}
+      {panel === "facilities" && teamsAllowed && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Facilities client={client} locale={locale} user={user} />
+      </Suspense>}
+      {panel === "hazardRules" && rules && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Rules client={client} locale={locale} user={user} />
+      </Suspense>}
+      {panel === "costProfiles" && pricing && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Prices client={client} locale={locale} user={user} />
+      </Suspense>}
+      {panel === "aiModels" && models && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Models client={client} user={user} locale={locale} />
+      </Suspense>}
+    </section>
+  </RecoveryBoundary>;
+}

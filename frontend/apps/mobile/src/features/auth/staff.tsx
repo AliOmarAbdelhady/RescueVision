@@ -1,0 +1,239 @@
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import type { ReactElement } from "react";
+import { AppState, FlatList, ScrollView, Text, View } from "react-native";
+import { useForm } from "@tanstack/react-form";
+import { z } from "zod";
+import { Proof, Setup } from "./mfa";
+import { needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
+import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
+import type { language } from "@rescuevision/i18n";
+import { SosPanel } from "../sos/panel";
+import { deviceQueue } from "../services";
+import { report as reportFailure } from "../status";
+import { useQueue } from "../sos/queue";
+import { useInboxRows } from "../inbox/list";
+import { Device } from "../inbox/device";
+import { useCaseRows } from "../missions/cases";
+import { useMissionRows } from "../missions/mine";
+
+interface Props {
+  session: StaffSession;
+  citizen?: () => void;
+  locale: ReturnType<typeof language>;
+}
+
+const fieldNames = ["email", "password"] as const;
+const validators = {
+  email: z.email().max(254),
+  password: z.string().min(1).max(128),
+};
+
+function FieldList({ session, locale, user, header, saving, footer, sos }: Props & {
+  header: ReactElement; footer: ReactElement; user: Profile; saving: (busy: boolean) => void; sos: boolean;
+}) {
+  const ref = useRef<FlatList<ReactElement>>(null);
+  const props = { client: session.client, locale, user };
+  const missions = useMissionRows({ ...props, saving });
+  const inbox = useInboxRows(props);
+  const [caseHeader, ...assigned] = useCaseRows({ ...props, saving });
+  return <View className="flex-1">
+    {sos && <Action variant="secondary" label={locale.t("backToSos")}
+      onPress={() => { ref.current?.scrollToOffset({ offset: 0, animated: false }); }} />}
+    <FlatList ref={ref} keyboardShouldPersistTaps="handled" className="flex-1 px-6"
+      ListHeaderComponent={<>{header}<RecoveryBoundary locale={locale}>{caseHeader}</RecoveryBoundary></>} ListFooterComponent={footer}
+      data={[...assigned, ...missions, ...inbox]} keyExtractor={row => String(row.key)} windowSize={5} initialNumToRender={6}
+      renderItem={({ item }) => <View className="py-2"><RecoveryBoundary locale={locale}>{item}</RecoveryBoundary></View>} />
+  </View>;
+}
+
+function PendingWork({ actor, locale }: Pick<Props, "locale"> & { actor: string }) {
+  const query = useQuery({
+    queryKey: ["localPending", actor], networkMode: "always", retry: false, gcTime: 0,
+    queryFn: async () => (await deviceQueue()).pending(actor),
+  });
+  const { refetch } = query;
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", state => {
+      if (state === "active") refetch().catch(reportFailure);
+    });
+    return () => { listener.remove(); };
+  }, [refetch]);
+  if (query.isError) return <Text accessibilityRole="alert" className="text-fg">{locale.t("fieldStorage")}</Text>;
+  const count = query.isPending || query.isFetching ? locale.t("loading") :
+    locale.t("fieldPending").replace("{count}", query.data.toLocaleString(locale.locale));
+  return <Text accessibilityLiveRegion="polite" className="text-fg">{count}</Text>;
+}
+
+// A fresh query cache per signed-in user: switching accounts never shows the previous user's data (M4).
+function Signed({ session, locale, actor, user, logout, busy, stopRestore, account }: Props & {
+  account: ReactElement;
+  actor: string; user?: Profile; logout: () => void; busy: boolean; stopRestore: () => void;
+}) {
+  const [cache] = useState(() => new QueryClient());
+  useEffect(() => () => { cache.clear(); }, [cache]);
+  const [leaving, leave] = useState(false);
+  const [changing, lock] = useState(false);
+  const [progress, savingProgress] = useState(0);
+  const reports = Boolean(user?.permissions.includes("incident.view") && user.permissions.includes("hazard.report"));
+  const positions = user?.permissions.includes("position.share") ?? false;
+  const enabled = user?.permissions.includes("sos.raise") ?? false;
+  const queue = useQueue(session.client, actor, enabled && !busy);
+  const { t } = locale;
+  const [failed, fail] = useState(false);
+  const header = <View className="gap-4 py-6">
+    {account}
+    {user && !busy && !leaving && !queue.warning && !queue.busy && !progress &&
+      (enabled || positions || reports || user.permissions.some(permission =>
+        permission === "case.update" || permission === "case.verify" || permission === "mission.update_status")) &&
+      <RecoveryBoundary locale={locale}><PendingWork actor={actor} locale={locale} /></RecoveryBoundary>}
+    {(failed || queue.error) && <Text accessibilityRole="alert" className="text-fg">{t(queue.error ?? "sosStorage")}</Text>}
+    {queue.warning && <>
+      <Text accessibilityRole="alert" className="text-fg">{t("sosPurgeWarning")}</Text>
+      <Action label={t("cancel")} variant="secondary" onPress={() => { queue.warn(false); }} />
+    </>}
+    <Action label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || progress > 0 || changing || queue.busy}
+      onPress={() => { stopRestore(); leave(true); queue.logout(logout).finally(() => { leave(false); }).catch(() => { fail(true); }); }} />
+    {user && (enabled || positions || reports) && !leaving && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
+      <SosPanel saving={active => { savingProgress(n => n + (active ? 1 : -1)); }} client={session.client} user={user} locale={locale} queue={queue} />
+    </RecoveryBoundary>}
+  </View>;
+  return <QueryClientProvider client={cache}>
+    {user && !busy && !leaving && !queue.warning ?
+      <FieldList key={user.agency?.id} session={session} user={user} locale={locale} header={header} sos={enabled}
+        saving={active => { savingProgress(n => n + (active ? 1 : -1)); }}
+        footer={<RecoveryBoundary locale={locale}><Device session={session} locale={locale} actor={actor} lock={lock} /></RecoveryBoundary>} /> :
+      <ScrollView className="px-6" keyboardShouldPersistTaps="handled">{header}</ScrollView>}
+  </QueryClientProvider>;
+}
+
+export function Staff({ session, locale, citizen }: Props) {
+  const { t } = locale;
+  const [user, show] = useState<Profile | null>();
+  const [problem, report] = useState<ApiError>();
+  const [busy, setBusy] = useState(false);
+  const [remoteFailure, warn] = useState(false);
+  const generation = useRef(0);
+  const [owner, remember] = useState<string>();
+  const [version, reload] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const request = ++generation.current;
+    session.restore().then(profile => {
+      if (active && request === generation.current) { show(profile); remember(profile?.id); report(undefined); }
+    }).catch((error: unknown) => {
+      if (active && request === generation.current) {
+        const stored = session.queueActor();
+        remember(stored);
+        show(previous => previous?.id === stored ? previous : undefined);
+        report(error instanceof ApiError ? error : new ApiError(0));
+      }
+    });
+    return () => { active = false; };
+  }, [session, version]);
+
+  const [challenge, setChallenge] = useState<Challenge>();
+  const [restart, retry] = useState(false);
+  const [hidden, hide] = useState(AppState.currentState === "background");
+  const [setup, restrict] = useState<{ actor: string; required: boolean }>();
+  const restricted = user && (needsEnrollment(user) || user.id === setup?.actor);
+  useEffect(() => () => { challenge?.cancel(); }, [challenge]);
+  useLayoutEffect(() => {
+    if (!owner) return;
+    return onEnrollmentRequired(session.client, () => { restrict({ actor: owner, required: true }); });
+  }, [owner, session]);
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", state => {
+      hide(state !== "active");
+      if (state === "active" && user && !busy && !restricted) reload(value => value + 1);
+    });
+    return () => { subscription.remove(); };
+  }, [user, busy, restricted]);
+
+  function complete(profile: Profile | null) {
+    generation.current++;
+    restrict(undefined);
+    setChallenge(undefined);
+    report(undefined);
+    warn(false);
+    remember(profile?.id);
+    show(profile);
+  }
+
+  const form = useForm({
+    defaultValues: { email: "", password: "" },
+    onSubmit: async ({ value }) => {
+      if (busy) return;
+      setBusy(true);
+      try {
+        const result = await session.begin(value);
+        form.reset();
+        retry(false);
+        report(undefined);
+        if (result.kind === "challenge") setChallenge(result);
+        else complete(result.user);
+      } catch (error) {
+        report(error instanceof ApiError ? error : new ApiError(0));
+      } finally {
+        setBusy(false);
+      }
+    },
+  });
+  function logout() {
+    generation.current++;
+    restrict(undefined);
+    setBusy(true);
+    session.logout().then(() => { warn(false); }).catch(() => { warn(true); }).finally(() => {
+      report(undefined);
+      remember(undefined);
+      show(null);
+      setBusy(false);
+    }).catch(() => { report(new ApiError(0)); });
+  }
+  if (user === undefined && !problem) return <Text className="text-fg">{t("loading")}</Text>;
+  const account = <View className="gap-4 py-6">
+    {problem && <Text accessibilityRole="alert" className="text-fg">{t(problem.key)}</Text>}
+    {remoteFailure && <Text accessibilityRole="alert" className="text-fg">{t("staffLogoutFailed")}</Text>}
+    {restart && <Text accessibilityRole="alert" className="text-fg">{t("mfaRestart")}</Text>}
+    {challenge ? !hidden && <Proof locale={locale} cancel={() => { setChallenge(undefined); }}
+      verify={async (kind, code) => {
+        try { complete(await challenge.verify(kind, code)); }
+        catch (error) {
+          setChallenge(undefined);
+          retry(true);
+          report(error instanceof ApiError ? error : new ApiError(0));
+        }
+      }} /> : user === null ? <>
+      {fieldNames.map(name => (
+        <form.Field key={name} name={name} validators={{
+          onSubmit: ({ value }) => validators[name].safeParse(value).success ? undefined : t("invalidField"),
+        }}>
+          {field => <Field label={t(name)} secret={name === "password"} value={field.state.value}
+            maxLength={name === "email" ? 254 : 128} onChange={field.handleChange}
+            error={field.state.meta.errors.length ? t("invalidField") : undefined} />}
+        </form.Field>
+      ))}
+      <Action label={t(busy ? "loading" : "login")} disabled={busy}
+        onPress={() => { form.handleSubmit().catch(() => { report(new ApiError(0)); }); }} />
+      {citizen && <Action label={t("citizenEntry")} variant="secondary" disabled={busy} onPress={citizen} />}
+    </> : <>
+      {user && !problem && <Text className="text-fg">{user.full_name}</Text>}
+      {user && problem && <Text className="text-fg">{t("stale")}</Text>}
+      {user && restricted && !busy ? <>
+        {(needsEnrollment(user) || setup?.required) &&
+          <Text accessibilityRole="alert" className="text-fg">{t("errors.mfa_enrollment_required")}</Text>}
+        <Setup key={user.id} actor={user.id} locale={locale} session={session} finish={complete} hidden={hidden}
+          cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} />
+      </> : <>
+      {user && !user.mfa_enabled && !busy && <Action variant="secondary" label={t("mfaStart")}
+        onPress={() => { restrict({ actor: user.id, required: false }); }} />}
+      <Action variant="secondary" disabled={busy} label={t(problem ? "retry" : "refresh")}
+        onPress={() => { reload(value => value + 1); }} />
+      </>}
+    </>}
+  </View>;
+  return owner ? <Signed account={account} busy={busy} logout={logout} key={owner} actor={owner}
+    stopRestore={() => { generation.current++; }} session={session} locale={locale} user={restricted ? undefined : user ?? undefined} /> :
+    <ScrollView className="px-6" keyboardShouldPersistTaps="handled">{account}</ScrollView>;
+}

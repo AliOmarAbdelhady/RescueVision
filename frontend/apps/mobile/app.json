@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "RescueVision",
+    "slug": "rescuevision",
+    "scheme": "rescuevision",
+    "ios": {
+      "bundleIdentifier": "org.rescuevision.field"
+    },
+    "android": {
+      "allowBackup": false,
+      "package": "org.rescuevision.field"
+    },
+    "plugins": [
+      "expo-router",
+      "@maplibre/maplibre-react-native",
+      "expo-dev-client",
+      "expo-localization",
+      "expo-secure-store",
+      ["expo-sqlite", { "useSQLCipher": true }],
+      "expo-notifications",
+      ["expo-location", {
+        "locationAlwaysAndWhenInUsePermission": false,
+        "locationAlwaysPermission": false,
+        "motionUsagePermission": false,
+        "locationFullAccuracyPermission": false
+      }]
+    ],
+    "extra": {
+      "supportsRTL": true
+    }
+  }
+}

@@ -1,0 +1,1155 @@
+{
+  "account_inactive": {
+    "meaning": "The account is not active.",
+    "message_key": "errors.account_inactive",
+    "statuses": [
+      403
+    ]
+  },
+  "account_locked": {
+    "meaning": "Too many failed sign-ins: the account is locked for a while.",
+    "message_key": "errors.account_locked",
+    "statuses": [
+      401,
+      403
+    ]
+  },
+  "agency_field_forbidden": {
+    "meaning": "Only the platform admin changes an agency's type or turns it off.",
+    "message_key": "errors.agency_field_forbidden",
+    "statuses": [
+      403
+    ]
+  },
+  "agency_inactive": {
+    "meaning": "The agency is turned off: nobody can be invited to it.",
+    "message_key": "errors.agency_inactive",
+    "statuses": [
+      409
+    ]
+  },
+  "agency_name_taken": {
+    "meaning": "Another agency already has this name.",
+    "message_key": "errors.agency_name_taken",
+    "statuses": [
+      409
+    ]
+  },
+  "agency_not_found": {
+    "meaning": "No such agency.",
+    "message_key": "errors.agency_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "agency_not_invitable": {
+    "meaning": "The agency cannot be invited to this incident.",
+    "message_key": "errors.agency_not_invitable",
+    "statuses": [
+      409
+    ]
+  },
+  "agency_not_managed": {
+    "meaning": "You may manage only your own agency and its users.",
+    "message_key": "errors.agency_not_managed",
+    "statuses": [
+      403
+    ]
+  },
+  "agency_parent_loop": {
+    "meaning": "That parent agency would make a loop.",
+    "message_key": "errors.agency_parent_loop",
+    "statuses": [
+      409
+    ]
+  },
+  "agency_parent_unknown": {
+    "meaning": "The parent agency does not exist.",
+    "message_key": "errors.agency_parent_unknown",
+    "statuses": [
+      422
+    ]
+  },
+  "agency_required": {
+    "meaning": "Name the agency the new user belongs to.",
+    "message_key": "errors.agency_required",
+    "statuses": [
+      422
+    ]
+  },
+  "agency_team_manager_required": {
+    "meaning": "Platform management of team resources awaits owner decision OD-10.",
+    "message_key": "errors.agency_team_manager_required",
+    "statuses": [
+      403
+    ]
+  },
+  "agency_unknown": {
+    "meaning": "The agency does not exist.",
+    "message_key": "errors.agency_unknown",
+    "statuses": [
+      422
+    ]
+  },
+  "alert_not_found": {
+    "meaning": "The alert was not found.",
+    "message_key": "errors.alert_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "alert_transition": {
+    "meaning": "The alert cannot enter that state.",
+    "message_key": "errors.alert_transition",
+    "statuses": [
+      409
+    ]
+  },
+  "already_on_team": {
+    "meaning": "The responder already belongs to an active team.",
+    "message_key": "errors.already_on_team",
+    "statuses": [
+      409
+    ]
+  },
+  "analysis_input_missing": {
+    "meaning": "A georeferenced post-event raster is required.",
+    "message_key": "errors.analysis_input_missing",
+    "statuses": [
+      409
+    ]
+  },
+  "assessment_not_pending": {
+    "meaning": "No pending assessment matches this building.",
+    "message_key": "errors.assessment_not_pending",
+    "statuses": [
+      409
+    ]
+  },
+  "assessment_proposal_owner_required": {
+    "meaning": "Field proposals await owner approval under OD-26.",
+    "message_key": "errors.assessment_proposal_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "asset_not_found": {
+    "meaning": "The asset was not found.",
+    "message_key": "errors.asset_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "assignment_not_pending": {
+    "meaning": "This assignment is no longer pending or is not yours.",
+    "message_key": "errors.assignment_not_pending",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_unavailable": {
+    "meaning": "The assignment is unavailable or already exists.",
+    "message_key": "errors.assignment_unavailable",
+    "statuses": [
+      409
+    ]
+  },
+  "bad_request": {
+    "meaning": "The request is malformed.",
+    "message_key": "errors.bad_request",
+    "statuses": [
+      400
+    ]
+  },
+  "building_missing": {
+    "meaning": "Building not found.",
+    "message_key": "errors.building_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "busy": {
+    "meaning": "Too many sign-ins at once: try again shortly.",
+    "message_key": "errors.busy",
+    "statuses": [
+      503
+    ]
+  },
+  "call_sign_taken": {
+    "meaning": "This agency already has a vehicle with this call sign.",
+    "message_key": "errors.call_sign_taken",
+    "statuses": [
+      409
+    ]
+  },
+  "cancellation_note_required": {
+    "meaning": "Cancelling an active mission requires a reason.",
+    "message_key": "errors.cancellation_note_required",
+    "statuses": [
+      422
+    ]
+  },
+  "cannot_change_own_role": {
+    "meaning": "You cannot change your own role.",
+    "message_key": "errors.cannot_change_own_role",
+    "statuses": [
+      409
+    ]
+  },
+  "cannot_suspend_self": {
+    "meaning": "You cannot suspend yourself.",
+    "message_key": "errors.cannot_suspend_self",
+    "statuses": [
+      409
+    ]
+  },
+  "capture_missing": {
+    "meaning": "The capture session was not found.",
+    "message_key": "errors.capture_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "case_missing": {
+    "meaning": "The assistance case was not found.",
+    "message_key": "errors.case_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "case_reference_missing": {
+    "meaning": "The linked record was not found in this scope.",
+    "message_key": "errors.case_reference_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "case_track_conflict": {
+    "meaning": "Check track evidence and nearby or linked cases.",
+    "message_key": "errors.case_track_conflict",
+    "statuses": [
+      409
+    ]
+  },
+  "case_transition_invalid": {
+    "meaning": "The case cannot be changed in this state.",
+    "message_key": "errors.case_transition_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "case_transport_invalid": {
+    "meaning": "Transport requires a receiving facility.",
+    "message_key": "errors.case_transport_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "citizen_blocked": {
+    "meaning": "This account cannot submit requests.",
+    "message_key": "errors.citizen_blocked",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_conversion_owner_required": {
+    "meaning": "Hazard and road conversion await owner approval under OD-31.",
+    "message_key": "errors.citizen_conversion_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_link_invalid": {
+    "meaning": "The selected case or original request cannot be linked.",
+    "message_key": "errors.citizen_link_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "citizen_moderation_owner_required": {
+    "meaning": "Citizen history and blocking await owner approval under OD-05.",
+    "message_key": "errors.citizen_moderation_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_registration_owner_required": {
+    "meaning": "New citizen registration awaits owner approval under OD-09.",
+    "message_key": "errors.citizen_registration_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "citizen_request_decided": {
+    "meaning": "This request already has an outcome.",
+    "message_key": "errors.citizen_request_decided",
+    "statuses": [
+      409
+    ]
+  },
+  "citizen_request_missing": {
+    "meaning": "The help request was not found.",
+    "message_key": "errors.citizen_request_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "conflict": {
+    "meaning": "The request conflicts with the current state.",
+    "message_key": "errors.conflict",
+    "statuses": [
+      409
+    ]
+  },
+  "current_password_required": {
+    "meaning": "Changing the password needs the current one.",
+    "message_key": "errors.current_password_required",
+    "statuses": [
+      422
+    ]
+  },
+  "current_password_wrong": {
+    "meaning": "The current password is wrong.",
+    "message_key": "errors.current_password_wrong",
+    "statuses": [
+      403
+    ]
+  },
+  "detection_not_found": {
+    "meaning": "The detection was not found.",
+    "message_key": "errors.detection_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "detection_review_owner_required": {
+    "meaning": "Detection review awaits owner approval under OD-07.",
+    "message_key": "errors.detection_review_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "device_not_found": {
+    "meaning": "No registered device with this ID.",
+    "message_key": "errors.device_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "device_unavailable": {
+    "meaning": "This device cannot be registered.",
+    "message_key": "errors.device_unavailable",
+    "statuses": [
+      409
+    ]
+  },
+  "email_taken": {
+    "meaning": "Another account already uses this e-mail.",
+    "message_key": "errors.email_taken",
+    "statuses": [
+      409
+    ]
+  },
+  "embedding_missing": {
+    "meaning": "An eligible embedding was not found.",
+    "message_key": "errors.embedding_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "estimate_unavailable": {
+    "meaning": "Check the confirmed grade, floors and matching price inputs.",
+    "message_key": "errors.estimate_unavailable",
+    "statuses": [
+      409
+    ]
+  },
+  "export_too_large": {
+    "meaning": "Select a smaller area for export.",
+    "message_key": "errors.export_too_large",
+    "statuses": [
+      413
+    ]
+  },
+  "facility_capacity_invalid": {
+    "meaning": "Available capacity exceeds total capacity.",
+    "message_key": "errors.facility_capacity_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "facility_missing": {
+    "meaning": "The facility was not found.",
+    "message_key": "errors.facility_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "forbidden": {
+    "meaning": "The request is not allowed.",
+    "message_key": "errors.forbidden",
+    "statuses": [
+      403
+    ]
+  },
+  "hazard_engine_owner_required": {
+    "meaning": "Responder hazard evaluation awaits owner approval under OD-01.",
+    "message_key": "errors.hazard_engine_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "hazard_media_owner_required": {
+    "meaning": "Hazard photos await owner approval under OD-12.",
+    "message_key": "errors.hazard_media_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "hazard_not_found": {
+    "meaning": "The hazard was not found.",
+    "message_key": "errors.hazard_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "hazard_rule_exists": {
+    "meaning": "This hazard rule code is in use.",
+    "message_key": "errors.hazard_rule_exists",
+    "statuses": [
+      409
+    ]
+  },
+  "hazard_rule_missing": {
+    "meaning": "The hazard rule was not found.",
+    "message_key": "errors.hazard_rule_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "hazard_transition": {
+    "meaning": "The hazard cannot enter that state.",
+    "message_key": "errors.hazard_transition",
+    "statuses": [
+      409
+    ]
+  },
+  "http_error": {
+    "meaning": "Another HTTP error.",
+    "message_key": "errors.http_error",
+    "statuses": [
+      400,
+      404,
+      405,
+      406,
+      409
+    ]
+  },
+  "idempotency_key_expired": {
+    "meaning": "This Idempotency-Key is older than 7 days: send the command with a new key.",
+    "message_key": "errors.idempotency_key_expired",
+    "statuses": [
+      409
+    ]
+  },
+  "idempotency_key_invalid": {
+    "meaning": "The Idempotency-Key must be 1 to 128 printable ASCII characters.",
+    "message_key": "errors.idempotency_key_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "idempotency_key_required": {
+    "meaning": "This command needs an Idempotency-Key header.",
+    "message_key": "errors.idempotency_key_required",
+    "statuses": [
+      422
+    ]
+  },
+  "idempotency_key_reused": {
+    "meaning": "This Idempotency-Key was already used for a different request.",
+    "message_key": "errors.idempotency_key_reused",
+    "statuses": [
+      409
+    ]
+  },
+  "idempotency_request_in_progress": {
+    "meaning": "The first request with this Idempotency-Key is still running: retry later.",
+    "message_key": "errors.idempotency_request_in_progress",
+    "statuses": [
+      409
+    ]
+  },
+  "image_missing": {
+    "meaning": "The image was not found.",
+    "message_key": "errors.image_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "image_update_owner_required": {
+    "meaning": "Image changes await owner approval under OD-25.",
+    "message_key": "errors.image_update_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "incident_closed": {
+    "meaning": "This incident is closed.",
+    "message_key": "errors.incident_closed",
+    "statuses": [
+      409
+    ]
+  },
+  "incident_lead_required": {
+    "meaning": "Lead agency required. Support withdrawal awaits owner decision OD-11.",
+    "message_key": "errors.incident_lead_required",
+    "statuses": [
+      403
+    ]
+  },
+  "incident_not_found": {
+    "meaning": "No such incident, or you do not take part in it.",
+    "message_key": "errors.incident_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "incident_overlap": {
+    "meaning": "Confirm the overlap with a visible incident.",
+    "message_key": "errors.incident_overlap",
+    "statuses": [
+      409
+    ]
+  },
+  "incident_read_only": {
+    "meaning": "You can see this incident but not act in it (historical, or platform admin).",
+    "message_key": "errors.incident_read_only",
+    "statuses": [
+      403
+    ]
+  },
+  "incident_status_unchanged": {
+    "meaning": "This incident already has the requested status.",
+    "message_key": "errors.incident_status_unchanged",
+    "statuses": [
+      409
+    ]
+  },
+  "internal_error": {
+    "meaning": "Something went wrong on our side.",
+    "message_key": "errors.internal_error",
+    "statuses": [
+      500
+    ]
+  },
+  "invalid_credentials": {
+    "meaning": "The e-mail or password is wrong.",
+    "message_key": "errors.invalid_credentials",
+    "statuses": [
+      401
+    ]
+  },
+  "invalid_cursor": {
+    "meaning": "The page cursor was altered, or belongs to another list or filter.",
+    "message_key": "errors.invalid_cursor",
+    "statuses": [
+      422
+    ]
+  },
+  "invalid_footprint": {
+    "meaning": "A valid footprint within the incident is required.",
+    "message_key": "errors.invalid_footprint",
+    "statuses": [
+      422
+    ]
+  },
+  "invalid_geometry": {
+    "meaning": "The area's rings cross themselves or are not valid.",
+    "message_key": "errors.invalid_geometry",
+    "statuses": [
+      422
+    ]
+  },
+  "invalid_input": {
+    "meaning": "A field is missing, unknown or out of bounds.",
+    "message_key": "errors.invalid_input",
+    "statuses": [
+      422
+    ]
+  },
+  "invalid_token": {
+    "meaning": "The link or token is invalid, used or expired.",
+    "message_key": "errors.invalid_token",
+    "statuses": [
+      401
+    ]
+  },
+  "invitation_not_open": {
+    "meaning": "There is no pending invitation.",
+    "message_key": "errors.invitation_not_open",
+    "statuses": [
+      409
+    ]
+  },
+  "job_missing": {
+    "meaning": "The processing job was not found.",
+    "message_key": "errors.job_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "job_not_failed": {
+    "meaning": "Only a failed job can be retried.",
+    "message_key": "errors.job_not_failed",
+    "statuses": [
+      409
+    ]
+  },
+  "job_type_disabled": {
+    "meaning": "This job type is unavailable.",
+    "message_key": "errors.job_type_disabled",
+    "statuses": [
+      409
+    ]
+  },
+  "media_missing": {
+    "meaning": "The media file was not found.",
+    "message_key": "errors.media_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "membership_inactive": {
+    "meaning": "The responder has no active membership in this team.",
+    "message_key": "errors.membership_inactive",
+    "statuses": [
+      409
+    ]
+  },
+  "method_not_allowed": {
+    "meaning": "This method is not allowed here.",
+    "message_key": "errors.method_not_allowed",
+    "statuses": [
+      405
+    ]
+  },
+  "mfa_code_invalid": {
+    "meaning": "The authenticator code is not current.",
+    "message_key": "errors.mfa_code_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "mfa_enrollment_required": {
+    "meaning": "Complete authenticator enrollment first.",
+    "message_key": "errors.mfa_enrollment_required",
+    "statuses": [
+      403
+    ]
+  },
+  "mfa_setup_unavailable": {
+    "meaning": "Enrollment is unavailable or expired.",
+    "message_key": "errors.mfa_setup_unavailable",
+    "statuses": [
+      409
+    ]
+  },
+  "mission_cancel_forbidden": {
+    "meaning": "Only an owning commander may cancel this mission.",
+    "message_key": "errors.mission_cancel_forbidden",
+    "statuses": [
+      403
+    ]
+  },
+  "mission_not_found": {
+    "meaning": "No such mission, or it is not assigned to you.",
+    "message_key": "errors.mission_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "mission_target_invalid": {
+    "meaning": "The target must be inside this incident.",
+    "message_key": "errors.mission_target_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "mission_transition": {
+    "meaning": "This mission status change is not allowed.",
+    "message_key": "errors.mission_transition",
+    "statuses": [
+      409
+    ]
+  },
+  "model_active": {
+    "meaning": "An active model cannot be edited.",
+    "message_key": "errors.model_active",
+    "statuses": [
+      409
+    ]
+  },
+  "model_incomplete": {
+    "meaning": "The model needs weights, a digest and evaluation metrics.",
+    "message_key": "errors.model_incomplete",
+    "statuses": [
+      409
+    ]
+  },
+  "model_missing": {
+    "meaning": "The selected model was not found.",
+    "message_key": "errors.model_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "model_version_exists": {
+    "meaning": "That model version is already registered.",
+    "message_key": "errors.model_version_exists",
+    "statuses": [
+      409
+    ]
+  },
+  "new_password_required": {
+    "meaning": "A current password was sent without a new one.",
+    "message_key": "errors.new_password_required",
+    "statuses": [
+      422
+    ]
+  },
+  "not_acceptable": {
+    "meaning": "Ask for text/event-stream, or send ?since= to catch up as JSON.",
+    "message_key": "errors.not_acceptable",
+    "statuses": [
+      406
+    ]
+  },
+  "not_authoring_agency": {
+    "meaning": "Only the agency that wrote this record may change it.",
+    "message_key": "errors.not_authoring_agency",
+    "statuses": [
+      403
+    ]
+  },
+  "not_found": {
+    "meaning": "Nothing here, or nothing you may see.",
+    "message_key": "errors.not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "not_ready": {
+    "meaning": "The API is up but a dependency is not ready (readiness probe).",
+    "message_key": "errors.not_ready",
+    "statuses": [
+      503
+    ]
+  },
+  "origin_not_allowed": {
+    "meaning": "A browser write that did not come from the console.",
+    "message_key": "errors.origin_not_allowed",
+    "statuses": [
+      403
+    ]
+  },
+  "otp_unavailable": {
+    "meaning": "The SMS provider is unavailable.",
+    "message_key": "errors.otp_unavailable",
+    "statuses": [
+      503
+    ]
+  },
+  "password_too_common": {
+    "meaning": "The password is too common or too simple.",
+    "message_key": "errors.password_too_common",
+    "statuses": [
+      422
+    ]
+  },
+  "password_too_long": {
+    "meaning": "The password has more than 128 characters.",
+    "message_key": "errors.password_too_long",
+    "statuses": [
+      422
+    ]
+  },
+  "password_too_short": {
+    "meaning": "The password has fewer than 12 characters.",
+    "message_key": "errors.password_too_short",
+    "statuses": [
+      422
+    ]
+  },
+  "payload_too_large": {
+    "meaning": "The request body is too large.",
+    "message_key": "errors.payload_too_large",
+    "statuses": [
+      413
+    ]
+  },
+  "permission_denied": {
+    "meaning": "Your role does not have this permission.",
+    "message_key": "errors.permission_denied",
+    "statuses": [
+      403
+    ]
+  },
+  "preset_not_found": {
+    "meaning": "No preset for this agency and role.",
+    "message_key": "errors.preset_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "profile_exists": {
+    "meaning": "A price profile already uses this name.",
+    "message_key": "errors.profile_exists",
+    "statuses": [
+      409
+    ]
+  },
+  "profile_missing": {
+    "meaning": "Cost profile not found.",
+    "message_key": "errors.profile_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "queue_full": {
+    "meaning": "The heavy job queue is full.",
+    "message_key": "errors.queue_full",
+    "statuses": [
+      503
+    ]
+  },
+  "raster_source_invalid": {
+    "meaning": "Check the accepted file, digest, session and bounds.",
+    "message_key": "errors.raster_source_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "rate_limited": {
+    "meaning": "Too many requests: wait for Retry-After.",
+    "message_key": "errors.rate_limited",
+    "statuses": [
+      429
+    ]
+  },
+  "report_draft_owner_required": {
+    "meaning": "Draft changes for this role await owner decision OD-03.",
+    "message_key": "errors.report_draft_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "report_missing": {
+    "meaning": "The report was not found.",
+    "message_key": "errors.report_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_pdf_missing": {
+    "meaning": "The report PDF is unavailable.",
+    "message_key": "errors.report_pdf_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_queue_owner_required": {
+    "meaning": "PDF queueing for this role awaits owner decision OD-06.",
+    "message_key": "errors.report_queue_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "report_recipient_missing": {
+    "meaning": "A receiving agency is missing or inactive.",
+    "message_key": "errors.report_recipient_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_scope_missing": {
+    "meaning": "The zone or mission was not found.",
+    "message_key": "errors.report_scope_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "report_transition_invalid": {
+    "meaning": "The report is in the wrong state for this operation.",
+    "message_key": "errors.report_transition_invalid",
+    "statuses": [
+      409
+    ]
+  },
+  "responder_not_found": {
+    "meaning": "No active responder in your agency with this ID.",
+    "message_key": "errors.responder_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "road_effects_owner_required": {
+    "meaning": "Responder road changes await an owner decision under OD-30.",
+    "message_key": "errors.road_effects_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "road_hazard_closed": {
+    "meaning": "An active hazard controls this segment.",
+    "message_key": "errors.road_hazard_closed",
+    "statuses": [
+      409
+    ]
+  },
+  "road_import_missing": {
+    "meaning": "An accepted base map is required.",
+    "message_key": "errors.road_import_missing",
+    "statuses": [
+      409
+    ]
+  },
+  "road_not_found": {
+    "meaning": "The road segment was not found.",
+    "message_key": "errors.road_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "role_not_assignable": {
+    "meaning": "Only the platform admin gives the platform admin role.",
+    "message_key": "errors.role_not_assignable",
+    "statuses": [
+      403
+    ]
+  },
+  "role_scope_mismatch": {
+    "meaning": "A platform role has no agency, and an agency role needs one.",
+    "message_key": "errors.role_scope_mismatch",
+    "statuses": [
+      422
+    ]
+  },
+  "role_unknown": {
+    "meaning": "No such role.",
+    "message_key": "errors.role_unknown",
+    "statuses": [
+      422
+    ]
+  },
+  "route_changed": {
+    "meaning": "The proposed route is no longer available.",
+    "message_key": "errors.route_changed",
+    "statuses": [
+      409
+    ]
+  },
+  "route_context_missing": {
+    "meaning": "No eligible vehicle, mission or nearby road node.",
+    "message_key": "errors.route_context_missing",
+    "statuses": [
+      404
+    ]
+  },
+  "route_not_found": {
+    "meaning": "The route was not found.",
+    "message_key": "errors.route_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "routing_busy": {
+    "meaning": "Route planning exceeded its time budget.",
+    "message_key": "errors.routing_busy",
+    "statuses": [
+      503
+    ]
+  },
+  "sos_transition": {
+    "meaning": "This SOS cannot make that transition.",
+    "message_key": "errors.sos_transition",
+    "statuses": [
+      409
+    ]
+  },
+  "streams_full": {
+    "meaning": "The server has no room for another live stream right now.",
+    "message_key": "errors.streams_full",
+    "statuses": [
+      503
+    ]
+  },
+  "support_not_participating": {
+    "meaning": "No open or active support participation exists.",
+    "message_key": "errors.support_not_participating",
+    "statuses": [
+      409
+    ]
+  },
+  "task_disabled": {
+    "meaning": "The requested model or task is unavailable.",
+    "message_key": "errors.task_disabled",
+    "statuses": [
+      409
+    ]
+  },
+  "team_name_taken": {
+    "meaning": "This agency already has a team with this name.",
+    "message_key": "errors.team_name_taken",
+    "statuses": [
+      409
+    ]
+  },
+  "team_not_found": {
+    "meaning": "No visible team with this ID.",
+    "message_key": "errors.team_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "too_many_streams": {
+    "meaning": "You already have the most live streams allowed: close one first.",
+    "message_key": "errors.too_many_streams",
+    "statuses": [
+      429
+    ]
+  },
+  "track_not_found": {
+    "meaning": "The track was not found.",
+    "message_key": "errors.track_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "unauthenticated": {
+    "meaning": "No valid session: sign in again.",
+    "message_key": "errors.unauthenticated",
+    "statuses": [
+      401
+    ]
+  },
+  "unavailable": {
+    "meaning": "The service is busy or a dependency is down.",
+    "message_key": "errors.unavailable",
+    "statuses": [
+      503
+    ]
+  },
+  "unmatched_owner_required": {
+    "meaning": "Unmatched request handling awaits owner approval under OD-04.",
+    "message_key": "errors.unmatched_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "unsupported_media_type": {
+    "meaning": "The request body has the wrong media type.",
+    "message_key": "errors.unsupported_media_type",
+    "statuses": [
+      415
+    ]
+  },
+  "upload_closed": {
+    "meaning": "This upload has expired or already completed.",
+    "message_key": "errors.upload_closed",
+    "statuses": [
+      409
+    ]
+  },
+  "upload_incomplete": {
+    "meaning": "The object is missing or incomplete.",
+    "message_key": "errors.upload_incomplete",
+    "statuses": [
+      409
+    ]
+  },
+  "upload_not_found": {
+    "meaning": "No matching upload or open capture session.",
+    "message_key": "errors.upload_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "upload_parts_invalid": {
+    "meaning": "Supply the complete ordered list of parts.",
+    "message_key": "errors.upload_parts_invalid",
+    "statuses": [
+      422
+    ]
+  },
+  "user_already_suspended": {
+    "meaning": "The user is already suspended.",
+    "message_key": "errors.user_already_suspended",
+    "statuses": [
+      409
+    ]
+  },
+  "user_not_found": {
+    "meaning": "No such user, or one you may not see.",
+    "message_key": "errors.user_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "user_not_invited": {
+    "meaning": "The user has already accepted the invitation.",
+    "message_key": "errors.user_not_invited",
+    "statuses": [
+      409
+    ]
+  },
+  "user_not_managed": {
+    "meaning": "You may not manage this user.",
+    "message_key": "errors.user_not_managed",
+    "statuses": [
+      403
+    ]
+  },
+  "user_not_suspended": {
+    "meaning": "Only a suspended user can be reactivated.",
+    "message_key": "errors.user_not_suspended",
+    "statuses": [
+      409
+    ]
+  },
+  "utility_owner_required": {
+    "meaning": "Utility updates await owner approval under OD-37.",
+    "message_key": "errors.utility_owner_required",
+    "statuses": [
+      403
+    ]
+  },
+  "vehicle_not_found": {
+    "meaning": "No visible vehicle with this ID.",
+    "message_key": "errors.vehicle_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "vision_input_missing": {
+    "meaning": "Vision requires 1 to 512 located images at 5 cm per pixel or better.",
+    "message_key": "errors.vision_input_missing",
+    "statuses": [
+      409
+    ]
+  },
+  "zone_not_found": {
+    "meaning": "No such zone in this incident.",
+    "message_key": "errors.zone_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "zone_outside_incident": {
+    "meaning": "The geometry must be valid and inside the incident.",
+    "message_key": "errors.zone_outside_incident",
+    "statuses": [
+      422
+    ]
+  }
+}

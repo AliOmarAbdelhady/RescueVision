@@ -1,0 +1,20 @@
+{
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "lint": "cd ../.. && eslint --max-warnings 0 packages/api",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "name": "@rescuevision/api",
+  "main": "src/index.ts",
+  "dependencies": {
+    "zod": "4.6.7",
+    "@rescuevision/contracts": "workspace:*",
+    "@rescuevision/i18n": "workspace:*",
+    "@tanstack/react-query": "^5.90.0",
+    "react": "19.3.0",
+    "openapi-fetch": "0.17.0",
+    "lossless-json": "^4.3.0"
+  }
+}

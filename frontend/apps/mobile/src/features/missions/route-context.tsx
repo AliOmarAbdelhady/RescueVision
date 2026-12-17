@@ -1,0 +1,96 @@
+import { Suspense, useState } from "react";
+import { Text, View } from "react-native";
+import { hazards, roads, viewport, zones, type Gateway, type Scope } from "@rescuevision/api";
+import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
+import type { language } from "@rescuevision/i18n";
+import { report, Status } from "../status";
+import { routeBounds } from "./route-bounds";
+import FieldMap from "./field-map";
+
+export type Shape = { type: "Point"; coordinates: number[] } | { type: "LineString"; coordinates: number[][] } |
+  { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
+interface Input { client: Gateway; scope: Scope; incident: string; locale: ReturnType<typeof language>; points: [number, number][] }
+type Query = Parameters<typeof Status>[0]["query"] & {
+  shifted: boolean; hasNextPage: boolean; restart: () => Promise<void>; fetchNextPage: () => Promise<unknown>;
+  isSuccess: boolean; isFetchedAfterMount: boolean; fetchStatus: string;
+};
+interface Item { label: string; shape: Shape; id: string }
+
+function bounded(items: Item[]) {
+  let count = 0;
+  for (const { shape } of items) {
+    const rings = shape.type === "Point" ? [[shape.coordinates]] : shape.type === "LineString" ?
+      [shape.coordinates] : shape.type === "Polygon" ? shape.coordinates : shape.coordinates.flat();
+    for (const ring of rings) {
+      count += ring.length;
+      if (count > 20000 || ring.some(([x = NaN, y = NaN]) => !(Math.abs(x) <= 180 && Math.abs(y) <= 85))) return;
+      if ((shape.type === "Polygon" || shape.type === "MultiPolygon") &&
+        (ring.length < 4 || ring[0]?.[0] !== ring.at(-1)?.[0] || ring[0]?.[1] !== ring.at(-1)?.[1])) return;
+    }
+  }
+  return items.map(row => row.shape);
+}
+
+function Surface({ points, locale, rows = [], query }: Input & { rows?: Item[]; query?: Query }) {
+  const { t } = locale;
+  const fresh = !query || (query.isFetchedAfterMount && query.isSuccess && query.fetchStatus === "idle");
+  const visible = fresh ? rows : [];
+  const shapes = bounded(visible);
+  return <View className="gap-2">
+    {query && <>
+      <Text className="text-fg">{t("fieldContextPages")}</Text>
+      <Status locale={locale} query={query} />
+      {query.fetchStatus === "paused" && <Text className="text-fg">{t("stale")}</Text>}
+      {fresh && !visible.length && <Text className="text-fg">{t("noRecords")}</Text>}
+    </>}
+    <RecoveryBoundary locale={locale}>
+      <Suspense fallback={<Text className="text-fg">{t("loading")}</Text>}>
+        {shapes ? <FieldMap points={points} shapes={shapes} unavailable={t("mapUnavailable")} /> :
+          <Text className="text-fg">{t("mapUnavailable")}</Text>}
+      </Suspense>
+    </RecoveryBoundary>
+    {visible.map(item => <Text key={item.id} className="text-fg">{item.label}</Text>)}
+    {query?.shifted && <Action label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}
+    {query?.hasNextPage && <Action disabled={!fresh} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
+  </View>;
+}
+
+function Roads(props: Input & { bbox: string }) {
+  const query = roads(props.client, props.scope, props.incident).useSegments(props.bbox, true);
+  const label = (id: number) => props.locale.t("roadId").replace("{id}", String(id));
+  return <Surface {...props} query={query} rows={query.data?.pages.flatMap(page => page.items.map(row => ({
+    id: String(row.id), label: label(row.id),
+    shape: { type: "LineString" as const, coordinates: row.coordinates },
+  })))} />;
+}
+function Hazards(props: Input & { bbox: string }) {
+  const query = hazards(props.client, props.scope, props.incident).useHazards(props.bbox);
+  const { t } = props.locale;
+  const rows = query.data?.pages.flatMap(page => page.items.map(row => ({
+    id: row.id, label: [t(row.hazard_type), t(row.status), t(row.origin)].join(" · "), shape: row.geom,
+  })));
+  return <Surface {...props} query={query} rows={rows} />;
+}
+function Zones(props: Input) {
+  const query = zones(props.client, props.scope, props.incident).useZones();
+  const rows = query.data?.pages.flatMap(page => page.items.map(row => ({
+    id: row.id, label: row.name + " · " + props.locale.t(row.zone_type), shape: row.geom,
+  })));
+  return <Surface {...props} query={query} rows={rows} />;
+}
+
+export function RouteContext(props: Input) {
+  const { t } = props.locale;
+  const [layer, choose] = useState<"zones" | "roads" | "hazards">();
+  const box = viewport.safeParse(routeBounds(props.points)?.map(value => value.toFixed(7)).join(","));
+  return <View className="gap-2">
+    <Action variant="secondary" label={t("zones")} onPress={() => { choose("zones"); }} />
+    {box.success ? <>
+      <Action variant="secondary" label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
+      <Action variant="secondary" label={t("hazards")} onPress={() => { choose("hazards"); }} />
+    </> : <Text className="text-fg">{t("fieldContextLarge")}</Text>}
+    {layer && <Action variant="secondary" label={t("fieldContextHide")} onPress={() => { choose(undefined); }} />}
+    {layer === "zones" ? <Zones {...props} /> : layer === "roads" && box.success ? <Roads {...props} bbox={box.data} /> :
+      layer === "hazards" && box.success ? <Hazards {...props} bbox={box.data} /> : <Surface {...props} />}
+  </View>;
+}

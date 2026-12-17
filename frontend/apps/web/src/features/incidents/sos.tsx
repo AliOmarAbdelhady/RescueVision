@@ -1,0 +1,60 @@
+import { useState } from "react";
+import { z } from "zod";
+import { lifecycle, sos, type SosAlert } from "@rescuevision/api";
+import { Command, type Input } from "@rescuevision/ui";
+import { fill, Results, useCommand } from "../common";
+import type { Detail, Locale, Props } from "./manage";
+
+const resolution = (t: Locale["t"]): Input => ({ key: "note", label: t("resolutionNote"), limit: 500,
+  schema: z.union([z.literal(""), z.string().trim().min(1).max(500)]) });
+
+function Alert({ row, locale }: { row: SosAlert; locale: Locale }) {
+  const { t } = locale;
+  const number = (value: number, digits: number) => value.toLocaleString(locale.locale, { maximumFractionDigits: digits });
+  const time = (value: string) => new Date(value).toLocaleString(locale.locale);
+  const place = fill(t("sosPlace"), { lat: number(row.location.lat, 5), lon: number(row.location.lon, 5),
+    error: row.location_error_m === null ? "—" : number(row.location_error_m, 1) });
+  const raised = fill(t("sosRaisedAt"), { time: time(row.triggered_at) });
+  const acknowledged = row.acknowledged_at && fill(t("sosAcknowledgedAt"), { time: time(row.acknowledged_at) });
+  const resolved = row.resolved_at && fill(t("sosResolvedAt"), { time: time(row.resolved_at) });
+  return <>
+    <p className="font-semibold">{t(row.status)}</p>
+    {row.message && <p><bdi>{row.message}</bdi></p>}
+    <p className="text-sm text-fg-muted">{place}</p>
+    <p className="text-sm text-fg-muted">{raised}</p>
+    {acknowledged && <p className="text-sm text-fg-muted">{acknowledged}</p>}
+    {resolved && <p className="text-sm text-fg-muted">{resolved}</p>}
+    {row.resolution_note && <p><bdi>{row.resolution_note}</bdi></p>}
+  </>;
+}
+
+// w6: everyone in the incident reads SOS alerts; holders of sos.respond acknowledge and resolve them.
+export function SosPanel(props: Props & { item: Detail }) {
+  const { client, scope, user, locale, item } = props;
+  const { t } = locale;
+  const [api] = useState(() => sos(client, scope, item.id));
+  const [changes] = useState(() => lifecycle(client, scope));
+  const command = useCommand({ api: changes, locale });
+  const query = api.useAlerts();
+  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
+  const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
+  const responder = item.participation_status === "ACTIVE" && !item.is_historical
+    && item.status !== "CLOSED" && user.permissions.includes("sos.respond");
+  return <section className="grid gap-2" aria-label={t("sosAlerts")}>
+    <h3 className="text-xl">{t("sosAlerts")}</h3>
+    <Results locale={locale} query={query} empty={rows?.length === 0}>
+      {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
+        <Alert row={row} locale={locale} />
+        {responder && row.status === "TRIGGERED" && <Command {...command} label={t("acknowledgeSos")} run={async () => {
+          await api.acknowledge(row.id);
+          return t("done");
+        }} />}
+        {responder && row.status !== "RESOLVED" && <Command {...command} label={t("resolveSos")} inputs={[resolution(t)]}
+          run={async values => {
+            await api.resolve(row.id, (values.note ?? "").trim() || null);
+            return t("done");
+          }} />}
+      </article>)}
+    </Results>
+  </section>;
+}
