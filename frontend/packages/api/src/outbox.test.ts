@@ -1,5 +1,7 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { reportBody } from "./case-commands";
-import { rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { sqlite } from "./test-sqlite";
 import { expect, test, vi } from "vitest";
 import { gateway } from "./client";
@@ -538,4 +540,52 @@ test("invalid report coordinates and unbound receipts fail closed, review cleanu
   expect(await box.reviewReport(actor, incident, id)).toBe(1);
   expect(await box.removeReport(actor, actor, id)).toBe(0);
   expect(await box.removeReport(actor, incident, id)).toBe(1);
+});
+
+test("a disk restart before send and after a lost SOS receipt preserves one key and one confirmation", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "rv-sos-"));
+  const file = join(folder, "queue.db");
+  const attempts: { key: string | null; bytes: string }[] = [];
+  const client = gateway({ baseUrl: "https://api.example", send: async request => {
+    attempts.push({ key: request.headers.get("Idempotency-Key"), bytes: await request.text() });
+    return receipt();
+  } });
+  async function reopen(work: (box: ReturnType<typeof outbox>) => Promise<void>, interrupted = false) {
+    const { raw, db } = sqlite(file);
+    try {
+      const box = outbox({ ...db, run(sql, values) {
+        if (interrupted && sql.includes("SET state = 'confirmed'")) throw new Error("receipt write interrupted");
+        return db.run(sql, values);
+      } });
+      await box.migrate();
+      await work(box);
+    } finally {
+      raw.close();
+    }
+  }
+  try {
+    await reopen(async box => { await box.enqueue(actor, "sos.raise", incident, savedV1); });
+    await reopen(async box => {
+      expect(await box.pending(actor)).toBe(1);
+      await expect(box.drain(client, actor, "sos")).rejects.toThrow("receipt write interrupted");
+    }, true);
+    await reopen(async box => {
+      expect(await box.list(actor)).toMatchObject([{ state: "unconfirmed", attempts: 1 }]);
+      expect(await box.list(sosId)).toEqual([]);
+      await box.drain(client, sosId, "sos");
+      expect(attempts).toHaveLength(1);
+      await box.drain(client, actor, "sos");
+    });
+    await reopen(async box => {
+      expect(await box.pending(actor)).toBe(0);
+      expect(await box.list(actor)).toMatchObject([{ state: "confirmed", body: "", attempts: 2 }]);
+      await box.drain(client, actor, "sos");
+    });
+    expect(attempts).toHaveLength(2);
+    expect(attempts[0]?.key).toBeTruthy();
+    expect(attempts[0]?.bytes).toBe(JSON.stringify(savedV1));
+    expect(attempts[1]).toEqual(attempts[0]);
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
