@@ -36,7 +36,7 @@ export function hazards(client: Gateway, scope: Scope, incident: string) {
       return checked(hazardReceipt.and(z.object({ hazard_id: z.literal(id) })), result.data);
     },
     useHazards(bbox?: string) {
-      const { useRows } = scoped(bbox ? [...base, bbox] : base);
+      const { useRows } = scoped(bbox ? [...base, bbox] : base, scope.channel === "mobile" ? 0 : undefined, scope.channel === "mobile");
       return useRows("reports", hazard.and(shape), (query, signal) => client.GET("/api/v1/incidents/{incident_id}/hazards",
         { params: { path, query: { ...query, bbox: viewport.optional().parse(bbox) } }, signal }));
     },

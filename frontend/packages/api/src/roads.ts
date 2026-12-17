@@ -32,7 +32,7 @@ export function roads(client: Gateway, scope: Scope, incident: string) {
       return checked(roadReported.and(z.object({ observation_id: positive })), data);
     },
     useSegments(bbox: string, closed: boolean) {
-      const { useRows } = scoped([...base, bbox, closed]);
+      const { useRows } = scoped([...base, bbox, closed], scope.channel === "mobile" ? 0 : undefined, scope.channel === "mobile");
       return useRows<Segment>("segments", roadSegment.and(valid), (query, signal) =>
         client.GET("/api/v1/incidents/{incident_id}/roads",
           { params: { path, query: { ...query, bbox: viewport.parse(bbox), closed_only: closed } }, signal }));
