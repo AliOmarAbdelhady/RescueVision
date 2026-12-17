@@ -23,11 +23,21 @@ function receiptId(raw: string) {
   catch { return undefined; }
 }
 
+const refused = ["errors.hazard_engine_owner_required", "errors.hazard_media_owner_required",
+  "errors.road_effects_owner_required", "errors.assessment_proposal_owner_required"] as const;
+
 export function FieldReports(props: Props) {
+  const [limits, explain] = useState(false);
+  const { t } = props.locale;
   const [open, toggle] = useState(false);
   return <>
     <Action variant="secondary" label={props.locale.t("fieldReports")} onPress={() => { toggle(!open); }} />
     {open && <Reports {...props} />}
+    <Action variant="secondary" label={t(limits ? "back" : "otherFieldReports")} onPress={() => { explain(!limits); }} />
+    {limits && <View className="gap-2">
+      <Text accessibilityRole="header" className="text-fg">{t("fieldReportLimits")}</Text>
+      {refused.map(key => <Text className="text-fg" key={key}>{t(key)}</Text>)}
+    </View>}
   </>;
 }
 
