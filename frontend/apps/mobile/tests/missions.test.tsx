@@ -148,7 +148,7 @@ test.each(["en", "ar"])("paused route refresh suppresses guidance until an inval
     await waitFor(() => { expect(view.queryByText(copy.t("routeSegments"))).toBeNull(); });
     expect(view.getByText(copy.t("routeUnavailable"))).toBeTruthy();
   } finally {
-    await act(async () => { onlineManager.setOnline(true); });
+    await act(() => { onlineManager.setOnline(true); });
   }
   await view.findByText(copy.t("routeStop"));
   expect(view.queryByText(copy.t("routeSegments"))).toBeNull();
