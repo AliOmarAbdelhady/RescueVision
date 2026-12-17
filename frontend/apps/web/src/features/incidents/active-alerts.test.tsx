@@ -21,13 +21,13 @@ function setup(code: string, allowed = true) {
     agency: null, mfa_enabled: false, role_code: "COMMANDER", permissions: allowed ? ["incident.view"] : [] };
   const reads: URL[] = [];
   let state = "empty";
-  const client = gateway({ baseUrl: "https://console.example", send: async request => {
+  const client = gateway({ baseUrl: "https://console.example", send: request => {
     const url = new URL(request.url);
     reads.push(url);
-    if (state === "denied" || state === "error") return new Response(null, { status: state === "denied" ? 403 : 500 });
+    if (state === "denied" || state === "error") return Promise.resolve(new Response(null, { status: state === "denied" ? 403 : 500 }));
     const next = url.searchParams.has("cursor");
-    return Response.json({ items: state === "empty" ? [] : next ? [{ ...row, id: incident, title: "Fire" }] : [row],
-      next_cursor: state === "empty" || next ? null : "abc.def" });
+    return Promise.resolve(Response.json({ items: state === "empty" ? [] : next ? [{ ...row, id: incident, title: "Fire" }] : [row],
+      next_cursor: state === "empty" || next ? null : "abc.def" }));
   } });
   const router = createRouter({ routeTree: createRootRoute({ validateSearch: incidentSearch, component: () =>
     <QueryClientProvider client={cache}><ActiveAlerts client={client} user={user} locale={locale} /></QueryClientProvider> }) });
