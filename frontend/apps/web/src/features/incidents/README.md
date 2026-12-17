@@ -90,3 +90,9 @@ RP-10 requires report.generate plus analysis.run. OD-06 stays visible to blocked
 RP-12 is opt-in on one selected, non-excluded analyst scene. Request up to five matches and fetch one historical reference only when selected. Similarity never applies assessments, changes assignments or starts embedding jobs. Disabled tasks and missing embeddings use catalogued errors. The worker currently produces scene embeddings only. Keep building-crop searches unavailable.
 
 Dispatch waits for a fresh incident read on reopen and a successful INC-27 read before showing SOS locations. A failed alert refresh hides the rows and response controls until retry succeeds. Acknowledgement and resolution also require active participation, a nonhistorical open incident and `sos.respond`. INC-28 and INC-29 recheck authority on submission.
+
+An open assigned case can enter the existing route planner while the
+incident is live and writable. The console reads the assigned mission on
+demand, checks agency and status and preselects the case as destination.
+Origin, vehicle, planning, alternative selection and saving remain explicit.
+A changed assignment, stale read or loss of access removes the planner.
