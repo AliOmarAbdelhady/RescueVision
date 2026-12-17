@@ -1,4 +1,4 @@
-// Contract SHA256 e72ae5d4ca6f845478d75e629f98122a40e5b36f7d708f0a09d7dcda9a0ea17e
+// Contract SHA256 8b94811333982d25ddd886e44cec799dffd239598a2961daa6d6ac6f30f5dffb
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -2503,6 +2503,23 @@ export interface paths {
         };
         /** Download Media */
         get: operations["download_media_api_v1_media__media_id__download_url_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shared Reports */
+        get: operations["shared_reports_api_v1_reports_shared_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14894,6 +14911,49 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaDownload"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    shared_reports_api_v1_reports_shared_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                report_type?: ("SITUATION_REPORT" | "DAMAGE_AND_COST" | "CASUALTY_SUMMARY" | "MISSION_AFTER_ACTION" | "FULL_INCIDENT") | null;
+                status?: ("DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "PUBLISHED") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ReportSummary_"];
                 };
             };
             /** @description Problem details (RFC 9457). */

@@ -43,6 +43,11 @@ Revision = Annotated[str | None, Header(alias="X-Report-Revision", pattern=r"^[0
 Key = Annotated[str, Depends(idempotency_key)]
 
 
+@router.get("/reports/shared", dependencies=VIEW)
+async def shared_reports(query: Annotated[m.Query, Query()], ops: Ops) -> Page[m.ReportSummary]:
+    return await ops.listing(None, query)
+
+
 @router.get(ROOT, dependencies=VIEW)
 async def list_reports(
     incident_id: UUID, query: Annotated[m.Query, Query()], ops: Ops
