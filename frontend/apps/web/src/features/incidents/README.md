@@ -156,3 +156,8 @@ Small north-up WGS84 rasters can be placed on MapLibre over the optional
 basemap. Projected or rotated products stay in image space. Use the
 original for measurements. Changing selection, refresh and access loss
 unmount the view and abort pending reads. No raster pixels are persisted.
+
+RT-01 offers a comparison map after planning. Highlighting a rank does
+not select it for dispatch. For small route extents, request paginated
+BLD-01 context on demand. Only recorded heights extrude. Larger extents
+retain 2D comparison and ordered segments. No road elevation is inferred.
