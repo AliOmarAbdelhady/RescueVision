@@ -1,12 +1,12 @@
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
-import type { Map as Surface, GeoJSONSource } from "maplibre-gl";
+import type { Map as Surface, GeoJSONSource, CanvasSourceSpecification } from "maplibre-gl";
 import type { language } from "@rescuevision/i18n";
 import { palette } from "./palette";
 import type { Collection } from "./features";
 
 type Locale = ReturnType<typeof language>;
-interface Props { raised?: boolean; data: Collection; selected?: string; select: (id: string) => void; locale: Locale; label: string }
+interface Props { mosaic?: CanvasSourceSpecification; raised?: boolean; data: Collection; selected?: string; select: (id: string) => void; locale: Locale; label: string }
 
 // Map style exception (FRONTEND.md): colours come from theme tokens at build time; the paint widths,
 // radii and opacity below are MapLibre style values, not interface sizes.
@@ -39,7 +39,7 @@ export function bounds(data: Collection): [number, number, number, number] | und
   if (west <= east) return [west, south, east, north];
 }
 
-export default function Canvas({ raised = false, data, selected, select, locale, label }: Props) {
+export default function Canvas({ mosaic, raised = false, data, selected, select, locale, label }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const map = useRef<Surface>(undefined);
   const [theme, choose] = useState<string>();
@@ -82,9 +82,13 @@ export default function Canvas({ raised = false, data, selected, select, locale,
         import("./basemap").then(module => module.basemap(addProtocol)).then(result => {
           if (!live) return;
           instance.addSource("basemap", result.source);
-          instance.addLayer({ id: "basemap", source: "basemap", type: "raster" }, "road-line");
+          instance.addLayer({ id: "basemap", source: "basemap", type: "raster" }, mosaic ? "orthomosaic" : "road-line");
           attribute(result.attribution);
         }).catch(() => { if (live) unavailable(true); });
+        if (mosaic) {
+          instance.addSource("orthomosaic", mosaic);
+          instance.addLayer({ id: "orthomosaic", source: "orthomosaic", type: "raster", paint: { "raster-fade-duration": 0 } });
+        }
         instance.addSource(source, { type: "geojson", data: latest.current.data });
         const road = ["==", ["geometry-type"], "LineString"] as ["==", ["geometry-type"], string];
         instance.addLayer({ id: "road-line", type: "line", source, filter: ["all", road, ["any", ["==", ["get", "closed"], false], ["!", ["any", ["has", "route"], ["has", "closed"]]]]],
@@ -121,7 +125,7 @@ export default function Canvas({ raised = false, data, selected, select, locale,
       map.current?.remove();
       map.current = undefined;
     };
-  }, [label, theme]);
+  }, [label, theme, mosaic]);
 
   useEffect(() => {
     const instance = map.current;
