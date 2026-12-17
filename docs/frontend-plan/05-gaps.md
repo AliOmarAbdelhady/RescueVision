@@ -55,9 +55,15 @@ The remaining work depends on native verification, deployment or new contract su
 
 | Slice | Gap | Next step |
 |---|---|---|
-| 14b | In #66 and #107 explicit sign-out warns about pending work and purges the actor’s queue. The SQLCipher queue upgrade requires a rebuilt client and device verification. Cold start needs a successful profile and incident read before a new SOS can be queued. | Verify a native build and design a bounded offline incident cache with reauthorization. Run the [native migration and key-loss checks](../../frontend/apps/mobile/src/services/README.md#encrypted-field-and-citizen-queue) before release. |
-| 16b | The map supports zones, roads, active routes, hazards, cases and building damage (#106, #113, #124, #149, #164, #201). ID-14 has no SOS layer. | Caddy serves the optional public raster at `/maps/basemap.pmtiles` when provisioned (DEPLOY.md). Keep SOS in the dispatch panel until the preset supports it. |
+| 14b | In #66 and #107 explicit sign-out warns about pending work and purges the actor’s queue. The disk restart test in #274 checks interrupted field and citizen claims across a reopen. The SQLCipher queue upgrade requires a rebuilt client and device verification. Cold start needs a successful profile and incident read before a new SOS can be queued. | Verify a native build and design a bounded offline incident cache with reauthorization. Run the [native migration and key-loss checks](../../frontend/apps/mobile/src/services/README.md#encrypted-field-and-citizen-queue) before release. |
+| 16b | The map supports zones, roads, active routes, hazards, cases and building damage (#106, #113, #124, #149, #164, #201). #272 combines three authorized RP-13 layers. #271 adds selected field context to the native route. ID-14 has no SOS layer. | Caddy serves the optional public raster at `/maps/basemap.pmtiles` when provisioned (DEPLOY.md). Keep SOS in the dispatch panel until the preset supports it. |
 | 17 | ID-14 Layout.layers excludes positions and no position seed is planned (identity/router/admin.py lines 401–410). There is no shift authority. | #108 keeps INC-23 user-initiated in the foreground. #109 provides bounded INC-24 and INC-25 reads in the incident panel. Keep map positions and background tracking unavailable. |
+
+### Assigned case discovery
+
+CS-07 has no mission filter. Dispatch #269 matches the selected mission
+against loaded pages and keeps pagination available. An empty match on
+a partial list cannot establish that the mission has no cases.
 
 ### Report decision preconditions
 
