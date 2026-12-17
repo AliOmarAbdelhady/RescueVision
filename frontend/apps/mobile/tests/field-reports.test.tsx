@@ -21,7 +21,7 @@ const active = { id: incident, name: "الجيزة", code: "INC", disaster_type:
   is_historical: false, participation_status: "ACTIVE" };
 afterEach(async () => { await cleanup(); cache.clear(); local.raw.close(); });
 
-async function setup(participation = "ACTIVE") {
+async function setup(participation = "ACTIVE", copy = locale) {
   local = sqlite();
   let n = 0;
   mockBox = outbox(local.db, { now: Date.now, random: () => "key-" + String(++n) });
@@ -37,7 +37,7 @@ async function setup(participation = "ACTIVE") {
   function Screen({ user }: { user: Profile }) {
     const queue = useQueue(client, actor, false);
     return <QueryClientProvider client={cache}><SosPanel client={client} queue={queue}
-      saving={jest.fn()} locale={locale} user={user} /></QueryClientProvider>;
+      saving={jest.fn()} locale={copy} user={user} /></QueryClientProvider>;
   }
   const view = await render(<Screen user={profile} />);
   await fireEvent.press(await view.findByText(active.name));
@@ -75,4 +75,20 @@ test("a withdrawn incident cannot open a field report", async () => {
   const { view, posts } = await setup("WITHDRAWN");
   expect(view.queryByText(t("fieldReports"))).toBeNull();
   expect(posts).toEqual([]);
+});
+
+test.each(["en", "ar"])("other field reports explain refusals without writes or queue entries (%s)", async code => {
+  const copy = language(code);
+  const { view, posts, revoke } = await setup("ACTIVE", copy);
+  await fireEvent.press(view.getByText(copy.t("otherFieldReports")));
+  expect(view.getByText(copy.t("fieldReportLimits"))).toBeTruthy();
+  for (const key of ["errors.hazard_engine_owner_required", "errors.hazard_media_owner_required",
+    "errors.road_effects_owner_required", "errors.assessment_proposal_owner_required"] as const) {
+    expect(view.getByText(copy.t(key))).toBeTruthy();
+  }
+  expect(view.queryByText(copy.t("fieldSaveReport"))).toBeNull();
+  expect(await mockBox.list(actor)).toEqual([]);
+  expect(posts).toEqual([]);
+  await revoke();
+  expect(view.queryByText(copy.t("fieldReportLimits"))).toBeNull();
 });

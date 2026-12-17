@@ -82,3 +82,7 @@ stream and shows active and acknowledged warnings separately. Expand a
 warning for power treatment and affected segments in groups of 25. The
 field controls are read-only. A stale stream disables inspection and hides
 previous detail. A denied read removes the affected warning data.
+
+The other field reports panel explains OD-01, OD-12, OD-30 and OD-26
+before data entry. It cannot save observations as people reports or write
+to any queue. Removing report access hides both panels.
