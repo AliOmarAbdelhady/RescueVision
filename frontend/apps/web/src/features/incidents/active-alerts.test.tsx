@@ -68,3 +68,18 @@ test("no incident permission makes no request", async () => {
   await router.load();
   expect(reads).toHaveLength(0);
 });
+
+test.each(["en", "ar"])("keyboard review announces expansion and preserves focus on return (%s)", async code => {
+  const { view, t, refresh } = setup(code);
+  await view.findByText(t("noRecords"));
+  await refresh("active");
+  const button = await view.findByRole("button", { name: t("reviewActiveAlerts"), expanded: false });
+  button.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(await view.findByRole("button", { name: t("back"), expanded: true })).toBe(button);
+  expect(view.getByRole("button", { name: t("openIncident") })).toBeTruthy();
+  await userEvent.keyboard(" ");
+  expect(document.activeElement).toBe(button);
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  expect(view.queryByRole("button", { name: t("openIncident") })).toBeNull();
+});
