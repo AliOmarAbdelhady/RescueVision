@@ -29,7 +29,8 @@ function Detail({ api, locale, id, active }: Panel & { id: string; active: boole
   const list = useRef<HTMLDivElement>(null);
   const row = query.data;
   return <Results locale={locale} query={query}>
-    {query.isSuccess && query.isFetchedAfterMount && !query.isFetching && row && <>
+    {query.fetchStatus === "paused" && <p role="status">{locale.t("routeUnavailable")}</p>}
+    {query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" && row && <>
       {active && row.status === "ACTIVE" && !row.invalidated_by_alert_id ?
         <>
           <MapContent layer="routes">
@@ -50,13 +51,14 @@ function History({ api, locale, live, current }: Panel & Authority) {
   const query = api.useRoutes();
   const rows = query.data?.pages.flatMap(page => page.items);
   return <Results locale={locale} query={query} empty={!rows?.length}>
+    {query.fetchStatus === "paused" && <p role="status">{t("routeUnavailable")}</p>}
     {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
       {(selected !== row.id || row.status !== "ACTIVE") && <strong>{t(row.status)}</strong>}
       <p>{t(row.algorithm)} · {fill(t("routeRank"), { rank: row.rank.toLocaleString(locale.locale) })}</p>
       <time dateTime={row.computed_at}>{new Date(row.computed_at).toLocaleString(locale.locale)}</time>
-      <Action variant="secondary" label={t("routeInspect")} disabled={!query.isSuccess || query.isFetching}
+      <Action variant="secondary" label={t("routeInspect")} disabled={!query.isSuccess || query.fetchStatus !== "idle"}
         onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-      {query.isSuccess && !query.isFetching && selected === row.id &&
+      {query.isSuccess && query.fetchStatus === "idle" && selected === row.id &&
         <Detail api={api} id={row.id} locale={locale} active={live && row.id === current && row.status === "ACTIVE" && !row.invalidated_by_alert_id} />}
     </article>)}
   </Results>;

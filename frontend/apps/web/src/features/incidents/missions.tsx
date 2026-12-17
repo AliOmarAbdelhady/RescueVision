@@ -72,10 +72,10 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail; connec
           await attempt.send(body, key => api.status(id, body, key));
           return t("done");
         }} />}
-      {query.isSuccess && writable && props.connected && user.permissions.includes("route.plan") &&
+      {query.isSuccess && query.fetchStatus === "idle" && writable && props.connected && user.permissions.includes("route.plan") &&
         user.agency?.id === found.agency_id && open.includes(found.status) &&
         <Planner client={props.client} user={user} locale={locale} scope={props.scope} incident={item.id} mission={found.id} />}
-      {query.isSuccess && user.permissions.includes("incident.view") && <MissionRoutes current={query.isFetching ? null : found.active_route_id} client={props.client} scope={props.scope}
+      {query.isSuccess && user.permissions.includes("incident.view") && <MissionRoutes current={query.fetchStatus === "idle" ? found.active_route_id : null} client={props.client} scope={props.scope}
         locale={locale} incident={item.id} mission={found.id} live={Boolean(props.connected && writable && open.includes(found.status))} />}
       <History api={api} locale={locale} id={id} />
     </>}
@@ -117,13 +117,13 @@ export function MissionsPanel(props: Props & { item: Detail; connected?: boolean
         <bdi className="font-mono">{row.code}</bdi>
         <Action variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         <p className="text-sm text-fg-muted">{t(row.mission_type)} · {t(row.status)}</p>
-        {selected === row.id && query.isSuccess && query.isFetchedAfterMount && <MissionView {...props} api={api} id={row.id} />}
+        {selected === row.id && query.isSuccess && query.isFetchedAfterMount && <MissionView {...props} connected={props.connected && query.fetchStatus === "idle"} api={api} id={row.id} />}
       </article>)}
     </Results>
     {selected && query.isSuccess && query.isFetchedAfterMount && !rows?.some(row => row.id === selected) &&
       user.permissions.includes("incident.view") && <>
         <Action label={t("back")} variant="secondary" onPress={() => { select(); }} />
-        <MissionView key={selected} {...props} api={api} id={selected} />
+        <MissionView key={selected} {...props} connected={props.connected && query.fetchStatus === "idle"} api={api} id={selected} />
       </>}
   </section>;
 }
