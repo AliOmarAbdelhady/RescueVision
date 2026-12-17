@@ -38,7 +38,7 @@ const alert = {
 };
 const pending = { id: incident, incident, actor, queued_at: 1000, lane: "sos", state: "unconfirmed", next_at: Date.now() + 60000 };
 
-async function setup(allowed = true, respond?: (request: Request) => Response | undefined) {
+async function setup(allowed = true, respond?: (request: Request) => Response | undefined, copy = locale) {
   const logout = jest.fn(() => Promise.resolve());
   const user = allowed ? profile : { ...profile, permissions: [] };
   const requests: string[] = [];
@@ -54,9 +54,9 @@ async function setup(allowed = true, respond?: (request: Request) => Response | 
       return Promise.resolve(Response.json({ items, next_cursor: null }));
     } }),
   };
-  const view = await render(<Staff session={session} locale={locale} />);
+  const view = await render(<Staff session={session} locale={copy} />);
   await view.findByText(user.full_name);
-  await view.findByText(t("noRecords"));
+  await view.findByText(copy.t("noRecords"));
   return { view, logout, requests };
 }
 beforeEach(() => {
@@ -113,6 +113,7 @@ test("without sos.raise neither the panel nor replay is started", async () => {
   const { view, requests } = await setup(false);
   expect(view.queryByText(t("sosAlerts"))).toBeNull();
   expect(mockQueue.drain).not.toHaveBeenCalled();
+  expect(mockQueue.pending).not.toHaveBeenCalled();
   expect(requests.some(path => path.endsWith("/incidents"))).toBe(false);
 });
 
@@ -302,4 +303,29 @@ test.each(["ACCEPTED", "VERIFYING"])("optional photo %s never delays or silently
     location: { lat: 30, lon: 31 }, location_error_m: 12, message: null, ...(status === "ACCEPTED" ? { media_id: media } : {}),
   });
   expect(view.queryByText(t("sosPhotoIncluded"))).toBeNull();
+});
+
+test.each(["en", "ar"])("staff count covers all local lanes and refreshes after replay (%s)", async code => {
+  const copy = language(code);
+  const label = (value: number) => copy.t("fieldPending").replace("{count}", value.toLocaleString(copy.locale));
+  mockQueue.pending.mockResolvedValue(3);
+  const { view } = await setup(true, undefined, copy);
+  await view.findByText(label(3));
+  expect(mockQueue.pending).toHaveBeenCalledWith(actor);
+  mockQueue.pending.mockResolvedValue(0);
+  await fireEvent.press(view.getByText(copy.t("sosSync")));
+  await view.findByText(label(0));
+  expect(view.queryByText(label(3))).toBeNull();
+});
+
+test.each(["en", "ar"])("a failed queue read cannot leave an old count visible (%s)", async code => {
+  const copy = language(code);
+  const old = copy.t("fieldPending").replace("{count}", (2).toLocaleString(copy.locale));
+  mockQueue.pending.mockResolvedValue(2);
+  const { view } = await setup(true, undefined, copy);
+  await view.findByText(old);
+  mockQueue.pending.mockRejectedValue(new Error("read failed"));
+  await fireEvent.press(view.getByText(copy.t("sosSync")));
+  await view.findByText(copy.t("fieldStorage"));
+  expect(view.queryByText(old)).toBeNull();
 });
