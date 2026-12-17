@@ -9,7 +9,7 @@ generated files after checking the contract diff. Never edit generated types.
 
 ## Dispatch entry size
 
-From frontend, run `pnpm --filter web exec vite build --manifest` and
+From frontend, run `VITE_STORAGE_ORIGIN=https://localhost:8443 pnpm --filter web exec vite build --manifest` and
 then `pnpm exec tsx tooling/scripts/entry-size.ts`. The W9 measurement
 sums the compressed entry and its transitive static JavaScript imports
 once per asset. Missing chunks or totals over 250 KiB fail the command.
