@@ -937,6 +937,16 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/alerts/active"): RouteCases(
+        allowed=("commander in scope",),
+        denied=("caller without incident.view",),
+        call=lambda w: Call("/api/v1/alerts/active"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=False,
+    ),
     ("GET", "/api/v1/incidents/{incident_id}/alerts"): RouteCases(
         allowed=("participating commander",),
         denied=("wrong agency or role",),

@@ -1,4 +1,4 @@
-// Contract SHA256 2a31be3d5a70d4d00192ee1c864f04343ae20ea259ff704abc1af2cfaf681ee1
+// Contract SHA256 6f5078394898249875c54a72dbec37076e9c77eea86c7f595759c51d4fe76b6a
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -248,6 +248,23 @@ export interface paths {
         };
         /** Model List */
         get: operations["model_list_api_v1_ai_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active Alerts */
+        get: operations["active_alerts_api_v1_alerts_active_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2748,6 +2765,37 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** ActiveAlert */
+        ActiveAlert: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /** Incident Name */
+            incident_name: string;
+            /** Rule Code */
+            rule_code: string;
+            /** Severity */
+            severity: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ACTIVE" | "ACKNOWLEDGED" | "RESOLVED" | "FALSE_ALARM";
+            /** Title */
+            title: string;
+            /**
+             * Triggered At
+             * Format: date-time
+             */
+            triggered_at: string;
+        };
         /** AddMember */
         AddMember: {
             /**
@@ -4968,6 +5016,16 @@ export interface components {
             severity?: number | null;
             /** Water Depth Cm */
             water_depth_cm?: number | null;
+        };
+        /** Page[ActiveAlert] */
+        Page_ActiveAlert_: {
+            /** Items */
+            items: components["schemas"]["ActiveAlert"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
         };
         /** Page[AgencySummaryOut] */
         Page_AgencySummaryOut_: {
@@ -7845,6 +7903,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_Model_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    active_alerts_api_v1_alerts_active_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_ActiveAlert_"];
                 };
             };
             /** @description Problem details (RFC 9457). */

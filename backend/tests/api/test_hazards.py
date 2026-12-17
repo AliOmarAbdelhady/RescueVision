@@ -137,8 +137,14 @@ async def test_alert_detail_and_terminal_transitions(
         )
     path = f"{scene.root}/alerts/{alert}"
     db_client.headers.update(scene.commander.headers)
+    summary = await db_client.get("/api/v1/alerts/active")
+    assert summary.status_code == 200, summary.text
+    item = summary.json()["items"][0]
+    assert item["incident_id"] == str(scene.id) and item["incident_name"]
+    assert item["id"] == str(alert) and item["title"] == "Risk"
     first = await db_client.post(path + "/acknowledge")
     assert first.status_code == 200, first.text
+    assert (await db_client.get("/api/v1/alerts/active")).json()["items"] == []
     assert first.json()["status"] == "ACKNOWLEDGED"
     assert (await db_client.post(path + "/acknowledge")).status_code == 409
     body = {"resolution_note": "Field inspection", "false_alarm": false_alarm}
@@ -161,3 +167,31 @@ async def test_alert_detail_and_terminal_transitions(
             {"id": scene.id},
         )
         assert events.all() == ["alert.acknowledged", "alert.resolved"]
+
+
+async def test_active_alerts_page_only_participating_live_incidents(
+    db_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    agency = await factory.agency()
+    actor = await signed_in(db_client, factory, agency_id=agency, role="COMMANDER")
+    visible = [await factory.incident(lead_agency_id=agency) for _ in range(2)]
+    other = await factory.incident(lead_agency_id=await factory.agency())
+    historical = await factory.incident(lead_agency_id=agency, historical=True)
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+                INSERT INTO compound_alerts(incident_id,rule_id,title,danger_zone,severity)
+                SELECT :id,id,'Risk',ST_Multi(ST_MakeEnvelope(31.231,30.041,31.235,30.045,4326)),5
+                FROM hazard_rules WHERE code='ELECTRIFIED_WATER'
+            """),
+            [{"id": key} for key in [*visible, other, historical]],
+        )
+    path = "/api/v1/alerts/active"
+    first = await db_client.get(path, headers=actor.headers, params={"limit": 1})
+    cursor = first.json()["next_cursor"]
+    assert cursor
+    second = await db_client.get(path, headers=actor.headers, params={"limit": 1, "cursor": cursor})
+    assert second.json()["next_cursor"] is None
+    assert {UUID(page.json()["items"][0]["incident_id"]) for page in (first, second)} == set(
+        visible
+    )
