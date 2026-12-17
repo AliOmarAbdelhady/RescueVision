@@ -83,6 +83,10 @@ warning for power treatment and affected segments in groups of 25. The
 field controls are read-only. A stale stream disables inspection and hides
 previous detail. A denied read removes the affected warning data.
 
+The other field reports panel explains OD-01, OD-12, OD-30 and OD-26
+before data entry. It cannot save observations as people reports or write
+to any queue. Removing report access hides both panels.
+
 RT-05 also offers an optional north-up outline in MapLibre Native. This
 requires rebuilding the development client. No tile service, location
 permission or offline pack is used. Reject degenerate, polar, wrapped and
