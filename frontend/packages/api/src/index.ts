@@ -5,7 +5,7 @@ export { inbox, type Inbox, type Notification } from "./inbox";
 export type { paths, components } from "./generated/openapi";
 export { account, browserGateway, profile, profileKey, useProfile, type Profile } from "./account";
 export { staffSession, type StaffSession, type CredentialStore } from "./staff";
-export { useLiveIncident } from "./use-live";
+export { useLiveIncident, useReviewTrack } from "./use-live";
 export { InvalidPreset, placed, usePreset, type Layout, type Widget } from "./preset";
 export { directory, type Directory } from "./directory";
 export { teams, type Teams } from "./teams";

@@ -1,7 +1,7 @@
 import { AlertBanner } from "./alerts";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { ApiError, useLiveIncident, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
+import { ApiError, useLiveIncident, useReviewTrack, useIncident, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { MapContent } from "../map/slot";
 import { ZoneMap } from "../map/incident-map";
@@ -84,6 +84,8 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
 export function IncidentDetail({ client, scope, user, locale, selection, select, id }: Props & { id: string }) {
   const { t } = locale;
   const [proof, toggleProof] = useState(false);
+  const [review, selectReview] = useState<string>();
+  const hint = useReviewTrack(scope, id);
   const [inventory, toggleInventory] = useState(false);
   const [products, toggleProducts] = useState(false);
   const [structures, toggleStructures] = useState(false);
@@ -156,9 +158,13 @@ export function IncidentDetail({ client, scope, user, locale, selection, select,
         </Suspense>}
       </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
-        <Action variant="secondary" label={t("evidencePanel")} onPress={() => { toggleProof(!proof); }} />
+        {hint && live === "live" && <Action label={t("trackReviewHint")} onPress={() => {
+          selectReview(hint);
+          toggleProof(true);
+        }} />}
+        <Action variant="secondary" label={t("evidencePanel")} onPress={() => { selectReview(undefined); toggleProof(!proof); }} />
         {proof && <Suspense fallback={<p role="status">{t("loading")}</p>}>
-          <EvidencePanel writable={user.permissions.includes("case.verify") && !item.is_historical &&
+          <EvidencePanel review={live === "live" && review === hint ? review : undefined} writable={user.permissions.includes("case.verify") && !item.is_historical &&
             item.status !== "CLOSED" && item.participation_status === "ACTIVE"} key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>}
