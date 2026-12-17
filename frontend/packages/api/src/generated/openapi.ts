@@ -1,4 +1,4 @@
-// Contract SHA256 6f5078394898249875c54a72dbec37076e9c77eea86c7f595759c51d4fe76b6a
+// Contract SHA256 fd28cdbcaa176ad6d2613203e08a801750e35986194442787c2e0f765c178580
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -5802,6 +5802,8 @@ export interface components {
             report_type: "SITUATION_REPORT" | "DAMAGE_AND_COST" | "CASUALTY_SUMMARY" | "MISSION_AFTER_ACTION" | "FULL_INCIDENT";
             /** Review Note */
             review_note: string | null;
+            /** Revision */
+            revision: string;
             /** Scope Zone Id */
             scope_zone_id: string | null;
             /** Shares */
@@ -12899,7 +12901,9 @@ export interface operations {
     edit_report_api_v1_incidents__incident_id__reports__report_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Report-Revision"?: string | null;
+            };
             path: {
                 incident_id: string;
                 report_id: string;
@@ -12944,7 +12948,9 @@ export interface operations {
     approve_report_api_v1_incidents__incident_id__reports__report_id__approve_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Report-Revision"?: string | null;
+            };
             path: {
                 incident_id: string;
                 report_id: string;
@@ -13078,7 +13084,9 @@ export interface operations {
     publish_report_api_v1_incidents__incident_id__reports__report_id__publish_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Report-Revision"?: string | null;
+            };
             path: {
                 incident_id: string;
                 report_id: string;
@@ -13119,7 +13127,9 @@ export interface operations {
     return_report_api_v1_incidents__incident_id__reports__report_id__return_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Report-Revision"?: string | null;
+            };
             path: {
                 incident_id: string;
                 report_id: string;
@@ -13164,7 +13174,9 @@ export interface operations {
     share_report_api_v1_incidents__incident_id__reports__report_id__shares_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Report-Revision"?: string | null;
+            };
             path: {
                 incident_id: string;
                 report_id: string;
@@ -13209,7 +13221,9 @@ export interface operations {
     submit_report_api_v1_incidents__incident_id__reports__report_id__submit_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Report-Revision"?: string | null;
+            };
             path: {
                 incident_id: string;
                 report_id: string;

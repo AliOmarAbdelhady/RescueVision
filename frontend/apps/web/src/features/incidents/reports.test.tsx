@@ -14,7 +14,7 @@ const summary = { id, incident_id: incident, title: "Frozen report", report_type
   pdf_ready: false, created_at: "2026-12-15T09:00:00Z" };
 const stats = { locale: "en", mission_id: null, mission_status: null, buildings: 5, coverage_gaps: 2, confirmed: 3, pending: 1,
   grades: { UNCLASSIFIED: 2, MINOR: 3 }, costs: [{ currency: "EGP", low: 123, high: 456 }], models: [{ name: "Survey", version: "v2" }], cases: 4 };
-const report = { ...summary, stats_snapshot: stats, disclaimer: "Frozen disclaimer", commentary: "Frozen commentary",
+const report = { ...summary, revision: "a".repeat(64), stats_snapshot: stats, disclaimer: "Frozen disclaimer", commentary: "Frozen commentary",
   period_from: null, period_to: null, scope_zone_id: null, approved_at: null, shares: [], review_note: null };
 const cache = new QueryClient();
 afterEach(() => { cleanup(); cache.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
@@ -104,6 +104,7 @@ test.each(["edit", "submit", "return", "approve", "stale", "denied"] as const)("
   }
   const writes = seen.filter(req => req.method !== "GET");
   expect(writes).toHaveLength(mode === "stale" ? 0 : 1);
+  if (mode !== "stale") expect(writes[0]?.headers.get("X-Report-Revision")).toBe(report.revision);
   if (mode === "edit") expect(writes[0]?.method).toBe("PATCH");
   else if (mode !== "stale") expect(writes[0]?.url.endsWith("/" + (mode === "denied" ? "submit" : mode))).toBe(true);
 });
