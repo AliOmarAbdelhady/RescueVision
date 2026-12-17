@@ -1,3 +1,4 @@
+import { MissionAlerts } from "./alerts";
 import { Answer, useAnswers } from "./answer";
 import { Progress } from "./progress";
 import { AssignedRoute } from "./route";
@@ -6,7 +7,7 @@ import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { mine, missions, teams, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
+import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
 
 type Locale = ReturnType<typeof language>;
 type Mission = Awaited<ReturnType<ReturnType<typeof missions>["create"]>>;
@@ -44,6 +45,8 @@ function Assigned({ saving, client, user, locale, scope, mission, refreshing }: 
   return <View className="gap-2">
     <Status locale={locale} query={query} />
     {found && !query.hasNextPage && !pending.length && <Text className="text-fg">{t("noPendingAssignment")}</Text>}
+    {found && user.permissions.includes("incident.view") &&
+      <RecoveryBoundary locale={locale}><MissionAlerts client={client} scope={scope} locale={locale} incident={mission.incident_id} /></RecoveryBoundary>}
     {found && user.permissions.includes("incident.view") &&
       <AssignedRoute client={client} scope={scope} locale={locale} incident={mission.incident_id} mission={mission.id}
         current={!refreshing && query.fetchStatus === "idle" && ["PLANNED", "ASSIGNED", "IN_PROGRESS"].includes(found.status)

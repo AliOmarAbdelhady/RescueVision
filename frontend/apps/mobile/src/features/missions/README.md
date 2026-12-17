@@ -76,3 +76,9 @@ Route guidance requires idle reads for the mission list, selected mission,
 incident access and assigned route. An offline pause can leave the previous
 response in cache. Hide directions through the pause and refresh, and show
 the stop warning if the resumed read reports invalidation.
+
+Selecting a mission with incident.view subscribes to its existing live
+stream and shows active and acknowledged warnings separately. Expand a
+warning for power treatment and affected segments in groups of 25. The
+field controls are read-only. A stale stream disables inspection and hides
+previous detail. A denied read removes the affected warning data.
