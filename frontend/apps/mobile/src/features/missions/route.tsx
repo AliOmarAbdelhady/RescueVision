@@ -5,7 +5,7 @@ import type { language } from "@rescuevision/i18n";
 import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
 import { useFieldLive } from "../field-live";
 import { Status } from "../status";
-
+import { routePairs } from "./route-bounds";
 import FieldMap from "./field-map";
 
 type Locale = ReturnType<typeof language>;
@@ -27,7 +27,8 @@ function Directions({ row, locale }: { row: Row; locale: Locale }) {
       <Text className="text-fg">{t("fieldRouteOnly")}</Text>
       {!!unknown.size && <Text accessibilityRole="alert" className="text-fg">{t("routeMapUnknown")}</Text>}
       <Suspense fallback={<Text className="text-fg">{t("loading")}</Text>}>
-        <FieldMap points={row.coordinates} unavailable={t("mapUnavailable")} />
+        {routePairs(row.coordinates) ? <FieldMap points={row.coordinates} unavailable={t("mapUnavailable")} /> :
+          <Text accessibilityRole="alert" className="text-fg">{t("mapUnavailable")}</Text>}
       </Suspense>
     </RecoveryBoundary>}
     <Text accessibilityRole="header" className="text-fg">{t("routeSegments")}</Text>
