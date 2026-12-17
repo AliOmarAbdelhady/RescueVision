@@ -42,7 +42,6 @@ function Latest({ api, locale, bbox }: Panel & { bbox: string }) {
     const timer = setInterval(() => { tick(Date.now()); }, 10000);
     return () => { clearInterval(timer); };
   }, []);
-  const elapsed = Math.max(0, now - query.dataUpdatedAt);
   const rows = query.data?.pages.flatMap(page => page.items);
   function history(user_id: string) {
     const end = Date.now();
@@ -51,7 +50,7 @@ function Latest({ api, locale, bbox }: Panel & { bbox: string }) {
   return <Results locale={locale} query={query} empty={!rows?.length}>
     {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.user_id}>
       <bdi className="wrap-anywhere font-mono">{row.user_id}</bdi>
-      {(row.is_stale || row.age_seconds * 1000 + elapsed > 300000) && <strong>{t("positionOld")}</strong>}
+      {(row.is_stale || row.age_seconds * 1000 + Math.max(0, now - row.receivedAt) > 300000) && <strong>{t("positionOld")}</strong>}
       <Fix row={row} locale={locale} />
       {range?.user_id === row.user_id ? <>
         <Action variant="secondary" label={t("positionClose")} onPress={() => { select(undefined); }} />
