@@ -16,8 +16,7 @@ export function Pdf({ row, actor, api, locale, rejectRead, busy }: Omit<Decision
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => { request.current?.abort(); }, []);
   const origin = storageOrigin(import.meta.env.VITE_STORAGE_ORIGIN as unknown);
-  const generate = actor?.permissions.includes("report.generate");
-  const permitted = generate && actor?.permissions.includes("analysis.run");
+  const permitted = Boolean(actor?.permissions.includes("report.generate"));
   async function check(signal: AbortSignal) {
     try { await api.recheck(row, signal); }
     catch (cause) {
@@ -42,7 +41,6 @@ export function Pdf({ row, actor, api, locale, rejectRead, busy }: Omit<Decision
     } finally { request.current = null; wait(false); }
   }
   return <>
-    {generate && !permitted && <p role="note">{t("errors.report_queue_owner_required")}</p>}
     {permitted && !job && !busy && !pending && <Command locale={locale} label={t("reportExport")}
       inputs={[reportLanguage(locale)]} after={() => Promise.resolve()} describe={error => describe(locale, error)}
       run={async values => {

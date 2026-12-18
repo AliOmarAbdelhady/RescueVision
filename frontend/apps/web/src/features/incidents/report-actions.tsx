@@ -68,21 +68,23 @@ export function ReportActions({ rejectRead, actor, row, api, locale }: Decision)
   }
   const generate = actor.permissions.includes("report.generate");
   const approve = actor.permissions.includes("report.approve");
-  if (row.status === "DRAFT" && generate && !approve) return <p role="note">{t("errors.report_draft_owner_required")}</p>;
-  if (actor.role_code !== "COMMANDER") return null;
   if (error) return <p role="alert">{error} {t("reportRecheck")}</p>;
   if (busy) return <p role="status">{t("loading")}</p>;
+  if (row.status === "DRAFT" && generate) return <>
+    <Command {...command} label={t("reportEdit")} inputs={[
+      ...(approve ? [text("title", t("reportTitle"), row.title, 200)] : []),
+      { key: "commentary", label: t("reportCommentary"), initial: row.commentary ?? "", limit: 10000, schema: z.string().max(10000) },
+    ]} run={values => act(() => api.edit(row, approve
+      ? { title: value(values, "title"), commentary: nullable(values.commentary) }
+      : { commentary: nullable(values.commentary) }))} />
+    <Command {...command} label={t("reportSubmit")} run={() => act(() => api.submit(row))} />
+  </>;
+  if (actor.role_code !== "COMMANDER") return null;
   if (row.status === "PUBLISHED" && actor.permissions.includes("report.share")) {
     return <Share api={api} actor={actor} row={row} locale={locale} act={act} />;
   }
   if (!approve) return null;
   if (row.status === "APPROVED") return <Command {...command} label={t("reportPublish")} run={() => act(() => api.publish(row))} />;
-  if (row.status === "DRAFT" && generate) return <>
-    <Command {...command} label={t("reportEdit")} inputs={[text("title", t("reportTitle"), row.title, 200),
-      { key: "commentary", label: t("reportCommentary"), initial: row.commentary ?? "", limit: 10000, schema: z.string().max(10000) },
-    ]} run={values => act(() => api.edit(row, { title: value(values, "title"), commentary: nullable(values.commentary) }))} />
-    <Command {...command} label={t("reportSubmit")} run={() => act(() => api.submit(row))} />
-  </>;
   if (row.status === "PENDING_APPROVAL") return <>
     <Command {...command} label={t("reportReturn")} inputs={[
       { key: "review_note", label: t("reportReviewNote"), limit: 2000, schema: z.string().trim().min(3).max(2000) },
