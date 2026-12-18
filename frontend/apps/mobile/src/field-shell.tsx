@@ -2,7 +2,7 @@ import { PanelScene } from "@rescuevision/ui/native";
 import { useState, type ReactNode } from "react";
 import { I18nManager, Image, Pressable, ScrollView, StatusBar, Text, View } from "react-native";
 import { Dial, Material } from "./material";
-import { useNativeVariable } from "react-native-css/native";
+import { VariableContextProvider, useNativeVariable } from "react-native-css/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { language } from "@rescuevision/i18n";
 import { Settings2 } from "lucide-react-native";
@@ -20,6 +20,36 @@ function SettingsButton({ label, open }: { label: string; open: () => void }) {
 
 type Locale = ReturnType<typeof language>;
 
+function useColor(name: string) {
+  const value = useNativeVariable(name);
+  return typeof value === "string" ? value : undefined;
+}
+
+// Native CSS subscribes to inherited values only when they exist on first render.
+// Publish the default palette above the light override so forms can switch in place.
+function FieldPalette({ children }: { children: ReactNode }) {
+  const colors = {
+    "--rs-surface": useColor("--rs-surface"),
+    "--rs-surface-raised": useColor("--rs-surface-raised"),
+    "--rs-fg": useColor("--rs-fg"),
+    "--rs-fg-muted": useColor("--rs-fg-muted"),
+    "--rs-border": useColor("--rs-border"),
+    "--rs-accent": useColor("--rs-accent"),
+    "--rs-wordmark": useColor("--rs-wordmark"),
+    "--rs-gold": useColor("--rs-gold"),
+    "--rs-glass": useColor("--rs-glass"),
+    "--rs-field": useColor("--rs-field"),
+    "--rs-field-edge": useColor("--rs-field-edge"),
+    "--rs-severity-critical": useColor("--rs-severity-critical"),
+    "--rs-severity-high": useColor("--rs-severity-high"),
+    "--rs-severity-moderate": useColor("--rs-severity-moderate"),
+    "--rs-severity-low": useColor("--rs-severity-low"),
+    "--rs-severity-info": useColor("--rs-severity-info"),
+    "--rs-status-ok": useColor("--rs-status-ok"),
+  };
+  return <VariableContextProvider value={colors}>{children}</VariableContextProvider>;
+}
+
 export function FieldShell({ locale, children, citizen }: { locale: Locale; children: ReactNode; citizen?: boolean }) {
   const settings = useAppearance();
   const material = { rtl: locale.dir === "rtl", light: settings.appearance.light, reduced: settings.reduced, opaque: settings.opaque };
@@ -28,12 +58,12 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
   const scene = citizen ? "marine" : agency ?? (settings.appearance.light ? "mountains" : "helicopter");
   const [visible, setVisible] = useState(false);
   const reverse = (locale.dir === "rtl") !== I18nManager.isRTL;
-  return <View className={fieldTheme(locale, settings.appearance.light)}>
+  return <FieldPalette><View className={fieldTheme(locale, settings.appearance.light)}>
     <StatusBar barStyle={settings.appearance.light ? "dark-content" : "light-content"} />
-    <WallpaperField reduced={settings.reduced} opaque={settings.opaque} wallpaper={scene} />
+    <WallpaperField light={settings.appearance.light} reduced={settings.reduced} opaque={settings.opaque} wallpaper={scene} />
     <AppearanceSettings {...settings} visible={visible} locale={locale} close={() => { setVisible(false); }} />
     <SafeAreaView className="flex-1">
-      <View key={String(settings.appearance.light)} className="mx-3 my-2 overflow-hidden rounded-xl">
+      <View className="mx-3 my-2 overflow-hidden rounded-xl">
         <Material {...material} />
         <View className={reverse
           ? "flex-row-reverse items-center gap-2 px-3 py-2"
@@ -62,5 +92,5 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
       </ScrollView>}</AgencyScene.Provider>
       </PanelScene.Provider>
     </SafeAreaView>
-  </View>;
+  </View></FieldPalette>;
 }

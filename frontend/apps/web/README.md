@@ -5,6 +5,10 @@ distribution through Caddy on the console origin. Browser login and writes
 depend on the browser sending the correct origin and same-site headers.
 No development proxy or browser storage credentials are used.
 
+The header blur fades out below the wordmark. Light mode keeps the photograph
+visible with local shading behind the identity and incident caption. Increased
+contrast and reduced transparency use solid surfaces without the photograph.
+
 The account screen restores the session through GET /api/v1/me. Paste
 invitation and reset codes into the form. They stay out of URLs and
 query keys. A password change clears the profile. If remote logout fails,

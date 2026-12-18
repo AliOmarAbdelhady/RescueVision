@@ -84,16 +84,20 @@ export function fieldTheme(locale: Locale, light: boolean) {
   return light ? "flex-1 field-latin theme-light" : "flex-1 field-latin";
 }
 
-export function WallpaperField({ wallpaper, reduced, opaque }: { wallpaper: Wallpaper; reduced: boolean; opaque: boolean }) {
+export function WallpaperField({ wallpaper, reduced, opaque, light }: { wallpaper: Wallpaper; light: boolean; reduced: boolean; opaque: boolean }) {
   const surface = useNativeVariable("--rs-surface");
   const clear = useNativeVariable("--color-transparent");
   if (opaque) return <View pointerEvents="none" className="absolute inset-0 bg-surface" />;
   return <View key={wallpaper} pointerEvents="none" className="absolute inset-0 bg-surface">
     <PhotoLayer className="absolute inset-0" entering={reduced ? undefined : FadeIn}><Image accessible={false} source={photographs[wallpaper]} resizeMode="cover"
-      className="absolute inset-0 block-full inline-full opacity-30" /></PhotoLayer>
+      className={light ? "absolute inset-0 block-full inline-full opacity-85" : "absolute inset-0 block-full inline-full opacity-30"} /></PhotoLayer>
     <View className="absolute inset-0 opacity-50"><Survey /></View>
     {typeof surface === "string" && typeof clear === "string" &&
-      <Scrim start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} colors={[clear, clear, surface]} className="flex-1 bg-transparent" />}
+      <>
+        <Scrim start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} colors={[clear, clear, surface]}
+          className={light ? "absolute inset-0 opacity-35" : "absolute inset-0"} />
+        <Scrim colors={[surface, clear]} className="block-24" />
+      </>}
   </View>;
 }
 

@@ -11,6 +11,7 @@
 .block-1 { @apply h-1; }
 .block-4 { @apply h-4; }
 .block-5 { @apply h-5; }
+.block-24 { @apply h-24; }
 .block-80 { @apply h-80; }
 .inline-1 { @apply w-1; }
 .inline-1\/2 { @apply w-1/2; }

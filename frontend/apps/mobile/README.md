@@ -2,6 +2,9 @@
 
 Expo Router exposes two routes. Both use FieldShell for the wordmark, settings,
 agency imagery and light or dark appearance. Each shell draws its photograph once.
+The shell publishes the default palette before applying light mode so mounted
+fields and panels update together. A short gradient protects the status bar
+while keeping detail visible in the light photograph.
 The header, account panels and settings use native glass where available and a
 token-based surface elsewhere. Reduced transparency or increased contrast removes
 the decorative layers. Gold arcs turn continuously unless reduced motion is enabled. The root layout loads the local fonts.

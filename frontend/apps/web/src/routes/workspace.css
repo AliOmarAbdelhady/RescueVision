@@ -378,7 +378,14 @@
   }
   @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
     body:has([data-body] > nav) [data-scenery] { opacity: .44; }
-    html[data-theme="light"] body:has([data-body] > nav) [data-scenery] { opacity: .32; }
+    html[data-theme="light"] body:has([data-body] > nav) [data-scenery] {
+      opacity: 1;
+      background-image: linear-gradient(to bottom, --alpha(var(--rs-surface) / 72%) 15%, --alpha(var(--rs-surface) / 12%) 55%), var(--scene);
+    }
+    html[data-theme="light"] :is([data-greeting] > div, p:has(+ [data-metrics])) { @apply text-fg; }
+    html[data-theme="light"] p:has(+ [data-metrics]) {
+      @apply justify-self-start rounded-lg bg-surface/80 px-2 py-1 backdrop-blur-sm;
+    }
     [data-command] { @apply border-bs-border bg-surface-raised/85 backdrop-blur-panel; }
     body::after {
       content: "";
