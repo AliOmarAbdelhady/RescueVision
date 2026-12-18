@@ -74,3 +74,17 @@ A page such as `/incidents/$incidentId` does not hard-code its panels. It loads 
 - New screen: English and Arabic keys, RTL checked, all data states handled, keyboard reachable.
 - New component: lives in `packages/ui` if two features could use it; has variants instead of copies.
 - API change: generated client regenerated from the merged contract (C1), never edited by hand.
+
+## Console appearance
+
+The signed-out view pairs the identity mark with a bounded form. After sign-in the console uses the viewport for the role layout. Landmark links jump to notifications, operations and profile without unmounting a live widget. The navigation rail becomes a wrapping toolbar on small screens.
+
+The web build bundles Inter, IBM Plex Sans Arabic, Oswald and JetBrains Mono through Fontsource. Artwork uses the supplied iris and a decorative contour field independent of live map data. Reduced motion removes the rotating scale, and increased contrast or reduced transparency replaces glass surfaces with solid panels.
+
+Operational widgets use container queries so incident rows and evidence controls can adapt inside multi-column presets. Keep the critical warning inside the viewport and the map mounted when resizing a panel.
+
+## Appearance settings
+
+Use the sliders in the header to choose light or dark mode. The eight bundled scenes are decorative illustrations, independent of incident evidence. Both clients derive the scene from the signed-in dashboard preset. The field app uses the existing preset hook after sign-in. A missing preset falls back to the access scene. Citizen services use the river rescue scene. Only the display mode is stored locally.
+
+The mobile app needs a fresh development build for its native glass, SVG and gradient modules. The header uses Liquid Glass on supported iOS devices. The field app uses a tinted surface elsewhere. The operating system's reduced transparency setting hides the photograph and survey marks on supported devices.

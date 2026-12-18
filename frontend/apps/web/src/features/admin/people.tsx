@@ -1,7 +1,9 @@
+import { AdminRecord } from "./record";
+import { UserRound } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import type { components } from "@rescuevision/api";
-import { Action, Command, Invalid, type Input } from "@rescuevision/ui";
+import { Command, Invalid, type Input } from "@rescuevision/ui";
 import { type AdminProps, manages, Results, roleLabel, text, useCommand, value } from "../common";
 
 type Role = components["schemas"]["RoleOut"];
@@ -51,8 +53,8 @@ function Detail(props: AdminProps & { id: string }) {
   const person = query.data;
   return <Results locale={locale} query={query}>
     {person && <>
-      <p>{t(person.status)} · {roleLabel(t, person.role_code)}</p>
-      {!person.contact_hidden && person.email && <bdi className="wrap-anywhere">{person.email}</bdi>}
+      <p className="font-semibold">{t(person.status)} · {roleLabel(t, person.role_code)}</p>
+      {!person.contact_hidden && person.email && <bdi className="text-sm wrap-anywhere text-fg-muted">{person.email}</bdi>}
       {manages(user, person) && <>
         <Profile {...props} person={person} />
         {person.status === "INVITED" && <Command {...command} label={t("resend")}
@@ -94,7 +96,7 @@ function Invitation(props: AdminProps & { agencies?: Agency[]; loading?: boolean
     choices: props.agencies?.map(row => ({ value: row.id, label: row.name })),
   };
   return <Results locale={locale} query={roles} empty={!choices.length}>
-    <Command {...command} label={t("invite")} inputs={[
+    <Command {...command} primary label={t("invite")} inputs={[
       text("full_name", t("full_name")),
       { key: "email", label: t("email"), limit: 254, schema: z.email().max(254) },
       roleInput(props, choices),
@@ -128,11 +130,11 @@ export function People(props: AdminProps) {
   return <>
     {props.user.role_code === "PLATFORM_ADMIN" ? <PlatformInvitation {...props} /> : <Invitation {...props} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <div key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <Action label={row.full_name} variant="secondary" onPress={() => { select(row.id === selected ? undefined : row.id); }} />
-        <p className="text-sm text-fg-muted">{t(row.status)}</p>
+      {rows?.map(row => <AdminRecord key={row.id} icon={UserRound} label={row.full_name}
+        summary={t(row.status)}
+        expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && <Detail id={row.id} {...props} />}
-      </div>)}
+      </AdminRecord>)}
     </Results>
   </>;
 }

@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import type { ZodType } from "zod";
-import { Action, Field } from "./controls";
+import { ChevronDown } from "lucide-react";
+import { Action, Field, LabeledControl } from "./controls";
 import type { Locale } from "./shared";
 
 export interface Input {
@@ -25,6 +26,7 @@ export class Invalid extends Error {
 interface Props {
   locale: Locale;
   label: string;
+  primary?: boolean;
   inputs?: Input[];
   run: (values: Record<string, string>) => Promise<string>;
   describe: (error: unknown, keys: string[]) => Failure;
@@ -34,21 +36,18 @@ interface Props {
 function Choice({ item, value, change, prompt, error }: {
   item: Input; value: string; change: (value: string) => void; prompt: string; error?: string;
 }) {
-  const id = useId();
-  const hint = id + "-error";
-  return <div className="grid gap-2">
-    <label htmlFor={id}>{item.label}</label>
-    <select id={id} className="min-block-11 min-inline-0 rounded-md border border-fg-muted bg-surface px-3 text-fg"
-      aria-invalid={Boolean(error)} aria-describedby={error ? hint : undefined} value={value}
-      onChange={event => { change(event.target.value); }}>
-      <option value="">{prompt}</option>
-      {item.choices?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select>
-    {error && <span role="alert" id={hint}>{error}</span>}
-  </div>;
+  return <LabeledControl label={item.label} error={error}>
+    {control => <div data-choice="" className="relative grid min-inline-0 items-center">
+      <select {...control} value={value} onChange={event => { change(event.target.value); }}>
+        <option value="">{prompt}</option>
+        {item.choices?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute end-4 block-5 inline-5 text-accent" />
+    </div>}
+  </LabeledControl>;
 }
 
-export function Command({ locale, label, inputs = [], run, describe, after }: Props) {
+export function Command({ locale, label, primary, inputs = [], run, describe, after }: Props) {
   const { t } = locale;
   const [open, toggle] = useState(false);
   const [message, show] = useState("");
@@ -86,17 +85,17 @@ export function Command({ locale, label, inputs = [], run, describe, after }: Pr
     fail("");
     reject({});
   }
-  return <div className="grid gap-2">
-    {message && <p role="status">{message}</p>}
-    {!open && <Action variant="secondary" label={label} onPress={() => {
+  return <div className="grid min-inline-0 content-start gap-2">
+    {message && <p className="text-sm font-medium text-status-ok" role="status">{message}</p>}
+    {!open && <Action variant={primary ? "primary" : "secondary"} label={label} onPress={() => {
       show(""); fail(""); toggle(true);
     }} />}
-    {open && <form className="grid gap-3 rounded-md border border-fg-muted bg-surface p-3 text-fg" aria-label={label}
+    {open && <form data-command="" className="grid min-inline-0 gap-5 rounded-xl border border-border bg-glass p-5 text-fg shadow-rim" aria-label={label}
       onSubmit={event => {
         event.preventDefault();
         form.handleSubmit().catch((error: unknown) => { fail(describe(error, keys).message); });
       }}>
-      <strong ref={heading} tabIndex={-1}>{label}</strong>
+      <strong className="text-base font-semibold wrap-anywhere" ref={heading} tabIndex={-1}>{label}</strong>
       {inputs.map(item => <form.Field name={item.key} key={item.key} validators={{
         onSubmit: ({ value }) => item.schema.safeParse(value).success ? undefined : t("invalidField"),
       }}>
@@ -112,12 +111,12 @@ export function Command({ locale, label, inputs = [], run, describe, after }: Pr
         }}
       </form.Field>)}
       <form.Subscribe selector={state => state.isSubmitting}>
-        {working => <>
+        {working => <div className="grid gap-2 sm:flex sm:flex-wrap">
           <Action submit label={t(working ? "loading" : "continueAction")} disabled={working} onPress={() => undefined} />
           <Action variant="secondary" label={t("cancel")} disabled={working} onPress={close} />
-        </>}
+        </div>}
       </form.Subscribe>
     </form>}
-    {failure && <p role="alert">{failure}</p>}
+    {failure && <p className="text-sm font-medium text-severity-critical" role="alert">{failure}</p>}
   </div>;
 }

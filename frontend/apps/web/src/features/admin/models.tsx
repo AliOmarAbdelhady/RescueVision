@@ -1,8 +1,10 @@
+import { AdminRecord } from "./record";
+import { Cpu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { Gateway } from "@rescuevision/api";
 import { datasets, digest, models, scores, type Model } from "@rescuevision/api/src/imagery";
-import { Action, Command, Invalid } from "@rescuevision/ui";
+import { Command, Invalid } from "@rescuevision/ui";
 import { Results, text, useCommand, value, type AdminProps } from "../common";
 import { pick, type Locale } from "../incidents/manage";
 
@@ -33,7 +35,7 @@ function Evidence({ api, locale, row }: Props & { row: Model }) {
   const { t } = locale;
   const command = useCommand({ api, locale });
   return <>
-    <p>{t("modelEvidenceHelp")}</p>
+    <p className="text-sm text-fg-muted">{t("modelEvidenceHelp")}</p>
     <Command {...command} label={t("modelEdit")} inputs={[
       { key: "weights_uri", label: t("modelWeights"), schema: z.union([z.literal(""), uri]), limit: 512 },
       { key: "weights_sha256", label: t("modelDigest"), schema: z.union([z.literal(""), digest]), limit: 64 },
@@ -58,10 +60,27 @@ function Review({ api, locale, row, refresh }: Props & { row: Model; refresh: ()
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const parsed = scores.safeParse(row.metrics);
   return <>
-    <p>{t(row.task)} · <bdi>{row.architecture}</bdi></p>
-    {row.training_datasets.map((item, index) => <bdi key={index}>{item}</bdi>)}
-    <bdi className="wrap-anywhere">{row.weights_sha256}</bdi>
-    {parsed.success && Object.entries(parsed.data).map(([name, score]) => <bdi key={name}>{name} · {score}</bdi>)}
+    <dl className="grid min-inline-0 gap-3 text-sm @md:grid-cols-2">
+      <div><dt className="text-fg-muted">{t("modelTask")}</dt><dd className="font-semibold">{t(row.task)}</dd></div>
+      <div><dt className="text-fg-muted">{t("modelArchitecture")}</dt><dd><bdi>{row.architecture}</bdi></dd></div>
+      {!!row.training_datasets.length && <div className="col-span-full">
+        <dt className="text-fg-muted">{t("modelDatasets")}</dt>
+        <dd className="flex flex-wrap gap-2">{row.training_datasets.map((item, index) =>
+          <bdi className="rounded-md bg-field px-2 py-1" key={index}>{item}</bdi>)}</dd>
+      </div>}
+      {row.weights_sha256 && <div className="col-span-full">
+        <dt className="text-fg-muted">{t("modelDigest")}</dt>
+        <dd className="font-mono text-xs wrap-anywhere"><bdi dir="ltr">{row.weights_sha256}</bdi></dd>
+      </div>}
+    </dl>
+    {parsed.success && <div className="grid gap-2 rounded-lg bg-field p-3">
+      <h4>{t("modelMetrics")}</h4>
+      <dl className="grid gap-3 text-sm @md:grid-cols-2">
+        {Object.entries(parsed.data).map(([name, score]) => <div key={name} className="flex flex-wrap justify-between gap-2">
+          <dt><bdi>{name}</bdi></dt><dd className="font-mono font-semibold"><bdi>{score}</bdi></dd>
+        </div>)}
+      </dl>
+    </div>}
     {!row.is_active && <>
       <Evidence api={api} locale={locale} row={row} />
       {parsed.success && row.weights_sha256 ? <Command {...command} label={t("modelActivate")} inputs={[
@@ -89,14 +108,14 @@ export default function Models({ client, user, locale }: Omit<AdminProps, "api">
   return <>
     {rows && <Register api={api} locale={locale} />}
     <Results query={query} locale={locale} empty={rows?.length === 0}>
-      {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-        <Action label={row.name + " · " + row.version} variant="secondary" onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-        <p>{t(row.is_active ? "ACTIVE" : "inactive")}</p>
+      {rows?.map(row => <AdminRecord key={row.id} icon={Cpu} label={row.name + " · " + row.version}
+        summary={t(row.is_active ? "ACTIVE" : "inactive")}
+        expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && <Review api={api} locale={locale} row={row} refresh={async () => {
           const fresh = await query.refetch();
           return fresh.isSuccess ? fresh.data.pages.flatMap(page => page.items).find(item => item.id === row.id) : undefined;
         }} />}
-      </article>)}
+      </AdminRecord>)}
     </Results>
   </>;
 }

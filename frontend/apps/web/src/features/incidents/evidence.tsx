@@ -1,3 +1,4 @@
+import { ScanSearch } from "lucide-react";
 import { cases, type Cases } from "@rescuevision/api";
 import { Conversion, snapshot } from "./conversion";
 import { Original } from "./original";
@@ -21,27 +22,35 @@ function Detection({ api, locale, id }: Panel & { id: number }) {
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
   return <Results query={query} locale={locale}>
     {row && <>
-      <p>{t("AI_DETECTED")} · {t(reviews[row.review_status])}</p>
-      <bdi>{row.model_name} · {row.model_version}</bdi>
-      <p>{t("detectionScore")} · {percent(row.confidence, locale)}</p>
+      <p className="flex items-center gap-2 font-semibold">
+        <ScanSearch aria-hidden className="block-5 inline-5 shrink-0 text-fg-muted" />
+        {t("AI_DETECTED")} · {t(reviews[row.review_status])}
+      </p>
+      <bdi className="font-mono text-sm text-fg-muted">{row.model_name} · {row.model_version}</bdi>
+      <div className="grid gap-1 rounded-lg bg-field p-3">
+        <p className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
+          {t("detectionScore")} <strong className="text-xl tabular-nums">{percent(row.confidence, locale)}</strong>
+        </p>
+        <progress aria-hidden className="block-1.5 inline-full accent-brand-steel" value={row.confidence} max={1} />
+      </div>
       <p>{t(row.posture)} · {t(row.visibility)}</p>
       {row.occlusion_ratio !== null && <p>{t("detectionOcclusion")} · {percent(row.occlusion_ratio, locale)}</p>}
       <bdi>{row.location.lat} · {row.location.lon}</bdi>
       <p>{fill(t("caseAccuracy"), { distance: String(row.location_error_m) })}</p>
       {query.fetchStatus === "idle" && <>
-        <Action label={t(mapped ? "hideDetection" : "showDetection")} variant="secondary" onPress={() => { show(!mapped); }} />
+        <Action expanded={mapped} label={t(mapped ? "hideDetection" : "showDetection")} variant="secondary" onPress={() => { show(!mapped); }} />
         {mapped && <RecoveryBoundary locale={locale}>
           <Suspense fallback={<p role="status">{t("loading")}</p>}>
             <DetectionMap id={String(id)} location={row.location} radius={row.location_error_m} locale={locale} />
           </Suspense>
         </RecoveryBoundary>}
       </>}
-      <time dateTime={row.detected_at}>{new Date(row.detected_at).toLocaleString(locale.locale)}</time>
+      <time className="text-sm text-fg-muted tabular-nums" dateTime={row.detected_at}>{new Date(row.detected_at).toLocaleString(locale.locale)}</time>
       <bdi>{row.image_id}</bdi>
       <p>{t("detectionBox")} · <bdi>{[row.bbox_x, row.bbox_y, row.bbox_w, row.bbox_h].join(", ")}</bdi></p>
       {row.review_note && <bdi>{row.review_note}</bdi>}
       <Original key={JSON.stringify([row.image_id, row.bbox_x, row.bbox_y, row.bbox_w, row.bbox_h])} api={api} locale={locale} row={row} />
-      <p role="note">{t("errors.detection_review_owner_required")}</p>
+      <p role="note" className="border-s-2 border-field-edge ps-3 text-sm text-fg-muted">{t("errors.detection_review_owner_required")}</p>
     </>}
   </Results>;
 }
@@ -60,18 +69,18 @@ function Track({ compare, api, locale, id }: Panel & { id: string }) {
   const stale = (row?.is_outdated ?? true) || age >= 300;
   return <Results query={query} locale={locale}>
     {row && <>
-      <p>{t("AI_DETECTED")} · {t(stale ? "caseOld" : row.movement_state)}</p>
-      <p>{t("trackAge")} · {age.toLocaleString(locale.locale)}</p>
-      <time dateTime={row.last_seen_at}>{new Date(row.last_seen_at).toLocaleString(locale.locale)}</time>
+      <p className="font-semibold">{t("AI_DETECTED")} · {t(stale ? "caseOld" : row.movement_state)}</p>
+      <p className="font-medium tabular-nums">{t("trackAge")} · {age.toLocaleString(locale.locale)}</p>
+      <time className="text-sm text-fg-muted tabular-nums" dateTime={row.last_seen_at}>{new Date(row.last_seen_at).toLocaleString(locale.locale)}</time>
       <bdi>{row.last_position.lat} · {row.last_position.lon}</bdi>
       {row.last_position_error_m !== null && <p>{fill(t("caseAccuracy"), { distance: String(row.last_position_error_m) })}</p>}
       {row.max_confidence !== null && <p>{t("detectionScore")} · {percent(row.max_confidence, locale)}</p>}
       <p>{t("trackRequests")} · {row.nearby_request_ids.length}</p>
       {row.nearby_request_ids.map(request => <bdi key={request}>{request}</bdi>)}
-      <p>{t("trackPath")}</p>
+      <h4>{t("trackPath")}</h4>
       {!row.detection_ids.length && <p>{t("trackNoEvidence")}</p>}
-      <ol>{row.detection_ids.map((detection, i) => <li key={detection}>
-        <Action label={String(detection)} variant="secondary" onPress={() => { inspect(detection); }} />
+      <ol className="grid gap-2">{row.detection_ids.map((detection, i) => <li key={detection} className="flex flex-wrap items-center gap-3 border-s-2 border-field-edge ps-3 text-sm tabular-nums">
+        <Action label={String(detection)} pressed={sample === detection} variant={sample === detection ? "primary" : "secondary"} onPress={() => { inspect(detection); }} />
         <bdi>{row.path[i]?.lat} · {row.path[i]?.lon}</bdi>
       </li>)}</ol>
       {compare && !stale && row.detection_ids.length > 0 &&
@@ -86,10 +95,10 @@ function Detections({ api, locale, area }: Panel & { area?: string }) {
   const [id, select] = useState<number>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={rows?.length === 0}>
-    {rows?.map(row => <article key={row.id} className="grid gap-2">
-      <Action label={String(row.id)} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+    {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
+      <Action expanded={id === row.id} label={String(row.id)} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
       {id === row.id ? <Detection api={api} locale={locale} id={row.id} /> :
-        <p>{locale.t("AI_DETECTED")} · {locale.t(reviews[row.review_status])} · {percent(row.confidence, locale)}</p>}
+        <p className="text-sm font-medium tabular-nums">{locale.t("AI_DETECTED")} · {locale.t(reviews[row.review_status])} · {percent(row.confidence, locale)}</p>}
     </article>)}
   </Results>;
 }
@@ -99,9 +108,9 @@ function Tracks({ compare, api, locale, area }: Panel & { area?: string }) {
   const [id, select] = useState<string>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={rows?.length === 0}>
-    {rows?.map(row => <article key={row.id} className="grid gap-2">
-      <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
-      <time dateTime={row.last_seen_at}>{new Date(row.last_seen_at).toLocaleString(locale.locale)}</time>
+    {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
+      <Action expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+      <time className="text-sm text-fg-muted tabular-nums" dateTime={row.last_seen_at}>{new Date(row.last_seen_at).toLocaleString(locale.locale)}</time>
       {id === row.id && <Track compare={compare} api={api} locale={locale} id={row.id} />}
     </article>)}
   </Results>;
@@ -118,7 +127,10 @@ export default function EvidencePanel({ review, writable, client, scope, inciden
   return <section className="grid min-inline-0 gap-2 wrap-anywhere" aria-label={t("evidencePanel")}>
     <Area locale={locale} label={t("positionArea")} apply={apply} />
     {area && <><bdi>{area}</bdi><Action label={t("removeBounds")} onPress={() => { apply(undefined); }} /></>}
-    <Action label={t(tracks ? "detections" : "tracks")} onPress={() => { toggle(!tracks); }} />
+    <div data-segments="" className="flex flex-wrap gap-1">
+      <Action label={t("detections")} pressed={!tracks} variant={tracks ? "secondary" : "primary"} onPress={() => { toggle(false); }} />
+      <Action label={t("tracks")} pressed={tracks} variant={tracks ? "primary" : "secondary"} onPress={() => { toggle(true); }} />
+    </div>
     <RecoveryBoundary key={area} locale={locale}>
       {tracks ? <Tracks compare={writable ? cases(client, scope, incident) : undefined} api={api} locale={locale} area={area} /> : <Detections api={api} locale={locale} area={area} />}
     </RecoveryBoundary>

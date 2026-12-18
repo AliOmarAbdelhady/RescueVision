@@ -67,7 +67,7 @@ function Detail(props: Group & { id: string }) {
         </li>)}</ul>
       </>}
       {query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" && row.status === status && <>
-        <Action label={t(zone ? "alertZoneHide" : "alertZone")} variant="secondary" onPress={() => { showZone(!zone); }} />
+        <Action expanded={zone} label={t(zone ? "alertZoneHide" : "alertZone")} variant="secondary" onPress={() => { showZone(!zone); }} />
         {zone && <RecoveryBoundary locale={locale}>
           <Suspense fallback={<p role="status">{t("loading")}</p>}><DangerZone row={row} locale={locale} /></Suspense>
         </RecoveryBoundary>}
@@ -90,13 +90,13 @@ function Section(props: Group & { bbox?: string }) {
   const title = props.bbox ? t(status === "ACTIVE" ? "alertAreaActive" : "alertAreaSeen") : t(sections[status]);
   const [selected, select] = useState<string>();
   const rows = query.data?.pages.flatMap(page => page.items);
-  return <section className="grid gap-2" aria-label={title}>
+  return <section data-alert-group="" className="grid min-inline-0 content-start gap-2" aria-label={title}>
     <h4>{title}</h4>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
-        <strong>{t("severity")} {row.severity.toLocaleString(locale.locale)}</strong>
-        <time dateTime={row.triggered_at}>{new Date(row.triggered_at).toLocaleString(locale.locale)}</time>
-        <Action variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+      {rows?.map(row => <article data-alert-row="" className="grid min-inline-0 gap-2 border-bs border-border pbs-3" key={row.id}>
+        <strong className="justify-self-start rounded-md bg-field px-3 py-1 text-sm" data-level={row.severity}>{t("severity")} {row.severity.toLocaleString(locale.locale)}</strong>
+        <time className="text-sm text-fg-muted" dateTime={row.triggered_at}>{new Date(row.triggered_at).toLocaleString(locale.locale)}</time>
+        <Action expanded={query.isSuccess && selected === row.id} variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         {query.isSuccess && selected === row.id && <Detail {...props} id={row.id} />}
       </article>)}
     </Results>
@@ -109,8 +109,8 @@ function Warning({ api, locale, review }: Pick<Panel, "api" | "locale"> & { revi
   const denied = query.error instanceof ApiError && [401, 403, 404].includes(query.error.status);
   if (!first || denied || !query.isFetchedAfterMount) return null;
   const { t } = locale;
-  return <aside className="sticky inset-bs-0 z-10 flex min-inline-0 flex-wrap items-center gap-2 border-bs-4 border-severity-critical bg-surface p-2">
-    <p role="alert" className="min-inline-0 flex-1 truncate">
+  return <aside className="rounded-lg flex min-inline-0 flex-wrap items-center gap-2 border-s-4 border-severity-critical bg-surface p-3 shadow-panel">
+    <p role="alert" className="line-clamp-2 min-inline-0 flex-1 wrap-anywhere font-semibold text-severity-critical">
       {t("alertActive")} · {first.title}
     </p>
     {query.error && <p role="status">{t("stale")}</p>}
@@ -129,11 +129,13 @@ export function AlertBanner({ client, scope, user, locale, incident, writable }:
   const props = { api, locale, notify, writable: writable && user.permissions.includes("alert.resolve") };
   return <>
     <Warning api={api} locale={locale} review={() => { heading.current?.focus(); }} />
-    <section className="grid gap-3 rounded-md border border-fg-muted p-3" aria-label={t("compoundAlerts")}>
+    <section data-alerts="" className="grid min-inline-0 gap-4 border-bs border-border pbs-4" aria-label={t("compoundAlerts")}>
       <h3 ref={heading} tabIndex={-1} className="scroll-mbs-24 text-xl">{t("compoundAlerts")}</h3>
       {message && <p className="wrap-anywhere" role="status"><bdi>{message}</bdi></p>}
-      <Section {...props} status="ACTIVE" />
-      <Section {...props} status="ACKNOWLEDGED" />
+      <div className="grid min-inline-0 items-start gap-5 @3xl:grid-cols-2">
+        <Section {...props} status="ACTIVE" />
+        <Section {...props} status="ACKNOWLEDGED" />
+      </div>
       <Area label={t("alertBounds")} locale={locale} apply={apply} />
       {bbox && <section key={bbox} aria-label={t("alertAreaResults")} className="grid gap-2">
         <h4>{t("alertAreaResults")}</h4>
@@ -143,7 +145,7 @@ export function AlertBanner({ client, scope, user, locale, incident, writable }:
         <Section {...props} writable={false} bbox={bbox} status="ACTIVE" />
         <Section {...props} writable={false} bbox={bbox} status="ACKNOWLEDGED" />
       </section>}
-      <Action label={t(history ? "alertHideHistory" : "alertHistory")} variant="secondary" onPress={() => { show(!history); }} />
+      <Action expanded={history} label={t(history ? "alertHideHistory" : "alertHistory")} variant="secondary" onPress={() => { show(!history); }} />
       {history && <>
         <Section {...props} status="RESOLVED" />
         <Section {...props} status="FALSE_ALARM" />

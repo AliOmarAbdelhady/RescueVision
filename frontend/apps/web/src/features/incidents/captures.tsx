@@ -1,3 +1,4 @@
+import { Images as ImagesIcon } from "lucide-react";
 import { Similar } from "./similar";
 import { JobList, Submit } from "./analysis";
 import { RasterRegistration } from "./register";
@@ -41,11 +42,11 @@ function ImageDetail({ analyst, api, locale, session, id }: Panel & { session: s
   return <Results query={query} locale={locale}>
     {row && <>
       <p>{t(row.media_kind)} · {t(row.spectral_band)} · <bdi>{row.width_px} × {row.height_px}</bdi></p>
-      {row.captured_at && <time dateTime={row.captured_at}>{new Date(row.captured_at).toLocaleString(locale.locale)}</time>}
+      {row.captured_at && <time className="text-sm text-fg-muted tabular-nums" dateTime={row.captured_at}>{new Date(row.captured_at).toLocaleString(locale.locale)}</time>}
       {row.camera_position ? <bdi>{row.camera_position.lat} · {row.camera_position.lon}</bdi> : <p>{t("captureMissing")}</p>}
       {analyst && !row.excluded && <Similar key={row.id} api={api} locale={locale} image={row.id} />}
       {row.excluded && <p>{t("captureExcludedOne")} · <bdi>{row.excluded_reason}</bdi></p>}
-      <p role="note">{t("errors.image_update_owner_required")}</p>
+      <p role="note" className="border-s-2 border-field-edge ps-3 text-sm text-fg-muted">{t("errors.image_update_owner_required")}</p>
     </>}
   </Results>;
 }
@@ -60,8 +61,8 @@ function Images({ analyst, api, locale, session }: Panel & { session: string }) 
     <Action variant="secondary" label={t(missing ? "captureAll" : "captureMissing")}
       onPress={() => { select(undefined); filter(!missing); }} />
     <Results query={query} locale={locale} empty={rows?.length === 0}>
-      {rows?.map(row => <div className="grid min-inline-0 gap-2" key={row.id}>
-        <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+      {rows?.map(row => <div className="grid min-inline-0 gap-2 border-bs border-border pbs-3" key={row.id}>
+        <Action expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p>{t(row.spectral_band)} · {t(row.media_kind)}</p>
         {row.excluded && <p>{t("captureExcludedOne")}</p>}
         {row.id === id && <ImageDetail analyst={analyst} api={api} locale={locale} id={id} session={session} />}
@@ -76,11 +77,13 @@ function Summary({ analyst, api, locale, id, upload, registration }: Panel & { i
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
   return <Results query={query} locale={locale}>
     {row && <>
-      <p>{t("captureValid")} · {row.valid}</p>
-      <p>{t("captureMissing")} · {row.missing_gps}</p>
-      <p>{t("captureExcluded")} · {row.excluded}</p>
-      <p>{t("captureDuplicates")} · {row.own_duplicates}</p>
-      <p>{t("captureRasters")} · {row.raster_count}</p>
+      <div className="grid gap-x-4 gap-y-2 rounded-lg bg-field p-4 text-sm tabular-nums @sm:grid-cols-2 @2xl:grid-cols-3">
+        <p className="font-semibold">{t("captureValid")} · {row.valid}</p>
+        <p>{t("captureMissing")} · {row.missing_gps}</p>
+        <p>{t("captureExcluded")} · {row.excluded}</p>
+        <p>{t("captureDuplicates")} · {row.own_duplicates}</p>
+        <p>{t("captureRasters")} · {row.raster_count}</p>
+      </div>
       {row.provider && <bdi>{row.provider}</bdi>}
       {row.mission_id && <bdi>{row.mission_id}</bdi>}
       {registration && <RecoveryBoundary locale={locale}>
@@ -110,9 +113,12 @@ export default function Inventory({ client, scope, incident, user, locale, writa
     {rows && writable && user.permissions.includes("imagery.upload") && <Create api={api} locale={locale} />}
     <Results query={query} locale={locale} empty={rows?.length === 0}>
       {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-        <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
-        <p>{t(row.source_type)} · {t(row.phase)} · {t(row.status)}</p>
-        <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+        <Action expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+        <p className="flex items-center gap-2 font-medium">
+          <ImagesIcon aria-hidden className="block-4 inline-4 shrink-0 text-fg-muted" />
+          {t(row.source_type)} · {t(row.phase)} · {t(row.status)}
+        </p>
+        <time className="text-sm text-fg-muted tabular-nums" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
         {id === row.id && <Summary analyst={user.role_code === "ANALYST" && user.permissions.includes("incident.view")} api={api} locale={locale} id={id}
           registration={writable && user.permissions.includes("analysis.run") ? { client, scope, incident } : undefined}
           upload={writable && user.permissions.includes("imagery.upload") ? { client, scope, incident } : undefined} />}

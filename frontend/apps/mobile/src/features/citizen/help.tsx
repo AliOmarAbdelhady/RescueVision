@@ -1,25 +1,19 @@
+import { LifeBuoy, ListChecks } from "lucide-react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Photo } from "../sos/photo";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
-import { z } from "zod";
+import { helpSchema as schema, helpKinds as kinds, helpNames as fields, helpLimits } from "@rescuevision/ui/native";
 import { ApiError, savedProblem, type CitizenSession, type Command, type components, type Outbox } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
-import { decimal, locationFields, Measure } from "../measure";
+import { FieldPanel, SectionHeading, Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
+import { Measure } from "../measure";
 import { deviceQueue } from "../services";
 
 type Locale = ReturnType<typeof language>;
 type Body = components["schemas"]["Help"];
 type Work = (box: Outbox, signal: AbortSignal) => Promise<unknown>;
-const kinds = ["TRAPPED", "INJURED", "MEDICAL", "FIRE", "HAZARD", "MISSING_PERSON", "OTHER"] as const;
-const fields = ["latitude", "longitude", "sosAccuracy", "helpCount", "helpNotes"] as const;
-const schema = locationFields.extend({
-  helpCount: z.union([z.literal(""), decimal.pipe(z.int().min(1).max(500))]),
-  helpNotes: z.string().trim().max(1000),
-});
-
 function HelpForm({ locale, submit, busy, api }: {
   api: ReturnType<CitizenSession["requests"]>; locale: Locale; submit: (body: Body) => Promise<void>; busy: boolean }) {
   const { t } = locale;
@@ -45,36 +39,44 @@ function HelpForm({ locale, submit, busy, api }: {
     },
   });
   return <>
-    <Text className="text-fg">{t("helpKind")}</Text>
-    {kinds.map(name => <Action key={name} label={t(name)} disabled={busy} variant={name === kind ? "primary" : "secondary"}
-      onPress={() => { select(name); warn(false); }} />)}
-    {kind && <Text className="text-fg" accessibilityLiveRegion="polite">{t(kind)}</Text>}
-    <Measure locale={locale} busy={busy} stamp={stamp} apply={fix => {
-      form.setFieldValue("latitude", String(fix.lat));
-      form.setFieldValue("longitude", String(fix.lon));
-      form.setFieldValue("sosAccuracy", String(fix.accuracy));
-      record(fix.timestamp);
-    }} />
-    {fields.map(name => <form.Field name={name} key={name}>
-      {field => <Field label={t(name)} value={field.state.value} readOnly={busy}
-        maxLength={name === "helpNotes" ? 1000 : name === "helpCount" ? 3 : 24}
-        error={invalid && !schema.shape[name].safeParse(field.state.value).success ? t("invalidField") : undefined}
-        onChange={value => {
-          field.handleChange(value);
-          warn(false);
-          if (name !== "helpNotes" && name !== "helpCount") record(undefined);
-        }} />}
-    </form.Field>)}
-    {invalid && !kind && <Text accessibilityRole="alert" className="text-fg">{t("invalidField")}</Text>}
-    {media ? <>
-      <Text className="text-fg">{t("helpPhotoIncluded")}</Text>
-      <Action variant="secondary" disabled={busy} label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
-    </> : <QueryClientProvider client={cache}>
-      <RecoveryBoundary locale={locale}>
-        <Photo key={version} requests={api} paused={busy} attach={attach} locale={locale} />
-      </RecoveryBoundary>
-    </QueryClientProvider>}
-    <Action label={t("helpSend")} disabled={busy} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
+    <FieldPanel>
+      <SectionHeading icon={ListChecks} label={t("helpKind")} />
+      <View className="flex-row flex-wrap gap-2">
+        {kinds.map(name => <View key={name} className="min-inline-28 grow basis-2/5">
+          <Action label={t(name)} disabled={busy} variant={name === kind ? "primary" : "secondary"}
+            onPress={() => { select(name); warn(false); }} />
+        </View>)}
+      </View>
+      {kind && <Text className="font-sans text-base font-semibold text-accent" accessibilityLiveRegion="polite">{t(kind)}</Text>}
+      {invalid && !kind && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("invalidField")}</Text>}
+    </FieldPanel>
+    <FieldPanel>
+      <Measure locale={locale} busy={busy} stamp={stamp} apply={fix => {
+        form.setFieldValue("latitude", String(fix.lat));
+        form.setFieldValue("longitude", String(fix.lon));
+        form.setFieldValue("sosAccuracy", String(fix.accuracy));
+        record(fix.timestamp);
+      }} />
+      {fields.map(name => <form.Field name={name} key={name}>
+        {field => <Field label={t(name)} value={field.state.value} readOnly={busy}
+          maxLength={helpLimits[name]}
+          error={invalid && !schema.shape[name].safeParse(field.state.value).success ? t("invalidField") : undefined}
+          onChange={value => {
+            field.handleChange(value);
+            warn(false);
+            if (name !== "helpNotes" && name !== "helpCount") record(undefined);
+          }} />}
+      </form.Field>)}
+      {media ? <>
+        <Text className="font-sans text-base text-fg">{t("helpPhotoIncluded")}</Text>
+        <Action variant="secondary" disabled={busy} label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
+      </> : <QueryClientProvider client={cache}>
+        <RecoveryBoundary locale={locale}>
+          <Photo key={version} requests={api} paused={busy} attach={attach} locale={locale} />
+        </RecoveryBoundary>
+      </QueryClientProvider>}
+      <Action label={t("helpSend")} disabled={busy} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
+    </FieldPanel>
   </>;
 }
 
@@ -113,21 +115,21 @@ export function Help({ session, locale, close, paused = false }: { paused?: bool
   }
   const reason = savedProblem(row?.last_error ?? null);
   const review = row?.state === "review" || row?.state === "expired";
-  return <ScrollView className="px-6" keyboardShouldPersistTaps="handled">
-    <View className="gap-3 py-4">
+  return <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
+    <View className="gap-5 py-4">
       <Action label={t("citizenBack")} variant="secondary" disabled={busy} onPress={close} />
-      <Text className="text-2xl text-fg" accessibilityRole="header">{t("helpStart")}</Text>
-      {busy && <Text className="text-fg">{t("loading")}</Text>}
+      <SectionHeading icon={LifeBuoy} label={t("helpStart")} />
+      {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
       {failure && <>
-        <Text className="text-fg" accessibilityRole="alert">{failure}</Text>
+        <Text className="font-sans text-base font-medium text-severity-high" accessibilityRole="alert">{failure}</Text>
         <Action label={t("retry")} onPress={() => { void run(); }} />
       </>}
       {row === null && <HelpForm api={api} locale={locale} busy={busy} submit={body => run((box, signal) => api.submit(box, body, signal))} />}
-      {row && <>
-        <Text className="text-fg">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
-        <Text className="text-fg" accessibilityLiveRegion="polite">{t(row.state === "confirmed" ? "helpReceipt" :
+      {row && <FieldPanel tone={row.state === "confirmed" ? "standard" : "critical"}>
+        <Text className="font-sans text-sm text-fg-muted">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
+        <Text className="font-sans text-base font-semibold text-fg" accessibilityLiveRegion="polite">{t(row.state === "confirmed" ? "helpReceipt" :
           review ? "helpReview" : row.state === "queued" && !row.attempts ? "helpQueued" : "helpUnknown")}</Text>
-        {reason && <Text className="text-fg" accessibilityRole="alert">{t(reason)}</Text>}
+        {reason && <Text className="font-sans text-base font-medium text-severity-high" accessibilityRole="alert">{t(reason)}</Text>}
         {row.state === "confirmed" ?
           <Action label={t("helpAgain")} disabled={busy} onPress={() => { show(null); }} /> :
           (row.state === "queued" || row.state === "unconfirmed" || row.last_error === "retry_limit" || row.last_error === "clock_rollback") &&
@@ -135,7 +137,7 @@ export function Help({ session, locale, close, paused = false }: { paused?: bool
             onPress={() => { void run((box, signal) => api.resend(box, row.id, signal)); }} />}
         {review && <Action label={t(discard ? "continueAction" : "helpDiscard")} disabled={busy} variant="secondary"
           onPress={() => { if (discard) void run(box => api.discard(box, row.id)); else confirm(true); }} />}
-      </>}
+      </FieldPanel>}
     </View>
   </ScrollView>;
 }

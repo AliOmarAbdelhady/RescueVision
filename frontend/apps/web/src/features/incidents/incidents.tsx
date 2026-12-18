@@ -1,3 +1,4 @@
+import { ChevronRight, MapPinned, Inbox } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useIncidents, type Profile, type Scope } from "@rescuevision/api";
@@ -14,20 +15,28 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
   const query = useIncidents(client, scope, { status: selection.status });
   const items = query.data?.pages.flatMap(page => page.items);
   return <>
-    <h2 className="text-2xl font-semibold">{t("incidents")}</h2>
+    <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><MapPinned aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("incidents")}</h2>
     <Declare client={client} scope={scope} user={user} locale={locale} />
-    <div className="flex flex-wrap gap-2">
+    <div data-segments="" className="flex flex-wrap gap-1">
       {[undefined, ...statuses].map(status => <Action key={status ?? "all"} label={t(status ?? "all")}
-        variant={status === selection.status ? "primary" : "secondary"}
+        pressed={status === selection.status} variant={status === selection.status ? "primary" : "secondary"}
         onPress={() => { select({ status }); }} />)}
     </div>
-    {query.isSuccess && items?.length === 0 && <p role="status">{t("noIncidents")}</p>}
-    {query.isSuccess && <ul className="grid gap-3">
-      {items?.map(item => <li key={item.id} className="grid gap-2 rounded-lg bg-surface-raised p-4">
-        <bdi className="wrap-anywhere font-mono">{item.code}</bdi>
-        <Action variant="secondary" label={item.name} onPress={() => { select({ status: selection.status, incident: item.id }); }} />
-        <p>{t(item.disaster_type)} · {t(item.status)}</p>
-        {item.is_historical && <p>{t("historical")}</p>}
+    {query.isSuccess && items?.length === 0 && <p className="py-6 text-center text-fg-muted" role="status"><Inbox aria-hidden className="mx-auto mbe-2 block-6 inline-6" />{t("noIncidents")}</p>}
+    {query.isSuccess && <ul data-register="" className="divide-y divide-border">
+      {items?.map(item => <li key={item.id} className="grid min-inline-0 items-center gap-2 py-3 @2xl:grid-cols-6 @2xl:gap-4">
+        <bdi className="wrap-anywhere font-mono text-sm text-fg-muted">{item.code}</bdi>
+        <div className="flex min-inline-0 items-center gap-2 @2xl:col-span-3">
+          <Action variant="secondary" label={item.name} onPress={() => { select({ status: selection.status, incident: item.id }); }} />
+          <ChevronRight aria-hidden className="block-4 inline-4 shrink-0 text-gold rtl:rotate-180" />
+        </div>
+        <div className="text-sm @2xl:col-span-2">
+          <div className="flex flex-wrap items-center gap-2"><span>{t(item.disaster_type)}</span>
+            <span data-level={item.severity} className="text-sm font-semibold">{t("severity")} {item.severity.toLocaleString(locale.locale)}</span>
+            <span className="rounded-full border border-border bg-field px-3 py-1 text-xs font-medium">{t(item.status)}</span>
+          </div>
+          {item.is_historical && <p className="text-fg-muted">{t("historical")}</p>}
+        </div>
       </li>)}
     </ul>}
     <Controls query={query} locale={locale} />
@@ -45,16 +54,16 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
     navigate({ to: "/", search: next, resetScroll: selection.incident !== next.incident }).catch(() => { fail(true); });
   }
   const props = { client, locale, selection, scope, select, user };
-  return <section className="grid min-inline-0 gap-4">
+  return <section id="incidents" tabIndex={-1} data-panel="" className="@container grid min-inline-0 gap-4 wrap-anywhere">
     {failed && <p role="alert">{locale.t("errors.unknown")}</p>}
+    {selection.incident ? <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+      <IncidentDetail key={selection.incident} {...props} id={selection.incident} />
+    </Suspense> : <IncidentList {...props} />}
     {user.permissions.includes("incident.view") && !selection.incident && <RecoveryBoundary locale={locale}>
-      <Action variant="secondary" label={locale.t("reportShared")} onPress={() => { showShared(!shared); }} />
+      <Action variant="secondary" expanded={shared} label={locale.t("reportShared")} onPress={() => { showShared(!shared); }} />
       {shared && <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
         <ReportPanel client={client} locale={locale} scope={scope} />
       </Suspense>}
     </RecoveryBoundary>}
-    {selection.incident ? <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
-      <IncidentDetail key={selection.incident} {...props} id={selection.incident} />
-    </Suspense> : <IncidentList {...props} />}
   </section>;
 }

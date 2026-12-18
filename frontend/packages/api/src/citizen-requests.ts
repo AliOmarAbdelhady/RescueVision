@@ -1,6 +1,6 @@
 import { citizenMedia } from "./media";
 import type { ObjectFetch } from "./objects";
-import type { Outbox } from "./outbox";
+import { submitOnline, type Outbox } from "./outbox";
 import { useEffect } from "react";
 import { useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import type { components } from "./generated/openapi";
@@ -15,7 +15,9 @@ export function citizenRequests(client: Gateway, generation: number, proof: () =
   const list = [...base, "list"];
   const { useRows, useOne } = scoped(base, 0, true);
   return {
-    photos: (origin: string, send: ObjectFetch) => citizenMedia(client, proof, origin, send),
+    photos: (origin: string, send: ObjectFetch = fetch) => citizenMedia(client, proof, origin, send),
+    submitOnline: (body: components["schemas"]["Help"], key: string, signal: AbortSignal) =>
+      submitOnline(client, body, key, signal),
     async saved(box: Outbox) {
       const rows = await box.list("citizen." + proof());
       proof();

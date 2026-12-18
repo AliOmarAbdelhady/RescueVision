@@ -1,5 +1,12 @@
 import { render } from "@testing-library/react-native";
+import { decodeAppearance } from "../src/appearance";
 import Home from "../app/index";
+
+// Jest has no native animation runtime. Render the real view without its entry animation.
+jest.mock("react-native-reanimated", () => ({
+  __esModule: true,
+  default: { View: jest.requireActual<typeof import("react-native")>("react-native").View },
+}));
 
 let mockLanguageTag = "ar-EG";
 jest.mock("expo-localization", () => ({
@@ -13,4 +20,10 @@ test.each([
   mockLanguageTag = tag;
   const view = await render(<Home />);
   expect(view.getByRole("header", { name })).toBeTruthy();
+});
+
+test("appearance restores only light mode and ignores legacy wallpapers", () => {
+  expect(decodeAppearance(null)).toEqual({ light: false });
+  expect(decodeAppearance("light.drone")).toEqual({ light: true });
+  expect(decodeAppearance("dark.unknown")).toEqual({ light: false });
 });

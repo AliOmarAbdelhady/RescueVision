@@ -23,7 +23,7 @@
   --color-brand-night: #050810;
   --color-brand-navy: #080e1a;
   --color-brand-midnight: #0d1626;
-  --color-brand-panel: #152138;
+  --color-brand-panel: #142235;
   --color-brand-cyan: #00e5ff;
   --color-brand-amber: #ff8c1a;
   --color-brand-steel: #8ea8c0;
@@ -34,16 +34,27 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Fonts (tokens.json); Arabic falls back to a system Arabic face until one is chosen */
-  --font-display: "Oswald", "Noto Kufi Arabic", sans-serif;
-  --font-sans: "Inter", "Noto Sans Arabic", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Fonts */
+  --font-display: "Oswald Variable", "IBM Plex Sans Arabic", sans-serif;
+  --font-sans: "Inter Variable", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Sans Arabic", ui-monospace, monospace;
 
+  --radius-xl: 1.25rem;
+  --ease-settle: cubic-bezier(.2,.85,.25,1.08);
+  --duration-press: 130ms;
+  --duration-enter: 270ms;
+  --spacing-rail: 14rem;
+  --spacing-auth: 29rem;
+  --spacing-scope: 21rem;
+  --blur-panel: 22px;
+  --shadow-rim: inset 0 1px 0 rgb(255 255 255 / .1), 0 16px 56px rgb(5 8 16 / .24);
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
   --radius-full: 9999px;
 
+  --shadow-action: inset 0 1px 0 rgb(255 255 255 / .32), inset 0 -1px 0 rgb(5 8 16 / .14), 0 3px 10px rgb(5 8 16 / .14);
+  --shadow-inset: inset 0 1px 3px rgb(5 8 16 / .14);
   --shadow-panel: 0 4px 16px 0 rgb(5 8 16 / 0.35);
   --shadow-overlay: 0 12px 32px 0 rgb(5 8 16 / 0.5);
 }
@@ -56,6 +67,11 @@
   --color-fg-muted: var(--rs-fg-muted);
   --color-border: var(--rs-border);
   --color-accent: var(--rs-accent);
+  --color-wordmark: var(--rs-wordmark);
+  --color-glass: var(--rs-glass);
+  --color-field: var(--rs-field);
+  --color-field-edge: var(--rs-field-edge);
+  --color-gold: var(--rs-gold);
   --color-agency: var(--rs-agency);
 
   /* Safety colours: identical in every agency preset (rule W12). */
@@ -72,12 +88,17 @@
   --rs-surface: var(--color-brand-navy);
   --rs-surface-raised: var(--color-brand-panel);
   --rs-fg: var(--color-white);
-  --rs-fg-muted: var(--color-brand-steel);
-  --rs-border: var(--color-brand-midnight);
-  --rs-accent: var(--color-brand-cyan);
+  --rs-fg-muted: #adc2d6;
+  --rs-border: #34465c;
+  --rs-accent: #80bce1;
+  --rs-wordmark: var(--color-brand-steel);
+  --rs-gold: #f0c96e;
+  --rs-glass: rgb(18 31 49 / .91);
+  --rs-field: #223246;
+  --rs-field-edge: #72879f;
   --rs-agency: var(--color-brand-cyan);
 
-  --rs-severity-critical: #ff4d4f;
+  --rs-severity-critical: #ff8087;
   --rs-severity-high: var(--color-brand-amber);
   --rs-severity-moderate: #f5c542;
   --rs-severity-low: #4cc38a;
@@ -85,20 +106,26 @@
   --rs-status-ok: #4cc38a;
 }
 
+.theme-light,
 [data-theme="light"] {
   --rs-surface: var(--color-brand-light);
   --rs-surface-raised: var(--color-white);
   --rs-fg: var(--color-brand-ink);
-  --rs-fg-muted: var(--color-brand-slate);
+  --rs-fg-muted: #445e78;
   --rs-border: #c9d1db;
-  --rs-accent: #007f8f;
+  --rs-accent: #205879;
+  --rs-wordmark: #47647e;
+  --rs-gold: #885905;
+  --rs-glass: rgb(250 252 255 / .94);
+  --rs-field: #eaf0f5;
+  --rs-field-edge: #75879a;
 
   --rs-severity-critical: #c62828;
-  --rs-severity-high: #b85c00;
-  --rs-severity-moderate: #8a6d00;
-  --rs-severity-low: #1e7d4f;
-  --rs-severity-info: #007f8f;
-  --rs-status-ok: #1e7d4f;
+  --rs-severity-high: #984700;
+  --rs-severity-moderate: #735900;
+  --rs-severity-low: #17603c;
+  --rs-severity-info: #006a78;
+  --rs-status-ok: #17603c;
 }
 
 /*
@@ -112,3 +139,15 @@
 [data-agency="police"] { --rs-agency: #3d7bff; }
 [data-agency="ems"] { --rs-agency: #22b8a7; }
 [data-agency="fire"] { --rs-agency: #d946a8; }
+
+/* Font aliases registered at startup by the field app. */
+.field-latin {
+  --font-sans: Inter;
+  --font-mono: JetBrainsMono;
+  --font-display: Oswald;
+}
+.field-arabic {
+  --font-sans: IBMPlexSansArabic;
+  --font-mono: JetBrainsMono;
+  --font-display: IBMPlexSansArabic;
+}

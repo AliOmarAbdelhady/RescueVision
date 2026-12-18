@@ -1,3 +1,5 @@
+import { AdminRecord } from "./record";
+import { History, Landmark, Phone, SlidersHorizontal } from "lucide-react";
 import { Jurisdiction } from "./jurisdiction";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
@@ -20,8 +22,11 @@ function Agency(props: AdminProps & { id: string; parents: { id: string; name: s
   const platform = user.permissions.includes("agency.manage");
   return <Results locale={locale} query={query}>
     {agency && <>
-      <p>{t(agency.agency_type)} · {t(agency.is_active ? "ACTIVE" : "inactive")}</p>
-      {agency.phone && <bdi>{agency.phone}</bdi>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>{t(agency.agency_type)}</strong>
+        <span className="rounded-md bg-field px-3 py-1 text-sm">{t(agency.is_active ? "ACTIVE" : "inactive")}</span>
+      </div>
+      {agency.phone && <span className="flex items-center gap-2 text-sm"><Phone aria-hidden className="block-4 inline-4 text-accent" /><bdi dir="ltr">{agency.phone}</bdi></span>}
       {agency.parent_agency_id && <p>{t("parentAgency")} · <bdi className="wrap-anywhere">
         {props.parents.find(row => row.id === agency.parent_agency_id)?.name ?? agency.parent_agency_id}</bdi></p>}
       {!query.isFetching && (platform || user.agency?.id === id) && <Command {...command} label={t("editAgency")}
@@ -64,7 +69,7 @@ export function Agencies(props: AdminProps) {
   const rows = query.data?.pages.flatMap(page => page.items);
   const command = useCommand(props);
   return <>
-    {user.permissions.includes("agency.manage") && <Command {...command} label={t("addAgency")}
+    {user.permissions.includes("agency.manage") && <Command {...command} primary label={t("addAgency")}
       inputs={[text("name", t("name")), {
         key: "agency_type", label: t("agencyType"), limit: 16, schema: z.enum(types),
         choices: types.map(code => ({ value: code, label: t(code) })),
@@ -73,11 +78,11 @@ export function Agencies(props: AdminProps) {
         return t("done");
       }} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <div className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
-        <Action variant="secondary" label={row.name} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+      {rows?.map(row => <AdminRecord key={row.id} icon={Landmark} label={row.name}
+        expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && query.isSuccess && <Agency {...props} id={row.id} loading={query.isFetching}
           parents={rows.filter(parent => parent.id !== row.id && parent.is_active)} />}
-      </div>)}
+      </AdminRecord>)}
     </Results>
   </>;
 }
@@ -86,12 +91,29 @@ export function Audit({ locale, api }: AdminProps) {
   const query = api.useAudit();
   const rows = query.data?.pages.flatMap(page => page.items);
   return <Results locale={locale} query={query} empty={!rows?.length}>
-    {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-      <bdi>{row.action}</bdi>
-      <bdi>{row.entity_table}</bdi>
-      {row.entity_id && <bdi className="wrap-anywhere">{row.entity_id}</bdi>}
-      <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
-    </article>)}
+    <div className="max-block-144 min-inline-0 overflow-auto rounded-lg border border-border" tabIndex={0} role="region" aria-label={locale.t("audit")}>
+      <table className="inline-full table-fixed" aria-label={locale.t("audit")}>
+        <thead className="text-fg-muted">
+          <tr>
+            <th scope="col">{locale.t("auditAction")}</th>
+            <th scope="col">{locale.t("auditRecord")}</th>
+            <th scope="col">{locale.t("auditWhen")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows?.map(row => <tr key={row.id} className="border-bs border-border hover:bg-field">
+            <td><div className="flex min-inline-0 items-center gap-2 font-medium">
+              <History aria-hidden className="hidden block-4 inline-4 shrink-0 text-accent @xl:block" />
+              <bdi className="min-inline-0 wrap-anywhere">{row.action}</bdi>
+            </div></td>
+            <td><bdi>{row.entity_table}</bdi>
+              {row.entity_id && <bdi className="block wrap-anywhere font-mono text-xs text-fg-muted">{row.entity_id}</bdi>}
+            </td>
+            <td><time className="tabular-nums text-fg-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time></td>
+          </tr>)}
+        </tbody>
+      </table>
+    </div>
   </Results>;
 }
 
@@ -118,10 +140,10 @@ export function Administration({ user, locale, client, supplemental = false }: O
   const panels = permitted.filter(name => !supplemental || name === "costProfiles" || name === "facilities" || name === "hazardRules" || name === "aiModels");
   if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
-    <section className="grid min-inline-0 gap-3" aria-label={t("administration")}>
-      <h2 className="text-2xl font-semibold">{t("administration")}</h2>
-      <div className="flex flex-wrap gap-2">
-        {panels.map(name => <Action key={name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
+    <section id="administration" tabIndex={-1} data-panel="" className="grid min-inline-0 gap-4 border-bs border-border pbs-6" aria-label={t("administration")}>
+      <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><SlidersHorizontal aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("administration")}</h2>
+      <div data-segments="" className="flex flex-wrap gap-1">
+        {panels.map(name => <Action key={name} pressed={panel === name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
           onPress={() => { select(name); }} />)}
       </div>
       {panel === "agencies" && people && <Agencies {...props} />}

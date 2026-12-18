@@ -1,2 +1,237 @@
 @import "../../../packages/config/tailwind/theme.css";
 @source "../../../packages/ui";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/oswald";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
+
+@layer base {
+  html { @apply bg-surface font-sans text-fg antialiased scroll-pbs-24; color-scheme: dark; }
+  :lang(ar) { letter-spacing: normal; }
+  /* Data panels get a stronger scrim than the signed-out identity area. */
+  html { --scene: url(/government.jpg); }
+  html[data-theme="light"]:not(:has([data-agency])) { --scene: url(/mountains.jpg); }
+  html:has([data-agency="police"]) { --scene: url(/police.jpg); }
+  html:has([data-agency="ems"]) { --scene: url(/ems.jpg); }
+  html:has([data-agency="fire"]) { --scene: url(/fire.jpg); }
+  html:has([data-agency="platform"]) { --scene: url(/drone.jpg); }
+  [data-scenery] {
+    content: "";
+    @apply fixed inset-0 -z-20 pointer-events-none;
+    animation: fade var(--duration-enter) ease-out;
+    background: linear-gradient(135deg, --alpha(var(--rs-surface) / 26%), --alpha(var(--rs-surface) / 88%)),
+      var(--scene) center / cover;
+  }
+  html[data-theme="light"] [data-scenery] { opacity: .62; }
+  body:has([data-body] > nav) [data-scenery] { opacity: .18; }
+  body::before {
+    content: "";
+    @apply fixed inset-0 -z-10 bg-accent/5;
+    mask: url(/contours.svg) center / cover;
+  }
+  h2, h3 { @apply text-balance tracking-tight; }
+  bdi, code { @apply wrap-anywhere; }
+  button:enabled, a { cursor: pointer; }
+  button[data-action]:enabled:active { transform: scale(.975); }
+  button[data-action]:enabled:hover { filter: brightness(1.08); }
+  button, a { transition: transform var(--duration-press) var(--ease-settle), filter var(--duration-press); }
+  @media (hover:hover) {
+    button:not([data-action]):enabled:hover, a:hover { filter: brightness(1.15); transform: translateY(-2%); }
+  }
+  button:not([data-action]):enabled:active, a:active { transform: scale(.975); }
+  :focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
+  [role=alert] { @apply text-severity-critical; }
+  [role=status] { @apply text-fg-muted; }
+  [role=status], dialog[open], [data-access], #workspace > *, li:nth-child(-n+6) {
+    animation: reveal var(--duration-enter) var(--ease-settle) backwards;
+  }
+  li:nth-child(2) { animation-delay: 35ms; }
+  li:nth-child(3) { animation-delay: 70ms; }
+  li:nth-child(n+4) { animation-delay: 105ms; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(.4em); } }
+  @keyframes sweep { to { transform: rotate(1turn); } }
+  @keyframes pulse { from { opacity: .48; } }
+}
+@layer utilities {
+  [data-console]:not(:has(nav)) {
+    @apply items-center justify-center py-8;
+    min-block-size: calc(100dvh - --spacing(18));
+    grid-template-columns: minmax(0, var(--spacing-auth));
+    @variant lg { grid-template-columns: 1fr minmax(0, var(--spacing-auth)) .2fr; }
+  }
+  [data-scope] > :first-child::before, [data-scope] > :first-child::after {
+    content: "";
+    @apply absolute inset-5 rounded-full;
+    background: repeating-conic-gradient(var(--rs-accent) 0deg .45deg, transparent .45deg 3deg);
+    mask: radial-gradient(closest-side, transparent 94%, currentColor 95%);
+    opacity: .55;
+  }
+  [data-scope] > :first-child::after {
+    @apply -inset-1;
+    background: conic-gradient(transparent 80%, var(--rs-gold));
+    mask: radial-gradient(closest-side, transparent 98%, currentColor 99%);
+    animation: sweep 4s ease-out;
+  }
+  [data-console]:has(nav) [data-scope] { display:none; }
+  [data-body]:not(:has(nav)), #profile {
+    @apply rounded-xl border border-border bg-surface-raised/80 p-6 shadow-rim backdrop-blur-panel sm:p-9;
+  }
+  [data-body] > [data-loading] { @apply rounded-md bg-surface-raised p-4; animation: pulse 1s alternate infinite; }
+  [data-loading]::after {
+    content: "";
+    @apply mbs-4 block block-12 rounded-md bg-border;
+  }
+  #workspace section.bg-surface-raised, #notifications .bg-surface-raised {
+    @apply bg-surface-raised/90 shadow-rim;
+  }
+  [data-body] > button { @apply justify-self-start; }
+  [data-options] button, main > header button {
+    @apply border-transparent bg-transparent text-sm font-medium text-fg-muted shadow-none hover:bg-accent/10 hover:text-accent;
+  }
+  [data-options] button:first-child { @apply text-accent; }
+  #profile { @apply min-inline-0 md:grid-cols-2; }
+  #profile > :is(h2,p,[data-options]) { @apply col-span-full; }
+  #profile > [data-options] { @apply flex flex-wrap items-center gap-2; }
+  #profile > button[type=submit] { @apply col-span-full sm:justify-self-start; }
+  [data-body] > nav { @apply max-block-dvh overflow-y-auto; }
+  [data-body] > nav a { @apply flex min-block-11 items-center gap-3 rounded-md px-3 text-sm font-medium hover:bg-accent/10; }
+  nav svg { @apply block-5 inline-5 shrink-0 text-accent; }
+  @media (width >= 64rem) {
+    [data-console]:has(nav) { @apply relative ps-rail; }
+    [data-body]:has(nav) { @apply ps-8; }
+    [data-body] > nav { @apply fixed start-4 inset-bs-24 z-10 grid inline-rail shadow-rim; max-block-size: calc(100dvh - --spacing(28)); }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    body::before, [data-scenery] { display:none; }
+    #workspace section.bg-surface-raised, #notifications .bg-surface-raised, main header, [data-body]:not(:has(nav)), #profile, [data-body] > nav { @apply bg-surface-raised backdrop-blur-none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    [data-access], [role=alert], dialog[open] { animation: fade var(--duration-press) !important; }
+  }
+  @keyframes fade { from { opacity: 0; } }
+}
+
+@layer utilities {
+  /* Keep the survey texture separate from real MapLibre overlays. */
+  [data-scenery]::before, [data-scenery]::after {
+    content: "";
+    @apply absolute inset-0;
+  }
+  [data-scenery]::before {
+    background: radial-gradient(ellipse at 38% 42%, transparent 25%, --alpha(var(--rs-surface) / 64%)),
+      linear-gradient(115deg, transparent 30%, --alpha(var(--rs-surface) / 48%));
+  }
+  [data-scenery]::after {
+    @apply bg-accent/20;
+    mask: url(/survey.svg) center repeat;
+  }
+  [dir=rtl] [data-scenery]::before { transform: scaleX(-1); }
+  [data-scope] > :first-child { @apply shadow-rim; }
+  @media (width < 24rem) {
+    main > header { @apply gap-1 px-2; }
+    main > header h1 { @apply gap-1 text-lg; }
+    main > header > div { @apply gap-0 px-1; }
+    main > header [data-action] { @apply px-2; }
+  }
+  [data-access] input { @apply rounded-lg; }
+  main > header > div { @apply rounded-full border border-border bg-surface-raised/80 px-2 shadow-rim; }
+  main > header button { @apply rounded-full; }
+  main > header > div > svg { @apply ms-2; }
+  [data-appearance] label {
+    transition: transform var(--duration-press) var(--ease-settle), filter var(--duration-press);
+  }
+  [data-appearance] label:active { transform: scale(.97); }
+  [data-appearance] label:has(:focus-visible) { @apply outline-2 outline-offset-2 outline-accent; }
+  @media (hover: hover) {
+    [data-appearance] label:hover { transform: translateY(-2%); filter: brightness(1.1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    main button:hover, main a:hover, main button:active, main a:active, [data-appearance] label:is(:active,:hover) { transform: none; }
+  }
+}
+
+@layer utilities {
+  [data-action="primary"] {
+    background-image: linear-gradient(to bottom, --alpha(var(--color-white) / 13%), transparent 55%, --alpha(var(--color-brand-night) / 6%));
+  }
+  [data-access] > [data-action="primary"] { @apply min-block-12 text-base; }
+  [data-options] [data-action], main > header [data-action] { @apply border-transparent bg-transparent shadow-none hover:bg-accent/10; }
+  [data-action][aria-expanded="true"] { @apply border-accent; }
+  [data-action]:disabled { @apply shadow-none; }
+  [data-appearance] { @apply max-block-11/12 overflow-y-auto overscroll-contain; }
+  @media (prefers-contrast: more) {
+    [data-action="secondary"] { @apply border-fg bg-surface-raised; }
+  }
+}
+
+@layer utilities {
+  /* One grid cell keeps the caption aligned with the input in both directions. */
+  [data-floating] { @apply mbs-2 items-center; }
+  [data-floating] > * { @apply col-start-1 row-start-1; }
+  [data-floating] input { @apply min-block-14 px-4 py-3 focus:border-accent focus-visible:outline-offset-0; }
+  [data-floating] label {
+    @apply z-10 mx-3 max-inline-full cursor-text justify-self-start rounded-md bg-surface px-1 text-base font-normal text-fg-muted;
+    transform-origin: left center;
+    transition: transform var(--duration-enter) var(--ease-settle);
+  }
+  [data-floating]:dir(rtl) label { transform-origin: right center; }
+  [data-floating]:has(input:is(:focus, :not(:placeholder-shown), :autofill)) label {
+    @apply font-medium;
+    transform: translateY(calc(-1 * --spacing(7))) scale(.84);
+  }
+  [data-floating]:focus-within label { @apply text-accent; }
+  [data-floating]:has([aria-invalid=true]) label { @apply text-severity-critical; }
+}
+
+@layer utilities {
+  [data-floating] input { @apply rounded-xl border-field-edge bg-field shadow-inset; }
+  [data-floating] label { @apply bg-field; }
+  [data-floating]:has([data-eye]) input { @apply pe-14; }
+  [data-floating]:has([data-eye]) label { @apply me-14; }
+  [data-floating]:focus-within input:not([aria-invalid=true]) { @apply border-gold outline-gold/25; }
+  [data-floating]:focus-within label { @apply text-gold; }
+  [data-eye]:has(.lucide-eye-off) { @apply text-gold; }
+  [data-eye] svg { animation: reveal var(--duration-press) var(--ease-settle); }
+  [data-appearance] label:has(:checked) { @apply border-gold bg-gold/10; }
+  [data-appearance] label:has(:checked) svg { @apply text-gold; }
+  [data-body] > nav a:is(:hover,:focus-visible) svg { @apply text-gold; }
+}
+
+@layer utilities {
+  [data-choice] select {
+    @apply min-block-12 cursor-pointer appearance-none truncate rounded-xl border-field-edge bg-field ps-4 pe-12 shadow-inset hover:border-accent focus-visible:border-gold focus-visible:outline-gold/25;
+  }
+  [data-choice] svg { transition: transform var(--duration-enter) var(--ease-settle); }
+  [data-choice]:has(select:open) svg { @apply rotate-180 text-gold; }
+  [data-choice] select:open { @apply border-gold; }
+  [data-choice] option { @apply bg-surface-raised text-fg; }
+
+  /* Keep native focus, typeahead and OS pickers on engines without customizable selects. */
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    [data-choice] select, [data-choice] select::picker(select) { appearance: base-select; }
+    [data-choice] select { @apply flex items-center; }
+    [data-choice] select::picker-icon { display: none; }
+    [data-choice] select::picker(select) {
+      @apply my-2 max-block-80 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface-raised/95 p-1.5 text-fg shadow-panel backdrop-blur-panel;
+      transform-origin: top;
+    }
+    [data-choice] option {
+      @apply flex min-block-11 cursor-pointer items-center gap-3 rounded-lg bg-transparent px-3 py-2 text-start text-sm font-medium whitespace-normal wrap-anywhere;
+    }
+    [data-choice] option:checked { @apply bg-field font-semibold; }
+    [data-choice] option::checkmark { @apply order-last ms-auto text-gold; }
+    [data-choice] option:is(:hover,:focus-visible) { @apply bg-accent/15 outline-none; }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-choice] select:open::picker(select) { animation: unfold var(--duration-enter) var(--ease-settle); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-choice] select:open::picker(select) { animation: fade var(--duration-press); }
+    }
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+      [data-choice] select::picker(select) { @apply bg-surface-raised backdrop-blur-none; }
+    }
+  }
+  @keyframes unfold { from { opacity: 0; transform: translateY(-2%) scale(.985); } }
+}

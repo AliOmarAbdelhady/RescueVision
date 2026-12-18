@@ -1,8 +1,10 @@
+import { AdminRecord } from "./record";
+import { Calculator } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import type { Gateway, components } from "@rescuevision/api";
 import { currency, prices, rate, ratio, type Prices } from "@rescuevision/api/src/prices";
-import { Command, Invalid, Action } from "@rescuevision/ui";
+import { Command, Invalid } from "@rescuevision/ui";
 import { ascii, Results, text, useCommand, value, type AdminProps } from "../common";
 import { buildingChoices, material, occupancy } from "../incidents/building-form";
 import { pick, type Locale } from "../incidents/manage";
@@ -51,18 +53,36 @@ function Range({ api, locale, row, repair }: Props & { row: Profile; repair: boo
 
 export function PriceTable({ row, locale }: { row: Profile; locale: Locale }) {
   const { t } = locale;
-  return <>
-    <bdi>{row.region} · {row.currency} · {row.valid_from} · {row.source}</bdi>
-    <h4>{t("buildingMaterial")}</h4>
-    {!row.unit_rates.length && <p>{t("noRecords")}</p>}
-    {row.unit_rates.map(r => <p key={r.occupancy + r.construction}>
-      {t(r.occupancy === "RESIDENTIAL" ? "buildingHome" : r.occupancy)} · {t(r.construction)} ·
-      <bdi>{r.cost_per_m2_low} – {r.cost_per_m2_high} {row.currency}</bdi>
-    </p>)}
-    <h4>{t("damageGrade")}</h4>
-    {!row.repair_ratios.length && <p>{t("noRecords")}</p>}
-    {row.repair_ratios.map(r => <p key={r.damage_grade}>{t(r.damage_grade)} · <bdi>{r.ratio_low} – {r.ratio_high}</bdi></p>)}
-  </>;
+  return <div className="@container grid min-inline-0 gap-4 wrap-anywhere">
+    <div className="flex flex-wrap items-baseline gap-2 text-sm">
+      <bdi className="font-semibold">{row.region}</bdi>
+      <bdi className="rounded-md bg-field px-2 py-1 font-mono">{row.currency}</bdi>
+      <bdi className="tabular-nums">{row.valid_from}</bdi>
+      <bdi className="text-fg-muted">{row.source}</bdi>
+    </div>
+    <div className="grid items-start gap-5 @3xl:grid-cols-2">
+      <div>
+        <h4>{t("buildingMaterial")}</h4>
+        {!row.unit_rates.length && <p className="text-sm text-fg-muted">{t("noRecords")}</p>}
+        <dl className="divide-y divide-border text-sm">
+          {row.unit_rates.map(r => <div className="flex flex-wrap justify-between gap-2 py-2" key={r.occupancy + r.construction}>
+            <dt>{t(r.occupancy === "RESIDENTIAL" ? "buildingHome" : r.occupancy)} · {t(r.construction)}</dt>
+            <dd className="font-medium tabular-nums"><bdi dir="ltr">{r.cost_per_m2_low} – {r.cost_per_m2_high} {row.currency}</bdi></dd>
+          </div>)}
+        </dl>
+      </div>
+      <div>
+        <h4>{t("damageGrade")}</h4>
+        {!row.repair_ratios.length && <p className="text-sm text-fg-muted">{t("noRecords")}</p>}
+        <dl className="divide-y divide-border text-sm">
+          {row.repair_ratios.map(r => <div className="flex flex-wrap justify-between gap-2 py-2" key={r.damage_grade}>
+            <dt>{t(r.damage_grade)}</dt>
+            <dd className="font-medium tabular-nums"><bdi dir="ltr">{r.ratio_low} – {r.ratio_high}</bdi></dd>
+          </div>)}
+        </dl>
+      </div>
+    </div>
+  </div>;
 }
 
 function Detail({ api, locale, id }: Props & { id: string }) {
@@ -88,10 +108,10 @@ export default function Pricing({ client, user, locale }: Omit<AdminProps, "api"
   return <>
     {rows && <Metadata api={api} locale={locale} />}
     <Results query={query} locale={locale} empty={rows?.length === 0}>
-      {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 wrap-anywhere">
-        <Action label={row.name} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+      {rows?.map(row => <AdminRecord key={row.id} icon={Calculator} label={row.name}
+        expanded={id === row.id} toggle={() => { select(id === row.id ? undefined : row.id); }}>
         {id === row.id && <Detail api={api} locale={locale} id={id} />}
-      </article>)}
+      </AdminRecord>)}
     </Results>
   </>;
 }

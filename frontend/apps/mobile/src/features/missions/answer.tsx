@@ -76,22 +76,22 @@ export function Answer({ answers, client, scope, locale, mission, incident, assi
     run(action).catch(() => { show(t("answerStorage")); });
   }
 
-  if (!response) return <View className="gap-2">
-    {result !== "" && <Text accessibilityRole="alert" className="text-fg">{result}</Text>}
+  if (!response) return <View className="gap-3">
+    {result !== "" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{result}</Text>}
     <Action label={t("acceptAssignment")} onPress={() => { choose("ACCEPTED"); }} />
     <Action variant="secondary" label={t("declineAssignment")} onPress={() => { choose("DECLINED"); }} />
   </View>;
-  return <View className="gap-2">
-    <Text accessibilityRole="header" className="text-fg">{t(response === "ACCEPTED" ? "acceptAssignment" : "declineAssignment")}</Text>
+  return <View className="gap-3">
+    <Text accessibilityRole="header" className="font-sans text-lg font-semibold text-fg">{t(response === "ACCEPTED" ? "acceptAssignment" : "declineAssignment")}</Text>
     {response === "DECLINED" && <Field label={t("declineNote")} value={saved?.decision.note ?? note}
       readOnly={Boolean(saved) || busy} maxLength={300} onChange={write} />}
-    {result !== "" && <Text accessibilityRole="alert" className="text-fg">{result}</Text>}
-    {row && <Text accessibilityRole="alert" className="text-fg">{t(row.state === "queued" ? "sosQueued" :
+    {result !== "" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{result}</Text>}
+    {row && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(row.state === "queued" ? "sosQueued" :
       row.state === "expired" ? "sosExpired" : review ? "sosReview" : "sosUnconfirmed")}</Text>}
-    {row?.last_error && <Text accessibilityRole="alert" className="text-fg">{t(code ?? "errors.unknown")}</Text>}
+    {row?.last_error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(code ?? "errors.unknown")}</Text>}
     {!withdrawn && !review && <Action disabled={disabled} label={t(busy ? "loading" : "continueAction")} onPress={() => { submit("send"); }} />}
     {row ? <>
-      <Text className="text-fg">{t("answerReview")}</Text>
+      <Text className="font-sans text-base text-fg">{t("answerReview")}</Text>
       <Action disabled={disabled} variant="secondary" label={t(review ? "answerRemove" : "answerHold")}
         onPress={() => { submit(review ? "remove" : "hold"); }} />
     </> : <Action variant="secondary" disabled={disabled} label={t("cancel")} onPress={() => { choose(undefined); show(""); }} />}

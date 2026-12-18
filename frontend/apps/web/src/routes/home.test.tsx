@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { language } from "@rescuevision/i18n";
 import { Home } from "./home";
 
 afterEach(() => {
@@ -13,7 +14,7 @@ test("the entry heading follows the browser language", async () => {
   const restore = vi.spyOn(window, "fetch").mockResolvedValue(new Response(null, { status: 401 }));
   const view = render(<Home />);
   expect(view.getByRole("heading").textContent).toBe("رؤية الإنقاذ");
-  const toggle = view.getByRole("button");
+  const toggle = view.getByRole("button", { name: language("ar").t("language") });
   expect(await view.findByRole("heading", { name: "تسجيل الدخول" })).toBeTruthy();
   fireEvent.click(toggle);
   expect(document.documentElement.dir).toBe("ltr");

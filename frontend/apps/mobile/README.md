@@ -1,40 +1,15 @@
-# apps/mobile — RescueVision Field App (Expo / React Native)
+# RescueVision field app
 
-The responder's tool: **emergency/SOS, live location tracking, missions, imagery
-capture, offline maps**. Built with Expo + Expo Router.
+Expo Router exposes two routes. Both use FieldShell for the wordmark, settings,
+agency imagery and light or dark appearance. The root layout loads the local fonts.
 
-## Law of this app
+- `app/index.tsx` hosts staff sign-in, verification and the signed-in field list.
+- `app/citizen.tsx` hosts citizen access and requests with a separate session.
 
-> `app/` contains ROUTES ONLY. Every screen stays thin (compose feature components +
-> read route params). All logic lives in `src/features/*`.
-
-```
-app/                    # navigation tree — file routes
-  (auth)/login          # gate: no session token → redirect here
-  (tabs)/               # home(missions) · map · sos · profile
-  case/[id]/            # assigned case detail
-  tracking/[id]/        # active tracking session screen
-src/
-  features/             # vertical slices — see each folder's README
-    auth/  emergency/  tracking/  missions/  map/  imagery/  notifications/
-  services/             # native modules behind interfaces:
-                        #   LocationService, PermissionsService, StorageService,
-                        #   CameraService, BackgroundTaskService
-  components/           # cross-feature RN components
-  stores/               # Zustand client state (session, settings, tracking flags)
-  hooks/
-  lib/                  # providers composition, app bootstrap (injects env → packages/api)
-app.config.ts           # env-driven Expo config — never hardcode URLs in app.json
-eas.json                # EAS build profiles (development/preview/production)
-metro.config.js         # monorepo watchFolders + nodeModulesPaths
-```
-
-## Rules
-
-- No `fetch`/`axios` anywhere — data flows through `@rescuevision/api` hooks.
-- Native modules are called only inside `src/services/` — features import interfaces.
-- Env via `EXPO_PUBLIC_*` vars, injected once in `src/lib/` bootstrap.
-- Deep links (`case/{id}`, SOS alerts) resolve through typed Expo Router routes.
+Keep routes thin. Compose screens from `src/features/` and call native services
+through the interfaces under `src/services/`. Use `@rescuevision/api` for data.
+Configure `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_STORAGE_ORIGIN` as HTTPS origins.
+See the [staff guide](src/features/auth/README.md) and [service guide](src/services/README.md).
 
 ## Query tests
 
@@ -42,3 +17,10 @@ Give each test its own QueryClient. Unmount the view before clearing the client
 in teardown so inactive queries do not keep Jest running for five minutes.
 Run `pnpm --filter mobile test missions.test.tsx` from the frontend workspace
 and check that the process exits normally.
+
+## Field shortcuts
+
+The signed-in staff list keeps its shortcuts in reach while scrolling. The first
+shortcut returns to the SOS area for responders with SOS access, or to the
+account area otherwise. The cases shortcut appears with the assigned case list.
+Missions and inbox shortcuts scroll within the same list, preserving pending work.
