@@ -335,6 +335,12 @@
     background: conic-gradient(from 208deg, transparent 0turn, var(--rs-gold) .19turn, transparent .192turn);
     mask: radial-gradient(closest-side, transparent 90%, currentColor 90.5% 91.5%, transparent 92%);
   }
+  /* Cropped dials keep part of the sweep inside the visible quadrant. */
+  :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] > span::after {
+    background: conic-gradient(from 208deg, transparent, var(--rs-gold) 68deg, transparent 69deg 120deg,
+      --alpha(var(--rs-gold) / 60%) 188deg, transparent 189deg 240deg,
+      --alpha(var(--rs-gold) / 60%) 308deg, transparent 309deg);
+  }
   [data-mark] > [data-bearing] { @apply -inset-1; }
   :is([data-mark],[data-gauge]) [data-bearing] > span { @apply inset-0 block-full inline-full; }
   :is([data-mark],[data-gauge]) [data-bearing] > span::before {
@@ -367,14 +373,11 @@
   [data-identity] > [data-bearing] > span::before { @apply bg-accent/20; }
   [data-incident] > [data-bearing] > span { @apply -end-16 -inset-bs-16; }
   @media (prefers-reduced-motion: no-preference) {
-    [data-bearing] > span::after { animation: sweep 3.6s ease-out backwards; }
-    [data-metrics] > div:nth-child(2) [data-bearing] > span::after { animation-delay: var(--duration-press); }
-    [data-metrics] > div:nth-child(3) [data-bearing] > span::after { animation-delay: var(--duration-enter); }
-    [data-metrics] > div:nth-child(4) [data-bearing] > span::after { animation-delay: calc(3 * var(--duration-press)); }
-    [data-metrics] > div:nth-child(5) [data-bearing] > span::after { animation-delay: calc(4 * var(--duration-press)); }
-    [data-metrics] > div:hover [data-bearing] > span::after,
-    [data-identity]:focus-within [data-bearing] > span::after { animation: inspect-dial 1.5s ease-out; }
-    @keyframes inspect-dial { to { transform: rotate(1turn); } }
+    /* Negative offsets phase the gauges without a stationary first frame. */
+    [data-metrics] > div:nth-child(2) [data-bearing] > span::after { animation-delay: calc(-1 * var(--duration-press)); }
+    [data-metrics] > div:nth-child(3) [data-bearing] > span::after { animation-delay: calc(-1 * var(--duration-enter)); }
+    [data-metrics] > div:nth-child(4) [data-bearing] > span::after { animation-delay: calc(-3 * var(--duration-press)); }
+    [data-metrics] > div:nth-child(5) [data-bearing] > span::after { animation-delay: calc(-4 * var(--duration-press)); }
   }
   @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
     body:has([data-body] > nav) [data-scenery] { opacity: .44; }

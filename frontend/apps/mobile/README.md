@@ -4,7 +4,7 @@ Expo Router exposes two routes. Both use FieldShell for the wordmark, settings,
 agency imagery and light or dark appearance. Each shell draws its photograph once.
 The header, account panels and settings use native glass where available and a
 token-based surface elsewhere. Reduced transparency or increased contrast removes
-the decorative layers. Reduced motion leaves the gold arcs stationary. The root layout loads the local fonts.
+the decorative layers. Gold arcs turn continuously unless reduced motion is enabled. The root layout loads the local fonts.
 
 - `app/index.tsx` hosts staff sign-in, verification and the signed-in field list.
 - `app/citizen.tsx` hosts citizen access and requests with a separate session.

@@ -71,7 +71,11 @@
     @apply -inset-1;
     background: conic-gradient(transparent 80%, var(--rs-gold));
     mask: radial-gradient(closest-side, transparent 98%, currentColor 99%);
-    animation: sweep 4s ease-out;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-scope] > :first-child::after, [data-bearing] > span::after {
+      animation: sweep 4s linear infinite;
+    }
   }
   [data-console]:has(nav) [data-scope] { display:none; }
   [data-body]:not(:has(nav)), #profile {

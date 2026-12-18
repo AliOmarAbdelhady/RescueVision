@@ -1,22 +1,15 @@
-import { useMemo } from "react";
 import { I18nManager, View } from "react-native";
 import { styled, useNativeVariable } from "react-native-css/native";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import Animated, { Keyframe } from "react-native-reanimated";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, G, Path } from "react-native-svg";
 
 const Glass = styled(GlassView);
-const Rotor = styled(Animated.View);
 
 interface MaterialProps { light: boolean; reduced: boolean; opaque: boolean; rtl: boolean }
 
-export function Dial({ reduced }: { reduced: boolean }) {
+export function Dial({ reduced, cropped = false }: { reduced: boolean; cropped?: boolean }) {
   const accent = useNativeVariable("--rs-accent");
   const gold = useNativeVariable("--rs-gold");
-  const sweep = useMemo(() => reduced ? undefined : new Keyframe({
-    0: { transform: [{ rotate: "-360deg" }] },
-    100: { transform: [{ rotate: "0deg" }] },
-  }).duration(3600), [reduced]);
   if (typeof accent !== "string" || typeof gold !== "string") return null;
   return <View accessible={false} pointerEvents="none" className="absolute inset-0">
     <Svg viewBox="0 0 240 240" width="100%" height="100%" accessible={false} fill="none" stroke={accent}>
@@ -26,13 +19,15 @@ export function Dial({ reduced }: { reduced: boolean }) {
       <Circle cx="120" cy="120" r="62" opacity=".28" strokeDasharray="8 5" />
       <Path d="M0 120h46m148 0h46M120 0v46m0 148v46M44 44l22 22m108 108 22 22M44 196l22-22M174 66l22-22" opacity=".32" />
     </Svg>
-    <Rotor key={String(reduced)} entering={sweep} className="absolute inset-0">
+    <View className={reduced ? "absolute inset-0" : "absolute inset-0 animate-spin"}>
       <Svg viewBox="0 0 240 240" width="100%" height="100%" accessible={false} fill="none" stroke={gold}>
-        <Path d="M14 165a115 115 0 0 1 11-110" strokeWidth="3" strokeLinecap="round" />
-        <Path d="M12 159a115 115 0 0 1 13-104" strokeWidth="5" opacity=".28" />
-        <Circle cx="25" cy="55" r="3" fill={gold} />
+        {(cropped ? [0, 120, 240] : [0]).map(angle => <G key={angle} transform={`rotate(${String(angle)} 120 120)`} opacity={angle ? ".6" : "1"}>
+          <Path d="M14 165a115 115 0 0 1 11-110" strokeWidth="3" strokeLinecap="round" />
+          <Path d="M12 159a115 115 0 0 1 13-104" strokeWidth="5" opacity=".28" />
+          <Circle cx="25" cy="55" r="3" fill={gold} />
+        </G>)}
       </Svg>
-    </Rotor>
+    </View>
   </View>;
 }
 
@@ -45,7 +40,7 @@ export function Material({ light, reduced, opaque, rtl, instrument = false }: Ma
     {!opaque && instrument && <View className={rtl !== I18nManager.isRTL
       ? "absolute -start-16 -inset-bs-20 block-56 inline-56 opacity-60"
       : "absolute -end-16 -inset-bs-20 block-56 inline-56 opacity-60"}>
-      <View className={rtl ? "flex-1 rotate-180" : "flex-1"}><Dial reduced={reduced} /></View>
+      <View className={rtl ? "flex-1 rotate-180" : "flex-1"}><Dial reduced={reduced} cropped /></View>
     </View>}
     {!opaque && <View className="absolute inset-0 rounded-xl border border-fg/10 border-bs-fg/25" />}
   </View>;

@@ -22,3 +22,9 @@
 .max-inline-11\/12 { @apply max-w-11/12; }
 .inline-8 { @apply w-8; }
 .max-block-full { @apply max-h-full; }
+
+@keyframes gold-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@theme { --animate-spin: gold-orbit 4s linear infinite; }
