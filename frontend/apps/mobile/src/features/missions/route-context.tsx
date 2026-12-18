@@ -119,11 +119,11 @@ export function RouteContext(props: Input) {
   const [layer, choose] = useState<ContextLayer | "combined">();
   const box = viewport.safeParse(routeBounds(props.points)?.map(value => value.toFixed(7)).join(","));
   return <View className="gap-3">
-    <Action variant={layer === "zones" ? "primary" : "secondary"} label={t("zones")} onPress={() => { choose("zones"); }} />
+    <Action pressed={layer === "zones"} label={t("zones")} onPress={() => { choose("zones"); }} />
     {box.success ? <>
-      <Action variant={layer === "roads" ? "primary" : "secondary"} label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
-      <Action variant={layer === "hazards" ? "primary" : "secondary"} label={t("hazards")} onPress={() => { choose("hazards"); }} />
-      <Action variant={layer === "combined" ? "primary" : "secondary"} label={t("allRouteLayers")} onPress={() => { choose("combined"); }} />
+      <Action pressed={layer === "roads"} label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
+      <Action pressed={layer === "hazards"} label={t("hazards")} onPress={() => { choose("hazards"); }} />
+      <Action pressed={layer === "combined"} label={t("allRouteLayers")} onPress={() => { choose("combined"); }} />
     </> : <Text className="font-sans text-base text-fg">{t("fieldContextLarge")}</Text>}
     {layer && <Action variant="secondary" label={t("fieldContextHide")} onPress={() => { choose(undefined); }} />}
     {layer === "zones" ? <Zones {...props} /> : layer === "roads" && box.success ? <Roads {...props} bbox={box.data} /> :

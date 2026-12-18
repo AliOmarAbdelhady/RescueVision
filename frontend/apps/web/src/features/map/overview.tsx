@@ -42,7 +42,7 @@ function Display({ layers, details, partial, context: { locale, selected, select
   }
   const [drawn] = useState(webgl);
   return <div data-cartography="" className="grid min-inline-0 gap-2">
-    <div className="flex flex-wrap gap-1 rounded-lg border border-border bg-glass p-1 shadow-rim backdrop-blur-panel" role="group" aria-label={t("incidentLayers")}>
+    <div className="flex flex-wrap gap-1 rounded-lg border border-border/70 bg-surface-raised p-1 backdrop-blur-panel" role="group" aria-label={t("incidentLayers")}>
       {keys.map(key => <Action key={key} variant="secondary" label={t(key)} pressed={!hidden.includes(key)}
         disabled={!layers[key]?.features.length}
         onPress={() => { hide(current => current.includes(key) ? current.filter(value => value !== key) : [...current, key]); }} />)}

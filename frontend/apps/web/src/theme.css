@@ -27,17 +27,17 @@
   body:has([data-body] > nav) [data-scenery] { opacity: .18; }
   body::before {
     content: "";
-    @apply fixed inset-0 -z-10 bg-accent/5;
+    @apply fixed inset-0 -z-10 bg-accent/3;
     mask: url(/contours.svg) center / cover;
   }
   h2, h3 { @apply text-balance tracking-tight; }
   bdi, code { @apply wrap-anywhere; }
   button:enabled, a { cursor: pointer; }
   button[data-action]:enabled:active { transform: scale(.975); }
-  button[data-action]:enabled:hover { filter: brightness(1.08); }
+  button[data-action]:enabled:hover { filter: brightness(1.035); }
   button, a { transition: transform var(--duration-press) var(--ease-settle), filter var(--duration-press); }
   @media (hover:hover) {
-    button:not([data-action]):enabled:hover, a:hover { filter: brightness(1.15); transform: translateY(-2%); }
+    button:not([data-action]):enabled:hover, a:hover { filter: brightness(1.05); transform: translateY(-2%); }
   }
   button:not([data-action]):enabled:active, a:active { transform: scale(.975); }
   :focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
@@ -128,7 +128,7 @@
       linear-gradient(115deg, transparent 30%, --alpha(var(--rs-surface) / 48%));
   }
   [data-scenery]::after {
-    @apply bg-accent/20;
+    @apply bg-accent/10;
     mask: url(/survey.svg) center repeat;
   }
   [dir=rtl] [data-scenery]::before { transform: scaleX(-1); }
@@ -157,12 +157,15 @@
 }
 
 @layer utilities {
-  [data-action="primary"] {
-    background-image: linear-gradient(to bottom, --alpha(var(--color-white) / 13%), transparent 55%, --alpha(var(--color-brand-night) / 6%));
+  [data-action="primary"]:not([aria-pressed],[aria-expanded]) {
+    background-image: linear-gradient(to bottom, transparent, --alpha(var(--color-brand-night) / 6%));
+  }
+  [data-action="primary"]:is([aria-pressed],[aria-expanded]) {
+    @apply border border-accent/30 bg-accent/15 text-fg shadow-none;
   }
   [data-access] > [data-action="primary"] { @apply min-block-12 text-base; }
   [data-options] [data-action], main > header [data-action] { @apply border-transparent bg-transparent shadow-none hover:bg-accent/10; }
-  [data-action][aria-expanded="true"] { @apply border-accent; }
+  [data-action][aria-expanded="true"] { @apply border-accent/35; }
   [data-action]:disabled { @apply shadow-none; }
   [data-appearance] { @apply max-block-11/12 overflow-y-auto overscroll-contain; }
   @media (prefers-contrast: more) {
@@ -198,7 +201,7 @@
   [data-floating]:focus-within label { @apply text-gold; }
   [data-eye]:has(.lucide-eye-off) { @apply text-gold; }
   [data-eye] svg { animation: reveal var(--duration-press) var(--ease-settle); }
-  [data-appearance] label:has(:checked) { @apply border-gold bg-gold/10; }
+  [data-appearance] label:has(:checked) { @apply border-gold/60 bg-field; }
   [data-appearance] label:has(:checked) svg { @apply text-gold; }
   [data-body] > nav a:is(:hover,:focus-visible) svg { @apply text-gold; }
 }

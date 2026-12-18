@@ -6,8 +6,9 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { Boundary, freshness, type ActionProps, type BoundaryProps, type FieldProps } from "./shared";
 
 const actions = {
-  primary: "min-block-12 min-inline-12 justify-center rounded-xl border border-fg/20 bg-accent px-5 py-3 motion-safe:transition-transform motion-safe:active:scale-95 active:opacity-75 disabled:opacity-60",
-  secondary: "min-block-12 min-inline-12 justify-center rounded-xl border border-fg-muted/75 bg-glass px-5 py-3 motion-safe:transition-transform motion-safe:active:scale-95 active:opacity-75 disabled:opacity-60",
+  primary: "min-block-12 min-inline-12 justify-center rounded-xl border border-transparent bg-accent px-5 py-3 motion-safe:transition-transform motion-safe:active:scale-95 active:opacity-75 disabled:opacity-60",
+  selected: "min-block-12 min-inline-12 justify-center rounded-xl border border-accent/30 border-s-2 border-s-gold bg-field px-5 py-3 motion-safe:transition-transform motion-safe:active:scale-95 active:opacity-75 disabled:opacity-60",
+  secondary: "min-block-12 min-inline-12 justify-center rounded-xl border border-border bg-field/60 px-5 py-3 motion-safe:transition-transform motion-safe:active:scale-95 active:opacity-75 disabled:opacity-60",
 };
 
 function DisclosureIcon({ expanded, primary }: { expanded: boolean; primary: boolean }) {
@@ -19,15 +20,17 @@ function DisclosureIcon({ expanded, primary }: { expanded: boolean; primary: boo
   </View>;
 }
 
-export function Action({ label, onPress, disabled, variant = "primary", expanded }: ActionProps & { expanded?: boolean }) {
+export function Action({ label, onPress, disabled, variant = "primary", expanded, pressed }: ActionProps & { expanded?: boolean; pressed?: boolean }) {
+  const state = expanded || pressed ? "selected" : pressed === false ? "secondary" : variant;
+  const primary = state === "primary";
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
-      accessibilityState={{ disabled, expanded }} onPress={onPress} className={actions[variant]}>
+      accessibilityState={{ disabled, expanded, selected: pressed }} onPress={onPress} className={actions[state]}>
       {expanded !== undefined ? <View className="flex-row items-center gap-3">
-        <Text className={variant === "primary" ? "flex-1 font-sans text-base font-semibold text-surface" : "flex-1 font-sans text-base font-medium text-fg"}>{label}</Text>
-        <DisclosureIcon expanded={expanded} primary={variant === "primary"} />
+        <Text className={primary ? "flex-1 font-sans text-base font-semibold text-surface" : "flex-1 font-sans text-base font-medium text-fg"}>{label}</Text>
+        <DisclosureIcon expanded={expanded} primary={primary} />
       </View> :
-      <Text className={variant === "primary" ? "text-center font-sans text-base font-semibold text-surface" : "text-center font-sans text-base font-medium text-fg"}>{label}</Text>}
+      <Text className={primary ? "text-center font-sans text-base font-semibold text-surface" : "text-center font-sans text-base font-medium text-fg"}>{label}</Text>}
     </Pressable>
   );
 }
@@ -100,7 +103,7 @@ export function FieldPanel({ children, tone = "standard" }: { children: ReactNod
   </View>;
   return <View className={tone === "critical"
     ? "gap-4 rounded-xl border border-severity-critical bg-glass p-4"
-    : "gap-4 rounded-xl border border-fg/15 border-bs-fg/25 bg-glass p-4"}>
+    : "gap-4 rounded-xl border border-border bg-glass p-4"}>
     {children}
   </View>;
 }

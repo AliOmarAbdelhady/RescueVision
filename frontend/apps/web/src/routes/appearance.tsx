@@ -63,7 +63,7 @@ export function Appearance({ locale }: { locale: ReturnType<typeof language> }) 
       <fieldset aria-labelledby={heading} className="grid min-inline-0 grid-cols-2 gap-3">
         {themes.map(value => {
           const Icon = value === "dark" ? Moon : Sun;
-          return <label key={value} className="grid min-inline-0 cursor-pointer gap-4 rounded-lg border border-border bg-surface p-4 has-checked:border-accent has-checked:bg-accent/10">
+          return <label key={value} className="grid min-inline-0 cursor-pointer gap-4 rounded-lg border border-border bg-surface-raised p-4">
             <span className="flex items-center justify-between gap-2">
               <Icon aria-hidden className="block-5 inline-5 text-accent" />
               <input type="radio" name="appearance" value={value} checked={theme === value} onChange={() => { choose(value); }}

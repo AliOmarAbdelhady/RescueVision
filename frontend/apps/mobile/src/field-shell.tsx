@@ -13,7 +13,7 @@ import iris from "../iris.png";
 function SettingsButton({ label, open }: { label: string; open: () => void }) {
   const ink = useNativeVariable("--rs-fg");
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open}
-    className="min-block-12 min-inline-12 items-center justify-center rounded-full bg-surface active:opacity-60">
+    className="min-block-12 min-inline-12 items-center justify-center rounded-full bg-field active:opacity-60">
     <Settings2 color={typeof ink === "string" ? ink : undefined} />
   </Pressable>;
 }

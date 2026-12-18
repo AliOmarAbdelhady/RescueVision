@@ -36,12 +36,12 @@ export function Material({ light, reduced, opaque, rtl, instrument = false }: Ma
   return <View accessible={false} pointerEvents="none" className="absolute inset-0 overflow-hidden rounded-xl">
     {native && <Glass className="absolute inset-0 rounded-xl" colorScheme={light ? "light" : "dark"} />}
     <View className={opaque ? "absolute inset-0 bg-surface-raised" : native ?
-      "absolute inset-0 bg-surface-raised/60" : "absolute inset-0 bg-glass"} />
+      "absolute inset-0 bg-surface-raised/75" : "absolute inset-0 bg-glass"} />
     {!opaque && instrument && <View className={rtl !== I18nManager.isRTL
-      ? "absolute -start-16 -inset-bs-20 block-56 inline-56 opacity-60"
-      : "absolute -end-16 -inset-bs-20 block-56 inline-56 opacity-60"}>
+      ? "absolute -start-16 -inset-bs-20 block-56 inline-56 opacity-45"
+      : "absolute -end-16 -inset-bs-20 block-56 inline-56 opacity-45"}>
       <View className={rtl ? "flex-1 rotate-180" : "flex-1"}><Dial reduced={reduced} cropped /></View>
     </View>}
-    {!opaque && <View className="absolute inset-0 rounded-xl border border-fg/10 border-bs-fg/25" />}
+    {!opaque && <View className="absolute inset-0 rounded-xl border border-border/70" />}
   </View>;
 }

@@ -91,7 +91,7 @@ export function WallpaperField({ wallpaper, reduced, opaque }: { wallpaper: Wall
   return <View key={wallpaper} pointerEvents="none" className="absolute inset-0 bg-surface">
     <PhotoLayer className="absolute inset-0" entering={reduced ? undefined : FadeIn}><Image accessible={false} source={photographs[wallpaper]} resizeMode="cover"
       className="absolute inset-0 block-full inline-full opacity-30" /></PhotoLayer>
-    <View className="absolute inset-0"><Survey /></View>
+    <View className="absolute inset-0 opacity-50"><Survey /></View>
     {typeof surface === "string" && typeof clear === "string" &&
       <Scrim start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} colors={[clear, clear, surface]} className="flex-1 bg-transparent" />}
   </View>;
@@ -122,7 +122,7 @@ export function AppearanceSettings({ locale, visible, close, appearance, busy, f
                   accessibilityState={{ checked: selected, disabled: busy }} disabled={busy}
                   onPress={() => { select({ ...appearance, light }); }}
                   className={selected
-                    ? "min-block-12 flex-1 flex-row items-center justify-center gap-2 rounded-lg border-2 border-gold bg-field p-3 active:opacity-75"
+                    ? "min-block-12 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-gold/60 bg-field p-3 active:opacity-75"
                     : "min-block-12 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised p-3 active:opacity-75"}>
                   <Icon color={selected ? tint : foreground} />
                   <Text className="shrink text-center font-sans text-base font-semibold text-fg">{label}</Text>
