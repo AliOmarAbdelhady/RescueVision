@@ -66,7 +66,7 @@ test("denied refresh removes the import action and rejected files surface their 
   expect(view.queryByRole("button", { name: t("roadImport") })).toBeNull();
   response = Response.json({ ...state, status: "REJECTED", result_id: null, reject_code: "invalid_geojson" });
   await actions.click(view.getByText(t("retry")));
-  expect(await view.findByText("invalid_geojson")).toBeTruthy();
+  expect(await view.findByText(t("rejectGeojson"))).toBeTruthy();
   expect(view.queryByRole("button", { name: t("roadImport") })).toBeNull();
 });
 
@@ -77,7 +77,7 @@ test("without an HTTPS storage origin file selection is unavailable", () => {
   expect(writes).toHaveLength(0);
 });
 
-const job = { incident_id: incident, id, status: "FAILED", progress_pct: 20, error_code: "invalid_geojson",
+const job = { incident_id: incident, id, status: "FAILED", progress_pct: 20, error_code: "invalid_road_network",
   job_type: "IMPORT_ROADS", session_id: null, inference_run_ids: [], skipped_low_resolution: 0,
   queued_at: "2026-12-15T09:00:00Z", started_at: null, finished_at: null, retried_from_job_id: null };
 
@@ -101,7 +101,7 @@ test("only a confirmed retry of a failed road job can follow the linked replacem
     return Response.json(request.url.endsWith(id) ? job : { ...job, id: incident, status: "SUCCEEDED", progress_pct: 100,
       error_code: null, retried_from_job_id: id });
   });
-  await view.findByText("invalid_geojson");
+  await view.findByText(t("failureRoads"));
   await actions.click(view.getByText(t("jobRetry")));
   expect(requests).toHaveLength(1);
   await actions.click(view.getByText(t("continueAction")));
@@ -117,7 +117,7 @@ test.each([403, 404, 200])("denied, missing and cross-incident jobs cannot enabl
   const { view } = watch(() => Response.json({ ...job, incident_id: id }, { status }));
   await view.findByRole("alert");
   expect(view.queryByText(t("jobRetry"))).toBeNull();
-  expect(view.queryByText("invalid_geojson")).toBeNull();
+  expect(view.queryByText(t("failureRoads"))).toBeNull();
 });
 
 test("building imports bind a separate keyed command to an accepted upload", async () => {

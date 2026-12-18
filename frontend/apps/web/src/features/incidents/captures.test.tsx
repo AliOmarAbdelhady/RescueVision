@@ -137,7 +137,7 @@ test.each(["en", "ar"] as const)("an interrupted capture keeps one upload and on
       return Response.json({ intent_id: image, status_url: "/status" }, { status: 202 });
     }
     if (url.pathname.endsWith("/upload-intents/" + image)) return Response.json({ intent_id: image, expires_at,
-      status: received ? "REJECTED" : "PENDING", result_id: null, reject_code: received ? "duplicate_image" : null });
+      status: received ? "REJECTED" : "PENDING", result_id: null, reject_code: received ? "duplicate" : null });
     return undefined;
   }, true, language(lang));
   await click(id);
@@ -150,7 +150,7 @@ test.each(["en", "ar"] as const)("an interrupted capture keeps one upload and on
   expect(seen.some(req => req.url.endsWith("/complete"))).toBe(false);
   await person.click(within(view.getByRole("region", { name: t("captureUpload") })).getByRole("button", { name: t("retry") }));
   // The server found the same image already in this session. The screen shows its reason instead of success.
-  await view.findByText("duplicate_image");
+  await view.findByText(t("rejectDuplicate"));
   expect(view.queryByText(t("uploadAccepted"))).toBeNull();
   const created = seen.filter(req => req.method === "POST" && req.url.endsWith("/upload-intents"));
   expect(new Set(created.map(req => req.headers.get("Idempotency-Key"))).size).toBe(1);
@@ -223,7 +223,7 @@ test("submission uses one task, follows a failed job and explicitly retries with
   await click(t("analysisSubmit"));
   await person.selectOptions(view.getByLabelText(t("modelTask")), "PERSON_DETECTION");
   await click(t("continueAction"));
-  await view.findByText("ai_unavailable");
+  await view.findByText(t("failureModel"));
   await click(t("jobRetry"));
   await click(t("continueAction"));
   await view.findByText(t("analysisReview"));
@@ -249,7 +249,7 @@ test("a read-only job list opens one detail without a retry control", async () =
     url.pathname.endsWith("/jobs/" + image) ? Response.json(job) : undefined, false);
   await click(t("analysisJobs"));
   await click(image);
-  await view.findByText("ai_unavailable");
+  await view.findByText(t("failureModel"));
   expect(view.queryByText(t("jobRetry"))).toBeNull();
   expect(seen.filter(r => r.url.includes("/jobs"))).toHaveLength(2);
 });

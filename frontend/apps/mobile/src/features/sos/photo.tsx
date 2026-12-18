@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import type { CitizenSession, Gateway, PhotoDraft, Scope, StaffMedia } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { rejection, type language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
 import { helpPhotoService, photoService } from "../services";
 import { message, Status } from "../status";
@@ -36,7 +36,7 @@ function Verification(props: Props & {
   return <>
     <Status query={query} locale={locale} />
     {row && <Text className="font-sans text-base text-fg">{locale.t(states[row.status])}</Text>}
-    {row?.status === "REJECTED" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{row.reject_code}</Text>}
+    {row?.status === "REJECTED" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{rejection(locale.t, row.reject_code)}</Text>}
     {row?.status === "PENDING" && <Action label={locale.t("retry")} onPress={retry} />}
     {accepted && <Action label={locale.t("requests" in props ? "helpPhotoAttach" : props.casePhoto ? "casePhotoAttach" : "sosPhotoAttach")} onPress={() => { attach(accepted); }} />}
   </>;
