@@ -23,10 +23,10 @@
   --color-brand-night: #050810;
   --color-brand-navy: #080e1a;
   --color-brand-midnight: #0d1626;
-  --color-brand-panel: #152138;
+  --color-brand-panel: #142235;
   --color-brand-cyan: #00e5ff;
   --color-brand-amber: #ff8c1a;
-  --color-brand-steel: #8ea8c0;
+  --color-brand-steel: #a5bbcf;
   --color-brand-light: #eceef2;
   --color-brand-ink: #1a2538;
   --color-brand-slate: #5c7a96;
@@ -34,11 +34,20 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* Fonts (tokens.json); Arabic falls back to a system Arabic face until one is chosen */
-  --font-display: "Oswald", "Noto Kufi Arabic", sans-serif;
-  --font-sans: "Inter", "Noto Sans Arabic", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Fonts */
+  --font-display: "Oswald Variable", "IBM Plex Sans Arabic", sans-serif;
+  --font-sans: "Inter Variable", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Sans Arabic", ui-monospace, monospace;
 
+  --radius-xl: 1.25rem;
+  --ease-settle: cubic-bezier(.2,.85,.25,1.08);
+  --duration-press: 130ms;
+  --duration-enter: 270ms;
+  --spacing-rail: 14rem;
+  --spacing-auth: 29rem;
+  --spacing-scope: 21rem;
+  --blur-panel: 22px;
+  --shadow-rim: inset 0 1px 0 rgb(255 255 255 / .1), 0 16px 56px rgb(5 8 16 / .24);
   --radius-sm: 0.25rem;
   --radius-md: 0.5rem;
   --radius-lg: 0.75rem;
@@ -73,11 +82,11 @@
   --rs-surface-raised: var(--color-brand-panel);
   --rs-fg: var(--color-white);
   --rs-fg-muted: var(--color-brand-steel);
-  --rs-border: var(--color-brand-midnight);
+  --rs-border: #34465c;
   --rs-accent: var(--color-brand-cyan);
   --rs-agency: var(--color-brand-cyan);
 
-  --rs-severity-critical: #ff4d4f;
+  --rs-severity-critical: #ff8087;
   --rs-severity-high: var(--color-brand-amber);
   --rs-severity-moderate: #f5c542;
   --rs-severity-low: #4cc38a;
@@ -89,16 +98,16 @@
   --rs-surface: var(--color-brand-light);
   --rs-surface-raised: var(--color-white);
   --rs-fg: var(--color-brand-ink);
-  --rs-fg-muted: var(--color-brand-slate);
+  --rs-fg-muted: #445e78;
   --rs-border: #c9d1db;
-  --rs-accent: #007f8f;
+  --rs-accent: #006a78;
 
   --rs-severity-critical: #c62828;
-  --rs-severity-high: #b85c00;
-  --rs-severity-moderate: #8a6d00;
-  --rs-severity-low: #1e7d4f;
-  --rs-severity-info: #007f8f;
-  --rs-status-ok: #1e7d4f;
+  --rs-severity-high: #984700;
+  --rs-severity-moderate: #735900;
+  --rs-severity-low: #17603c;
+  --rs-severity-info: #006a78;
+  --rs-status-ok: #17603c;
 }
 
 /*
