@@ -1,3 +1,4 @@
+import { Info } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
@@ -5,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { OutboxError, reportBody, savedProblem, type Gateway, type Outbox, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action, Field } from "@rescuevision/ui/native";
+import { FieldPanel, SectionHeading, Action, Field } from "@rescuevision/ui/native";
 import { decimal, locationFields, Measure } from "../measure";
 import { deviceQueue } from "../services";
 import { Status, report } from "../status";
@@ -30,15 +31,15 @@ export function FieldReports(props: Props) {
   const [limits, explain] = useState(false);
   const { t } = props.locale;
   const [open, toggle] = useState(false);
-  return <>
-    <Action variant="secondary" label={props.locale.t("fieldReports")} onPress={() => { toggle(!open); }} />
+  return <FieldPanel>
+    <Action expanded={open} variant={open ? "primary" : "secondary"} label={t("fieldReports")} onPress={() => { toggle(!open); }} />
     {open && <Reports {...props} />}
     <Action variant="secondary" label={t(limits ? "back" : "otherFieldReports")} onPress={() => { explain(!limits); }} />
-    {limits && <View className="gap-2">
-      <Text accessibilityRole="header" className="text-fg">{t("fieldReportLimits")}</Text>
-      {refused.map(key => <Text className="text-fg" key={key}>{t(key)}</Text>)}
+    {limits && <View className="gap-3 border-bs border-border pbs-4">
+      <SectionHeading icon={Info} label={t("fieldReportLimits")} />
+      {refused.map(key => <Text className="font-sans text-base text-fg" key={key}>{t(key)}</Text>)}
     </View>}
-  </>;
+  </FieldPanel>;
 }
 
 function Reports({ scope, client, incident, locale, saving }: Props) {
@@ -98,20 +99,20 @@ function Reports({ scope, client, incident, locale, saving }: Props) {
       });
     },
   });
-  return <View className="gap-2">
+  return <View className="gap-3">
     <Status locale={locale} query={query} />
-    {error && <Text accessibilityRole="alert" className="text-fg">{t(error)}</Text>}
+    {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(error)}</Text>}
     {query.isSuccess && <>
-      {!row ? <Text className="text-fg">{t("noRecords")}</Text> : <>
-        <Text className="text-fg">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
-        <Text className="text-fg" accessibilityLiveRegion="polite">{t(row.state === "confirmed" && !receipt ? "fieldStorage" : states[row.state])}</Text>
-        {received && <Text className="text-fg">{received}</Text>}
+      {!row ? <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text> : <>
+        <Text className="font-sans text-sm text-fg-muted">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
+        <Text className="font-sans text-base font-semibold text-fg" accessibilityLiveRegion="polite">{t(row.state === "confirmed" && !receipt ? "fieldStorage" : states[row.state])}</Text>
+        {received && <Text className="font-sans text-base text-fg">{received}</Text>}
         {body && <>
-          <Text className="text-fg">{count}</Text>
-          <Text className="text-fg">{body.location.lat} · {body.location.lon} · {accuracy}</Text>
-          {body.note && <Text className="text-fg">{body.note}</Text>}
+          <Text className="font-sans text-base text-fg">{count}</Text>
+          <Text className="font-mono text-sm text-fg">{body.location.lat} · {body.location.lon} · {accuracy}</Text>
+          {body.note && <Text className="font-sans text-base text-fg">{body.note}</Text>}
         </>}
-        {reason && <Text accessibilityRole="alert" className="text-fg">{t(reason)}</Text>}
+        {reason && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(reason)}</Text>}
         {pending && body && <Action disabled={busy} label={t("fieldSendReport")}
           onPress={() => { run((box, signal) => box.sendReport(client, actor, incident, row.id, signal)).catch(report); }} />}
         {row.state !== "sending" && <Action disabled={busy} variant="secondary" label={t(pending ? "fieldHold" : "fieldDeleteReport")}
@@ -119,20 +120,22 @@ function Reports({ scope, client, incident, locale, saving }: Props) {
         {index > 0 && <Action disabled={busy} label={t("fieldNewer")} onPress={() => { select(rows[index - 1]?.id); }} />}
         {index + 1 < rows.length && <Action disabled={busy} label={t("fieldOlder")} onPress={() => { select(rows[index + 1]?.id); }} />}
       </>}
-      <Measure locale={locale} busy={busy} stamp={stamp} apply={fix => {
-        form.setFieldValue("latitude", String(fix.lat));
-        form.setFieldValue("longitude", String(fix.lon));
-        form.setFieldValue("sosAccuracy", String(fix.accuracy));
-        record(fix.timestamp);
-      }} />
-      {fields.map(name => <form.Field name={name} key={name}>{field =>
-        <Field label={t(name)} value={field.state.value} maxLength={name === "fieldReportNote" ? 1000 : 24}
-          onChange={value => {
-            field.handleChange(value);
-            if (name !== "casePeople" && name !== "fieldReportNote") record(undefined);
-          }} />}
-      </form.Field>)}
-      <Action disabled={busy} label={t("fieldSaveReport")} onPress={() => { form.handleSubmit().catch(report); }} />
+      <View className="gap-3 border-bs border-border pbs-4">
+        <Measure locale={locale} busy={busy} stamp={stamp} apply={fix => {
+          form.setFieldValue("latitude", String(fix.lat));
+          form.setFieldValue("longitude", String(fix.lon));
+          form.setFieldValue("sosAccuracy", String(fix.accuracy));
+          record(fix.timestamp);
+        }} />
+        {fields.map(name => <form.Field name={name} key={name}>{field =>
+          <Field label={t(name)} value={field.state.value} maxLength={name === "fieldReportNote" ? 1000 : 24}
+            onChange={value => {
+              field.handleChange(value);
+              if (name !== "casePeople" && name !== "fieldReportNote") record(undefined);
+            }} />}
+        </form.Field>)}
+        <Action disabled={busy} label={t("fieldSaveReport")} onPress={() => { form.handleSubmit().catch(report); }} />
+      </View>
     </>}
   </View>;
 }

@@ -56,9 +56,9 @@ export default function Comparison({ options, ...props }: Input) {
   }
   return <>
     <p>{t("compareOnly")}</p>
-    <div className="flex flex-wrap gap-2">{options.map(option =>
+    <div data-segments="" className="flex flex-wrap gap-1">{options.map(option =>
       <Action key={option.rank} label={fill(t("routeRank"), { rank: option.rank.toLocaleString(locale.locale) })}
-        variant={chosen.rank === option.rank ? "primary" : "secondary"} onPress={() => { highlight(option.rank); }} />)}
+        pressed={chosen.rank === option.rank} variant={chosen.rank === option.rank ? "primary" : "secondary"} onPress={() => { highlight(option.rank); }} />)}
     </div>
     {chosen.unverified.length > 0 && <strong>{t("routeMapUnknown")}</strong>}
     {bbox.success ? <Action variant="secondary" label={t(raised ? "buildings2D" : "compareHeights")} onPress={() => { toggle(!raised); }} /> :

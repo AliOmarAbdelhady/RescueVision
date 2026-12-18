@@ -7,7 +7,9 @@ Data via `useMissions` / `useMission(id)` hooks from `@rescuevision/api`.
 RT-05 opens on request and uses the authenticated Expo streaming transport for incident updates.
 Show ordered segments in groups of 25 only with a live stream, open participating incident,
 open mission and matching active route. A withdrawn, superseded or invalidated route has no
-directions. Leaving the foreground closes the detail and its subscription. No offline navigation.
+directions. The numbered timeline continues across pages. Numbers indicate travel
+order, and unverified segments carry a text warning. Leaving the foreground
+closes the detail and its subscription. No offline navigation.
 
 Open progress to read INC-19 history, current incident participation and the
 saved INC-18 command. Confirm start or completion separately. Starting ends

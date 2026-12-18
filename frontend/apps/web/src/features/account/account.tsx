@@ -1,3 +1,5 @@
+import { ShieldCheck } from "lucide-react";
+import { roleLabel } from "../common";
 import { Proof, Setup } from "./mfa";
 import { needsEnrollment, onEnrollmentRequired, type Challenge } from "@rescuevision/api";
 import type { ReactNode } from "react";
@@ -10,19 +12,21 @@ import { Action, Field } from "@rescuevision/ui";
 import { checks, fields, initial, limits, submit, type Mode } from "./model";
 
 interface Props {
+  citizen?: () => void;
   client: Gateway;
   locale: ReturnType<typeof language>;
 }
 type Result = Awaited<ReturnType<typeof submit>> | { user: Profile | null };
 type Notice = Awaited<ReturnType<typeof submit>>["notice"] | "signoutFailed" | "unavailable";
 interface FormProps extends Props {
+  enroll?: () => void;
   user: Profile | null;
   complete: (result: Result) => void;
   mode: Mode;
   select: (mode: Mode) => void;
 }
 
-function Form({ client, locale, user, complete, mode, select }: FormProps) {
+function Form({ citizen, enroll, client, locale, user, complete, mode, select }: FormProps) {
   const { t } = locale;
   const active = useRef(true);
   useEffect(() => {
@@ -63,16 +67,17 @@ function Form({ client, locale, user, complete, mode, select }: FormProps) {
   const disabled = busy || seconds > 0;
   const choices: Mode[] = user ? ["edit", "change"] : ["login", "accept", "request", "confirm"];
   return (
-    <form className="grid min-inline-0 gap-5 rounded-lg bg-surface-raised p-5 shadow-panel"
+    <form tabIndex={user ? -1 : undefined} id={user ? "profile" : undefined} data-access="" className="grid min-inline-0 gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         form.handleSubmit().catch(() => { fail(new ApiError(0)); });
       }}>
-      <h2 className="wrap-anywhere text-2xl font-semibold">{t(mode)}</h2>
+      <h2 className="wrap-anywhere text-3xl font-semibold tracking-tight">{t(mode)}</h2>
       {fields[mode].map(name => (
         <form.Field name={name} key={name} validators={{ onSubmit: ({ value }) => checks[name].safeParse(value).success ? undefined : t("invalidField") }}>
           {field => <Field label={t(name)} maxLength={limits[name]} value={field.state.value}
             secret={name.includes("password") || name === "token"}
+            passwordLocale={name.includes("password") ? locale : undefined}
             onChange={value => { fail(undefined); field.handleChange(value); }}
             error={field.state.meta.errors.length || failure?.validationFor(fields[mode]).fields.has(name)
               ? t("invalidField") : undefined} />}
@@ -81,7 +86,9 @@ function Form({ client, locale, user, complete, mode, select }: FormProps) {
       {failure && <p role="alert">{t(failure.key)} <bdi>{failure.reference}</bdi></p>}
       {seconds > 0 && <p>{countdown}</p>}
       <Action submit onPress={() => undefined} label={t(busy ? "loading" : mode === "edit" ? "save" : mode)} disabled={disabled} />
-      <div className="grid gap-2">
+      {mode === "login" && citizen && <Action variant="secondary" label={t("citizenEntry")} disabled={busy} onPress={citizen} />}
+      <div data-options="" className="grid gap-1 border-bs border-border pbs-3">
+        {enroll && <Action variant="secondary" disabled={busy} label={t("mfaStart")} onPress={enroll} />}
         {choices.filter(item => item !== mode).map(item =>
           <Action key={item} variant="secondary" disabled={busy} label={t(item)} onPress={() => { select(item); }} />)}
       </div>
@@ -89,7 +96,7 @@ function Form({ client, locale, user, complete, mode, select }: FormProps) {
   );
 }
 
-export function Account({ client, locale, children }: Props & { children?: (user: Profile) => ReactNode }) {
+export function Account({ citizen, client, locale, children }: Props & { children?: (user: Profile, identity: ReactNode) => ReactNode }) {
   const { t } = locale;
   const cache = useQueryClient();
   const [mode, setMode] = useState<Mode>();
@@ -130,7 +137,7 @@ export function Account({ client, locale, children }: Props & { children?: (user
       setLeaving(false);
     }
   }
-  if (query.isPending || leaving) return <p role="status">{t("loading")}</p>;
+  if (query.isPending || leaving) return <p data-loading="" role="status">{t("loading")}</p>;
   if (challenge) return <Proof locale={locale} cancel={() => { setRemoteFailure(true); setChallenge(undefined); }}
     verify={async (kind, code) => {
       try { complete({ user: await challenge.verify(kind, code) }); }
@@ -150,24 +157,34 @@ export function Account({ client, locale, children }: Props & { children?: (user
   }
   const user = query.data;
   const updated = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
+  const identity = user && <div data-identity="" className="flex min-inline-0 flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="me-auto grid min-inline-0 gap-1">
+        <span className="flex items-center gap-2 text-sm font-semibold text-accent">
+          <ShieldCheck aria-hidden className="block-4 inline-4 shrink-0 text-gold" />{roleLabel(t, user.role_code)}
+        </span>
+        <bdi className="wrap-anywhere text-xl font-semibold tracking-tight">{user.full_name}</bdi>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-fg-muted">
+          {user.agency && <bdi className="wrap-anywhere font-medium">{user.agency.name}</bdi>}
+          <bdi className="wrap-anywhere">{user.email}</bdi>
+        </div>
+      </div>
+      <p className="text-sm text-fg-muted tabular-nums">{updated}</p>
+      <Action variant="secondary" label={t("logout")} onPress={() => {
+        logout().catch(() => { notify("signoutFailed"); setLeaving(false); });
+      }} />
+    </div>;
   const active = user ? (mode === "change" ? mode : "edit") : (mode === "edit" || mode === "change" ? "login" : mode ?? "login");
   return <>
     {failure && <p role="alert">{t(failure.key)} {t("mfaRestart")}</p>}
     {notice && <p role="status">{t(notice)}</p>}
-    {user && <>
-      <bdi className="wrap-anywhere">{user.email}</bdi>
-      <p>{updated}</p>
-      <Action variant="secondary" label={t("logout")} onPress={() => {
-        logout().catch(() => { notify("signoutFailed"); setLeaving(false); });
-      }} />
-    </>}
+    {(!children || (user && (needsEnrollment(user) || setup?.actor === user.id))) && identity}
     {user && (needsEnrollment(user) || setup?.actor === user.id) ? <>
       {(needsEnrollment(user) || setup?.required) && <p role="status">{t("errors.mfa_enrollment_required")}</p>}
       <Setup cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} key={user.id} actor={user.id} client={client} locale={locale} finish={next => { complete({ user: next }); }} />
     </> : <>
-    {user && !user.mfa_enabled && <Action label={t("mfaStart")} onPress={() => { restrict({ actor: user.id, required: false }); }} />}
-    {user && children?.(user)}
-    <Form key={(user?.id ?? "") + active} client={client} locale={locale} mode={active} user={user}
+    {user && children?.(user, identity)}
+    <Form citizen={citizen} enroll={user && !user.mfa_enabled ? () => { restrict({ actor: user.id, required: false }); } : undefined}
+      key={(user?.id ?? "") + active} client={client} locale={locale} mode={active} user={user}
       complete={complete} select={next => { setMode(next); notify(undefined); }} />
     </>}
   </>;

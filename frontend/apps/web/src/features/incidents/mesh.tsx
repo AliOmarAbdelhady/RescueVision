@@ -38,7 +38,7 @@ function Tile({ locale, open, index, select }: Props & { index: number; select: 
   if (error) return <p role="alert">{error}</p>;
   return <>
     {!ready && <p role="status">{t("loading")}</p>}
-    <canvas ref={canvas} className="block-96 inline-full min-inline-0" role="img" aria-label={t("meshTitle")} />
+    <canvas ref={canvas} className="block-80 inline-full min-inline-0 md:block-112 xl:block-144" role="img" aria-label={t("meshTitle")} />
     {ready && <>
       <p>{fill(t("meshPart"), { index: String(index + 1), count: String(ready.count) })} · <bdi>{ready.name}</bdi></p>
       <div className="flex flex-wrap gap-2">

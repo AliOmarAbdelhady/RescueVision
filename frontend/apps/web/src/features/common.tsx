@@ -1,3 +1,4 @@
+import { Inbox } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { ApiError, type Directory, type Profile } from "@rescuevision/api";
@@ -55,7 +56,7 @@ export function Results({ locale, query, empty, children }: {
 }) {
   const { t } = locale;
   const [failure, fail] = useState(false);
-  if (query.isPending && !query.error) return <p role="status">{t("loading")}</p>;
+  if (query.isPending && !query.error) return <p data-pending="" role="status">{t("loading")}</p>;
   const { error } = query;
   const denied = error instanceof ApiError && denials.includes(error.status);
   const stale = Boolean(error) && !denied && query.dataUpdatedAt > 0;
@@ -64,17 +65,19 @@ export function Results({ locale, query, empty, children }: {
     fail(false);
     action().catch(() => { fail(true); });
   }
-  return <div className="grid min-inline-0 gap-3">
-    {query.dataUpdatedAt > 0 && !denied && <p className="text-sm text-fg-muted">{stamp}</p>}
+  return <div data-results="" className="@container grid min-inline-0 content-start gap-3 wrap-anywhere">
     {(error !== null || failure) && <div role="alert">
       {stale && <p>{t("stale")}</p>}
       {describe(locale, error).message}
     </div>}
-    {!denied && (!error || stale) && (empty ? <p role="status">{t("noRecords")}</p> : children)}
-    {query.hasNextPage && !error && query.fetchNextPage && <Action label={t("more")}
-      disabled={query.isFetching} onPress={() => { if (query.fetchNextPage) run(query.fetchNextPage); }} />}
-    <Action variant="secondary" label={t(error ? "retry" : "refresh")}
-      disabled={query.isFetching} onPress={() => { run(query.refetch); }} />
+    {!denied && (!error || stale) && (empty ? <p role="status" className="flex items-center justify-center gap-2 border-bs border-border py-4 text-center text-sm text-fg-muted"><Inbox aria-hidden className="block-5 inline-5 shrink-0" />{t("noRecords")}</p> : children)}
+    <div data-footer="" className="flex flex-wrap items-center justify-end gap-2 border-bs border-border pbs-3">
+      {query.dataUpdatedAt > 0 && !denied && <p className="me-auto text-sm text-fg-muted tabular-nums">{stamp}</p>}
+      {query.hasNextPage && !error && query.fetchNextPage && <Action label={t("more")}
+        disabled={query.isFetching} onPress={() => { if (query.fetchNextPage) run(query.fetchNextPage); }} />}
+      <Action variant="secondary" label={t(error ? "retry" : "refresh")}
+        disabled={query.isFetching} onPress={() => { run(query.refetch); }} />
+    </div>
   </div>;
 }
 

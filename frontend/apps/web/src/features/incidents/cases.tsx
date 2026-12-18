@@ -1,3 +1,4 @@
+import { ClockAlert, TriangleAlert, UsersRound } from "lucide-react";
 import { Planner } from "./planner";
 import { AreaMap } from "../map/area-map";
 import { MapContent } from "../map/slot";
@@ -15,10 +16,15 @@ interface Panel { locale: Locale; api: Cases }
 export function CaseSummary({ row, locale }: { row: AssistanceCase; locale: Locale }) {
   const { t } = locale;
   return <>
-    {row.inside_danger_zone && <strong>{t("caseDanger")}</strong>}
-    {row.is_outdated && <strong>{t("caseOld")}</strong>}
-    <p>{t(row.status)} · {t(row.triage)} · {t(row.source)}</p>
-    <p>{fill(t("caseCount"), { count: row.people_count.toLocaleString(locale.locale) })}</p>
+    {row.inside_danger_zone && <strong className="flex items-center gap-2 text-severity-critical"><TriangleAlert aria-hidden className="block-5 inline-5 shrink-0" />{t("caseDanger")}</strong>}
+    {row.is_outdated && <strong className="flex items-center gap-2"><ClockAlert aria-hidden className="block-5 inline-5 shrink-0" />{t("caseOld")}</strong>}
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="font-medium">{t(row.status)} · {t(row.triage)} · {t(row.source)}</p>
+      <p className="flex items-center gap-2 text-sm tabular-nums">
+        <UsersRound aria-hidden className="block-4 inline-4 shrink-0 text-fg-muted" />
+        {fill(t("caseCount"), { count: row.people_count.toLocaleString(locale.locale) })}
+      </p>
+    </div>
   </>;
 }
 
@@ -29,15 +35,15 @@ function Timeline({ api, id, locale }: Panel & { id: string }) {
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={!rows?.length}>
     <ol className="grid gap-2">
-      {rows?.map(row => <li key={row.id} className="grid gap-1 wrap-anywhere">
-        <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+      {rows?.map(row => <li key={row.id} className="grid gap-1 border-s-2 border-field-edge ps-4 py-2 wrap-anywhere first:border-gold">
+        <time className="text-sm text-fg-muted tabular-nums" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
         <strong>{t(row.event_type)}</strong>
         {row.from_status && <span>{t(row.from_status)}</span>}
         {row.to_status && <span>{t(row.to_status)}</span>}
         {row.triage && <span>{t(row.triage)}</span>}
         {row.note && <bdi>{row.note}</bdi>}
         {row.media_id && <bdi>{row.media_id}</bdi>}
-        {row.location && <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>}
+        {row.location && <p className="text-sm text-fg-muted tabular-nums">{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>}
       </li>)}
     </ol>
   </Results>;
@@ -64,9 +70,9 @@ function Detail({ api, id, locale, writer, planner }: Panel & { id: string; writ
   return <section aria-label={t("caseDetail")} className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
     <Results query={query} locale={locale}>
       {row && <>
-        <h4><bdi>{row.code}</bdi></h4>
+        <h4 className="font-mono"><bdi>{row.code}</bdi></h4>
         <CaseSummary row={row} locale={locale} />
-        <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
+        <p className="text-sm text-fg-muted tabular-nums">{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
         {row.location_error_m !== null && <p>{fill(t("caseAccuracy"), { distance: row.location_error_m.toLocaleString(locale.locale) })}</p>}
         {row.last_seen_at && <p>{fill(t("caseSeen"), { time: new Date(row.last_seen_at).toLocaleString(locale.locale) })}</p>}
         {row.verified_at && <p>{fill(t("caseVerified"), { time: new Date(row.verified_at).toLocaleString(locale.locale) })}</p>}
@@ -83,7 +89,7 @@ function Detail({ api, id, locale, writer, planner }: Panel & { id: string; writ
             <Correction attempt={attempt} api={api} row={row} locale={locale} />
           </>}
         {query.isSuccess && <>
-          <Action variant="secondary" label={t(history ? "caseTimelineHide" : "caseTimeline")} onPress={() => { toggle(!history); }} />
+          <Action expanded={history} variant="secondary" label={t(history ? "caseTimelineHide" : "caseTimeline")} onPress={() => { toggle(!history); }} />
           {history && <Timeline api={api} locale={locale} id={id} />}
         </>}
       </>}
@@ -119,7 +125,7 @@ function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
       {rows?.map(row => <article key={row.id} id={"cases-" + row.id} tabIndex={-1} className="grid gap-2 rounded-lg bg-surface-raised p-3">
         <Action label={row.code} variant="secondary" onPress={() => { select(row.id); }} />
         <CaseSummary row={row} locale={locale} />
-        <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
+        <p className="text-sm text-fg-muted tabular-nums">{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
       </article>)}
     </Results>
   </>;
@@ -145,7 +151,7 @@ export function CasePanel({ client, scope, user, incident, locale, navigation, c
           writer={writable ? user : undefined} key={selection.caseId} api={api} locale={locale} id={selection.caseId} />
       </RecoveryBoundary>
     </> : <>
-      <Action label={t(open ? "caseHide" : "cases")} variant="secondary" onPress={() => { toggle(!open); }} />
+      <Action expanded={open} label={t(open ? "caseHide" : "cases")} variant="secondary" onPress={() => { toggle(!open); }} />
       {open && <Queue api={api} locale={locale} open={openOnly} filter={filter} bbox={bbox} apply={apply}
         select={caseId => { select({ ...selection, caseId }); }} />}
     </>}

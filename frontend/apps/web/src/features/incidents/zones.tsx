@@ -28,7 +28,7 @@ export function Zones(props: Props & { item: Detail }) {
   const named = (zone?: Zone): Input[] =>
     [text("name", t("name"), zone?.name, 120), pick(t, "zone_type", t("zoneType"), kinds, zone?.zone_type)];
   const basics = (values: Record<string, string>) => ({ name: value(values, "name"), zone_type: z.enum(kinds).parse(values.zone_type) });
-  return <section className="grid gap-2" aria-label={t("zones")}>
+  return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("zones")}>
     <h3 className="text-xl">{t("zones")}</h3>
     {writer && <>
       <Command {...command} label={t("addPointZone")} inputs={[...named(), ...pointFields(t)]}

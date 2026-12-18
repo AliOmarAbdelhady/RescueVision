@@ -1,9 +1,11 @@
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import type { language } from "@rescuevision/i18n";
-import { Action, Field } from "@rescuevision/ui/native";
+import type { ComponentType, ReactNode } from "react";
+import type { ActionProps, FieldProps } from "./shared";
 
-export function PhoneProof({ locale: { t }, sent, busy, submit, invalid, fail }: {
+export function PhoneForm({ Field, Action, wrap, locale: { t }, sent, busy, submit, invalid, fail }: {
+  Field: ComponentType<FieldProps>; Action: ComponentType<ActionProps>; wrap?: (content: ReactNode, confirm: () => void) => ReactNode;
   locale: ReturnType<typeof language>; sent: boolean; busy: boolean; invalid: boolean;
   submit: (text: string) => Promise<void>; fail: () => void;
 }) {
@@ -16,14 +18,16 @@ export function PhoneProof({ locale: { t }, sent, busy, submit, invalid, fail }:
       await submit(proof);
     },
   });
-  return <>
+  const confirm = () => { form.handleSubmit().catch(fail); };
+  const content = <>
     <form.Field name="proof" validators={{ onSubmit: ({ value }) => schema.safeParse(value).success ? undefined : t("invalidField") }}>
       {field => <Field label={t(sent ? "citizenCode" : "citizenPhone")} value={field.state.value}
-        secret={sent} maxLength={sent ? 6 : 16} readOnly={busy}
+        inputMode={sent ? "numeric" : "tel"} secret={sent} maxLength={sent ? 6 : 16} readOnly={busy}
         error={invalid || field.state.meta.errors.length ? t("invalidField") : undefined}
         onChange={input => { field.handleChange(input.replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632))); }} />}
     </form.Field>
     <Action disabled={busy} label={t(sent ? "mfaVerify" : "citizenSend")}
-      onPress={() => { form.handleSubmit().catch(fail); }} />
+      onPress={confirm} />
   </>;
+  return wrap ? wrap(content, confirm) : content;
 }

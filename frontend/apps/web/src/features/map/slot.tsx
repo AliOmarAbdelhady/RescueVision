@@ -39,9 +39,9 @@ export function MapSlot({ locale, layers }: { locale: ReturnType<typeof language
   if (!layer) return <p role="status">{locale.t("noMapLayers")}</p>;
   if (!incident) return <p role="status">{locale.t("chooseIncidentForMap")}</p>;
   return <>
-    {available.length > 1 && <div className="flex flex-wrap gap-2">
+    {available.length > 1 && <div data-segments="" className="flex flex-wrap gap-1">
       {available.map(name => <Action key={name} label={locale.t(labels[name])}
-        variant={name === layer ? "primary" : "secondary"} onPress={() => { choose(name); }} />)}
+        pressed={name === layer} variant={name === layer ? "primary" : "secondary"} onPress={() => { choose(name); }} />)}
     </div>}
     <Surface layer={layer} />
     <p className="hidden peer-empty:block" role="status">{locale.t(hints[layer])}</p>

@@ -1,0 +1,99 @@
+import { Activity, ClipboardList, ListChecks, MapPinned, Siren, TriangleAlert } from "lucide-react";
+import { useSearch } from "@tanstack/react-router";
+import { alerts, cases, missions, sos, useIncident, useIncidents, useLiveIncident } from "@rescuevision/api";
+import { RecoveryBoundary } from "@rescuevision/ui";
+import type { ReactNode } from "react";
+import { Incidents } from "../incidents/incidents";
+import type { Props } from "../incidents/incident-controls";
+import { incidentSearch } from "../incidents/search";
+import { Overview } from "../map/overview";
+
+type Context = Pick<Props, "client" | "scope" | "locale">;
+interface Query { isSuccess: boolean; isFetchedAfterMount: boolean; hasNextPage: boolean; data?: { pages: { items: unknown[] }[] } }
+
+function total(locale: Props["locale"], query?: Query) {
+  if (!query?.isSuccess || !query.isFetchedAfterMount || !query.data) return "—";
+  const count = query.data.pages.reduce((n, page) => n + page.items.length, 0);
+  return count.toLocaleString(locale.locale) + (query.hasNextPage ? "+" : "");
+}
+
+function Metrics({ locale, active, values = [] }: Pick<Context, "locale"> & { active: Query; values?: Query[] }) {
+  const rows = [
+    ["activeIncidents", MapPinned, "text-accent"], ["openCases", ClipboardList, "text-gold"],
+    ["sosAlerts", Siren, "text-severity-critical"], ["missions", ListChecks, "text-status-ok"],
+    ["alertActive", TriangleAlert, "text-severity-high"],
+  ] as const;
+  return <dl data-metrics="" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+    {rows.map(([key, Icon, color], index) => <div key={key} className="flex min-inline-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-glass px-4 py-3 shadow-rim">
+      <dt className="me-auto flex items-center gap-2 text-sm font-medium"><Icon className={"block-5 inline-5 shrink-0 " + color} aria-hidden />{locale.t(key)}</dt>
+      <dd className="text-2xl font-semibold tabular-nums"><bdi>{total(locale, index ? values[index-1] : active)}</bdi></dd>
+    </div>)}
+  </dl>;
+}
+
+function IncidentMetrics({ client, scope, locale, id, active }: Context & { id: string; active: Query }) {
+  const open = cases(client, scope, id).useCases(true);
+  const emergency = sos(client, scope, id).useAlerts();
+  const work = missions(client, scope, id).useMissions();
+  const warnings = alerts(client, scope, id).useAlerts("ACTIVE");
+  return <Metrics locale={locale} active={active} values={[open, emergency, work, warnings]} />;
+}
+
+function ActivityFeed({ client, scope, locale, id }: Context & { id: string }) {
+  const query = alerts(client, scope, id).useAlerts("ACTIVE");
+  if (!query.isSuccess || !query.isFetchedAfterMount) return null;
+  const rows = query.data.pages.flatMap(page => page.items).slice(0, 3);
+  if (!rows.length) return null;
+  return <section className="grid gap-3 border-bs border-border p-4">
+    <h3>{locale.t("alertActive")}</h3>
+    {rows.map(row => <article key={row.id} className="grid gap-1 border-s-2 border-severity-high ps-3 text-sm">
+      <bdi className="font-medium">{row.title}</bdi>
+      <time className="text-xs text-fg-muted" dateTime={row.triggered_at}>{new Date(row.triggered_at).toLocaleString(locale.locale)}</time>
+    </article>)}
+  </section>;
+}
+
+function Preview({ client, scope, locale, id }: Context & { id: string }) {
+  const live = useLiveIncident(client, scope, id);
+  const detail = useIncident(client, scope, id);
+  if (live === "denied" || detail.isError) return <p role="status">{locale.t("mapUnavailable")}</p>;
+  const item = detail.isFetchedAfterMount && detail.data?.pages[0];
+  if (!item) return <p role="status">{locale.t("loading")}</p>;
+  return <>
+    <p className="flex items-center gap-2 text-sm text-fg-muted"><Activity aria-hidden className="block-4 inline-4 text-accent" />{locale.t(live)}</p>
+    <Overview client={client} scope={scope} locale={locale} item={item} />
+  </>;
+}
+
+export function Operations({ client, user, locale, inbox, children }: Pick<Props, "user" | "client" | "locale"> & { inbox?: ReactNode; children: ReactNode }) {
+  const scope = { channel: "web", actor: user.id, agency: user.agency?.id } as const;
+  const selection = useSearch({ strict: false, select: incidentSearch });
+  const active = useIncidents(client, scope, { status: "ACTIVE" });
+  const list = useIncidents(client, scope, { status: selection.status });
+  const source = selection.status ? list : active;
+  const item = source.isSuccess && source.isFetchedAfterMount ? source.data.pages[0]?.items[0] : undefined;
+  const context = { client, scope, locale };
+  const { t } = locale;
+  if (selection.incident) return <>{children}{inbox}</>;
+  return <>
+    <div className="grid gap-2">
+      {item && <p className="flex flex-wrap items-baseline gap-2 text-sm text-fg-muted">{t("incidentActivity")} <bdi className="font-semibold text-fg">{item.name}</bdi></p>}
+      {item ? <IncidentMetrics key={item.id} {...context} id={item.id} active={active} /> : <Metrics active={active} locale={locale} />}
+    </div>
+    <div data-overview="" className="grid min-inline-0 items-start gap-4">
+      <section data-widget="dispatch" id="dispatch" aria-label={t("incidents")} className="min-inline-0">
+        <RecoveryBoundary locale={locale}><Incidents client={client} user={user} locale={locale} /></RecoveryBoundary>
+      </section>
+      <section id="incident_map" tabIndex={-1} data-widget="incident_map" aria-label={t("incidentMap")} className="grid min-inline-0 gap-3">
+        <h2 className="text-xl font-semibold">{t("incidentMap")}</h2>
+        <RecoveryBoundary locale={locale}>
+          {item ? <Preview key={item.id} {...context} id={item.id} /> : <p role="status" className="flex items-center gap-3 py-6 text-fg-muted"><MapPinned aria-hidden />{t(source.isPending ? "loading" : source.isError ? "mapUnavailable" : selection.status ? "noRecords" : "noActiveMap")}</p>}
+        </RecoveryBoundary>
+      </section>
+      <div data-activity="" className="min-inline-0 rounded-xl border border-border bg-glass shadow-rim">
+        {inbox}
+        {item && <ActivityFeed key={item.id} {...context} id={item.id} />}
+      </div>
+    </div>
+  </>;
+}

@@ -1,3 +1,4 @@
+import { Bell } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { inbox, type Gateway, type Notification, type Profile } from "@rescuevision/api";
@@ -16,16 +17,18 @@ function Row({ row, locale, api, command, open }: {
   const heading = t(row.kind) + " · " + t("severity") + " " + row.severity.toLocaleString(locale.locale);
   const when = new Date(row.created_at).toLocaleString(locale.locale);
   const incident = row.incident_id;
-  return <li className="grid gap-2 rounded-lg bg-surface-raised p-3">
+  return <li data-unread={row.read_at === null || undefined} className="grid min-inline-0 content-start gap-2 py-4">
     <p className="text-sm text-fg-muted">{heading}</p>
     <bdi className="font-semibold">{notificationText(t, row, "title")}</bdi>
     <p><bdi>{notificationText(t, row, "body")}</bdi></p>
-    <p className="text-sm text-fg-muted">{when}{row.read_at === null && <> · <strong>{t("unread")}</strong></>}</p>
-    {incident && <Action variant="secondary" label={t("openIncident")} onPress={() => { open(incident); }} />}
-    {row.read_at === null && <Command {...command} label={t("markRead")} run={async () => {
-      await api.read([row.id]);
-      return t("done");
-    }} />}
+    <p className="text-sm text-fg-muted">{when}{row.read_at === null && <> · <strong className="text-accent">{t("unread")}</strong></>}</p>
+    <div className="flex flex-wrap items-start gap-2 empty:hidden">
+      {incident && <Action variant="secondary" label={t("openIncident")} onPress={() => { open(incident); }} />}
+      {row.read_at === null && <Command {...command} label={t("markRead")} run={async () => {
+        await api.read([row.id]);
+        return t("done");
+      }} />}
+    </div>
   </li>;
 }
 
@@ -43,11 +46,13 @@ export function InboxPanel({ client, user, locale }: Props) {
     fail(false);
     navigate({ to: "/", search: { incident } }).catch(() => { fail(true); });
   }
-  return <section className="grid min-inline-0 gap-3" aria-label={t("notifications")}>
-    <h2 className="text-2xl font-semibold">{t("notifications")}</h2>
-    <div className="flex flex-wrap gap-2">
-      <Action label={t("unreadOnly")} variant={unread ? "primary" : "secondary"} onPress={() => { setUnread(true); }} />
-      <Action label={t("allNotifications")} variant={unread ? "secondary" : "primary"} onPress={() => { setUnread(false); }} />
+  return <section data-panel="" className="grid min-inline-0 gap-3" aria-label={t("notifications")}>
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 className="me-auto flex items-center gap-3 text-2xl font-semibold tracking-tight"><Bell aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("notifications")}</h2>
+      <div data-segments="" className="flex flex-wrap gap-1">
+      <Action label={t("unreadOnly")} pressed={unread} variant={unread ? "primary" : "secondary"} onPress={() => { setUnread(true); }} />
+      <Action label={t("allNotifications")} pressed={!unread} variant={unread ? "secondary" : "primary"} onPress={() => { setUnread(false); }} />
+      </div>
     </div>
     {failed && <p role="alert">{t("errors.unknown")}</p>}
     {query.isSuccess && ids.length > 0 && ids.length <= api.maxRead && <Command key={ids.join(",")} {...command} label={t("markAllRead")} run={async () => {
@@ -55,7 +60,7 @@ export function InboxPanel({ client, user, locale }: Props) {
       return t("done");
     }} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
-      <ul className="grid gap-3">
+      <ul className="divide-y divide-border">
         {rows?.map(row => <Row key={row.id} row={row} locale={locale} api={api} command={command} open={open} />)}
       </ul>
     </Results>

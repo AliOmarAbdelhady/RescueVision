@@ -18,10 +18,10 @@ function Summary({ api, locale }: Panel) {
   const query = api.useSummary();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
   const { t } = locale;
-  return <section>
+  return <section className="grid gap-3">
     <h3>{t("damageTotals")}</h3>
     <Results query={query} locale={locale} empty={rows?.length === 0}>
-      {rows?.map(row => <p key={row.damage_grade}>{t(row.damage_grade)} · {fill(t("damageCounts"), {
+      {rows?.map(row => <p key={row.damage_grade} className="border-be border-border py-2 text-sm tabular-nums">{t(row.damage_grade)} · {fill(t("damageCounts"), {
         total: row.count.toLocaleString(locale.locale), confirmed: row.confirmed.toLocaleString(locale.locale),
         pending: row.pending.toLocaleString(locale.locale),
       })}</p>)}
@@ -54,7 +54,7 @@ function Detail({ reviewer, writable, api, locale, id }: Panel & { id: string })
       <p>{t("buildingHeight")} · {row.height_m?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
       <p>{t("buildingOccupants")} · {row.est_occupants?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
       {writable && !query.isFetching && <BuildingForm key={query.dataUpdatedAt} api={api} locale={locale} row={row} />}
-      <Action label={t("buildingEvidence")} onPress={() => { toggle(!inspect); }} />
+      <Action expanded={inspect} label={t("buildingEvidence")} onPress={() => { toggle(!inspect); }} />
       <Estimates key={row.assessment_id} reviewer={reviewer} api={api} locale={locale} row={row} />
       {inspect && <BuildingEvidence reviewer={reviewer} api={api} locale={locale} id={row.id} />}
     </>}
@@ -72,8 +72,8 @@ function Inventory({ reviewer, writable, api, locale, area }: Panel & { area?: s
     <MapContent layer="damage"><RecoveryBoundary locale={locale}>
       <AreaMap locale={locale} rows={shapes} layer="buildings" selected={id} select={select} />
     </RecoveryBoundary></MapContent>
-    {rows.map(row => <article key={row.id} id={"buildings-" + row.id} tabIndex={-1} className="grid gap-2">
-      <Action variant="secondary" label={row.id} onPress={() => { select(id === row.id ? undefined : row.id); }} />
+    {rows.map(row => <article key={row.id} id={"buildings-" + row.id} tabIndex={-1} className="grid gap-2 border-bs border-border py-3 tabular-nums">
+      <Action variant="secondary" expanded={id === row.id} label={row.id} onPress={() => { select(id === row.id ? undefined : row.id); }} />
       {id === row.id ? <Detail reviewer={reviewer} writable={writable} api={api} locale={locale} id={id} /> : <Description row={row} locale={locale} />}
     </article>)}
   </Results>;

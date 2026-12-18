@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 160" fill="none" stroke="currentColor">
+  <g transform="translate(290 114)">
+    <circle r="42"/><circle r="78"/><circle r="102" stroke-dasharray="1 5.409"/>
+    <circle r="112" stroke-dasharray="2 33.186" stroke-width="8"/>
+    <path d="M-290 0H-9M9 0H290M0-114V-9M0 9V46M-77-77L-19-19M19-19L77-77"/>
+    <path d="M-218-34h68l48-48h28M218-34h-68l-48-48h-28"/>
+    <path d="M-6-109H6L0-97Z" fill="currentColor"/>
+    <circle r="4"/>
+  </g>
+</svg>

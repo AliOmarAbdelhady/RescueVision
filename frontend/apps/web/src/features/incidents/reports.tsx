@@ -1,3 +1,4 @@
+import { ChartNoAxesColumn } from "lucide-react";
 import { Pdf } from "./pdf";
 import { Draft, ReportActions } from "./report-actions";
 import { useState } from "react";
@@ -14,18 +15,25 @@ function Figures({ data, locale }: { data: z.infer<typeof snapshot>; locale: Loc
   const { t } = locale;
   const number = (n: number) => n.toLocaleString(locale.locale);
   return <>
-    <h4>{t("reportFrozen")}</h4>
+    <h4 className="border-bs border-border pbs-4"><ChartNoAxesColumn aria-hidden className="block-5 inline-5 text-fg-muted" />{t("reportFrozen")}</h4>
     <p>{t("buildings")} · {fill(t("damageCounts"), { total: number(data.buildings), confirmed: number(data.confirmed), pending: number(data.pending) })}</p>
-    <p>{t("reportGaps")} · {number(data.coverage_gaps)}</p>
-    {grades.map(key => data.grades[key] !== undefined && <p key={key}>{t(key)} · {number(data.grades[key])}</p>)}
-    <p>{t("cases")} · {number(data.cases)}</p>
+    <dl className="grid gap-x-6 gap-y-2 rounded-lg bg-field p-4 text-sm empty:hidden @lg:grid-cols-2">
+      {grades.map(key => data.grades[key] !== undefined && <div key={key} className="flex items-baseline justify-between gap-3">
+        <dt>{t(key)}</dt>
+        <dd className="text-base font-semibold tabular-nums">{number(data.grades[key])}</dd>
+      </div>)}
+    </dl>
+    <div className="flex flex-wrap justify-between gap-2 text-sm font-medium tabular-nums">
+      <p>{t("reportGaps")} · {number(data.coverage_gaps)}</p>
+      <p>{t("cases")} · {number(data.cases)}</p>
+    </div>
     {data.mission_id && <p>{t("reportMission")} · <bdi>{data.mission_id}</bdi> · {t(data.mission_status ?? "UNKNOWN")}</p>}
-    <h4>{t("reportCosts")}</h4>
+    <h4 className="border-bs border-border pbs-3">{t("reportCosts")}</h4>
     {!data.costs.length && <p>{t("noRecords")}</p>}
-    {data.costs.map(cost => <bdi key={cost.currency}>{cost.low} – {cost.high} {cost.currency}</bdi>)}
+    {data.costs.map(cost => <bdi className="text-lg font-semibold tabular-nums" key={cost.currency}>{cost.low} – {cost.high} {cost.currency}</bdi>)}
     <h4>{t("reportModels")}</h4>
     {!data.models.length && <p>{t("noRecords")}</p>}
-    {data.models.map(model => <bdi key={JSON.stringify(model)}>{model.name} · {model.version}</bdi>)}
+    {data.models.map(model => <bdi className="font-mono text-sm" key={JSON.stringify(model)}>{model.name} · {model.version}</bdi>)}
   </>;
 }
 
@@ -41,13 +49,13 @@ function Detail({ actor, api, locale, id }: Panel & { id: string }) {
     {row && <>
       <h3><bdi>{row.title}</bdi></h3>
       <p>{t(row.report_type)} · {t(row.status)}</p>
-      <bdi>{row.id}</bdi>
-      <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+      <bdi className="font-mono text-sm text-fg-muted">{row.id}</bdi>
+      <time className="text-sm text-fg-muted tabular-nums" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
       {row.scope_zone_id && <p>{t("reportScope")} · <bdi>{row.scope_zone_id}</bdi></p>}
       {row.period_from && <p>{t("reportStart")} · {new Date(row.period_from).toLocaleString(locale.locale)}</p>}
       {row.period_to && <p>{t("reportEnd")} · {new Date(row.period_to).toLocaleString(locale.locale)}</p>}
       <Figures data={snapshot.parse(row.stats_snapshot)} locale={locale} />
-      <bdi>{row.disclaimer}</bdi>
+      <bdi className="border-s-2 border-field-edge ps-3 text-sm text-fg-muted">{row.disclaimer}</bdi>
       {row.commentary && <p>{t("reportCommentary")} · <bdi>{row.commentary}</bdi></p>}
       {row.review_note && <p>{t("reportReviewNote")} · <bdi>{row.review_note}</bdi></p>}
       {row.approved_at && <p>{t("APPROVED")} · {new Date(row.approved_at).toLocaleString(locale.locale)}</p>}
@@ -67,8 +75,8 @@ function List({ actor, api, locale }: Panel) {
   return <>
     {rows && actor?.permissions.includes("report.generate") && <Draft api={api} locale={locale} />}
     <Results query={query} locale={locale} empty={rows?.length === 0}>
-    {rows?.map(row => <article key={row.id}>
-      <Action label={row.title} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+    {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
+      <Action expanded={id === row.id} label={row.title} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
       {id === row.id ? <Detail actor={actor} id={id} locale={locale} api={api} /> : <p>{locale.t(row.report_type)} · {locale.t(row.status)}</p>}
     </article>)}
   </Results></>;
@@ -79,10 +87,10 @@ function Received({ client, scope, locale }: Source) {
   const [chosen, select] = useState<string>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={rows?.length === 0}>
-    {rows?.map(row => <article key={row.id} className="grid gap-2">
-      <Action label={row.title} variant="secondary" disabled={query.fetchStatus !== "idle"}
+    {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
+      <Action expanded={chosen === row.id && query.fetchStatus === "idle"} label={row.title} variant="secondary" disabled={query.fetchStatus !== "idle"}
         onPress={() => { select(chosen === row.id ? undefined : row.id); }} />
-      <p>{locale.t(row.report_type)} · <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time></p>
+      <p>{locale.t(row.report_type)} · <time className="text-sm text-fg-muted tabular-nums" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time></p>
       {chosen === row.id && query.fetchStatus === "idle" &&
         <Detail api={reports(client, scope, row.incident_id)} id={row.id} locale={locale} />}
     </article>)}

@@ -12,7 +12,7 @@ export default function FieldMap({ points, unavailable, shapes }: { points: [num
   const accent = useNativeVariable("--rs-accent");
   const bounds = routeBounds(points);
   if (failed || !bounds || typeof surface !== "string" || typeof ink !== "string" || typeof accent !== "string") {
-    return <Text accessibilityRole="alert" className="text-fg">{unavailable}</Text>;
+    return <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{unavailable}</Text>;
   }
   // W1 MapLibre style JSON uses the compiled semantic tokens. No remote style or tile source.
   const mapStyle: StyleSpecification = {
@@ -33,7 +33,7 @@ export default function FieldMap({ points, unavailable, shapes }: { points: [num
       { id: "route", type: "line", source: "route", paint: { "line-color": ink, "line-width": 4 } },
     ],
   };
-  return <View className="block-64">
+  return <View className="block-80 overflow-hidden rounded-lg border border-border">
     <Map mapStyle={mapStyle} touchRotate={false} touchPitch={false} onDidFailLoadingMap={() => { fail(true); }}>
       <Camera initialViewState={{ bounds }} />
     </Map>

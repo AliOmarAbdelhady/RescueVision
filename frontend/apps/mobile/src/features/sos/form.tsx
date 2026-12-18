@@ -40,7 +40,7 @@ export function SosForm({ client, scope, incident, queue, locale }: Props) {
     },
   });
 
-  return <View className="gap-2">
+  return <View className="gap-3">
     <Measure locale={locale} busy={queue.busy} stamp={stamp} apply={fix => {
       form.setFieldValue("latitude", String(fix.lat));
       form.setFieldValue("longitude", String(fix.lon));
@@ -55,11 +55,11 @@ export function SosForm({ client, scope, incident, queue, locale }: Props) {
           if (name !== "sosMessage") record(undefined);
         }} />}
     </form.Field>)}
-    {problem && <Text className="text-fg" accessibilityRole="alert">{t(problem)}</Text>}
+    {problem && <Text className="font-sans text-base font-medium text-severity-high" accessibilityRole="alert">{t(problem)}</Text>}
     <Action label={t("sosSend")} disabled={queue.busy || queue.warning}
       onPress={() => { form.handleSubmit().catch(() => { report("sosStorage"); }); }} />
     {media ? <>
-      <Text className="text-fg">{t("sosPhotoIncluded")}</Text>
+      <Text className="font-sans text-base text-fg">{t("sosPhotoIncluded")}</Text>
       <Action variant="secondary" label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
     </> : <RecoveryBoundary locale={locale}>
       <Photo key={version} client={client} scope={scope} locale={locale} incident={incident} attach={attach} />

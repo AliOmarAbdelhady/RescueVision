@@ -1,8 +1,9 @@
+import { Bell } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { inbox, useIncident, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import { notificationText, type language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
+import { FieldPanel, SectionHeading, Action } from "@rescuevision/ui/native";
 import { watchInbox } from "../services";
 import { message, report, Status } from "../status";
 
@@ -12,9 +13,9 @@ interface Props { client: Gateway; locale: Locale; user: Profile }
 function LinkedIncident({ client, locale, scope, id }: Omit<Props, "user"> & { scope: Scope; id: string }) {
   const query = useIncident(client, scope, id);
   const incident = query.isSuccess && !query.isFetching && query.isFetchedAfterMount && query.data.pages[0];
-  return <View className="gap-2">
+  return <View className="gap-2 rounded-xl bg-field p-3">
     <Status locale={locale} query={query} />
-    {incident && <Text className="text-fg">{incident.name} · {locale.t(incident.status)}</Text>}
+    {incident && <Text className="font-sans text-base text-fg">{incident.name} · {locale.t(incident.status)}</Text>}
   </View>;
 }
 
@@ -51,28 +52,35 @@ export function useInboxRows({ client, user, locale }: Props) {
       .finally(() => { wait(false); });
   }
   return [<View key="inbox-header" className="gap-3">
-    <Text accessibilityRole="header" className="text-2xl text-fg">{t("notifications")}</Text>
+    <SectionHeading icon={Bell} label={t("notifications")} />
     <Action variant="secondary" label={t(unread ? "allNotifications" : "unreadOnly")}
       onPress={() => { select(undefined); fail(undefined); filter(!unread); }} />
     <Status locale={locale} query={query} />
-    {failure && <Text accessibilityRole="alert" className="text-fg">{failure}</Text>}
-    {query.isSuccess && !rows.length && <Text className="text-fg">{t("inboxEmpty")}</Text>}
+    {failure && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{failure}</Text>}
+    {query.isSuccess && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("inboxEmpty")}</Text>}
     {query.shifted && <Action variant="secondary" label={t("firstPage")} disabled={query.isFetching}
       onPress={() => { select(undefined); query.restart().catch(report); }} />}
-  </View>, ...rows.map(row => <View key={"inbox-" + row.id} className="gap-2 rounded-lg bg-surface-raised p-3">
-      <Text className="text-fg-muted">{t(row.kind)} · {t("severity")} {row.severity.toLocaleString(locale.locale)}</Text>
-      <Text className="text-fg">{notificationText(t, row, "title")}</Text>
-      <Text className="text-fg">{notificationText(t, row, "body")}</Text>
-      <Text className="text-fg-muted">{new Date(row.created_at).toLocaleString(locale.locale)}
-        {row.read_at === null && <> · {t("unread")}</>}</Text>
+  </View>, ...rows.map(row => <FieldPanel key={"inbox-" + row.id}>
+      <View className="gap-2">
+        <View className="flex-row flex-wrap items-center justify-between gap-2">
+          <Text className="shrink font-sans text-sm font-semibold text-accent">{t(row.kind)}</Text>
+          <Text className="rounded-lg bg-field px-2 py-1 font-sans text-sm font-medium text-fg">{t("severity")} {row.severity.toLocaleString(locale.locale)}</Text>
+        </View>
+        <Text className="font-sans text-lg font-semibold text-fg">{notificationText(t, row, "title")}</Text>
+        <Text className="font-sans text-base text-fg">{notificationText(t, row, "body")}</Text>
+        <View className="flex-row flex-wrap items-center gap-2">
+          {row.read_at === null && <Text className="rounded-lg bg-accent/10 px-2 py-1 font-sans text-sm font-semibold text-accent">{t("unread")}</Text>}
+          <Text className="font-sans text-sm text-fg-muted">{new Date(row.created_at).toLocaleString(locale.locale)}</Text>
+        </View>
+      </View>
       {row.read_at === null && <Action label={t("markRead")} disabled={busy || query.isFetching} onPress={() => { read(row.id); }} />}
       {row.incident_id && user.permissions.includes("incident.view") && <>
-        <Action variant="secondary" label={t("openIncident")} disabled={query.isFetching}
+        <Action expanded={selected === row.id} variant={selected === row.id ? "primary" : "secondary"} label={t("openIncident")} disabled={query.isFetching}
           onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         {selected === row.id && !query.isFetching &&
           <LinkedIncident client={client} locale={locale} scope={scope} id={row.incident_id} />}
       </>}
-    </View>), <View key="inbox-footer">
+    </FieldPanel>), <View key="inbox-footer">
     {query.isSuccess && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
   </View>];

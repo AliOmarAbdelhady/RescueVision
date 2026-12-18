@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { Text } from "react-native";
 import type { StaffSession } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
+import { FieldPanel, Action } from "@rescuevision/ui/native";
 import { requestDevice } from "../services";
 import { message } from "../status";
 
@@ -40,10 +40,10 @@ export function Device({ session, actor, locale, lock }: Props) {
       if (active.current) { show(session.registered()); lock(false); wait(false); }
     }
   }
-  return <View className="gap-2">
-    <Text className="text-fg-muted">{t(registered ? "deviceSaved" : "deviceOff")}</Text>
-    {error && <Text accessibilityRole="alert" className="text-fg">{error}</Text>}
+  return <FieldPanel>
+    <Text className="font-sans text-sm text-fg-muted">{t(registered ? "deviceSaved" : "deviceOff")}</Text>
+    {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{error}</Text>}
     <Action variant="secondary" disabled={busy} label={t(busy ? "loading" : registered ? "deviceRemove" : "deviceAdd")}
       onPress={() => { change().catch((cause: unknown) => { report(message(locale, cause)); }); }} />
-  </View>;
+  </FieldPanel>;
 }

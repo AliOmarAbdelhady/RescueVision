@@ -1,7 +1,8 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { ApiError, InvalidPreset, usePreset, type Gateway, type Layout, type Profile, type Widget } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { RecoveryBoundary } from "@rescuevision/ui";
+import { Operations } from "./operations";
 import { describe } from "../common";
 import { Incidents } from "../incidents/incidents";
 import { MapPlacement, MapSlot } from "../map/slot";
@@ -38,7 +39,7 @@ const unavailable: Partial<Record<Key, "widgetLater" | "widgetMobile">> =
 // The incidents feature carries its own heading.
 const headed: readonly Key[] = ["dispatch"];
 const columns: Record<number, string> = {
-  1: "grid min-inline-0 gap-4", 2: "grid min-inline-0 gap-4 lg:grid-cols-2", 3: "grid min-inline-0 gap-4 lg:grid-cols-3",
+  1: "grid min-inline-0 items-start gap-6", 2: "grid min-inline-0 items-start gap-6 lg:grid-cols-2", 3: "grid min-inline-0 items-start gap-6 xl:grid-cols-3",
 };
 
 function Body({ name, client, user, locale, layers }: Props & { name: Key; layers: Layout["layers"] }) {
@@ -57,7 +58,7 @@ function Body({ name, client, user, locale, layers }: Props & { name: Key; layer
   }
 }
 
-export function Dashboard({ client, user, locale }: Props) {
+export function Dashboard({ client, user, locale, inbox }: Props & { inbox?: ReactNode }) {
   const { t } = locale;
   const query = usePreset(client, { channel: "web", actor: user.id, agency: user.agency?.id });
   if (query.isPending) return <p role="status">{t("loading")}</p>;
@@ -73,28 +74,35 @@ export function Dashboard({ client, user, locale }: Props) {
           <Administration client={client} user={user} locale={locale} />
         </RecoveryBoundary>
       </>}
+      {inbox}
     </>;
   }
   const { layout } = query.data;
   const shown = layout.widgets.filter(widget => user.permissions.includes(needs[widget.key]));
-  const rows = [...new Set(shown.map(widget => widget.row))];
-  return <MapPlacement><div className="grid min-inline-0 gap-6 border-bs-4 border-agency pbs-4" data-agency={layout.accent}>
-    {user.permissions.includes("incident.view") && !shown.some(widget => widget.key === "dispatch") &&
-      <RecoveryBoundary locale={locale}>
-        <Incidents client={client} user={user} locale={locale} />
-      </RecoveryBoundary>}
-    {shown.length === 0 && <p role="status">{t("noWidgets")}</p>}
-    {rows.map(row => {
-      const cells = shown.filter(widget => widget.row === row);
+  const enabled = user.permissions.includes("incident.view");
+  function widgets(items: Widget[]) {
+    const rows = [...new Set(items.map(widget => widget.row))];
+    return rows.map(row => {
+      const cells = items.filter(widget => widget.row === row);
       return <div key={row} className={columns[cells.length] ?? columns[3]}>
-        {cells.map(widget => <section key={widget.key} className="grid min-inline-0 gap-3" aria-label={t(titles[widget.key])}>
-          {!headed.includes(widget.key) && <h2 className="text-2xl font-semibold">{t(titles[widget.key])}</h2>}
+        {cells.map(widget => <section key={widget.key} id={widget.key} tabIndex={-1} data-widget={widget.key} className="@container grid min-inline-0 content-start gap-4 wrap-anywhere" aria-label={t(titles[widget.key])}>
+          {!headed.includes(widget.key) && <h2 className="text-xl font-semibold tracking-tight">{t(titles[widget.key])}</h2>}
           <RecoveryBoundary locale={locale}>
             <Body name={widget.key} client={client} user={user} locale={locale} layers={layout.layers} />
           </RecoveryBoundary>
         </section>)}
       </div>;
-    })}
+    });
+  }
+  return <MapPlacement><div className="grid min-inline-0 gap-4" data-agency={layout.accent}>
+    {enabled ? <Operations client={client} user={user} locale={locale} inbox={inbox}>
+      {!shown.some(widget => widget.key === "dispatch") && <RecoveryBoundary locale={locale}>
+        <Incidents client={client} user={user} locale={locale} />
+      </RecoveryBoundary>}
+      {widgets(shown.filter(widget => widget.key === "dispatch" || widget.key === "incident_map"))}
+    </Operations> : inbox}
+    {shown.length === 0 && <p role="status">{t("noWidgets")}</p>}
+    {widgets(shown.filter(widget => widget.key !== "dispatch" && widget.key !== "incident_map"))}
     <RecoveryBoundary locale={locale}>
       <Administration supplemental client={client} user={user} locale={locale} />
     </RecoveryBoundary>

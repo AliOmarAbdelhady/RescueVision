@@ -1,7 +1,9 @@
+import { AdminRecord } from "./record";
+import { Building2 } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { facilityAdmin, useFacilities, type Facility, type Gateway, type Scope } from "@rescuevision/api";
-import { Action, Command, Invalid, type Input } from "@rescuevision/ui";
+import { Command, Invalid, type Input } from "@rescuevision/ui";
 import { ascii, Results, text, useCommand, value, type AdminProps } from "../common";
 
 type Props = Omit<AdminProps, "api"> & { client: Gateway };
@@ -52,19 +54,23 @@ export default function Facilities({ client, user, locale }: Props) {
   const fresh = query.isSuccess && query.isFetchedAfterMount && !query.isFetching;
   const platform = user.role_code === "PLATFORM_ADMIN";
   return <>
-    <p>{t("capacityHint")}</p>
+    <p className="text-sm text-fg-muted">{t("capacityHint")}</p>
     {fresh && (platform || user.agency) && <Editor locale={locale} api={api} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {query.isFetchedAfterMount && rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-        <Action label={row.name} variant="secondary" onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-        <p>{t(row.facility_type)}</p>
+      {query.isFetchedAfterMount && rows?.map(row => <AdminRecord key={row.id} icon={Building2} label={row.name}
+        summary={t(row.facility_type)}
+        expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && <>
-          <bdi>{row.geom.lat} · {row.geom.lon}</bdi>
-          {row.capacity_total !== null && <p>{t("capacityTotal")} · {row.capacity_total}</p>}
-          {row.capacity_available !== null && <p>{t("capacityAvailable")} · {row.capacity_available}</p>}
+          <bdi dir="ltr" className="font-mono text-sm text-fg-muted">{row.geom.lat} · {row.geom.lon}</bdi>
+          <dl className="grid gap-3 tabular-nums @sm:grid-cols-2">
+            {row.capacity_total !== null && <div><dt className="text-sm text-fg-muted">{t("capacityTotal")}</dt>
+              <dd className="text-xl font-semibold">{row.capacity_total.toLocaleString(locale.locale)}</dd></div>}
+            {row.capacity_available !== null && <div><dt className="text-sm text-fg-muted">{t("capacityAvailable")}</dt>
+              <dd className="text-xl font-semibold">{row.capacity_available.toLocaleString(locale.locale)}</dd></div>}
+          </dl>
           {fresh && (platform || row.agency_id === user.agency?.id) && <Editor locale={locale} api={api} row={row} />}
         </>}
-      </article>)}
+      </AdminRecord>)}
     </Results>
   </>;
 }

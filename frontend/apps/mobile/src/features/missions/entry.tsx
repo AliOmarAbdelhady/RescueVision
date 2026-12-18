@@ -29,13 +29,13 @@ const fields = {
 
 export function EntrySummary({ item, locale }: { item: Entry; locale: Locale }) {
   const { t } = locale;
-  if ("media_id" in item) return <Text className="text-fg">{t("casePhotoEvent")} · {item.media_id}</Text>;
-  if ("note" in item) return <Text className="text-fg">{t("fieldNote")} · {item.note}</Text>;
-  if ("people_count" in item) return <Text className="text-fg">{t("fieldCorrectCount")} · {item.people_count.toLocaleString(locale.locale)}</Text>;
+  if ("media_id" in item) return <Text className="font-sans text-base text-fg">{t("casePhotoEvent")} · {item.media_id}</Text>;
+  if ("note" in item) return <Text className="font-sans text-base text-fg">{t("fieldNote")} · {item.note}</Text>;
+  if ("people_count" in item) return <Text className="font-sans text-base text-fg">{t("fieldCorrectCount")} · {item.people_count.toLocaleString(locale.locale)}</Text>;
   const correction = "location_error_m" in item;
   const label = (correction ? t("sosPlace").replace("{error}", item.location_error_m.toLocaleString(locale.locale)) : t("zonePoint"))
     .replace("{lat}", String(item.location.lat)).replace("{lon}", String(item.location.lon));
-  return <Text className="text-fg">{t(correction ? "fieldCorrectPoint" : "fieldLocation")} · {label}</Text>;
+  return <Text className="font-sans text-base text-fg">{t(correction ? "fieldCorrectPoint" : "fieldLocation")} · {label}</Text>;
 }
 
 export function CaseEntry({ locale, row, choose }: { locale: Locale; row: AssistanceCase; choose: (item: Entry) => void }) {
@@ -64,13 +64,13 @@ export function CaseEntry({ locale, row, choose }: { locale: Locale; row: Assist
   });
   if (!mode) return modes.map(key => <Action key={key} variant="secondary" label={t(key)} onPress={() => { set(key); }} />);
   return <>
-    <Text className="text-fg">{t(mode)}</Text>
+    <Text className="font-sans text-base font-semibold text-accent">{t(mode)}</Text>
     {fields[mode].map(name => <form.Field key={name} name={name}>
       {field => <Field label={t(name)} value={field.state.value} maxLength={name === "fieldNoteText" ? 1000 : name === "casePeople" ? 3 : 24}
         error={invalid && !schema.shape[name].safeParse(field.state.value).success ? t("invalidField") : undefined}
         onChange={value => { field.handleChange(value); warn(false); same(false); }} />}
     </form.Field>)}
-    {unchanged && <Text accessibilityRole="alert" className="text-fg">{t("caseUnchanged")}</Text>}
+    {unchanged && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("caseUnchanged")}</Text>}
     <Action label={t("fieldReview")} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
     <Action label={t("cancel")} variant="secondary" onPress={() => { set(undefined); form.reset(); warn(false); same(false); }} />
   </>;

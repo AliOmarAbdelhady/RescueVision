@@ -35,8 +35,8 @@ function Verification(props: Props & {
     draft.accepted(row, props.scope.actor, props.incident, props.casePhoto ? "CASE_PHOTO" : "SOS_PHOTO"));
   return <>
     <Status query={query} locale={locale} />
-    {row && <Text className="text-fg">{locale.t(states[row.status])}</Text>}
-    {row?.status === "REJECTED" && <Text accessibilityRole="alert" className="text-fg">{row.reject_code}</Text>}
+    {row && <Text className="font-sans text-base text-fg">{locale.t(states[row.status])}</Text>}
+    {row?.status === "REJECTED" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{row.reject_code}</Text>}
     {row?.status === "PENDING" && <Action label={locale.t("retry")} onPress={retry} />}
     {accepted && <Action label={locale.t("requests" in props ? "helpPhotoAttach" : props.casePhoto ? "casePhotoAttach" : "sosPhotoAttach")} onPress={() => { attach(accepted); }} />}
   </>;
@@ -56,7 +56,7 @@ export function Photo(props: Props) {
   const removed = useRef(false);
   const running = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => { running.current?.abort(); }, []);
-  if (!service) return <Text className="text-fg">{t("uploadOrigin")}</Text>;
+  if (!service) return <Text className="font-sans text-base text-fg">{t("uploadOrigin")}</Text>;
   const id = draft?.id();
   async function start() {
     if (!service || running.current) return;
@@ -78,10 +78,10 @@ export function Photo(props: Props) {
     }
   }
   const retry = () => { start().catch(() => { fail(t("errors.unknown")); }); };
-  return <View className="gap-2">
-    <Text className="text-fg">{t(staged ? "casePhotoHelp" : "sosPhotoHelp")}</Text>
-    {error && <Text accessibilityRole="alert" className="text-fg">{error}</Text>}
-    {busy ? <Text className="text-fg">{t("loading")}</Text> : draft && id ?
+  return <View className="gap-3 border-bs border-border pbs-4">
+    <Text className="font-sans text-base text-fg">{t(staged ? "casePhotoHelp" : "sosPhotoHelp")}</Text>
+    {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{error}</Text>}
+    {busy ? <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text> : draft && id ?
       <Verification {...props} api={service.api} draft={draft} id={id} retry={retry} /> :
       <Action variant="secondary" label={t(draft ? error ? "retry" : "helpPhotoResume" : "sosPhotoPick")} onPress={retry} />}
     {(draft !== undefined || busy) && <Action variant="secondary" label={t("sosPhotoRemove")} onPress={() => { removed.current = true; running.current?.abort(); props.attach(); }} />}

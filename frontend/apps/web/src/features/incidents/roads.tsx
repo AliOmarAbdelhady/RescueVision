@@ -20,7 +20,7 @@ function Depth({ locale, depth }: { locale: Locale; depth: number | null }) {
 function History({ api, locale, id }: Selection) {
   const query = api.useHistory(id);
   const rows = query.data?.pages.flatMap(page => page.items);
-  return <section className="grid gap-2" aria-label={locale.t("roadHistory")}>
+  return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={locale.t("roadHistory")}>
     <h4>{locale.t("roadHistory")}</h4>
     <Results locale={locale} query={query} empty={!rows?.length}>
       <ol className="grid gap-2">{rows?.map(row => <li key={row.id}>
@@ -84,7 +84,7 @@ export function RoadPanel({ client, scope, incident, locale, user, writable, nav
     else setLocal(next);
   }
   if (!user.permissions.includes("incident.view")) return null;
-  return <section className="grid gap-2" aria-label={locale.t("roads")}>
+  return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={locale.t("roads")}>
     <h3 className="text-xl">{locale.t("roads")}</h3>
     {writable && user.permissions.includes("analysis.run") && <MapImport client={client} scope={scope}
       locale={locale} incident={incident} origin={import.meta.env.VITE_STORAGE_ORIGIN as unknown} />}

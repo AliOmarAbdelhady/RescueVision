@@ -1,3 +1,4 @@
+import { Route, TriangleAlert } from "lucide-react";
 import { RouteMap } from "../map/route-map";
 import { MapContent } from "../map/slot";
 import { useRef, useState } from "react";
@@ -14,12 +15,14 @@ export function RoutePath({ row, locale }: { row: Path; locale: Locale }) {
   const { t } = locale;
   const unknown = new Set(row.unverified);
   return <>
-    <p>{fill(t("routeEstimate"), { length: row.length_m.toLocaleString(locale.locale),
+    <p className="flex items-center gap-2 text-lg font-semibold tabular-nums">
+      <Route aria-hidden className="block-5 inline-5 shrink-0 text-fg-muted" />
+      {fill(t("routeEstimate"), { length: row.length_m.toLocaleString(locale.locale),
       seconds: row.est_travel_s.toLocaleString(locale.locale) })}</p>
-    <h5>{t("routeSegments")}</h5>
-    <ol className="grid gap-1">{row.segment_ids.map((id, index) => <li key={String(index) + "/" + String(id)}>
-      {fill(t("roadId"), { id: String(id) })} {unknown.has(id) && <strong>{t("routeUnknown")}</strong>}
-      {row.reversed_edges?.[index] && <span>{t("planReverse")}</span>}
+    <h5 className="mbs-2 text-sm font-medium text-fg-muted">{t("routeSegments")}</h5>
+    <ol className="grid list-decimal gap-1 ps-8 text-sm tabular-nums">{row.segment_ids.map((id, index) => <li className="rounded-lg px-2 py-1 marker:text-fg-muted odd:bg-field" key={String(index) + "/" + String(id)}>
+      {fill(t("roadId"), { id: String(id) })} {unknown.has(id) && <strong className="inline-flex items-center gap-1"><TriangleAlert aria-hidden className="block-4 inline-4 shrink-0" />{t("routeUnknown")}</strong>}
+      {row.reversed_edges?.[index] && <span className="ms-2 font-medium">{t("planReverse")}</span>}
     </li>)}</ol>
   </>;
 }
@@ -38,7 +41,7 @@ function Detail({ api, locale, id, active }: Panel & { id: string; active: boole
               inspect={() => { list.current?.focus(); }} />
           </MapContent>
           <div tabIndex={-1} ref={list}><RoutePath row={row} locale={locale} /></div>
-        </> : <strong role="alert">{locale.t("routeStop")}</strong>}
+        </> : <strong role="alert" className="flex items-center gap-2 border-s-2 border-severity-critical ps-3"><TriangleAlert aria-hidden className="block-5 inline-5 shrink-0 text-severity-critical" />{locale.t("routeStop")}</strong>}
       {row.alert_title && <bdi className="wrap-anywhere">{row.alert_title}</bdi>}
       {row.invalidated_by_alert_id && <bdi className="wrap-anywhere">{row.invalidated_by_alert_id}</bdi>}
     </>}
@@ -55,8 +58,8 @@ function History({ api, locale, live, current }: Panel & Authority) {
     {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
       {(selected !== row.id || row.status !== "ACTIVE") && <strong>{t(row.status)}</strong>}
       <p>{t(row.algorithm)} · {fill(t("routeRank"), { rank: row.rank.toLocaleString(locale.locale) })}</p>
-      <time dateTime={row.computed_at}>{new Date(row.computed_at).toLocaleString(locale.locale)}</time>
-      <Action variant="secondary" label={t("routeInspect")} disabled={!query.isSuccess || query.fetchStatus !== "idle"}
+      <time className="text-sm text-fg-muted tabular-nums" dateTime={row.computed_at}>{new Date(row.computed_at).toLocaleString(locale.locale)}</time>
+      <Action expanded={query.isSuccess && query.fetchStatus === "idle" && selected === row.id} variant="secondary" label={t("routeInspect")} disabled={!query.isSuccess || query.fetchStatus !== "idle"}
         onPress={() => { select(selected === row.id ? undefined : row.id); }} />
       {query.isSuccess && query.fetchStatus === "idle" && selected === row.id &&
         <Detail api={api} id={row.id} locale={locale} active={live && row.id === current && row.status === "ACTIVE" && !row.invalidated_by_alert_id} />}
@@ -68,7 +71,7 @@ export function MissionRoutes({ client, scope, locale, incident, mission, live, 
   const [api] = useState(() => routes(client, scope, incident, mission));
   const [shown, toggle] = useState(false);
   return <section className="grid gap-2" aria-label={locale.t("missionRoutes")}>
-    <Action variant="secondary" label={locale.t(shown ? "hideRoutes" : "missionRoutes")} onPress={() => { toggle(!shown); }} />
+    <Action expanded={shown} variant="secondary" label={locale.t(shown ? "hideRoutes" : "missionRoutes")} onPress={() => { toggle(!shown); }} />
     {shown && !live && <p role="status">{locale.t("routeUnavailable")}</p>}
     {shown && <History current={current} live={live} api={api} locale={locale} />}
   </section>;

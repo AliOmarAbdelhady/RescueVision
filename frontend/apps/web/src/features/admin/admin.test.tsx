@@ -162,6 +162,10 @@ test("the platform admin reads the audit log", async () => {
     ? Response.json({ items: [entry], next_cursor: null }) : undefined);
   await user.click(view.getByRole("button", { name: t("audit") }));
   expect(await view.findByText("INVITATION_SENT")).toBeTruthy();
+  expect(view.getByRole("table", { name: t("audit") })).toBeTruthy();
+  expect(view.getAllByRole("columnheader").map(cell => cell.textContent)).toEqual([
+    t("auditAction"), t("auditRecord"), t("auditWhen"),
+  ]);
 });
 
 test("a platform invitation keeps the draft while paging through active agencies", async () => {

@@ -4,7 +4,7 @@ type Zone = Awaited<ReturnType<Zones["create"]>>;
 type Geometry = Zone["geom"] | { type: "LineString"; coordinates: number[][] };
 export interface Collection {
   type: "FeatureCollection";
-  features: { type: "Feature"; geometry: Geometry; properties: { id: string; height?: number; zone_type?: string; closed?: boolean; route?: boolean } }[];
+  features: { type: "Feature"; geometry: Geometry; properties: { id: string; height?: number; grade?: string; layer?: string; zone_type?: string; closed?: boolean; route?: boolean } }[];
 }
 
 // The zone list as GeoJSON for the map. Only IDs and types go to the map; names stay in the list.

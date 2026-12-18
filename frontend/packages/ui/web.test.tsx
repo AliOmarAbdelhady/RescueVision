@@ -44,3 +44,31 @@ test("a failed widget retries by keyboard without replacing its sibling", async 
   await user.keyboard("{Enter}");
   expect(view.getByText("ready")).toBeTruthy();
 });
+
+test("the floating caption focuses a password and remains its accessible label after blur", async () => {
+  const user = userEvent.setup();
+  const label = "كلمة المرور";
+  const props = { label, maxLength: 64, secret: true, onChange: vi.fn() };
+  const view = render(<Field {...props} value="" />);
+  await user.click(view.getByText(label));
+  expect(document.activeElement).toBe(view.getByLabelText(label));
+  view.rerender(<Field {...props} value="abc" />);
+  await user.tab();
+  expect(view.getByLabelText(label).getAttribute("type")).toBe("password");
+  expect(view.getByLabelText(label).matches(":placeholder-shown")).toBe(false);
+});
+
+test.each(["en", "ar"])("password visibility toggles without submitting (%s)", async code => {
+  const locale = language(code);
+  const user = userEvent.setup();
+  const submit = vi.fn();
+  const view = render(<form onSubmit={submit}>
+    <Field label={locale.t("password")} value="abc" secret passwordLocale={locale} maxLength={64} onChange={vi.fn()} />
+  </form>);
+  const field = view.getByLabelText(locale.t("password"));
+  await user.click(view.getByRole("button", { name: locale.t("showPassword") }));
+  expect(field.getAttribute("type")).toBe("text");
+  await user.click(view.getByRole("button", { name: locale.t("hidePassword") }));
+  expect(field.getAttribute("type")).toBe("password");
+  expect(submit).not.toHaveBeenCalled();
+});
