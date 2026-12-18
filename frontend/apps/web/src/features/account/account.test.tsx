@@ -12,7 +12,9 @@ afterEach(cleanup);
 function screen(send: (request: Request) => Promise<Response>) {
   const client = gateway({ baseUrl: "https://console.example", send });
   return render(<QueryClientProvider client={new QueryClient()}>
-    <Account client={client} locale={language("ar")}>{() => <span>protected</span>}</Account>
+    <Account client={client} locale={language("ar")}>
+      {(_, identity) => <><nav>{identity}</nav><span>protected</span></>}
+    </Account>
   </QueryClientProvider>);
 }
 
@@ -47,9 +49,11 @@ test("failed remote sign-out drops the local profile and warns the user", async 
     ? Response.json({ id: "01939a00-0000-7000-8000-000000000002", email: "staff@example.org",
         full_name: "Test", phone: null, mfa_enabled: false, permissions: [], role_code: "ANALYST", agency: null })
     : new Response(null, { status: 503 })));
-  await user.click(await view.findByRole("button", { name: "تسجيل الخروج" }));
+  expect(await view.findByText("staff@example.org")).toBeTruthy();
+  await user.click(view.getByRole("button", { name: "تسجيل الخروج" }));
   expect(await view.findByText(/تعذر إنهاء الجلسة/)).toBeTruthy();
   expect(view.queryByText("staff@example.org")).toBeNull();
+  expect(view.queryByText("protected")).toBeNull();
   expect(view.getByLabelText("البريد الإلكتروني للعمل")).toBeTruthy();
 });
 
