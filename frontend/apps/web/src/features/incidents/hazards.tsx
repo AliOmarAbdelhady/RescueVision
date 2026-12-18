@@ -5,16 +5,52 @@ import { MapContent } from "../map/slot";
 import { Location } from "./location";
 import { AssetActions, AssetShape } from "./asset-actions";
 import { Report, Review } from "./hazard-actions";
-import { useMemo, useState } from "react";
-import { hazards, type Hazards } from "@rescuevision/api";
+import { useEffect, useMemo, useState } from "react";
+import { hazards, staffMedia, storageOrigin, type Gateway, type Hazards, type Scope } from "@rescuevision/api";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
-import { fill, Results } from "../common";
+import { describe, fill, Results } from "../common";
 import type { Locale, Props } from "./manage";
 
 interface Panel { locale: Locale; api: Hazards; writer?: Props["user"] }
+interface MediaContext { client: Gateway; scope: Scope; incident: string }
 interface Layer extends Panel { bbox?: string; mapped: boolean }
 
-function Detail({ api, locale, id, writer }: Panel & { id: string }) {
+function PhotoPreview({ client, scope, incident, locale, origin, id }: MediaContext & { locale: Locale; origin: string; id: string }) {
+  const [url, show] = useState<string>();
+  const [failure, fail] = useState<{ error: unknown }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    let local: string | undefined;
+    staffMedia(client, scope, incident, origin).download(id, controller.signal).then(blob => {
+      if (controller.signal.aborted) return;
+      local = URL.createObjectURL(blob);
+      show(local);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) fail({ error });
+    });
+    return () => {
+      controller.abort();
+      if (local) URL.revokeObjectURL(local);
+    };
+  }, [client, scope, incident, origin, id]);
+  if (failure) return <p role="alert">{describe(locale, failure.error).message}</p>;
+  if (!url) return <p role="status">{locale.t("loading")}</p>;
+  return <img src={url} alt={locale.t("intakePhotoAlt")} onError={() => { fail({ error: new Error("decode") }); }} />;
+}
+
+function HazardPhotos({ client, scope, incident, locale, ids }: MediaContext & { locale: Locale; ids: string[] }) {
+  const [selected, select] = useState<string>();
+  const storage = storageOrigin(import.meta.env.VITE_STORAGE_ORIGIN as unknown);
+  if (!storage) return <p role="status">{locale.t("intakePhotoUnavailable")}</p>;
+  if (selected && ids.includes(selected)) return <>
+    <Action label={locale.t("intakePhotoClose")} variant="secondary" onPress={() => { select(undefined); }} />
+    <PhotoPreview key={selected} client={client} scope={scope} incident={incident} locale={locale} origin={storage} id={selected} />
+  </>;
+  return <div className="flex flex-wrap gap-2">{ids.map((id, index) => <Action key={id} variant="secondary"
+    label={fill(locale.t("intakePhoto"), { number: (index + 1).toLocaleString(locale.locale) })} onPress={() => { select(id); }} />)}</div>;
+}
+
+function Detail({ api, locale, id, writer, client, scope, incident }: Panel & MediaContext & { id: string }) {
   const query = api.useDetail(id);
   const { t } = locale;
   const row = query.data;
@@ -23,6 +59,7 @@ function Detail({ api, locale, id, writer }: Panel & { id: string }) {
       <p>{t(row.status)} · {t(row.origin)}</p>
       <p className="text-sm text-fg-muted tabular-nums">{fill(t("hazardObserved"), { time: new Date(row.observed_at).toLocaleString(locale.locale) })}</p>
       {row.expires_at && <p>{fill(t("hazardExpiry"), { time: new Date(row.expires_at).toLocaleString(locale.locale) })}</p>}
+      {row.media_ids.length > 0 && <HazardPhotos client={client} scope={scope} incident={incident} locale={locale} ids={row.media_ids} />}
       {writer && query.isSuccess && <Review key={row.status} user={writer} api={api} locale={locale} row={row} />}
       <h4>{t("hazardAlerts")}</h4>
       {!row.alert_ids.length && <p>{t("noRecords")}</p>}
@@ -31,7 +68,7 @@ function Detail({ api, locale, id, writer }: Panel & { id: string }) {
   </Results>;
 }
 
-function Reports({ api, locale, writer, mapped, bbox }: Layer) {
+function Reports({ api, locale, writer, mapped, bbox, client, scope, incident }: Layer & MediaContext) {
   const query = api.useHazards(bbox);
   const [selected, select] = useState<string>();
   const { t } = locale;
@@ -54,7 +91,8 @@ function Reports({ api, locale, writer, mapped, bbox }: Layer) {
           </p>
           <Location geom={row.geom} locale={locale} />
         </div>
-        {query.isSuccess && row.id === selected ? <Detail writer={writer} api={api} locale={locale} id={row.id} /> :
+        {query.isSuccess && row.id === selected ? <Detail writer={writer} api={api} locale={locale} id={row.id}
+          client={client} scope={scope} incident={incident} /> :
           <p>{t(row.status)} · {t(row.origin)}</p>}
       </article>)}
     </Results>
@@ -103,14 +141,15 @@ export function HazardPanel({ client, user, scope, locale, incident, writable }:
   return <section className="grid gap-3" aria-label={locale.t("hazardArea")}>
     <Action expanded={open} variant="secondary" label={locale.t(open ? "hideHazards" : "hazardArea")} onPress={() => { toggle(!open); }} />
     {open && <>
-      {writable && <Report api={api} locale={locale} user={user} />}
+      {writable && <Report api={api} locale={locale} user={user} client={client} scope={scope} incident={incident} />}
       <Area locale={locale} label={locale.t("hazardBounds")} apply={apply} />
       {bbox && <><bdi>{bbox}</bdi><Action variant="secondary" label={locale.t("removeBounds")} onPress={() => { apply(undefined); }} /></>}
       <MapContent layer="hazards">
         <Action variant="secondary" label={locale.t(assets ? "showHazardMap" : "showAssetMap")}
           onPress={() => { switchLayer(!assets); }} />
       </MapContent>
-      <Reports key={"reports-" + (bbox ?? "")} bbox={bbox} mapped={!assets} writer={writable ? user : undefined} api={api} locale={locale} />
+      <Reports key={"reports-" + (bbox ?? "")} bbox={bbox} mapped={!assets} writer={writable ? user : undefined}
+        api={api} locale={locale} client={client} scope={scope} incident={incident} />
       <Assets key={"assets-" + (bbox ?? "")} bbox={bbox} mapped={assets} writer={writable ? user : undefined} api={api} locale={locale} />
     </>}
   </section>;

@@ -13,9 +13,7 @@ export function Observation({ api, id, locale, closed, user }: Props) {
   const { t } = locale;
   const [attempt] = useState(() => intent());
   const command = useCommand({ api, locale });
-  if (!user.permissions.includes("analysis.run") || !user.permissions.includes("route.plan")) {
-    return <p role="status">{t("errors.road_effects_owner_required")}</p>;
-  }
+  if (!user.permissions.includes("hazard.report")) return null;
   if (closed) return <p role="status">{t("errors.road_hazard_closed")}</p>;
   return <Command {...command} label={t("roadReport")} inputs={[
     pick(t, "condition", t("roadCondition"), conditions),
