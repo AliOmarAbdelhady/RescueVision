@@ -177,7 +177,10 @@ Layer switches filter the loaded features. The reference grid has no distance sc
 The sidebar contains the account details and sign-out action.
 The rail links to each region. Incident shortcuts jump to the relevant section
 without replacing the current selection. The preset controls agency art and widget
-order. Increased contrast and reduced transparency hide the decorative photo layer.
+order. The wallpaper is rendered once behind the shell. Compass marks and a brief
+gold sweep decorate controls without indicating live data or progress. Increased
+contrast and reduced transparency remove the artwork, and reduced motion keeps the
+instruments still.
 
 ### Citizen services
 

@@ -6,23 +6,20 @@
   [data-identity] {
     @apply relative isolate overflow-hidden rounded-xl border border-border bg-surface-raised p-4 shadow-rim sm:p-6;
   }
-  [data-identity]::before, [data-identity]::after {
+  [data-identity]::before {
     content: "";
     @apply pointer-events-none absolute inset-0 -z-10;
   }
   [data-identity]::before {
-    background: linear-gradient(135deg, transparent, var(--rs-surface-raised) 90%),
-      var(--scene) center 44% / cover;
-    mask: linear-gradient(to right, transparent, currentColor 55%, transparent);
-    opacity: .18;
+    background: linear-gradient(135deg, var(--rs-accent), transparent 72%);
+    opacity: .1;
   }
-  [data-identity]::after { @apply bg-gold/25; mask: url(/sector.svg) center / auto 100% no-repeat; }
   @media (width >= 64rem) {
-    [data-identity]::before { opacity: .6; }
+    [data-identity]::before { opacity: .14; }
     [data-identity] > div > bdi { @apply text-2xl; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    [data-identity]::before, [data-identity]::after { display:none; }
+    [data-identity]::before { display:none; }
   }
   [data-identity] > div { @apply border-s-2 border-gold ps-4; }
   [data-body] > nav a { @apply text-fg-muted; }
@@ -102,9 +99,8 @@
       content: "";
       @apply pointer-events-none absolute inset-0 -z-10;
       border-radius: inherit;
-      background: var(--scene) center / cover;
-      mask: linear-gradient(135deg, currentColor, transparent 65%);
-      opacity: .12;
+      background: linear-gradient(145deg, --alpha(var(--rs-accent) / 11%), transparent 36%),
+        linear-gradient(to bottom, --alpha(var(--color-white) / 6%), transparent --spacing(14));
     }
     [data-panel]::after, [data-widget]:not([data-widget="dispatch"])::after, [data-incident]::after {
       content: "";
@@ -209,7 +205,6 @@
     [data-jumps] { @apply grid grid-cols-2; }
     [data-jumps] > a { @apply justify-center px-2 text-center; }
     [data-body] [data-identity]::before { mask: none; opacity: .12; }
-    [data-body] [data-identity]::after { display:none; }
   }
 }
 
@@ -314,5 +309,100 @@
     }
     #incident_map [data-cartography] [data-map-grid] { @apply block-96; }
     [data-overview]:not(:has([data-map-grid])) #incident_map { @apply min-block-56; }
+  }
+}
+
+@layer utilities {
+  /* Keep a single photograph on the page. The sheet and instrument details
+     sit on different planes, away from the operational map canvas. */
+  [data-bearing] {
+    @apply pointer-events-none absolute inset-0 block;
+    border-radius: inherit;
+    overflow: clip;
+  }
+  [data-bearing] > span {
+    @apply absolute -end-24 -inset-bs-28 block block-72 inline-72 rounded-full;
+  }
+  [data-bearing] > span::before, [data-bearing] > span::after {
+    content: "";
+    @apply absolute inset-0 rounded-full;
+  }
+  [data-bearing] > span::before {
+    @apply bg-accent/25;
+    mask: url(/compass.svg) center / contain no-repeat;
+  }
+  [data-bearing] > span::after {
+    background: conic-gradient(from 208deg, transparent 0turn, var(--rs-gold) .19turn, transparent .192turn);
+    mask: radial-gradient(closest-side, transparent 90%, currentColor 90.5% 91.5%, transparent 92%);
+  }
+  [data-mark] > [data-bearing] { @apply -inset-1; }
+  :is([data-mark],[data-gauge]) [data-bearing] > span { @apply inset-0 block-full inline-full; }
+  :is([data-mark],[data-gauge]) [data-bearing] > span::before {
+    @apply border border-accent/35 bg-transparent;
+    mask: none;
+  }
+  :is([data-mark],[data-gauge]) [data-bearing] > span::after {
+    mask: radial-gradient(closest-side, transparent 87%, currentColor 90% 97%, transparent 100%);
+  }
+  [data-mark] img { @apply relative; }
+  [data-gauge] [data-bearing] > span::after { opacity: .85; }
+  :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] {
+    @apply -z-10;
+    mask: linear-gradient(to left, currentColor, transparent 85%);
+  }
+  [dir=rtl] :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] {
+    mask: linear-gradient(to right, currentColor, transparent 85%);
+  }
+  [dir=rtl] :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] > span {
+    transform: scaleX(-1);
+  }
+  [data-appearance] { @apply isolate; }
+  #profile, [data-command] { @apply relative isolate; }
+  :is(#profile,[data-command],[data-widget]) > [data-bearing] { @apply max-block-40; }
+  :is(#profile,[data-command],[data-widget]) > [data-bearing] > span { @apply -inset-bs-32 -end-16 block-60 inline-60; }
+  @media (width >= 64rem) {
+    main:not(:has(nav,[data-services])) [data-mark] { @apply hidden; }
+  }
+  [data-identity] > [data-bearing] > span { @apply -end-20 -inset-bs-10 block-52 inline-52; }
+  [data-identity] > [data-bearing] > span::before { @apply bg-accent/20; }
+  [data-incident] > [data-bearing] > span { @apply -end-16 -inset-bs-16; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-bearing] > span::after { animation: sweep 3.6s ease-out backwards; }
+    [data-metrics] > div:nth-child(2) [data-bearing] > span::after { animation-delay: var(--duration-press); }
+    [data-metrics] > div:nth-child(3) [data-bearing] > span::after { animation-delay: var(--duration-enter); }
+    [data-metrics] > div:nth-child(4) [data-bearing] > span::after { animation-delay: calc(3 * var(--duration-press)); }
+    [data-metrics] > div:nth-child(5) [data-bearing] > span::after { animation-delay: calc(4 * var(--duration-press)); }
+    [data-metrics] > div:hover [data-bearing] > span::after,
+    [data-identity]:focus-within [data-bearing] > span::after { animation: inspect-dial 1.5s ease-out; }
+    @keyframes inspect-dial { to { transform: rotate(1turn); } }
+  }
+  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+    body:has([data-body] > nav) [data-scenery] { opacity: .44; }
+    html[data-theme="light"] body:has([data-body] > nav) [data-scenery] { opacity: .32; }
+    [data-command] { @apply border-bs-fg/20 bg-surface-raised/85 backdrop-blur-panel; }
+    body::after {
+      content: "";
+      @apply pointer-events-none fixed -end-64 -inset-bs-44 -z-10 block-dvh aspect-square bg-accent/15;
+      mask: url(/compass.svg) center / contain no-repeat;
+    }
+    [data-body] > nav, [data-body]:not(:has(nav,[data-services])), #profile, dialog[data-appearance],
+    [data-overview] :is(#incidents,#incident_map,[data-activity]), [data-services] > [data-identity] {
+      @apply border-fg/15 bg-surface-raised/75 shadow-rim backdrop-blur-panel backdrop-saturate-150;
+      background-image: linear-gradient(135deg, --alpha(var(--color-white) / 9%), transparent 28%),
+        linear-gradient(310deg, --alpha(var(--rs-accent) / 6%), transparent 42%);
+    }
+    [data-body] > nav, dialog[data-appearance], [data-body]:not(:has(nav,[data-services])) {
+      @apply border-bs-fg/25 border-s-fg/20;
+    }
+    [data-metrics] > div { @apply border-bs-fg/20 bg-surface-raised/80 backdrop-blur-sm; }
+    [data-body] > nav::before {
+      content: "";
+      @apply pointer-events-none absolute inset-0 -z-10 bg-accent/15;
+      mask: url(/sector.svg) center 63% / auto 32% no-repeat;
+    }
+    [data-panel]:not(#incidents), [data-widget]:not(#dispatch,#incident_map) { @apply bg-surface-raised/85; }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    [data-bearing] { @apply hidden; }
   }
 }

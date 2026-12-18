@@ -1,3 +1,4 @@
+import { Bearing } from "@rescuevision/ui";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Moon, Settings2, Sun, X } from "lucide-react";
@@ -51,6 +52,7 @@ export function Appearance({ locale }: { locale: ReturnType<typeof language> }) 
     </button>
     <dialog ref={dialog} aria-labelledby={heading} data-appearance=""
       className="m-auto inline-11/12 max-inline-auth rounded-xl border border-border bg-surface-raised/90 p-5 text-fg shadow-rim backdrop-blur-panel sm:p-6">
+      <Bearing />
       <div className="flex items-center justify-between gap-3 pbe-4">
         <h2 id={heading} className="text-xl font-semibold">{t("appearanceSettings")}</h2>
         <button type="button" aria-label={t("closeSettings")} onClick={() => { dialog.current?.close(); }}

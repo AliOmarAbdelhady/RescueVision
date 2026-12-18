@@ -80,25 +80,27 @@ export function RecoveryBoundary(props: BoundaryProps) {
 
 export function SectionHeading({ label, icon: Icon }: { label: string; icon: LucideIcon }) {
   const gold = useNativeVariable("--rs-gold");
+  const material = useContext(PanelScene);
   return <View className="flex-row items-center gap-3">
-    <View accessible={false} className="block-9 inline-9 items-center justify-center rounded-lg border border-border bg-field">
+    <View accessible={false} className="block-11 inline-11 items-center justify-center rounded-full bg-field">
+      {material?.dial}
       <Icon color={typeof gold === "string" ? gold : undefined} />
     </View>
     <Text accessibilityRole="header" className="flex-1 font-sans text-xl font-semibold text-fg">{label}</Text>
   </View>;
 }
 
-export const PanelScene = createContext<ReactNode>(null);
+export const PanelScene = createContext<{ identity: ReactNode; dial: ReactNode } | null>(null);
 
 export function FieldPanel({ children, tone = "standard" }: { children: ReactNode; tone?: "standard" | "critical" | "identity" }) {
   const scene = useContext(PanelScene);
-  if (tone === "identity") return <View className="relative overflow-hidden rounded-xl border border-border bg-glass">
-    {scene}
+  if (tone === "identity") return <View className={scene ? "relative overflow-hidden rounded-xl" : "relative overflow-hidden rounded-xl border border-border bg-glass"}>
+    {scene?.identity}
     <View className="gap-3 p-4">{children}</View>
   </View>;
   return <View className={tone === "critical"
     ? "gap-4 rounded-xl border border-severity-critical bg-glass p-4"
-    : "gap-4 rounded-xl border border-border bg-glass p-4"}>
+    : "gap-4 rounded-xl border border-fg/15 border-bs-fg/25 bg-glass p-4"}>
     {children}
   </View>;
 }

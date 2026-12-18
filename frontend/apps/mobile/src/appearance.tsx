@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { AccessibilityInfo, Image, Platform, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { Moon, Sun } from "lucide-react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -8,6 +8,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import * as SecureStore from "expo-secure-store";
 import { Action } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
+import { Material } from "./material";
 import { Survey } from "./survey";
 import police from "../police.jpg";
 import ems from "../ems.jpg";
@@ -38,6 +39,20 @@ export function useAppearance() {
   const [busy, setBusy] = useState(true);
   const [failed, setFailed] = useState(false);
   const [reduced, setReduced] = useState(true);
+  const [solid, setSolid] = useState(true);
+  const [contrast, setContrast] = useState(true);
+  useEffect(() => {
+    let active = true;
+    const ios = Platform.OS === "ios";
+    const transparency = AccessibilityInfo.addEventListener("reduceTransparencyChanged", setSolid);
+    const stronger = AccessibilityInfo.addEventListener(ios ? "darkerSystemColorsChanged" : "highTextContrastChanged", setContrast);
+    AccessibilityInfo.isReduceTransparencyEnabled().then(value => {
+      if (active) setSolid(value);
+    }).catch(() => { if (active) setSolid(true); });
+    const preference = ios ? AccessibilityInfo.isDarkerSystemColorsEnabled() : AccessibilityInfo.isHighTextContrastEnabled();
+    preference.then(value => { if (active) setContrast(value); }).catch(() => { if (active) setContrast(true); });
+    return () => { active = false; transparency.remove(); stronger.remove(); };
+  }, []);
   useEffect(() => {
     let active = true;
     SecureStore.getItemAsync(key).then(value => {
@@ -61,7 +76,7 @@ export function useAppearance() {
       .then(() => { setBusy(false); })
       .catch(() => { setFailed(true); setBusy(false); });
   }
-  return { appearance, busy, failed, reduced, select };
+  return { appearance, busy, failed, reduced, opaque: solid || contrast, select };
 }
 
 export function fieldTheme(locale: Locale, light: boolean) {
@@ -69,16 +84,7 @@ export function fieldTheme(locale: Locale, light: boolean) {
   return light ? "flex-1 field-latin theme-light" : "flex-1 field-latin";
 }
 
-export function WallpaperField({ wallpaper, reduced }: { wallpaper: Wallpaper; reduced: boolean }) {
-  const [opaque, setOpaque] = useState(false);
-  useEffect(() => {
-    let active = true;
-    const subscription = AccessibilityInfo.addEventListener("reduceTransparencyChanged", setOpaque);
-    AccessibilityInfo.isReduceTransparencyEnabled().then(enabled => {
-      if (active) setOpaque(enabled);
-    }).catch(() => { if (active) setOpaque(true); });
-    return () => { active = false; subscription.remove(); };
-  }, []);
+export function WallpaperField({ wallpaper, reduced, opaque }: { wallpaper: Wallpaper; reduced: boolean; opaque: boolean }) {
   const surface = useNativeVariable("--rs-surface");
   const clear = useNativeVariable("--color-transparent");
   if (opaque) return <View pointerEvents="none" className="absolute inset-0 bg-surface" />;
@@ -93,7 +99,7 @@ export function WallpaperField({ wallpaper, reduced }: { wallpaper: Wallpaper; r
 
 type Settings = ReturnType<typeof useAppearance> & { locale: Locale; visible: boolean; close: () => void };
 
-export function AppearanceSettings({ locale, visible, close, appearance, busy, failed, reduced, select }: Settings) {
+export function AppearanceSettings({ locale, visible, close, appearance, busy, failed, reduced, opaque, select }: Settings) {
   const { t } = locale;
   const accent = useNativeVariable("--rs-accent");
   const ink = useNativeVariable("--rs-fg");
@@ -102,7 +108,8 @@ export function AppearanceSettings({ locale, visible, close, appearance, busy, f
   return <Modal transparent visible={visible} animationType={reduced ? "none" : "fade"} onRequestClose={close}>
     <View className={fieldTheme(locale, appearance.light)}>
       <SafeAreaView className="flex-1 justify-end bg-brand-night/60 p-3">
-        <View className="max-block-full overflow-hidden rounded-xl border border-border bg-glass">
+        <View className="max-block-full overflow-hidden rounded-xl">
+        <Material rtl={locale.dir === "rtl"} light={appearance.light} reduced={reduced} opaque={opaque} instrument />
         <ScrollView className="shrink px-5">
           <View className="gap-5 py-6">
             <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">{t("appearanceSettings")}</Text>

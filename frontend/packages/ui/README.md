@@ -24,3 +24,7 @@ field errors for the given input keys. A second submit while one is in flight
 is ignored. Lists refresh through after() only once the server confirms.
 
 Text and password fields float their label on focus or when populated. The label remains the accessible name after blur. File pickers and selects retain an external label so native prompts stay legible.
+
+The web Bearing decoration is hidden from assistive technology and ignores pointer
+input. Its parent provides the clipping boundary. Native section headings and
+identity panels receive decorative elements from the field shell through PanelScene.

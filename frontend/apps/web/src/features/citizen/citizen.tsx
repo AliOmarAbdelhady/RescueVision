@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { LifeBuoy, ShieldCheck } from "lucide-react";
 import { ApiError, citizenSession, intent, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
+import { Bearing, Action, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
 import { Help } from "./help";
 import { RequestHistory } from "./history";
 
@@ -35,6 +35,7 @@ function Services({ session, locale, profile, logout, busy }: {
   return <QueryClientProvider client={cache}>
     <section data-services="" className="grid min-inline-0 gap-5">
       <div data-identity="" className="flex flex-wrap items-center gap-3">
+        <Bearing />
         <div className="me-auto grid gap-2">
           <h2 className="text-2xl font-semibold">{t("citizenProfile")}</h2>
           <p className="flex items-center gap-2 text-sm text-fg-muted">
