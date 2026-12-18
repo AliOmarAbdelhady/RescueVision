@@ -85,3 +85,12 @@ test("only a verified current proof can submit, recover or retry a request", asy
   await expect(requests.resend(box, pending?.id ?? "", signal)).rejects.toMatchObject({ status: 401 });
   expect(seen).toHaveLength(2);
 });
+
+test("biometric fallback without queued work allows a fresh phone proof", async () => {
+  const { create } = await setup(JSON.stringify({ proof: first, session: null }));
+  const local = create(second);
+  expect(await local.read()).toBeNull();
+  expect(local.proof()).toBeUndefined();
+  await local.write(session);
+  expect(local.proof()).toBe(second);
+});

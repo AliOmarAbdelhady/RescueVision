@@ -3,6 +3,7 @@
     "name": "RescueVision",
     "slug": "rescuevision",
     "scheme": "rescuevision",
+    "locales": { "en": "./permissions/en.json", "ar": "./permissions/ar.json" },
     "ios": {
       "bundleIdentifier": "org.rescuevision.field"
     },
@@ -16,6 +17,7 @@
       "expo-dev-client",
       "expo-localization",
       "expo-secure-store",
+      ["expo-local-authentication", { "faceIDPermission": "Allow RescueVision to use Face ID to unlock your saved session." }],
       ["expo-sqlite", { "useSQLCipher": true }],
       "expo-notifications",
       ["expo-location", {
