@@ -26,7 +26,7 @@
   --color-brand-panel: #142235;
   --color-brand-cyan: #00e5ff;
   --color-brand-amber: #ff8c1a;
-  --color-brand-steel: #a5bbcf;
+  --color-brand-steel: #8ea8c0;
   --color-brand-light: #eceef2;
   --color-brand-ink: #1a2538;
   --color-brand-slate: #5c7a96;
@@ -67,6 +67,8 @@
   --color-fg-muted: var(--rs-fg-muted);
   --color-border: var(--rs-border);
   --color-accent: var(--rs-accent);
+  --color-wordmark: var(--rs-wordmark);
+  --color-gold: var(--rs-gold);
   --color-agency: var(--rs-agency);
 
   /* Safety colours: identical in every agency preset (rule W12). */
@@ -83,9 +85,11 @@
   --rs-surface: var(--color-brand-navy);
   --rs-surface-raised: var(--color-brand-panel);
   --rs-fg: var(--color-white);
-  --rs-fg-muted: var(--color-brand-steel);
+  --rs-fg-muted: #adc2d6;
   --rs-border: #34465c;
-  --rs-accent: var(--color-brand-cyan);
+  --rs-accent: #80bce1;
+  --rs-wordmark: var(--color-brand-steel);
+  --rs-gold: #eac36b;
   --rs-agency: var(--color-brand-cyan);
 
   --rs-severity-critical: #ff8087;
@@ -103,7 +107,9 @@
   --rs-fg: var(--color-brand-ink);
   --rs-fg-muted: #445e78;
   --rs-border: #c9d1db;
-  --rs-accent: #006a78;
+  --rs-accent: #205879;
+  --rs-wordmark: #47647e;
+  --rs-gold: #8b5d0a;
 
   --rs-severity-critical: #c62828;
   --rs-severity-high: #984700;
