@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import type { ZodType } from "zod";
-import { Action, Field } from "./controls";
+import { Action, Field, LabeledControl } from "./controls";
 import type { Locale } from "./shared";
 
 export interface Input {
@@ -34,18 +34,12 @@ interface Props {
 function Choice({ item, value, change, prompt, error }: {
   item: Input; value: string; change: (value: string) => void; prompt: string; error?: string;
 }) {
-  const id = useId();
-  const hint = id + "-error";
-  return <div className="grid gap-2">
-    <label htmlFor={id}>{item.label}</label>
-    <select id={id} className="min-block-11 min-inline-0 rounded-md border border-fg-muted bg-surface px-3 text-fg"
-      aria-invalid={Boolean(error)} aria-describedby={error ? hint : undefined} value={value}
-      onChange={event => { change(event.target.value); }}>
+  return <LabeledControl label={item.label} error={error}>
+    {control => <select {...control} value={value} onChange={event => { change(event.target.value); }}>
       <option value="">{prompt}</option>
       {item.choices?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select>
-    {error && <span role="alert" id={hint}>{error}</span>}
-  </div>;
+    </select>}
+  </LabeledControl>;
 }
 
 export function Command({ locale, label, inputs = [], run, describe, after }: Props) {
@@ -86,17 +80,17 @@ export function Command({ locale, label, inputs = [], run, describe, after }: Pr
     fail("");
     reject({});
   }
-  return <div className="grid gap-2">
-    {message && <p role="status">{message}</p>}
+  return <div className="grid min-inline-0 content-start gap-2">
+    {message && <p className="text-sm font-medium text-status-ok" role="status">{message}</p>}
     {!open && <Action variant="secondary" label={label} onPress={() => {
       show(""); fail(""); toggle(true);
     }} />}
-    {open && <form className="grid gap-3 rounded-md border border-fg-muted bg-surface p-3 text-fg" aria-label={label}
+    {open && <form className="grid min-inline-0 gap-4 rounded-lg border border-border bg-surface p-4 text-fg" aria-label={label}
       onSubmit={event => {
         event.preventDefault();
         form.handleSubmit().catch((error: unknown) => { fail(describe(error, keys).message); });
       }}>
-      <strong ref={heading} tabIndex={-1}>{label}</strong>
+      <strong className="text-base font-semibold wrap-anywhere" ref={heading} tabIndex={-1}>{label}</strong>
       {inputs.map(item => <form.Field name={item.key} key={item.key} validators={{
         onSubmit: ({ value }) => item.schema.safeParse(value).success ? undefined : t("invalidField"),
       }}>
@@ -112,12 +106,12 @@ export function Command({ locale, label, inputs = [], run, describe, after }: Pr
         }}
       </form.Field>)}
       <form.Subscribe selector={state => state.isSubmitting}>
-        {working => <>
+        {working => <div className="grid gap-2 sm:flex sm:flex-wrap">
           <Action submit label={t(working ? "loading" : "continueAction")} disabled={working} onPress={() => undefined} />
           <Action variant="secondary" label={t("cancel")} disabled={working} onPress={close} />
-        </>}
+        </div>}
       </form.Subscribe>
     </form>}
-    {failure && <p role="alert">{failure}</p>}
+    {failure && <p className="text-sm font-medium text-severity-critical" role="alert">{failure}</p>}
   </div>;
 }

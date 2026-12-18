@@ -5,8 +5,10 @@ Import Action, Field and RecoveryBoundary from @rescuevision/ui on web or
 lengths and a real last-success timestamp when a widget has data. Wrap each
 widget separately so its recovery action never replaces adjacent controls.
 
-Both implementations use opaque surfaces with no motion. The web shell sets
-the document direction. Expo uses system RTL and text scaling. NativeWind
+Web inputs, file pickers and selects use LabeledControl to associate each label
+and validation hint with its control. The web shell sets document direction and
+motion preferences. Native actions use press opacity and preserve system text
+scaling. Both platforms show field errors beside their inputs. NativeWind
 compiles the merged Tailwind theme through Metro and PostCSS. Keep the root
 Lightning CSS pin until the native compiler can process the shared theme
 without a deserialization failure. Test a clean export when upgrading it.
