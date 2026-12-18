@@ -234,7 +234,7 @@ export function Staff({ session, locale, citizen }: Props) {
     }).catch(() => { report(new ApiError(0)); });
   }
   if (user === undefined && !problem) return <Loading locale={locale} />;
-  const account = <View className={owner ? "gap-3 border-be border-border pbe-4" : "my-10 gap-5 rounded-xl border border-border bg-glass p-5"}>
+  const account = <View className={owner ? "gap-3 border-be border-border pbe-4" : "gap-5 p-1"}>
     {!owner && !challenge && <View className="block-1 inline-8 rounded-full bg-gold" />}
     {!owner && !challenge && <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">
       {t("staffEntry")}
@@ -284,5 +284,7 @@ export function Staff({ session, locale, citizen }: Props) {
   </View>;
   return owner ? <Signed account={account} busy={busy} logout={logout} key={owner} actor={owner}
     stopRestore={() => { generation.current++; }} session={session} locale={locale} user={restricted ? undefined : user ?? undefined} /> :
-    <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">{account}</ScrollView>;
+    <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
+      <View className="my-10"><FieldPanel tone="identity">{account}</FieldPanel></View>
+    </ScrollView>;
 }

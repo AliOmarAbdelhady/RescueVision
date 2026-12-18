@@ -4,8 +4,8 @@ import { useId, useState, type ReactNode } from "react";
 import type { ActionProps, FieldProps } from "./shared";
 
 const actions = {
-  primary: "min-block-11 min-inline-11 cursor-pointer rounded-lg bg-accent shadow-action px-4 py-2 text-sm font-semibold wrap-anywhere text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg disabled:cursor-not-allowed disabled:opacity-60",
-  secondary: "min-block-11 min-inline-11 cursor-pointer rounded-lg border border-fg-muted/60 bg-surface-raised/80 shadow-action px-4 py-2 text-sm font-medium wrap-anywhere text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
+  primary: "min-block-11 min-inline-11 cursor-pointer rounded-lg bg-accent shadow-none px-4 py-2 text-sm font-semibold wrap-anywhere text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
+  secondary: "min-block-11 min-inline-11 cursor-pointer rounded-lg border border-border bg-field/55 shadow-none hover:border-accent/45 hover:bg-field px-4 py-2 text-sm font-medium wrap-anywhere text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
 };
 
 export function Action({ label, onPress, disabled, variant = "primary", submit, expanded, pressed }: ActionProps & { submit?: boolean; expanded?: boolean; pressed?: boolean }) {

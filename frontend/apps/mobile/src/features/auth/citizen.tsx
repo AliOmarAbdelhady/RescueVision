@@ -122,7 +122,7 @@ export function Citizen({ session, locale, leave, local, onLocaleChange }: Props
   }
   const fail = () => { report(new ApiError(0)); };
   return <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
-    <View className="my-10"><FieldPanel tone={profile ? "identity" : "standard"}>
+    <View className="my-10"><FieldPanel tone="identity">
       <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">{t(profile ? "citizenProfile" : "citizenEntry")}</Text>
       {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
       {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(logoutFailed ? "citizenLogoutFailure" : problem.key)}</Text>}

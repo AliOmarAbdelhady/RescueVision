@@ -120,7 +120,7 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
         instance.addLayer({ id: layers[2], type: "circle", source, filter: point, paint: { "circle-color": colour, "circle-radius": 6, "circle-stroke-color": surface, "circle-stroke-width": 2 } });
         instance.addLayer({ id: "building-height", type: "fill-extrusion", source, filter: ["all", polygon, ["has", "height"]],
           layout: { visibility: latest.current.raised ? "visible" : "none" },
-          paint: { "fill-extrusion-color": accent, "fill-extrusion-height": ["get", "height"], "fill-extrusion-opacity": 0.8 } });
+          paint: { "fill-extrusion-color": colour, "fill-extrusion-height": ["get", "height"], "fill-extrusion-opacity": 0.8 } });
         if (latest.current.raised) instance.setPitch(45);
         const chosen = ["==", ["get", "id"], latest.current.selected ?? ""] as ["==", ["get", string], string];
         instance.addLayer({ id: layers[3], type: "line", source, filter: ["all", ["any", polygon, road], chosen], paint: { "line-color": ink, "line-width": 5, "line-gap-width": 4 } });

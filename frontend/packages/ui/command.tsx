@@ -1,3 +1,4 @@
+import { Bearing } from "./bearing";
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import type { ZodType } from "zod";
@@ -95,6 +96,7 @@ export function Command({ locale, label, primary, inputs = [], run, describe, af
         event.preventDefault();
         form.handleSubmit().catch((error: unknown) => { fail(describe(error, keys).message); });
       }}>
+      <Bearing />
       <strong className="text-base font-semibold wrap-anywhere" ref={heading} tabIndex={-1}>{label}</strong>
       {inputs.map(item => <form.Field name={item.key} key={item.key} validators={{
         onSubmit: ({ value }) => item.schema.safeParse(value).success ? undefined : t("invalidField"),

@@ -4,7 +4,7 @@ import { useLiveIncident, useReviewTrack, useIncident } from "@rescuevision/api"
 import { Controls, type Props } from "./incident-controls";
 import { MapContent } from "../map/slot";
 import { ZoneMap } from "../map/incident-map";
-import { Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Bearing, Action, RecoveryBoundary } from "@rescuevision/ui";
 import { Manage } from "./manage";
 import { MissionsPanel } from "./missions";
 import { SosPanel } from "./sos";
@@ -43,6 +43,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
     {live !== "denied" && query.isSuccess && !query.isFetchedAfterMount && <p role="status">{t("loading")}</p>}
     {live !== "denied" && query.isSuccess && query.isFetchedAfterMount && item && <>
       <div data-incident="" className="grid min-inline-0 gap-2 rounded-xl border border-border bg-field p-5">
+        <Bearing />
         <bdi className="font-mono text-sm text-fg-muted">{item.code}</bdi>
         <h3 className="wrap-anywhere text-2xl font-semibold"><bdi>{item.name}</bdi></h3>
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm tabular-nums">

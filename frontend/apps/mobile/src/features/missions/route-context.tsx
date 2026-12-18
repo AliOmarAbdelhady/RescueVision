@@ -31,66 +31,103 @@ function bounded(items: Item[]) {
   return items.map(row => row.shape);
 }
 
-function Surface({ points, locale, rows = [], query }: Input & { rows?: Item[]; query?: Query }) {
+export type ContextLayer = "zones" | "roads" | "hazards";
+interface Group { layer: ContextLayer; rows: Item[]; query: Query }
+
+function group(layer: ContextLayer, query: Query, rows: Item[] = []): Group {
+  const current = query.isFetchedAfterMount && query.isSuccess && query.fetchStatus === "idle";
+  return { layer, query, rows: current ? rows : [] };
+}
+
+const labels = { zones: "zones", roads: "fieldClosedRoads", hazards: "hazards" } as const;
+
+function Surface({ points, locale, groups = [] }: Input & { groups?: Group[] }) {
   const { t } = locale;
-  const fresh = !query || (query.isFetchedAfterMount && query.isSuccess && query.fetchStatus === "idle");
-  const visible = fresh ? rows : [];
+  const visible = groups.flatMap(entry => entry.rows);
   const shapes = bounded(visible);
   return <View className="gap-3">
-    {query && <>
-      <Text className="font-sans text-sm text-fg-muted">{t("fieldContextPages")}</Text>
-      <Status locale={locale} query={query} />
-      {query.fetchStatus === "paused" && <Text className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text>}
-      {fresh && !visible.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
-    </>}
+    {!!groups.length && <Text className="font-sans text-sm text-fg-muted">{t("fieldContextPages")}</Text>}
     <RecoveryBoundary locale={locale}>
       <Suspense fallback={<Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}>
-        {shapes ? <FieldMap points={points} shapes={shapes} unavailable={t("mapUnavailable")} /> :
-          <Text className="font-sans text-base text-fg">{t("mapUnavailable")}</Text>}
+        {shapes ? <FieldMap points={points} shapes={shapes} layers={groups.flatMap(entry => entry.rows.map(() => entry.layer))}
+          unavailable={t("mapUnavailable")} /> : <Text className="font-sans text-base text-fg">{t("mapUnavailable")}</Text>}
       </Suspense>
     </RecoveryBoundary>
-    {visible.map(item => <Text key={item.id} className="border-bs border-border pbs-3 font-sans text-base text-fg">{item.label}</Text>)}
-    {query?.shifted && <Action label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}
-    {query?.hasNextPage && <Action disabled={!fresh} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
+    {groups.map(({ layer, query, rows }) => {
+      const fresh = query.isFetchedAfterMount && query.isSuccess && query.fetchStatus === "idle";
+      return <View key={layer} className="gap-3">
+        {groups.length > 1 && <Text accessibilityRole="header" className={layer === "roads" ?
+          "font-sans text-base font-semibold text-severity-critical" : layer === "hazards" ?
+          "font-sans text-base font-semibold text-gold" : "font-sans text-base font-semibold text-accent"}>{t(labels[layer])}</Text>}
+        <Status locale={locale} query={query} />
+        {query.fetchStatus === "paused" && <Text className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text>}
+        {fresh && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
+        {rows.map(item => <Text key={item.id} className="border-bs border-border pbs-3 font-sans text-base text-fg">{item.label}</Text>)}
+        {query.shifted && <Action label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}
+        {query.hasNextPage && <Action disabled={!fresh} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
+      </View>;
+    })}
   </View>;
 }
 
-function Roads(props: Input & { bbox: string }) {
+function useRoads(props: Input & { bbox: string }) {
   const query = roads(props.client, props.scope, props.incident).useSegments(props.bbox, true);
   const label = (id: number) => props.locale.t("roadId").replace("{id}", String(id));
-  return <Surface {...props} query={query} rows={query.data?.pages.flatMap(page => page.items.map(row => ({
+  return group("roads", query, query.data?.pages.flatMap(page => page.items.map(row => ({
     id: String(row.id), label: label(row.id),
     shape: { type: "LineString" as const, coordinates: row.coordinates },
-  })))} />;
+  }))));
 }
-function Hazards(props: Input & { bbox: string }) {
+function useHazards(props: Input & { bbox: string }) {
   const query = hazards(props.client, props.scope, props.incident).useHazards(props.bbox);
   const { t } = props.locale;
   const rows = query.data?.pages.flatMap(page => page.items.map(row => ({
     id: row.id, label: [t(row.hazard_type), t(row.status), t(row.origin)].join(" · "), shape: row.geom,
   })));
-  return <Surface {...props} query={query} rows={rows} />;
+  return group("hazards", query, rows);
 }
-function Zones(props: Input) {
+function useZones(props: Input) {
   const query = zones(props.client, props.scope, props.incident).useZones();
   const rows = query.data?.pages.flatMap(page => page.items.map(row => ({
     id: row.id, label: row.name + " · " + props.locale.t(row.zone_type), shape: row.geom,
   })));
-  return <Surface {...props} query={query} rows={rows} />;
+  return group("zones", query, rows);
+}
+
+type Bounded = Input & { bbox: string };
+function Roads(props: Bounded) {
+  const roads = useRoads(props);
+  return <Surface {...props} groups={[roads]} />;
+}
+function Hazards(props: Bounded) {
+  const hazards = useHazards(props);
+  return <Surface {...props} groups={[hazards]} />;
+}
+function Zones(props: Input) {
+  const zones = useZones(props);
+  return <Surface {...props} groups={[zones]} />;
+}
+function Combined(props: Bounded) {
+  const zones = useZones(props);
+  const roads = useRoads(props);
+  const hazards = useHazards(props);
+  return <Surface {...props} groups={[zones, roads, hazards]} />;
 }
 
 export function RouteContext(props: Input) {
   const { t } = props.locale;
-  const [layer, choose] = useState<"zones" | "roads" | "hazards">();
+  const [layer, choose] = useState<ContextLayer | "combined">();
   const box = viewport.safeParse(routeBounds(props.points)?.map(value => value.toFixed(7)).join(","));
   return <View className="gap-3">
-    <Action variant={layer === "zones" ? "primary" : "secondary"} label={t("zones")} onPress={() => { choose("zones"); }} />
+    <Action pressed={layer === "zones"} label={t("zones")} onPress={() => { choose("zones"); }} />
     {box.success ? <>
-      <Action variant={layer === "roads" ? "primary" : "secondary"} label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
-      <Action variant={layer === "hazards" ? "primary" : "secondary"} label={t("hazards")} onPress={() => { choose("hazards"); }} />
+      <Action pressed={layer === "roads"} label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
+      <Action pressed={layer === "hazards"} label={t("hazards")} onPress={() => { choose("hazards"); }} />
+      <Action pressed={layer === "combined"} label={t("allRouteLayers")} onPress={() => { choose("combined"); }} />
     </> : <Text className="font-sans text-base text-fg">{t("fieldContextLarge")}</Text>}
     {layer && <Action variant="secondary" label={t("fieldContextHide")} onPress={() => { choose(undefined); }} />}
     {layer === "zones" ? <Zones {...props} /> : layer === "roads" && box.success ? <Roads {...props} bbox={box.data} /> :
-      layer === "hazards" && box.success ? <Hazards {...props} bbox={box.data} /> : <Surface {...props} />}
+      layer === "hazards" && box.success ? <Hazards {...props} bbox={box.data} /> :
+      layer === "combined" && box.success ? <Combined {...props} bbox={box.data} /> : <Surface {...props} />}
   </View>;
 }
