@@ -70,6 +70,7 @@
   --color-wordmark: var(--rs-wordmark);
   --color-glass: var(--rs-glass);
   --color-field: var(--rs-field);
+  --color-field-edge: var(--rs-field-edge);
   --color-gold: var(--rs-gold);
   --color-agency: var(--rs-agency);
 
@@ -93,7 +94,8 @@
   --rs-wordmark: var(--color-brand-steel);
   --rs-gold: #f0c96e;
   --rs-glass: rgb(18 31 49 / .91);
-  --rs-field: #0e1b2c;
+  --rs-field: #223246;
+  --rs-field-edge: #72879f;
   --rs-agency: var(--color-brand-cyan);
 
   --rs-severity-critical: #ff8087;
@@ -115,7 +117,8 @@
   --rs-wordmark: #47647e;
   --rs-gold: #885905;
   --rs-glass: rgb(250 252 255 / .94);
-  --rs-field: #f6f9fc;
+  --rs-field: #eaf0f5;
+  --rs-field-edge: #75879a;
 
   --rs-severity-critical: #c62828;
   --rs-severity-high: #984700;
