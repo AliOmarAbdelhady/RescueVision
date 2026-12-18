@@ -9,6 +9,7 @@ import { Manage } from "./manage";
 import { MissionsPanel } from "./missions";
 import { SosPanel } from "./sos";
 import { PositionPanel } from "./positions";
+import { Switcher } from "./switcher";
 import { Zones } from "./zones";
 
 const CasePanel = lazy(async () => ({ default: (await import("./cases")).CasePanel }));
@@ -40,6 +41,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       <h2 className="me-auto text-xl font-semibold">{t("incidentDetails")}</h2>
       <p role="status" className="text-sm font-medium">{t(live)}</p>
     </div>
+    <Switcher client={client} scope={scope} locale={locale} selection={selection} select={select} />
     {live !== "denied" && query.isSuccess && !query.isFetchedAfterMount && <p role="status">{t("loading")}</p>}
     {live !== "denied" && query.isSuccess && query.isFetchedAfterMount && item && <>
       <div data-incident="" className="grid min-inline-0 gap-2 rounded-xl border border-border bg-field p-5">

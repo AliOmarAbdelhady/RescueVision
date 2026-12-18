@@ -329,3 +329,12 @@ test.each(["en", "ar"])("a failed queue read cannot leave an old count visible (
   await view.findByText(copy.t("fieldStorage"));
   expect(view.queryByText(old)).toBeNull();
 });
+
+test.each(["en", "ar"])("a responder with no incident learns whom to ask (%s)", async code => {
+  const copy = language(code);
+  const { view } = await setup(true, request => new URL(request.url).pathname.endsWith("/incidents")
+    ? Response.json({ items: [], next_cursor: null }) : undefined, copy);
+  expect(await view.findByText(copy.t("unassigned"))).toBeTruthy();
+  expect(view.getByText(copy.t("unassignedHelp"))).toBeTruthy();
+  expect(view.queryByText(copy.t("noIncidents"))).toBeNull();
+});

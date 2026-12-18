@@ -79,6 +79,7 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
   const lastReceipt = saved?.find(row => row.state === "confirmed" && row.incident === selected);
   const pending = saved?.filter(row => row.state !== "confirmed" && row.state !== "expired");
   const known = new Map(!denied ? rows?.map(row => [row.id, row.name]) : []);
+  const unassigned = user.role_code === "ANALYST" || user.role_code === "FIELD_RESPONDER";
   return <View className="gap-4">
     {alerts && <FieldPanel tone="critical">
       <SectionHeading icon={Siren} label={t("sosAlerts")} />
@@ -111,7 +112,8 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
     <FieldPanel>
       <Text className="font-sans text-base font-medium text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
       <Status query={query} locale={locale} />
-      {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noIncidents")}</Text>}
+      {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t(unassigned && !query.data.pages[0]?.items.length ? "unassigned" : "noIncidents")}</Text>}
+      {query.isSuccess && unassigned && !query.data.pages[0]?.items.length && <Text className="text-center font-sans text-base text-fg-muted">{t("unassignedHelp")}</Text>}
       {!denied && rows?.map(row => <Action key={row.id} label={row.name} pressed={selected === row.id}
         onPress={() => { select(row.id); }} />)}
       {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
