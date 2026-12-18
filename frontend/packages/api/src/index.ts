@@ -36,3 +36,4 @@ export { facilityAdmin, useFacilities, type Facility } from "./facilities";
 export { reportBody } from "./case-commands";
 export { hazardRules, matchesOperand, operands, hazardsForRules, assetsForRules, type Rule } from "./rules";
 export { transfers, type Transfers, type QueueView } from "./queue";
+export { offers, receivesOffers, roster, rosterStates, type Candidate, type Offer, type Offers, type Roster, type RosterEntry } from "./roster";

@@ -14,7 +14,7 @@ const id = "01939a00-0000-7000-8000-000000000002";
 const item = {
   id, name: "Visible", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
   lead_agency_id: id, started_at: "2026-12-14T09:21:07Z", closed_at: null,
-  is_historical: false, participation_status: "ACTIVE",
+  is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null, participation_status: "ACTIVE",
 };
 const viewer: Profile = {
   id, email: "viewer@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST", agency: null, mfa_enabled: false, permissions: [],

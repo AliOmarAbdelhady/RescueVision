@@ -17,7 +17,7 @@ const dispatcher: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Commander", phone: null,
   role_code: "COMMANDER", agency: { id: agency, name: "Lead" }, mfa_enabled: false, permissions: ["sos.respond", "incident.view"],
 };
-const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: agency, is_historical: false,
+const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: agency, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
   participation_status: "ACTIVE" as const };
 const raised = { id: sosId, user_id: "01939a00-0000-7000-8000-000000000004", location: { lat: 30.05, lon: 31.25 },
   media_id: null, location_error_m: 12, message: "محاصرون في الطابق الثاني", status: "TRIGGERED", triggered_at: "2026-12-15T09:00:00Z",

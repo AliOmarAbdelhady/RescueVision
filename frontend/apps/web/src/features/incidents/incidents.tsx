@@ -1,10 +1,12 @@
 import { ChevronRight, MapPinned, Inbox } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useIncidents, type Profile, type Scope } from "@rescuevision/api";
+import { receivesOffers, useIncidents, type Profile, type Scope } from "@rescuevision/api";
 import { Controls, type Props } from "./incident-controls";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Find } from "./find";
 import { Declare } from "./manage";
+import { OffersPanel } from "./offers";
 import { incidentSearch, statuses, type Selection } from "./search";
 
 const IncidentDetail = lazy(() => import("./incident-detail"));
@@ -12,13 +14,15 @@ const ReportPanel = lazy(() => import("./reports"));
 
 export function IncidentList({ client, scope, user, locale, selection, select }: Props) {
   const { t } = locale;
-  const query = useIncidents(client, scope, { status: selection.status });
+  const [q, find] = useState<string>();
+  const query = useIncidents(client, scope, { status: selection.status, q });
   const items = query.data?.pages.flatMap(page => page.items);
   // These roles see only the incidents they are assigned to (docs/ingest-plan/02).
-  const unassigned = !selection.status && (user.role_code === "ANALYST" || user.role_code === "FIELD_RESPONDER");
+  const unassigned = !selection.status && !q && (user.role_code === "ANALYST" || user.role_code === "FIELD_RESPONDER");
   return <>
     <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><MapPinned aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t(user.role_code === "PLATFORM_ADMIN" ? "incidents" : "myIncidents")}</h2>
     <Declare client={client} scope={scope} user={user} locale={locale} />
+    <Find locale={locale} label={t("incidentSearch")} find={find} />
     <div data-segments="" className="flex flex-wrap gap-1">
       {[undefined, ...statuses].map(status => <Action key={status ?? "all"} label={t(status ?? "all")}
         pressed={status === selection.status} variant={status === selection.status ? "primary" : "secondary"}
@@ -61,7 +65,12 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
     {failed && <p role="alert">{locale.t("errors.unknown")}</p>}
     {selection.incident ? <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
       <IncidentDetail key={selection.incident} {...props} id={selection.incident} />
-    </Suspense> : <IncidentList {...props} />}
+    </Suspense> : <>
+      {receivesOffers(user.role_code) && <RecoveryBoundary locale={locale}>
+        <OffersPanel client={client} scope={scope} locale={locale} open={incident => { select({ incident }); }} />
+      </RecoveryBoundary>}
+      <IncidentList {...props} />
+    </>}
     {user.permissions.includes("incident.view") && !selection.incident && <RecoveryBoundary locale={locale}>
       <Action variant="secondary" expanded={shared} label={locale.t("reportShared")} onPress={() => { showShared(!shared); }} />
       {shared && <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>

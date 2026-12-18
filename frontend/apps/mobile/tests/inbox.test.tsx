@@ -33,7 +33,7 @@ const row = {
 };
 const incident = {
   id, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
-  lead_agency_id: id, started_at: row.created_at, closed_at: null, is_historical: false,
+  lead_agency_id: id, started_at: row.created_at, closed_at: null, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
   participation_status: "ACTIVE", agencies: [], next_cursor: null,
 };
 function denied() {

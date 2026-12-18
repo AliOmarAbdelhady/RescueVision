@@ -68,6 +68,15 @@ async function generate() {
     audit: schemas.AuditEntryOut,
     preset: schemas.Preset,
     assignment: schemas.Assignment,
+    rosterEntry: schemas.RosterEntry,
+    assignmentCandidate: schemas.AssignmentCandidate,
+    grantAccess: schemas.GrantAccess,
+    accessReceipt: schemas.AccessReceipt,
+    revokeAccess: schemas.RevokeAccess,
+    revokeReceipt: schemas.RevokeReceipt,
+    accountInvitation: schemas.AccountInvitation,
+    invitationAnswer: schemas.InvitationAnswer,
+    invitationReceipt: schemas.InvitationReceipt,
     history: schemas.History,
     compoundAlert: schemas.rescuevision_api__hazards__schemas__Alert,
     compoundDetail: schemas.AlertDetail,
@@ -156,7 +165,7 @@ async function generate() {
     "export const " + name + " = z.fromJSONSchema(" + JSON.stringify(inline(schema, schemas)) + ");"), ""].join("\n");
   return {
     api: {
-      "summary.gen.ts": 'import { z } from "zod";\nexport const summary = z.fromJSONSchema(' + JSON.stringify(summaries) + ");\n",
+      "summary.gen.ts": 'import { z } from "zod";\nexport const summary = z.fromJSONSchema(' + JSON.stringify(inline(summaries, schemas)) + ");\n",
       "directory.gen.ts": emit(models),
       "reports.gen.ts": emit(reports),
       "pricing.gen.ts": emit(pricing),

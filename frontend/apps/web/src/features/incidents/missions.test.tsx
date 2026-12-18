@@ -19,7 +19,7 @@ const commander: Profile = {
   role_code: "COMMANDER", agency: { id: own, name: "Own" },
   mfa_enabled: false, permissions: ["incident.view", "mission.create", "mission.assign", "mission.update_status"],
 };
-const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: own, is_historical: false,
+const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: own, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
   participation_status: "ACTIVE" as const };
 const mission = (status: string, agency_id = own) => ({ id: missionId, incident_id: id, agency_id, code: "MSN-1",
   title: "بحث", mission_type: "SEARCH_RESCUE", priority: 2, status, target_zone_id: null, target_geom: null,

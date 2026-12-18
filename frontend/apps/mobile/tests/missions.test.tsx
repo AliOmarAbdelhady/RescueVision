@@ -121,7 +121,7 @@ async function inspect(active: () => string | null, load = () => Response.json(r
     if (path === "/api/v1/me/missions/" + missionId + "/route") return Promise.resolve(load());
     if (path.endsWith(incident)) return Promise.resolve(Response.json({
       id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
-      lead_agency_id: incident, started_at: route.computed_at, closed_at: null, is_historical: false,
+      lead_agency_id: incident, started_at: route.computed_at, closed_at: null, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
       participation_status: "ACTIVE", agencies: [], next_cursor: null,
     }));
     return Promise.resolve(Response.json({ ...detail, active_route_id: active() }));
@@ -216,7 +216,7 @@ async function progressView(status = "ASSIGNED", closed = false) {
       to_status: "ASSIGNED", changed_at: route.computed_at, changed_by: null, note: null }], next_cursor: null }));
     if (path.endsWith(incident)) return Promise.resolve(Response.json({
       id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: closed ? "CLOSED" : "ACTIVE", severity: 2,
-      lead_agency_id: incident, started_at: route.computed_at, closed_at: closed ? route.computed_at : null, is_historical: false,
+      lead_agency_id: incident, started_at: route.computed_at, closed_at: closed ? route.computed_at : null, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
       participation_status: "ACTIVE", agencies: [], next_cursor: null,
     }));
     return Promise.resolve(Response.json({ ...detail, status }));

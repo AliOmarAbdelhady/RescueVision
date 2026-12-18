@@ -120,6 +120,42 @@ export const problems = {
       404
     ]
   },
+  "assignee_access_missing": {
+    "key": "errors.assignee_access_missing",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_changed": {
+    "key": "errors.assignment_changed",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_closed": {
+    "key": "errors.assignment_closed",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_exists": {
+    "key": "errors.assignment_exists",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_expiry_past": {
+    "key": "errors.assignment_expiry_past",
+    "statuses": [
+      422
+    ]
+  },
+  "assignment_not_found": {
+    "key": "errors.assignment_not_found",
+    "statuses": [
+      404
+    ]
+  },
   "assignment_not_pending": {
     "key": "errors.assignment_not_pending",
     "statuses": [
@@ -448,6 +484,12 @@ export const problems = {
       409
     ]
   },
+  "incident_overlap_undisclosed": {
+    "key": "errors.incident_overlap_undisclosed",
+    "statuses": [
+      409
+    ]
+  },
   "incident_read_only": {
     "key": "errors.incident_read_only",
     "statuses": [
@@ -500,6 +542,12 @@ export const problems = {
     "key": "errors.invalid_token",
     "statuses": [
       401
+    ]
+  },
+  "invitation_not_found": {
+    "key": "errors.invitation_not_found",
+    "statuses": [
+      404
     ]
   },
   "invitation_not_open": {
@@ -834,6 +882,12 @@ export const problems = {
   },
   "sos_transition": {
     "key": "errors.sos_transition",
+    "statuses": [
+      409
+    ]
+  },
+  "staff_not_assignable": {
+    "key": "errors.staff_not_assignable",
     "statuses": [
       409
     ]

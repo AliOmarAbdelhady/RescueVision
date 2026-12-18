@@ -18,11 +18,11 @@ const commander: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Commander", phone: null,
   role_code: "COMMANDER", agency: { id: lead, name: "Lead" }, mfa_enabled: false, permissions: ["incident.create", "incident.invite", "incident.view"],
 };
-const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: lead, is_historical: false,
+const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: lead, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
   participation_status: "ACTIVE" as const };
 const summary = { ...item, code: "INC-1", disaster_type: "FLOOD", started_at: "2026-12-15T09:00:00Z", closed_at: null };
 const participant = (agency_id: string, participation: "LEAD" | "SUPPORT", status: "ACTIVE" | "INVITED" | "WITHDRAWN") =>
-  ({ agency_id, participation, status, invited_at: "2026-12-15T09:00:00Z", joined_at: null });
+  ({ agency_id, agency_name: "Agency " + agency_id.slice(-2), participation, status, invited_at: "2026-12-15T09:00:00Z", joined_at: null });
 const agencies = [participant(lead, "LEAD", "ACTIVE"), participant(support, "SUPPORT", "ACTIVE")];
 const agency = (row: string, name: string, is_active = true) => ({ id: row, name, agency_type: "EMS", parent_agency_id: null,
   phone: null, is_active, created_at: "2026-12-15T09:00:00Z" });
@@ -92,7 +92,7 @@ test("the lead closes, invites only absent active agencies and withdraws support
   await user.selectOptions(view.getByRole("combobox", { name: t("agencies") }), spare);
   await press(user, view, t("continueAction"));
   expect(await writes[0]?.json()).toEqual({ agency_id: spare });
-  await press(user, view, t("withdrawAgency").replace("{agency}", support));
+  await press(user, view, t("withdrawAgency").replace("{agency}", "Agency " + support.slice(-2)));
   await press(user, view, t("continueAction"));
   expect(await view.findAllByText(t("done"))).toBeTruthy();
   expect(new URL(writes[1]?.url ?? "").pathname).toBe("/api/v1/incidents/" + id + "/agencies/" + support + "/withdraw");

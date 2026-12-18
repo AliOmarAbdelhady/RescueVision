@@ -18,7 +18,7 @@ const profile: Profile = { id: actor, email: "r@example.org", full_name: "Respon
   agency: null, mfa_enabled: false, permissions: ["incident.view", "hazard.report"] };
 const active = { id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
   lead_agency_id: incident, started_at: "2026-12-14T09:21:07Z", closed_at: null,
-  is_historical: false, participation_status: "ACTIVE" };
+  is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null, participation_status: "ACTIVE" };
 afterEach(async () => { await cleanup(); cache.clear(); local.raw.close(); });
 
 async function setup(participation = "ACTIVE", copy = locale) {

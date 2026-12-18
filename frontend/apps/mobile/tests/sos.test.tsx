@@ -29,7 +29,7 @@ const profile: Profile = {
 const active = {
   id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
   lead_agency_id: incident, started_at: "2026-12-14T09:21:07Z", closed_at: null,
-  is_historical: false, participation_status: "ACTIVE",
+  is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null, participation_status: "ACTIVE",
 };
 const alert = {
   id: incident, user_id: actor, media_id: null, location: { lat: 30, lon: 31 }, location_error_m: 12, message: null,

@@ -262,7 +262,7 @@ test.each(["allowed", "denied", "not historical"])("RP-12 opens only the selecte
     if (url.pathname.endsWith(reference)) return mode === "denied" ? new Response(null, { status: 403 }) :
       Response.json({ id: reference, name: "Past flood", code: "INC", disaster_type: "FLOOD", status: "CLOSED",
         severity: 2, lead_agency_id: id, started_at: session.created_at, closed_at: session.created_at,
-        is_historical: mode === "allowed", participation_status: null, agencies: [], next_cursor: null });
+        is_historical: mode === "allowed", capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null, participation_status: null, agencies: [], next_cursor: null });
     return undefined;
   });
   await click(id);

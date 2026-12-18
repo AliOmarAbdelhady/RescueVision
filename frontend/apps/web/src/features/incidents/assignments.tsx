@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { z } from "zod";
-import { lifecycle, teams, type Missions } from "@rescuevision/api";
+import { ApiError, lifecycle, teams, type Missions } from "@rescuevision/api";
 import { Command, Invalid, type Input } from "@rescuevision/ui";
 import { fill, useCommand } from "../common";
-import type { Locale, Props } from "./manage";
+import { pick, type Locale, type Props } from "./manage";
+import { MissingPeople } from "./roster";
 
 type Detail = Awaited<ReturnType<Missions["edit"]>>;
 interface Assignment { id: string; team_id: string | null; user_id: string | null; vehicle_id: string | null;
@@ -22,6 +23,9 @@ export function Assignments(props: Props & { api: Missions; mission: Detail; row
   const [resources] = useState(() => teams(client, user));
   const command = useCommand({ api: changes, locale });
   const assigner = manage && user.permissions.includes("mission.assign");
+  // Giving access is a separate permission and always a deliberate choice (docs/ingest-plan/02, rule 4).
+  const grants = user.permissions.includes("incident.assign");
+  const [missing, miss] = useState<string>();
   const crews = resources.useTeams().data?.pages.flatMap(page => page.items) ?? [];
   const fleet = resources.useVehicles().data?.pages.flatMap(page => page.items) ?? [];
   const name = (list: { id: string; name: string }[], id: string | null) => id ? list.find(row => row.id === id)?.name ?? id : t("unset");
@@ -40,13 +44,21 @@ export function Assignments(props: Props & { api: Missions; mission: Detail; row
     </li>)}</ul>
     {assigner && (mission.status === "PLANNED" || mission.status === "ASSIGNED") && <Command {...command} label={t("assign")}
       inputs={[chooser(t, "team_id", t("team"), crews),
-        { key: "user_id", label: t("responderId"), limit: 36, schema: optional }, chooser(t, "vehicle_id", t("vehicle"), vehicles)]}
+        { key: "user_id", label: t("responderId"), limit: 36, schema: optional }, chooser(t, "vehicle_id", t("vehicle"), vehicles),
+        ...(grants ? [pick(t, "grant_access", t("grantMissing"), ["no", "yes"], "no")] : [])]}
       run={async values => {
         const id = (key: string) => values[key] ? z.uuid().parse(values[key]) : null;
         const [team_id, user_id, vehicle_id] = [id("team_id"), id("user_id"), id("vehicle_id")];
         if ((team_id === null) === (user_id === null)) throw new Invalid({ team_id: t("teamOrResponder"), user_id: t("teamOrResponder") });
-        await api.assign(mission.id, { team_id, user_id, vehicle_id });
+        miss(undefined);
+        try {
+          await api.assign(mission.id, { team_id, user_id, vehicle_id, grant_access: grants && values.grant_access === "yes" });
+        } catch (error) {
+          if (grants && team_id && error instanceof ApiError && error.code === "assignee_access_missing") miss(team_id);
+          throw error;
+        }
         return t("done");
       }} />}
+    {missing && <MissingPeople key={missing} client={client} scope={scope} locale={locale} incident={mission.incident_id} team={missing} />}
   </section>;
 }

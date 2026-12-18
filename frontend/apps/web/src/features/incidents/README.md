@@ -190,3 +190,11 @@ The cross-incident warning feed remains independent of detail loading.
 The cross-incident review button exposes its expanded state to assistive
 technology. Enter and Space toggle the same focused button. Expanded rows
 wrap long names and isolate incident and warning text in either direction.
+
+Access follows the capabilities the server returns with each incident. Without
+`operations` the workspace shows the header, the participants and, for a roster
+manager, the agency's own roster, and it sends no operational reads. A responder
+also sees their own missions and SOS. Revoking keeps the number of unfinished
+missions on screen. Offers come from the account inbox and never name an
+incident before the person accepts. Assigning a mission gives missing access
+only when the assigner chooses it and holds `incident.assign`.

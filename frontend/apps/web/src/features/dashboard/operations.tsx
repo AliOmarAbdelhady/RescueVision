@@ -74,7 +74,7 @@ export function Operations({ client, user, locale, inbox, children }: Pick<Props
   const active = useIncidents(client, scope, { status: "ACTIVE" });
   const list = useIncidents(client, scope, { status: selection.status });
   const source = selection.status ? list : active;
-  const item = source.isSuccess && source.isFetchedAfterMount ? source.data.pages[0]?.items[0] : undefined;
+  const item = source.isSuccess && source.isFetchedAfterMount ? source.data.pages[0]?.items.find(row => row.capabilities.operations) : undefined;
   const context = { client, scope, locale };
   const { t } = locale;
   if (selection.incident) return <>{children}{inbox}</>;

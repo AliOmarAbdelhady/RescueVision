@@ -1,4 +1,4 @@
-// Contract SHA256 5a40ac2f1faa20154ed0ee8efdd0ff46bc01ff898a3f8f8763c6f2233ce68416
+// Contract SHA256 cee02b1211f144f5527ee7a16443834453a3836dbdd49f8c4e60ebe106544a4b
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -767,6 +767,58 @@ export interface paths {
         put?: never;
         /** Resolve Alert */
         post: operations["resolve_alert_api_v1_incidents__incident_id__alerts__alert_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/assignment-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assignment Candidates */
+        get: operations["list_assignment_candidates_api_v1_incidents__incident_id__assignment_candidates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Incident Assignments */
+        get: operations["list_incident_assignments_api_v1_incidents__incident_id__assignments_get"];
+        put?: never;
+        /** Assign To Incident */
+        post: operations["assign_to_incident_api_v1_incidents__incident_id__assignments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/assignments/{assignment_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke Incident Assignment */
+        post: operations["revoke_incident_assignment_api_v1_incidents__incident_id__assignments__assignment_id__revoke_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2341,6 +2393,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List My Invitations */
+        get: operations["list_my_invitations_api_v1_me_invitations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/invitations/{invitation_id}/response": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer Invitation */
+        post: operations["answer_invitation_api_v1_me_invitations__invitation_id__response_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/mfa/confirm": {
         parameters: {
             query?: never;
@@ -2782,6 +2868,51 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** AccessReceipt */
+        AccessReceipt: {
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED" | "EXPIRED";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
+        };
+        /** AccountInvitation */
+        AccountInvitation: {
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invited At
+             * Format: date-time
+             */
+            invited_at: string;
+            /**
+             * Kind
+             * @description STAFF: access offered to you. AGENCY: your agency is asked to join.
+             * @enum {string}
+             */
+            kind: "STAFF" | "AGENCY";
+            /** Version */
+            version: number;
+        };
         /** ActiveAlert */
         ActiveAlert: {
             /**
@@ -3064,6 +3195,12 @@ export interface components {
         };
         /** Assign */
         Assign: {
+            /**
+             * Grant Access
+             * @description Also give the people who need it access to this incident. Without it, missing access is refused with assignee_access_missing.
+             * @default false
+             */
+            grant_access: boolean;
             /** Team Id */
             team_id?: string | null;
             /** User Id */
@@ -3103,6 +3240,31 @@ export interface components {
             user_id: string | null;
             /** Vehicle Id */
             vehicle_id: string | null;
+        };
+        /** AssignmentCandidate */
+        AssignmentCandidate: {
+            /**
+             * Access
+             * @enum {string}
+             */
+            access: "NONE" | "PENDING" | "ACTIVE";
+            /**
+             * Assignment Id
+             * @description The open offer or access, if any.
+             */
+            assignment_id: string | null;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Role Code
+             * @enum {string}
+             */
+            role_code: "ANALYST" | "FIELD_RESPONDER";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
         };
         /** Attributes */
         Attributes: {
@@ -3276,6 +3438,23 @@ export interface components {
              * @enum {string}
              */
             source: "OSM" | "OVERTURE";
+        };
+        /**
+         * Capabilities
+         * @description What the reader may do in this incident now.
+         */
+        Capabilities: {
+            /** Analyze */
+            analyze: boolean;
+            /** Manage Roster */
+            manage_roster: boolean;
+            /**
+             * Operations
+             * @description Read its operational content, not only this header.
+             */
+            operations: boolean;
+            /** Upload */
+            upload: boolean;
         };
         /** Capture */
         Capture: {
@@ -4126,6 +4305,25 @@ export interface components {
              */
             type: "Polygon";
         };
+        /** GrantAccess */
+        GrantAccess: {
+            /**
+             * Expires At
+             * @description DIRECT: when access ends. INVITE: the deadline to answer, 24 hours if unset.
+             */
+            expires_at?: string | null;
+            /**
+             * Mode
+             * @default DIRECT
+             * @enum {string}
+             */
+            mode: "DIRECT" | "INVITE";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+        };
         /** Hazard */
         Hazard: {
             /** Expires At */
@@ -4425,6 +4623,33 @@ export interface components {
              * @enum {string}
              */
             status: "RECEIVED" | "VERIFYING" | "VERIFIED" | "DUPLICATE" | "REJECTED" | "CONVERTED";
+        };
+        /** InvitationAnswer */
+        InvitationAnswer: {
+            /** Accept */
+            accept: boolean;
+            /** Version */
+            version: number;
+        };
+        /** InvitationReceipt */
+        InvitationReceipt: {
+            /** Accepted */
+            accepted: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * @description Only after acceptance.
+             */
+            incident_id: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "STAFF" | "AGENCY";
         };
         /** Invite */
         Invite: {
@@ -5062,6 +5287,16 @@ export interface components {
             /** Water Depth Cm */
             water_depth_cm?: number | null;
         };
+        /** Page[AccountInvitation] */
+        Page_AccountInvitation_: {
+            /** Items */
+            items: components["schemas"]["AccountInvitation"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
         /** Page[ActiveAlert] */
         Page_ActiveAlert_: {
             /** Items */
@@ -5096,6 +5331,16 @@ export interface components {
         Page_Asset_: {
             /** Items */
             items: components["schemas"]["Asset"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[AssignmentCandidate] */
+        Page_AssignmentCandidate_: {
+            /** Items */
+            items: components["schemas"]["AssignmentCandidate"][];
             /**
              * Next Cursor
              * @description Pass as ?cursor= for the next page; null on the last.
@@ -5332,6 +5577,16 @@ export interface components {
              */
             next_cursor: string | null;
         };
+        /** Page[RosterEntry] */
+        Page_RosterEntry_: {
+            /** Items */
+            items: components["schemas"]["RosterEntry"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
         /** Page[Rule] */
         Page_Rule_: {
             /** Items */
@@ -5426,6 +5681,8 @@ export interface components {
              * Format: uuid
              */
             agency_id: string;
+            /** Agency Name */
+            agency_name: string;
             /**
              * Invited At
              * Format: date-time
@@ -5966,6 +6223,45 @@ export interface components {
             assessment: components["schemas"]["Assessment"];
             estimate?: components["schemas"]["Cost"] | null;
         };
+        /** RevokeAccess */
+        RevokeAccess: {
+            /** Reason */
+            reason: string;
+            /** Version */
+            version: number;
+        };
+        /** RevokeReceipt */
+        RevokeReceipt: {
+            /**
+             * Closed At
+             * Format: date-time
+             */
+            closed_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Open Mission Count
+             * @description Unfinished missions still assigned to the person or their team.
+             */
+            open_mission_count: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED" | "EXPIRED";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
+        };
         /** RoleOut */
         RoleOut: {
             /** Code */
@@ -5986,6 +6282,52 @@ export interface components {
             permissions: components["schemas"]["PermissionOut"][];
             /** Roles */
             roles: components["schemas"]["RoleOut"][];
+        };
+        /** RosterEntry */
+        RosterEntry: {
+            /** Accepted At */
+            accepted_at: string | null;
+            /** Closed At */
+            closed_at: string | null;
+            /**
+             * Closed Reason
+             * @description What a manager wrote, or participation_ended or account_changed.
+             */
+            closed_reason: string | null;
+            /**
+             * Expires At
+             * @description When the offer or the access ends; null for access without an end.
+             */
+            expires_at: string | null;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invited At
+             * Format: date-time
+             */
+            invited_at: string;
+            /**
+             * Role Code
+             * @enum {string}
+             */
+            role_code: "ANALYST" | "FIELD_RESPONDER";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "PENDING" | "ACTIVE" | "DECLINED" | "REVOKED" | "EXPIRED";
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Version */
+            version: number;
         };
         /** Rule */
         Rule: {
@@ -7059,9 +7401,15 @@ export interface components {
         };
         /** Detail */
         rescuevision_api__incidents__schemas__Detail: {
+            /**
+             * Access Expires At
+             * @description When the reader's own assignment ends; null without an end.
+             */
+            access_expires_at: string | null;
             /** Agencies */
             agencies: components["schemas"]["Participant"][];
             area: components["schemas"]["MultiPolygonIn"];
+            capabilities: components["schemas"]["Capabilities"];
             /** Closed At */
             closed_at: string | null;
             /** Code */
@@ -7104,6 +7452,12 @@ export interface components {
         };
         /** Summary */
         rescuevision_api__incidents__schemas__Summary: {
+            /**
+             * Access Expires At
+             * @description When the reader's own assignment ends; null without an end.
+             */
+            access_expires_at: string | null;
+            capabilities: components["schemas"]["Capabilities"];
             /** Closed At */
             closed_at: string | null;
             /** Code */
@@ -9096,6 +9450,7 @@ export interface operations {
                 disaster_type?: ("EARTHQUAKE" | "FLOOD" | "FIRE" | "STORM" | "TSUNAMI" | "LANDSLIDE" | "EXPLOSION" | "OTHER") | null;
                 is_historical?: boolean | null;
                 participation_status?: ("ACTIVE" | "INVITED" | "WITHDRAWN") | null;
+                q?: string | null;
             };
             header?: never;
             path?: never;
@@ -9497,6 +9852,192 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Transition-Output"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_assignment_candidates_api_v1_incidents__incident_id__assignment_candidates_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                q?: string | null;
+                role_code?: ("ANALYST" | "FIELD_RESPONDER") | null;
+                team_id?: string | null;
+                access?: ("NONE" | "PENDING" | "ACTIVE") | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AssignmentCandidate_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_incident_assignments_api_v1_incidents__incident_id__assignments_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                state?: ("PENDING" | "ACTIVE" | "DECLINED" | "REVOKED" | "EXPIRED") | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_RosterEntry_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    assign_to_incident_api_v1_incidents__incident_id__assignments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantAccess"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    revoke_incident_assignment_api_v1_incidents__incident_id__assignments__assignment_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                assignment_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevokeAccess"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeReceipt"];
                 };
             };
             /** @description Problem details (RFC 9457). */
@@ -14501,6 +15042,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeviceReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_my_invitations_api_v1_me_invitations_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AccountInvitation_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    answer_invitation_api_v1_me_invitations__invitation_id__response_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationAnswer"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationReceipt"];
                 };
             };
             /** @description Problem details (RFC 9457). */

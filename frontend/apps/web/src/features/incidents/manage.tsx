@@ -105,7 +105,7 @@ export function Manage(props: Props & { item: Detail; agencies: Participant[] })
     </>}
     {lead && inviter && <Invite {...props} id={item.id} taken={new Set(agencies.map(row => row.agency_id))} />}
     {agencies.filter(row => row.participation === "SUPPORT" && row.status !== "WITHDRAWN").map(row => lead && inviter
-      ? <Command key={row.agency_id} {...command} label={withdrawLabel(t, row.agency_id)} run={async () => {
+      ? <Command key={row.agency_id} {...command} label={withdrawLabel(t, row.agency_name)} run={async () => {
           await api.withdraw(item.id, row.agency_id);
           return t("done");
         }} />
