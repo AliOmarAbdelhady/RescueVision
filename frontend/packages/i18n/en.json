@@ -1321,5 +1321,16 @@
   "errors.incident_lead_cannot_withdraw": "The lead agency cannot withdraw from its own incident. Close it instead.",
   "errors.report_title_restricted": "Only someone with report approval permission can change the draft title.",
   "errors.utility_asset_not_owned": "The operator does not own every asset in this update. Nothing changed.",
-  "errors.utility_signature_invalid": "The feed signature is missing, invalid, expired, or already used."
+  "errors.utility_signature_invalid": "The feed signature is missing, invalid, expired, or already used.",
+  "gradePropose": "Propose damage grade",
+  "gradeProposed": "Damage grade proposal submitted for review.",
+  "detectionReview": "Review detection",
+  "detectionDecision": "Decision",
+  "detectionNote": "Review note (optional)",
+  "imageSetLocation": "Add missing position",
+  "imageAltitude": "Altitude (m)",
+  "imageAltitudeAgl": "Height above ground (m, optional)",
+  "imageGpsAccuracy": "GPS accuracy (m)",
+  "imageExclude": "Exclude image",
+  "imageExcluded": "Image excluded from analysis."
 }

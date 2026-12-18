@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { gateway, type Profile } from "@rescuevision/api";
+import { gateway, type Profile, type components } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test, vi } from "vitest";
 import Inventory from "./captures";
@@ -15,7 +15,7 @@ const viewer: Profile = { id, email: "v@example.org", full_name: "Viewer", phone
 const session = { id, incident_id: incident, provider: "صور", phase: "POST_EVENT", source_type: "DRONE",
   created_at: "2026-12-14T09:21:07Z", status: "UPLOADING", mission_id: null, captured_from: null, captured_to: null };
 const summary = { ...session, valid: 1, own_duplicates: 2, missing_gps: 1, excluded: 0, raster_count: 0 };
-const photo = { id: image, session_id: id, media_kind: "PHOTO", frame_index: null, width_px: 320, height_px: 240,
+const photo: components["schemas"]["CaptureImage"] = { id: image, session_id: id, media_kind: "PHOTO", frame_index: null, width_px: 320, height_px: 240,
   spectral_band: "RGB", captured_at: null, camera_position: null, altitude_agl_m: null, gps_accuracy_m: null,
   gimbal_pitch: null, gimbal_yaw: null, gimbal_roll: null, gsd_cm: null, excluded: false, excluded_reason: null };
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
@@ -35,7 +35,7 @@ function setup(reply: (url: URL, req: Request) => Response | undefined, writable
   const person = userEvent.setup();
   return { view, seen, person, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
 }
-test.each(["ar", "en"] as const)("read one image without a download, show OD-25, clear on GPS filter (%s)", async lang => {
+test.each(["ar", "en"] as const)("read one image without a download, hide OD-25 actions when read-only, clear on GPS filter (%s)", async lang => {
   const { view, seen, t, click } = setup(() => undefined, false, language(lang));
   await click(id);
   await view.findByText(t("captureDuplicates") + " · 2");
@@ -43,19 +43,52 @@ test.each(["ar", "en"] as const)("read one image without a download, show OD-25,
   expect(seen).toHaveLength(3);
   expect(view.queryByText(t("captureAdd"))).toBeNull();
   await click(image);
-  await view.findByText(t("errors.image_update_owner_required"));
+  await view.findByText(/320 × 240/);
+  expect(view.queryByText(t("imageSetLocation"))).toBeNull();
+  expect(view.queryByText(t("imageExclude"))).toBeNull();
   expect(seen.at(-1)?.url).toContain("include_download_url=false");
   await click(t("captureMissing"));
   await view.findByText(image);
   expect(seen.at(-1)?.url).toContain("needs_geolocation=true");
-  expect(view.queryByText(t("errors.image_update_owner_required"))).toBeNull();
+  expect(view.queryByText(/320 × 240/)).toBeNull();
+});
+test.each(["ar", "en"] as const)("IMG-08 and IMG-09 let imagery.upload holders fill missing position and exclude an image (%s)", async lang => {
+  let current = photo;
+  const { view, seen, person, t, click } = setup((url, req) => {
+    if (req.method === "PATCH" && url.pathname.endsWith("/location")) {
+      current = { ...current, camera_position: { lat: 30, lon: 31, altitude: 120 }, gps_accuracy_m: 3.5, altitude_agl_m: 50 };
+      return Response.json(current);
+    }
+    if (req.method === "DELETE" && url.pathname.endsWith(image)) {
+      current = { ...current, excluded: true, excluded_reason: "BLURRY" };
+      return Response.json(current);
+    }
+    if (url.pathname.endsWith(image)) return Response.json(current);
+    return undefined;
+  }, true, language(lang));
+  await click(id);
+  await click(image);
+  await click(t("imageSetLocation"));
+  await person.type(view.getByLabelText(t("latitude")), "30");
+  await person.type(view.getByLabelText(t("longitude")), "31");
+  await person.type(view.getByLabelText(t("imageAltitude")), "120");
+  await person.type(view.getByLabelText(t("imageGpsAccuracy")), "3.5");
+  await person.type(view.getByLabelText(t("imageAltitudeAgl")), "50");
+  await click(t("continueAction"));
+  await view.findByText("30 · 31");
+  const patch = seen.find(req => req.method === "PATCH");
+  expect(await patch?.json()).toEqual({ camera_position: { lat: 30, lon: 31, altitude: 120 }, gps_accuracy_m: 3.5, altitude_agl_m: 50 });
+  await click(t("imageExclude"));
+  await click(t("continueAction"));
+  await view.findByText("BLURRY");
+  expect(seen.find(req => req.method === "DELETE")?.url).toContain("/images/" + image);
 });
 test.each([{ session_id: incident }, { download_url: "https://objects.example/private" }])("reject foreign or signed detail %j", async wrong => {
   const { click, view, t } = setup(url => url.pathname.endsWith(image) ? Response.json({ ...photo, ...wrong }) : undefined);
   await click(id);
   await click(image);
   await view.findByRole("alert");
-  expect(view.queryByText(t("errors.image_update_owner_required"))).toBeNull();
+  expect(view.queryByText(t("imageSetLocation"))).toBeNull();
   expect(JSON.stringify(cache.getQueryCache().getAll().map(q => q.state.data))).not.toContain("objects.example");
 });
 test("authorization loss clears open metadata", async () => {

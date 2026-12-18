@@ -13,7 +13,7 @@ import { Area } from "./area";
 import type { Locale, Props } from "./manage";
 
 type Building = components["schemas"]["Building"];
-interface Panel { reviewer?: boolean; writable?: boolean; api: Buildings; locale: Locale }
+interface Panel { reviewer?: boolean; proposer?: boolean; writable?: boolean; api: Buildings; locale: Locale }
 function Summary({ api, locale }: Panel) {
   const query = api.useSummary();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
@@ -39,7 +39,7 @@ function Description({ row, locale }: { row: Omit<Building, "footprint">; locale
   </>;
 }
 
-function Detail({ reviewer, writable, api, locale, id }: Panel & { id: string }) {
+function Detail({ reviewer, proposer, writable, api, locale, id }: Panel & { id: string }) {
   const query = api.useBuilding(id);
   const [inspect, toggle] = useState(false);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
@@ -56,12 +56,12 @@ function Detail({ reviewer, writable, api, locale, id }: Panel & { id: string })
       {writable && !query.isFetching && <BuildingForm key={query.dataUpdatedAt} api={api} locale={locale} row={row} />}
       <Action expanded={inspect} label={t("buildingEvidence")} onPress={() => { toggle(!inspect); }} />
       <Estimates key={row.assessment_id} reviewer={reviewer} api={api} locale={locale} row={row} />
-      {inspect && <BuildingEvidence reviewer={reviewer} api={api} locale={locale} id={row.id} />}
+      {inspect && <BuildingEvidence reviewer={reviewer} proposer={proposer} api={api} locale={locale} id={row.id} />}
     </>}
   </Results>;
 }
 
-function Inventory({ reviewer, writable, api, locale, area }: Panel & { area?: string }) {
+function Inventory({ reviewer, proposer, writable, api, locale, area }: Panel & { area?: string }) {
   const query = api.useBuildings(area);
   const [id, select] = useState<string>();
   const rows = useMemo(() => query.isSuccess && query.isFetchedAfterMount ?
@@ -74,12 +74,12 @@ function Inventory({ reviewer, writable, api, locale, area }: Panel & { area?: s
     </RecoveryBoundary></MapContent>
     {rows.map(row => <article key={row.id} id={"buildings-" + row.id} tabIndex={-1} className="grid gap-2 border-bs border-border py-3 tabular-nums">
       <Action variant="secondary" expanded={id === row.id} label={row.id} onPress={() => { select(id === row.id ? undefined : row.id); }} />
-      {id === row.id ? <Detail reviewer={reviewer} writable={writable} api={api} locale={locale} id={id} /> : <Description row={row} locale={locale} />}
+      {id === row.id ? <Detail reviewer={reviewer} proposer={proposer} writable={writable} api={api} locale={locale} id={id} /> : <Description row={row} locale={locale} />}
     </article>)}
   </Results>;
 }
 
-export default function BuildingPanel({ reviewer, writable, client, scope, incident, locale }: Omit<Props, "user"> & { incident: string; reviewer?: boolean; writable?: boolean }) {
+export default function BuildingPanel({ reviewer, proposer, writable, client, scope, incident, locale }: Omit<Props, "user"> & { incident: string; reviewer?: boolean; proposer?: boolean; writable?: boolean }) {
   const api = buildings(client, scope, incident);
   const [area, apply] = useState<string>();
   return <section aria-label={locale.t("buildings")} className="grid min-inline-0 gap-3 wrap-anywhere">
@@ -89,6 +89,6 @@ export default function BuildingPanel({ reviewer, writable, client, scope, incid
     {writable && <BuildingForm api={api} locale={locale} />}
     <Area locale={locale} label={locale.t("positionArea")} apply={apply} />
     {area && <><bdi>{area}</bdi><Action label={locale.t("removeBounds")} onPress={() => { apply(undefined); }} /></>}
-    <RecoveryBoundary locale={locale} key={area}><Inventory reviewer={reviewer} writable={writable} api={api} locale={locale} area={area} /></RecoveryBoundary>
+    <RecoveryBoundary locale={locale} key={area}><Inventory reviewer={reviewer} proposer={proposer} writable={writable} api={api} locale={locale} area={area} /></RecoveryBoundary>
   </section>;
 }

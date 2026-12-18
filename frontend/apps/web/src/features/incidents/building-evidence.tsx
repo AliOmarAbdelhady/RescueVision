@@ -1,11 +1,15 @@
+import { useState } from "react";
+import { z } from "zod";
+import { intent } from "@rescuevision/api";
 import { Review } from "./review";
 import type { Buildings } from "@rescuevision/api/src/buildings";
-import { RecoveryBoundary } from "@rescuevision/ui";
-import { Results } from "../common";
-import type { Locale } from "./manage";
+import { Command, RecoveryBoundary } from "@rescuevision/ui";
+import { grades } from "../admin/prices";
+import { Results, useCommand, value } from "../common";
+import { pick, type Locale } from "./manage";
 import { Original } from "./original";
 
-interface Props { reviewer?: boolean; api: Buildings; locale: Locale; id: string }
+interface Props { reviewer?: boolean; proposer?: boolean; api: Buildings; locale: Locale; id: string }
 function Photos({ api, locale, id }: Props) {
   const query = api.useImagery(id);
   const { t } = locale;
@@ -46,9 +50,23 @@ function History({ reviewer, api, locale, id }: Props) {
     </article>)}
   </Results>;
 }
+function Propose({ api, locale, id }: Pick<Props, "api" | "locale" | "id">) {
+  const { t } = locale;
+  const command = useCommand({ api, locale });
+  const [attempt] = useState(() => intent());
+  return <Command {...command} label={t("gradePropose")} inputs={[
+    pick(t, "damage_grade", t("damageGrade"), grades),
+    { key: "reason", label: t("gradeReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
+  ]} run={async values => {
+    const body = { damage_grade: z.enum(grades).parse(values.damage_grade), reason: value(values, "reason") };
+    await attempt.send({ id, body }, key => api.propose(id, body, key));
+    return t("gradeProposed");
+  }} />;
+}
+
 export function BuildingEvidence(props: Props) {
   return <>
-    <p role="note">{props.locale.t("errors.assessment_proposal_owner_required")}</p>
+    {props.proposer && <Propose api={props.api} locale={props.locale} id={props.id} />}
     <RecoveryBoundary locale={props.locale}><Photos {...props} /></RecoveryBoundary>
     <RecoveryBoundary locale={props.locale}><History {...props} /></RecoveryBoundary>
   </>;

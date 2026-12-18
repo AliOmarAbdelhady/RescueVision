@@ -138,6 +138,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         <Action variant="secondary" expanded={structures} label={t("buildings")} onPress={() => { toggleStructures(!structures); }} />
         {structures && <Suspense fallback={<p role="status">{t("loading")}</p>}>
           <Inventory reviewer={user.permissions.includes("assessment.review") && !item.is_historical &&
+            item.status !== "CLOSED" && item.participation_status === "ACTIVE"} proposer={user.permissions.includes("assessment.propose") && !item.is_historical &&
             item.status !== "CLOSED" && item.participation_status === "ACTIVE"} writable={user.permissions.includes("analysis.run") && !item.is_historical &&
             item.status !== "CLOSED" && item.participation_status === "ACTIVE"} key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
         </Suspense>}

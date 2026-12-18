@@ -37,14 +37,36 @@ function setup(locale = language("ar"), reply?: (url: URL) => Response | undefin
   const person = userEvent.setup();
   return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
 }
-test.each(["ar", "en"] as const)("proposal and OD-07 refusal stay separate without a review write (%s)", async locale => {
-  const { click, view, t, seen } = setup(language(locale));
+test.each(["ar", "en"] as const)("CS-03 allows case.verify holders to review a detection and hides it for read-only users (%s)", async locale => {
+  const readonly = setup(language(locale));
+  await readonly.click("23");
+  await readonly.view.findByText("3, 4, 10, 21");
+  expect(readonly.view.getByText(new RegExp(readonly.t("AI_DETECTED")))).toBeTruthy();
+  expect(readonly.view.getByText(/Candidate/)).toBeTruthy();
+  expect(readonly.view.queryByText(readonly.t("detectionReview"))).toBeNull();
+  expect(readonly.seen.map(r => r.method)).toEqual(["GET", "GET"]);
+  readonly.view.unmount();
+
+  let reviewed = false;
+  const { click, view, t, seen } = setup(language(locale), url => {
+    if (url.pathname.endsWith("/23/review")) {
+      reviewed = true;
+      return Response.json({ ...detail, review_status: "CONFIRMED", review_note: "Visible person" });
+    }
+    if (url.pathname.endsWith("/23")) {
+      return Response.json(reviewed ? { ...detail, review_status: "CONFIRMED", review_note: "Visible person" } : detail);
+    }
+    return undefined;
+  }, true);
   await click("23");
-  await view.findByText(t("errors.detection_review_owner_required"));
-  expect(view.getByText(new RegExp(t("AI_DETECTED")))).toBeTruthy();
-  expect(view.getByText("3, 4, 10, 21")).toBeTruthy();
-  expect(view.getByText(/Candidate/)).toBeTruthy();
-  expect(seen.map(r => r.method)).toEqual(["GET", "GET"]);
+  await click(t("detectionReview"));
+  await userEvent.selectOptions(view.getByLabelText(t("detectionDecision")), "CONFIRMED");
+  await userEvent.type(view.getByLabelText(t("detectionNote")), "Visible person");
+  await click(t("continueAction"));
+  await view.findByText("Visible person");
+  const post = seen.find(request => request.method === "POST");
+  expect(post?.url).toContain("/detections/23/review");
+  expect(await post?.json()).toEqual({ decision: "CONFIRMED", note: "Visible person" });
 });
 test("outdated track suppresses stationarity and reads only the chosen detection", async () => {
   const { click, view, t, seen } = setup();
