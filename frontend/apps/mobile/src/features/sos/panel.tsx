@@ -112,7 +112,7 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
       <Text className="font-sans text-base font-medium text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
       <Status query={query} locale={locale} />
       {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noIncidents")}</Text>}
-      {!denied && rows?.map(row => <Action key={row.id} label={row.name} variant={incident && incident.id === row.id ? "primary" : "secondary"}
+      {!denied && rows?.map(row => <Action key={row.id} label={row.name} pressed={selected === row.id}
         onPress={() => { select(row.id); }} />)}
       {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
         onPress={() => { query.restart().catch(report); }} />}

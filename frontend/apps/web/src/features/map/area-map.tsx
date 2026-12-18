@@ -15,14 +15,21 @@ export function AreaMap({ locale, rows, selected, select, layer }: {
   const available = layer === "buildings" && data.features.some(feature => feature.properties.height !== undefined);
   return <>
     <p>{locale.t("hazardMapNote")}</p>
-    {layer === "buildings" && (available ? <>
-      <Action variant="secondary" label={locale.t(raised ? "buildings2D" : "buildings3D")} onPress={() => { raise(!raised); }} />
-      {raised && <p>{locale.t("buildingHeightsNote")}</p>}
-    </> : <p>{locale.t("buildingHeightsMissing")}</p>)}
+    {layer === "buildings" && <HeightControl locale={locale} available={available} raised={raised} raise={raise} />}
     <Canvas raised={available && raised} data={data} locale={locale} label={locale.t(layer)} selected={selected} select={id => {
       if (!rows.some(row => row.id === id)) return;
       select(id);
       document.getElementById(layer + "-" + id)?.focus();
     }} />
+  </>;
+}
+
+export function HeightControl({ locale, available, raised, raise }: {
+  locale: ReturnType<typeof language>; available: boolean; raised: boolean; raise: (next: boolean) => void;
+}) {
+  if (!available) return <p>{locale.t("buildingHeightsMissing")}</p>;
+  return <>
+    <Action variant="secondary" label={locale.t(raised ? "buildings2D" : "buildings3D")} onPress={() => { raise(!raised); }} />
+    {raised && <p>{locale.t("buildingHeightsNote")}</p>}
   </>;
 }

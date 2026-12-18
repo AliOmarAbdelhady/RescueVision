@@ -7,9 +7,12 @@ import { language } from "@rescuevision/i18n";
 import { Action, FieldPanel, PhoneProof } from "@rescuevision/ui/native";
 
 type Verify = Awaited<ReturnType<CitizenSession["request"]>>;
-interface Props { onLocaleChange?: (locale: ReturnType<typeof language>) => void; local?: Pick<ReturnType<typeof citizenStore>, "pending" | "proof" | "discard">; session: CitizenSession; locale: ReturnType<typeof language>; leave: () => void }
+import { BiometricSetting } from "./biometric";
+import type { Credentials } from "../services";
 
-export function Citizen({ session, locale, leave, local, onLocaleChange }: Props) {
+interface Props { store?: Credentials; onLocaleChange?: (locale: ReturnType<typeof language>) => void; local?: Pick<ReturnType<typeof citizenStore>, "pending" | "proof" | "discard">; session: CitizenSession; locale: ReturnType<typeof language>; leave: () => void }
+
+export function Citizen({ store, session, locale, leave, local, onLocaleChange }: Props) {
   const [history, browse] = useState<"help" | "requests">();
   const [tag, choose] = useState(locale.locale);
   const selected = useMemo(() => language(tag), [tag]);
@@ -122,7 +125,7 @@ export function Citizen({ session, locale, leave, local, onLocaleChange }: Props
   }
   const fail = () => { report(new ApiError(0)); };
   return <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
-    <View className="my-10"><FieldPanel tone={profile ? "identity" : "standard"}>
+    <View className="my-10"><FieldPanel tone="identity">
       <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">{t(profile ? "citizenProfile" : "citizenEntry")}</Text>
       {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
       {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(logoutFailed ? "citizenLogoutFailure" : problem.key)}</Text>}
@@ -144,6 +147,7 @@ export function Citizen({ session, locale, leave, local, onLocaleChange }: Props
       </> : !busy && <>
         {profile && <>
           <Text className="font-sans text-base text-fg">{t(profile.phone_verified_at ? "citizenVerified" : "citizenUnverified")}</Text>
+          {store && <BiometricSetting store={store} locale={selected} />}
           <Action label={t("helpStart")} onPress={() => { browse("help"); }} />
           <Action label={t("citizenRequests")} onPress={() => { browse("requests"); }} />
           <Action variant="secondary" label={t("language")} onPress={() => { void run(() => session.preference(next)); }} />

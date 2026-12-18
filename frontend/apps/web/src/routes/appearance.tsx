@@ -1,3 +1,4 @@
+import { Bearing } from "@rescuevision/ui";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Moon, Settings2, Sun, X } from "lucide-react";
@@ -51,6 +52,7 @@ export function Appearance({ locale }: { locale: ReturnType<typeof language> }) 
     </button>
     <dialog ref={dialog} aria-labelledby={heading} data-appearance=""
       className="m-auto inline-11/12 max-inline-auth rounded-xl border border-border bg-surface-raised/90 p-5 text-fg shadow-rim backdrop-blur-panel sm:p-6">
+      <Bearing />
       <div className="flex items-center justify-between gap-3 pbe-4">
         <h2 id={heading} className="text-xl font-semibold">{t("appearanceSettings")}</h2>
         <button type="button" aria-label={t("closeSettings")} onClick={() => { dialog.current?.close(); }}
@@ -61,7 +63,7 @@ export function Appearance({ locale }: { locale: ReturnType<typeof language> }) 
       <fieldset aria-labelledby={heading} className="grid min-inline-0 grid-cols-2 gap-3">
         {themes.map(value => {
           const Icon = value === "dark" ? Moon : Sun;
-          return <label key={value} className="grid min-inline-0 cursor-pointer gap-4 rounded-lg border border-border bg-surface p-4 has-checked:border-accent has-checked:bg-accent/10">
+          return <label key={value} className="grid min-inline-0 cursor-pointer gap-4 rounded-lg border border-border bg-surface-raised p-4">
             <span className="flex items-center justify-between gap-2">
               <Icon aria-hidden className="block-5 inline-5 text-accent" />
               <input type="radio" name="appearance" value={value} checked={theme === value} onChange={() => { choose(value); }}

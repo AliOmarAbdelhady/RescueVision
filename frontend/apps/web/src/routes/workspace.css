@@ -6,23 +6,19 @@
   [data-identity] {
     @apply relative isolate overflow-hidden rounded-xl border border-border bg-surface-raised p-4 shadow-rim sm:p-6;
   }
-  [data-identity]::before, [data-identity]::after {
+  [data-identity]::before {
     content: "";
     @apply pointer-events-none absolute inset-0 -z-10;
   }
   [data-identity]::before {
-    background: linear-gradient(135deg, transparent, var(--rs-surface-raised) 90%),
-      var(--scene) center 44% / cover;
-    mask: linear-gradient(to right, transparent, currentColor 55%, transparent);
-    opacity: .18;
+    background: linear-gradient(135deg, var(--rs-accent), transparent 72%);
+    opacity: .04;
   }
-  [data-identity]::after { @apply bg-gold/25; mask: url(/sector.svg) center / auto 100% no-repeat; }
   @media (width >= 64rem) {
-    [data-identity]::before { opacity: .6; }
     [data-identity] > div > bdi { @apply text-2xl; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    [data-identity]::before, [data-identity]::after { display:none; }
+    [data-identity]::before { display:none; }
   }
   [data-identity] > div { @apply border-s-2 border-gold ps-4; }
   [data-body] > nav a { @apply text-fg-muted; }
@@ -30,7 +26,7 @@
   [data-body]:has(#workspace:target, [data-destination]:target) > nav a[href="#workspace"],
   [data-body]:has(#notifications:target) > nav a[href="#notifications"],
   [data-body]:has(#profile:target) > nav a[href="#profile"] {
-    @apply border-s-2 border-gold bg-field text-fg shadow-action;
+    @apply border-s-2 border-gold bg-field/65 text-fg shadow-none;
   }
   [data-body] > nav a:is(:hover,:focus-visible) { @apply text-fg; }
   #workspace { @apply grid min-inline-0 gap-6; }
@@ -41,17 +37,17 @@
   #workspace [data-incident] h3::before { display:none; }
   #workspace h4 { @apply text-base; }
   [data-panel], [data-widget]:not([data-widget="dispatch"]) {
-    @apply min-inline-0 rounded-xl border border-border bg-glass p-4 shadow-rim sm:p-6;
+    @apply min-inline-0 rounded-xl border border-border bg-glass p-4 shadow-panel sm:p-6;
   }
   [data-widget="incident_map"] { @apply p-3 sm:p-4; }
   [data-widget] > h2 { @apply border-s-2 border-agency ps-3; }
-  [data-jumps] a { @apply inline-flex min-block-11 items-center rounded-full border border-border bg-surface px-4 text-sm font-medium hover:border-gold; }
+  [data-jumps] a { @apply inline-flex min-block-11 items-center rounded-full border border-border bg-surface-raised px-4 text-sm font-medium hover:border-gold; }
   [data-destination]:empty { display:none; }
   [data-destination]:target > section { @apply border-gold; }
   [data-body] :is(#profile, #workspace, #notifications, [data-destination]) { @apply scroll-mbs-12; }
-  [data-segments] { @apply max-inline-full justify-self-start rounded-xl border border-border bg-surface p-1; }
+  [data-segments] { @apply max-inline-full justify-self-start rounded-xl border border-border/70 bg-surface-raised p-1; }
   [data-segments] > [data-action] { @apply rounded-lg border-transparent bg-transparent px-3 text-sm font-medium text-fg-muted shadow-none hover:text-fg; }
-  [data-segments] > [data-action="primary"] { @apply bg-field text-fg shadow-action; background-image:none; }
+  [data-segments] > [data-action][aria-pressed=true] { @apply border-transparent bg-accent/12 font-semibold text-fg shadow-none; }
   [data-segments] > [data-action="primary"]::before { content:""; @apply me-2 inline-block block-2 inline-2 rounded-full bg-gold; }
   [data-register] > li { @apply rounded-lg px-3 hover:bg-field focus-within:bg-field; }
   [data-register] [data-action] { @apply grow border-transparent bg-transparent px-0 text-start text-base font-semibold shadow-none hover:text-accent; }
@@ -102,13 +98,11 @@
       content: "";
       @apply pointer-events-none absolute inset-0 -z-10;
       border-radius: inherit;
-      background: var(--scene) center / cover;
-      mask: linear-gradient(135deg, currentColor, transparent 65%);
-      opacity: .12;
+      background: linear-gradient(145deg, --alpha(var(--rs-accent) / 4%), transparent 40%);
     }
     [data-panel]::after, [data-widget]:not([data-widget="dispatch"])::after, [data-incident]::after {
       content: "";
-      @apply pointer-events-none absolute inset-0 -z-10 bg-accent/10;
+      @apply pointer-events-none absolute inset-0 -z-10 bg-accent/5;
       border-radius: inherit;
       mask: url(/survey.svg), linear-gradient(135deg, currentColor, transparent 65%);
       mask-composite: intersect;
@@ -155,7 +149,7 @@
     [data-body]:has(#users:target) > nav a[href="#users"],
     [data-body]:has(#teams:target) > nav a[href="#teams"],
     [data-body]:has(#audit_log:target) > nav a[href="#audit_log"],
-    [data-body]:has(#administration:target) > nav a[href="#administration"] { @apply border-s-2 border-gold bg-field text-fg shadow-action; }
+    [data-body]:has(#administration:target) > nav a[href="#administration"] { @apply border-s-2 border-gold bg-field/65 text-fg shadow-none; }
   }
 }
 
@@ -208,8 +202,6 @@
     [data-body] > nav a[data-jump] { display: none; }
     [data-jumps] { @apply grid grid-cols-2; }
     [data-jumps] > a { @apply justify-center px-2 text-center; }
-    [data-body] [data-identity]::before { mask: none; opacity: .12; }
-    [data-body] [data-identity]::after { display:none; }
   }
 }
 
@@ -260,11 +252,14 @@
   [data-cartography] [data-map-tools] { @apply flex-nowrap text-xs; }
   [data-map-tools] button { @apply shrink-0; }
   [data-cartography] [data-action] { @apply min-block-9 px-2 text-xs; }
-  [data-cartography] [aria-pressed] { @apply grow px-1 border-transparent bg-transparent text-fg-muted shadow-none; }
-  [data-cartography] [aria-pressed=true]:enabled { @apply bg-field text-fg; }
-  [data-cartography] [aria-pressed=true]:enabled::before { content:""; @apply me-1 inline-block block-2 inline-2 rounded-full bg-accent; }
-  [data-cartography] [aria-pressed=true]:enabled:nth-child(4)::before { @apply bg-severity-critical; }
-  [data-cartography] [aria-pressed=true]:enabled:last-child::before { @apply bg-gold; }
+  [data-cartography] [role=group] [aria-pressed] { @apply grow px-1 border-transparent bg-transparent text-fg-muted shadow-none; }
+  [data-cartography] [role=group] [aria-pressed=true]:enabled { @apply bg-accent/10 text-fg; }
+  [data-cartography] [role=group] [aria-pressed=true]:enabled::before { content:""; @apply me-1 inline-block block-2 inline-2 rounded-full bg-accent; }
+  [data-cartography] [role=group] [aria-pressed=true]:enabled:nth-child(4)::before { @apply bg-severity-critical; }
+  [data-cartography] [role=group] [aria-pressed=true]:enabled:last-child::before { @apply bg-gold; }
+  [data-inspection] ul { @apply max-block-52 overflow-y-auto overscroll-contain p-1; }
+  [data-inspection] li [data-action] { @apply min-block-11 wrap-anywhere text-start text-sm; }
+  [data-inspection] li [aria-pressed=false] { @apply border-none bg-field/60 shadow-none hover:bg-field; }
   [data-grade=NO_DAMAGE] { @apply bg-status-ok; }
   [data-grade=MINOR] { @apply bg-gold; }
   [data-grade=MAJOR] { @apply bg-severity-high; }
@@ -311,5 +306,109 @@
     }
     #incident_map [data-cartography] [data-map-grid] { @apply block-96; }
     [data-overview]:not(:has([data-map-grid])) #incident_map { @apply min-block-56; }
+  }
+}
+
+@layer utilities {
+  /* Keep a single photograph on the page. The sheet and instrument details
+     sit on different planes, away from the operational map canvas. */
+  [data-bearing] {
+    @apply pointer-events-none absolute inset-0 block;
+    border-radius: inherit;
+    overflow: clip;
+  }
+  [data-bearing] > span {
+    @apply absolute -end-24 -inset-bs-28 block block-72 inline-72 rounded-full;
+  }
+  [data-bearing] > span::before, [data-bearing] > span::after {
+    content: "";
+    @apply absolute inset-0 rounded-full;
+  }
+  [data-bearing] > span::before {
+    @apply bg-accent/12;
+    mask: url(/compass.svg) center / contain no-repeat;
+  }
+  [data-bearing] > span::after {
+    background: conic-gradient(from 208deg, transparent 0turn, var(--rs-gold) .19turn, transparent .192turn);
+    mask: radial-gradient(closest-side, transparent 90%, currentColor 90.5% 91.5%, transparent 92%);
+  }
+  /* Cropped dials keep part of the sweep inside the visible quadrant. */
+  :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] > span::after {
+    background: conic-gradient(from 208deg, transparent, var(--rs-gold) 68deg, transparent 69deg 120deg,
+      --alpha(var(--rs-gold) / 60%) 188deg, transparent 189deg 240deg,
+      --alpha(var(--rs-gold) / 60%) 308deg, transparent 309deg);
+  }
+  [data-mark] > [data-bearing] { @apply -inset-1; }
+  :is([data-mark],[data-gauge]) [data-bearing] > span { @apply inset-0 block-full inline-full; }
+  :is([data-mark],[data-gauge]) [data-bearing] > span::before {
+    @apply border border-accent/35 bg-transparent;
+    mask: none;
+  }
+  :is([data-mark],[data-gauge]) [data-bearing] > span::after {
+    mask: radial-gradient(closest-side, transparent 87%, currentColor 90% 97%, transparent 100%);
+  }
+  [data-mark] img { @apply relative; }
+  [data-gauge] [data-bearing] > span::after { opacity: .85; }
+  :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] {
+    @apply -z-10;
+    mask: linear-gradient(to left, currentColor, transparent 85%);
+  }
+  [dir=rtl] :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] {
+    mask: linear-gradient(to right, currentColor, transparent 85%);
+  }
+  [dir=rtl] :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] > span {
+    transform: scaleX(-1);
+  }
+  [data-appearance] { @apply isolate; }
+  #profile, [data-command] { @apply relative isolate; }
+  :is(#profile,[data-command],[data-widget]) > [data-bearing] { @apply max-block-40; }
+  :is(#profile,[data-command],[data-widget]) > [data-bearing] > span { @apply -inset-bs-32 -end-16 block-60 inline-60; }
+  @media (width >= 64rem) {
+    main:not(:has(nav,[data-services])) [data-mark] { @apply hidden; }
+  }
+  [data-identity] > [data-bearing] > span { @apply -end-20 -inset-bs-10 block-52 inline-52; }
+  [data-identity] > [data-bearing] > span::before { @apply bg-accent/9; }
+  [data-incident] > [data-bearing] > span { @apply -end-16 -inset-bs-16; }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Negative offsets phase the gauges without a stationary first frame. */
+    [data-metrics] > div:nth-child(2) [data-bearing] > span::after { animation-delay: calc(-1 * var(--duration-press)); }
+    [data-metrics] > div:nth-child(3) [data-bearing] > span::after { animation-delay: calc(-1 * var(--duration-enter)); }
+    [data-metrics] > div:nth-child(4) [data-bearing] > span::after { animation-delay: calc(-3 * var(--duration-press)); }
+    [data-metrics] > div:nth-child(5) [data-bearing] > span::after { animation-delay: calc(-4 * var(--duration-press)); }
+  }
+  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) {
+    body:has([data-body] > nav) [data-scenery] { opacity: .44; }
+    html[data-theme="light"] body:has([data-body] > nav) [data-scenery] {
+      opacity: 1;
+      background-image: linear-gradient(to bottom, --alpha(var(--rs-surface) / 72%) 15%, --alpha(var(--rs-surface) / 12%) 55%), var(--scene);
+    }
+    html[data-theme="light"] :is([data-greeting] > div, p:has(+ [data-metrics])) { @apply text-fg; }
+    html[data-theme="light"] p:has(+ [data-metrics]) {
+      @apply justify-self-start rounded-lg bg-surface/80 px-2 py-1 backdrop-blur-sm;
+    }
+    [data-command] { @apply border-bs-border bg-surface-raised/85 backdrop-blur-panel; }
+    body::after {
+      content: "";
+      @apply pointer-events-none fixed -end-64 -inset-bs-44 -z-10 block-dvh aspect-square bg-accent/6;
+      mask: url(/compass.svg) center / contain no-repeat;
+    }
+    [data-body] > nav, [data-body]:not(:has(nav,[data-services])), #profile, dialog[data-appearance],
+    [data-overview] :is(#incidents,#incident_map,[data-activity]), [data-services] > [data-identity] {
+      @apply border-border/80 bg-surface-raised/85 shadow-panel backdrop-blur-panel backdrop-saturate-125;
+      background-image: linear-gradient(140deg, --alpha(var(--rs-accent) / 3%), transparent 40%);
+    }
+    html[data-theme="light"] :is([data-panel]:not(#notifications > section),[data-widget]:not(#dispatch),[data-body] > nav,[data-activity],dialog[data-appearance]) {
+      @apply shadow-rim;
+    }
+    [data-metrics] > div { @apply border-bs-border bg-surface-raised/85 shadow-none backdrop-blur-sm; }
+    [data-body] > nav::before {
+      content: "";
+      @apply pointer-events-none absolute inset-0 -z-10 bg-accent/6;
+      mask: url(/sector.svg) center 63% / auto 32% no-repeat;
+    }
+    [data-panel]:not(#incidents), [data-widget]:not(#dispatch,#incident_map) { @apply bg-surface-raised/85; }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    [data-bearing] { @apply hidden; }
   }
 }

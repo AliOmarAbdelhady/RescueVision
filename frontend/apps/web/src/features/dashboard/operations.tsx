@@ -1,7 +1,7 @@
 import { Activity, ClipboardList, ListChecks, MapPinned, Siren, TriangleAlert } from "lucide-react";
 import { useSearch } from "@tanstack/react-router";
 import { alerts, cases, missions, sos, useIncident, useIncidents, useLiveIncident } from "@rescuevision/api";
-import { RecoveryBoundary } from "@rescuevision/ui";
+import { Bearing, RecoveryBoundary } from "@rescuevision/ui";
 import type { ReactNode } from "react";
 import { Incidents } from "../incidents/incidents";
 import type { Props } from "../incidents/incident-controls";
@@ -25,7 +25,10 @@ function Metrics({ locale, active, values = [] }: Pick<Context, "locale"> & { ac
   ] as const;
   return <dl data-metrics="" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
     {rows.map(([key, Icon, color], index) => <div key={key} className="flex min-inline-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-glass px-4 py-3 shadow-rim">
-      <dt className="me-auto flex items-center gap-2 text-sm font-medium"><Icon className={"block-5 inline-5 shrink-0 " + color} aria-hidden />{locale.t(key)}</dt>
+      <dt className="me-auto flex items-center gap-2 text-sm font-medium">
+        <span data-gauge="" className="relative grid block-8 inline-8 shrink-0 place-items-center rounded-full bg-field">
+          <Bearing /><Icon className={"block-4 inline-4 " + color} aria-hidden />
+        </span>{locale.t(key)}</dt>
       <dd className="text-2xl font-semibold tabular-nums"><bdi>{total(locale, index ? values[index-1] : active)}</bdi></dd>
     </div>)}
   </dl>;

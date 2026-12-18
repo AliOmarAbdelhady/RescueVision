@@ -1,8 +1,8 @@
 import { PanelScene } from "@rescuevision/ui/native";
 import { useState, type ReactNode } from "react";
 import { I18nManager, Image, Pressable, ScrollView, StatusBar, Text, View } from "react-native";
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
-import { styled, useNativeVariable } from "react-native-css/native";
+import { Dial, Material } from "./material";
+import { VariableContextProvider, useNativeVariable } from "react-native-css/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { language } from "@rescuevision/i18n";
 import { Settings2 } from "lucide-react-native";
@@ -13,39 +13,72 @@ import iris from "../iris.png";
 function SettingsButton({ label, open }: { label: string; open: () => void }) {
   const ink = useNativeVariable("--rs-fg");
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open}
-    className="min-block-12 min-inline-12 items-center justify-center rounded-full bg-surface active:opacity-60">
+    className="min-block-12 min-inline-12 items-center justify-center rounded-full bg-field active:opacity-60">
     <Settings2 color={typeof ink === "string" ? ink : undefined} />
   </Pressable>;
 }
 
-const Glass = styled(GlassView);
-
 type Locale = ReturnType<typeof language>;
+
+function useColor(name: string) {
+  const value = useNativeVariable(name);
+  return typeof value === "string" ? value : undefined;
+}
+
+// Native CSS subscribes to inherited values only when they exist on first render.
+// Publish the default palette above the light override so forms can switch in place.
+function FieldPalette({ children }: { children: ReactNode }) {
+  const colors = {
+    "--rs-surface": useColor("--rs-surface"),
+    "--rs-surface-raised": useColor("--rs-surface-raised"),
+    "--rs-fg": useColor("--rs-fg"),
+    "--rs-fg-muted": useColor("--rs-fg-muted"),
+    "--rs-border": useColor("--rs-border"),
+    "--rs-accent": useColor("--rs-accent"),
+    "--rs-wordmark": useColor("--rs-wordmark"),
+    "--rs-gold": useColor("--rs-gold"),
+    "--rs-glass": useColor("--rs-glass"),
+    "--rs-field": useColor("--rs-field"),
+    "--rs-field-edge": useColor("--rs-field-edge"),
+    "--rs-severity-critical": useColor("--rs-severity-critical"),
+    "--rs-severity-high": useColor("--rs-severity-high"),
+    "--rs-severity-moderate": useColor("--rs-severity-moderate"),
+    "--rs-severity-low": useColor("--rs-severity-low"),
+    "--rs-severity-info": useColor("--rs-severity-info"),
+    "--rs-status-ok": useColor("--rs-status-ok"),
+  };
+  return <VariableContextProvider value={colors}>{children}</VariableContextProvider>;
+}
 
 export function FieldShell({ locale, children, citizen }: { locale: Locale; children: ReactNode; citizen?: boolean }) {
   const settings = useAppearance();
+  const material = { rtl: locale.dir === "rtl", light: settings.appearance.light, reduced: settings.reduced, opaque: settings.opaque };
+  const dial = !settings.opaque && <Dial reduced={settings.reduced} />;
   const [agency, setAgency] = useState<Wallpaper>();
   const scene = citizen ? "marine" : agency ?? (settings.appearance.light ? "mountains" : "helicopter");
   const [visible, setVisible] = useState(false);
   const reverse = (locale.dir === "rtl") !== I18nManager.isRTL;
-  return <View className={fieldTheme(locale, settings.appearance.light)}>
+  return <FieldPalette><View className={fieldTheme(locale, settings.appearance.light)}>
     <StatusBar barStyle={settings.appearance.light ? "dark-content" : "light-content"} />
-    <WallpaperField reduced={settings.reduced} wallpaper={scene} />
+    <WallpaperField light={settings.appearance.light} reduced={settings.reduced} opaque={settings.opaque} wallpaper={scene} />
     <AppearanceSettings {...settings} visible={visible} locale={locale} close={() => { setVisible(false); }} />
     <SafeAreaView className="flex-1">
-      <View key={String(settings.appearance.light)} className="mx-3 my-2 overflow-hidden rounded-xl bg-glass">
-        {isLiquidGlassAvailable() && <Glass className="absolute inset-0" colorScheme={settings.appearance.light ? "light" : "dark"} />}
+      <View className="mx-3 my-2 overflow-hidden rounded-xl">
+        <Material {...material} />
         <View className={reverse
           ? "flex-row-reverse items-center gap-2 px-3 py-2"
           : "flex-row items-center gap-2 px-3 py-2"}>
-          <Image accessible={false} source={iris} resizeMode="contain" className="block-9 inline-9" />
+          <View className="block-11 inline-11 items-center justify-center">
+            {dial}
+            <Image accessible={false} source={iris} resizeMode="contain" className="block-9 inline-9" />
+          </View>
           <Text accessibilityRole="header" accessibilityLabel={locale.t("appName")} className="flex-1 font-display text-xl font-bold uppercase text-fg">
             {locale.t("brandFirst")}<Text className="text-wordmark">{locale.t("brandSecond")}</Text>
           </Text>
           <SettingsButton label={locale.t("appearanceSettings")} open={() => { setVisible(true); }} />
         </View>
       </View>
-      <PanelScene.Provider value={<WallpaperField wallpaper={scene} reduced={settings.reduced} />}>
+      <PanelScene.Provider value={{ identity: <Material {...material} instrument />, dial }}>
       <AgencyScene.Provider value={setAgency}>{children ?? <ScrollView className="flex-1">
         <View className="gap-6 px-6 py-16">
           <View className="block-16 inline-16 items-center justify-center rounded-full border border-severity-high bg-surface">
@@ -59,5 +92,5 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
       </ScrollView>}</AgencyScene.Provider>
       </PanelScene.Provider>
     </SafeAreaView>
-  </View>;
+  </View></FieldPalette>;
 }

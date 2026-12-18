@@ -38,13 +38,18 @@ def _cipher(services: AuthServices) -> AESGCM:
     return AESGCM(bytes.fromhex(services.tokens.hash("RescueVision/MFA/seed-encryption/v1")))
 
 
-def _step(services: AuthServices, user: UUID, ciphertext: bytes, code: str) -> int | None:
+def _step(
+    services: AuthServices, user: UUID, ciphertext: bytes, code: str
+) -> int | Literal["fixed"] | None:
     try:
         secret = (
             _cipher(services).decrypt(ciphertext[:12], ciphertext[12:], user.bytes).decode("ascii")
         )
     except (InvalidTag, UnicodeError, ValueError):
         return None
+    fixed = services.dev_fixed_mfa_code
+    if fixed is not None and secrets.compare_digest(fixed.get_secret_value(), code):
+        return "fixed"
     totp = pyotp.TOTP(secret)
     current = int(time.time()) // totp.interval
     return next(
@@ -77,6 +82,9 @@ async def confirm(services: AuthServices, actor: Principal, code: str) -> list[s
         if seed is None:
             raise ConflictError("mfa_setup_unavailable")
         step = _step(services, actor.user_id, seed, code)
+        if step == "fixed":
+            # Initialize the enrollment watermark before the current authenticator step.
+            step = int(time.time()) // 30 - 1
         if step is not None:
             codes = [secrets.token_hex(8) for _ in range(10)]
             hashes = [_recovery(services, actor.user_id, c) for c in codes]
@@ -112,6 +120,10 @@ async def verify(session: AsyncSession, services: AuthServices, proof: Proof) ->
         return None
     user, seed = data
     step = _step(services, user, seed, proof.code) if proof.kind == "TOTP" else None
+    if step == "fixed":
+        # consume already spent this password challenge. Leave real TOTP and recovery
+        # state untouched, including on another fresh challenge in the same interval.
+        return user
     recovery = _recovery(services, user, proof.code) if proof.kind == "RECOVERY" else None
     if await db.advance(session, presented.row_id, digest, step, recovery):
         return user

@@ -43,7 +43,7 @@ function HelpForm({ locale, submit, busy, api }: {
       <SectionHeading icon={ListChecks} label={t("helpKind")} />
       <View className="flex-row flex-wrap gap-2">
         {kinds.map(name => <View key={name} className="min-inline-28 grow basis-2/5">
-          <Action label={t(name)} disabled={busy} variant={name === kind ? "primary" : "secondary"}
+          <Action label={t(name)} disabled={busy} pressed={name === kind}
             onPress={() => { select(name); warn(false); }} />
         </View>)}
       </View>

@@ -2,6 +2,7 @@ import { PhoneForm } from "./phone";
 import { Boundary, freshness, type BoundaryProps } from "./shared";
 import { Action, Field } from "./controls";
 
+export { Bearing } from "./bearing";
 export { Action, Field, FileField } from "./controls";
 
 export function RecoveryBoundary(props: BoundaryProps) {

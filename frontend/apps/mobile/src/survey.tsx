@@ -14,5 +14,13 @@ export function Survey() {
       </Pattern>
     </Defs>
     <Rect width="100%" height="100%" fill="url(#survey)" />
+    <Svg width="100%" height="100%" viewBox="0 0 400 840" preserveAspectRatio="xMidYMid slice" fill="none" stroke={accent}>
+      <Circle cx="354" cy="606" r="228" opacity=".18" />
+      <Circle cx="354" cy="606" r="217" strokeWidth="11" strokeDasharray="1 6.575" opacity=".25" />
+      <Circle cx="354" cy="606" r="176" opacity=".14" />
+      <Circle cx="354" cy="606" r="118" strokeDasharray="10 5.446" opacity=".14" />
+      <Path d="M0 606h400M354 310v530M171 423l109 109m0 148L111 849M0 748h70l44-44h54" opacity=".2" />
+      <Path d="M0 120h82l32 32h145l67 67h74M0 130h76l32 32h62" opacity=".17" />
+    </Svg>
   </Svg>;
 }

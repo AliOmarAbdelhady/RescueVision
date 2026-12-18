@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "@tanstack/react-form";
 import { account, ApiError, profileKey, useProfile, type Gateway, type Profile } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action, Field } from "@rescuevision/ui";
+import { Bearing, Action, Field } from "@rescuevision/ui";
 import { checks, fields, initial, limits, submit, type Mode } from "./model";
 
 interface Props {
@@ -72,6 +72,7 @@ function Form({ citizen, enroll, client, locale, user, complete, mode, select }:
         event.preventDefault();
         form.handleSubmit().catch(() => { fail(new ApiError(0)); });
       }}>
+      {user && <Bearing />}
       <h2 className="wrap-anywhere text-3xl font-semibold tracking-tight">{t(mode)}</h2>
       {fields[mode].map(name => (
         <form.Field name={name} key={name} validators={{ onSubmit: ({ value }) => checks[name].safeParse(value).success ? undefined : t("invalidField") }}>
@@ -158,6 +159,7 @@ export function Account({ citizen, client, locale, children }: Props & { childre
   const user = query.data;
   const updated = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
   const identity = user && <div data-identity="" className="flex min-inline-0 flex-wrap items-center gap-x-4 gap-y-2">
+      <Bearing />
       <div className="me-auto grid min-inline-0 gap-1">
         <span className="flex items-center gap-2 text-sm font-semibold text-accent">
           <ShieldCheck aria-hidden className="block-4 inline-4 shrink-0 text-gold" />{roleLabel(t, user.role_code)}

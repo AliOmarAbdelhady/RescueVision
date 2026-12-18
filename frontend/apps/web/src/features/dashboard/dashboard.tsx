@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { ApiError, InvalidPreset, usePreset, type Gateway, type Layout, type Profile, type Widget } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { RecoveryBoundary } from "@rescuevision/ui";
+import { Bearing, RecoveryBoundary } from "@rescuevision/ui";
 import { Operations } from "./operations";
 import { describe } from "../common";
 import { Incidents } from "../incidents/incidents";
@@ -86,6 +86,7 @@ export function Dashboard({ client, user, locale, inbox }: Props & { inbox?: Rea
       const cells = items.filter(widget => widget.row === row);
       return <div key={row} className={columns[cells.length] ?? columns[3]}>
         {cells.map(widget => <section key={widget.key} id={widget.key} tabIndex={-1} data-widget={widget.key} className="@container grid min-inline-0 content-start gap-4 wrap-anywhere" aria-label={t(titles[widget.key])}>
+          {widget.key !== "dispatch" && widget.key !== "incident_map" && <Bearing />}
           {!headed.includes(widget.key) && <h2 className="text-xl font-semibold tracking-tight">{t(titles[widget.key])}</h2>}
           <RecoveryBoundary locale={locale}>
             <Body name={widget.key} client={client} user={user} locale={locale} layers={layout.layers} />

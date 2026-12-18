@@ -5,6 +5,10 @@ distribution through Caddy on the console origin. Browser login and writes
 depend on the browser sending the correct origin and same-site headers.
 No development proxy or browser storage credentials are used.
 
+The header blur fades out below the wordmark. Light mode keeps the photograph
+visible with local shading behind the identity and incident caption. Increased
+contrast and reduced transparency use solid surfaces without the photograph.
+
 The account screen restores the session through GET /api/v1/me. Paste
 invitation and reset codes into the form. They stay out of URLs and
 query keys. A password change clears the profile. If remote logout fails,
@@ -177,7 +181,10 @@ Layer switches filter the loaded features. The reference grid has no distance sc
 The sidebar contains the account details and sign-out action.
 The rail links to each region. Incident shortcuts jump to the relevant section
 without replacing the current selection. The preset controls agency art and widget
-order. Increased contrast and reduced transparency hide the decorative photo layer.
+order. The wallpaper is rendered once behind the shell. Compass marks and a continuous
+gold sweep decorate controls without indicating live data or progress. Increased
+contrast and reduced transparency remove the artwork, and reduced motion keeps the
+instruments still.
 
 ### Citizen services
 
@@ -189,3 +196,12 @@ query cache. Reloading requires verification again.
 The browser sends requests online. Retry an uncertain delivery from the same
 form to reuse its idempotency key. Check My help requests before resubmitting
 after a reload. The field app retains its separate device queue.
+
+### Incident map inspection
+
+Choose **Inspect map features** to browse visible records in groups of ten with
+the keyboard. Map clicks and list selections share a highlight. Select a zone
+in incident detail to update the zone selection. Only recorded building heights
+can be raised, and changing between 2D and 3D keeps the selected record.
+If the combined view exceeds 5,000 features or 100,000 points, the list remains
+available. Hide layers to reduce the amount of geometry drawn.

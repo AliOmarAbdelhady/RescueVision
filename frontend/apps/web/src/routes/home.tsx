@@ -4,7 +4,7 @@ import { roleLabel } from "../features/common";
 import { Account } from "../features/account/account";
 import { lazy, Suspense, useState } from "react";
 import { language } from "@rescuevision/i18n";
-import { Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Bearing, Action, RecoveryBoundary } from "@rescuevision/ui";
 
 import { Appearance } from "./appearance";
 import "./appearance.css";
@@ -33,9 +33,12 @@ export function Home() {
     <QueryClientProvider client={cache}>
     <main className="min-block-dvh text-fg">
       <RecoveryBoundary locale={locale}>
-        <header className="flex flex-wrap items-center justify-between gap-3 border-be border-border bg-surface/80 px-3 py-3 backdrop-blur-panel sm:px-5 lg:px-8">
+        <header className="relative flex flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-5 lg:px-8">
           <h1 className="flex items-center gap-2 font-display text-xl sm:gap-3 sm:text-2xl font-bold uppercase tracking-tight">
-            <img src="/iris.webp" className="block-8 inline-8 sm:block-10 sm:inline-10" alt="" />
+            <span data-mark="" className="relative grid block-8 inline-8 shrink-0 place-items-center sm:block-10 sm:inline-10">
+              <Bearing />
+              <img src="/iris.webp" className="block-full inline-full" alt="" />
+            </span>
             {wordmark}
           </h1>
           <div className="flex items-center gap-1 text-fg-muted">

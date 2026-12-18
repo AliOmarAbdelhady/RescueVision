@@ -23,21 +23,34 @@
     background: linear-gradient(135deg, --alpha(var(--rs-surface) / 26%), --alpha(var(--rs-surface) / 88%)),
       var(--scene) center / cover;
   }
-  html[data-theme="light"] [data-scenery] { opacity: .62; }
+  html[data-theme="light"] [data-scenery] {
+    background-image: linear-gradient(135deg, transparent, --alpha(var(--rs-surface) / 36%)), var(--scene);
+  }
+  main > header::before {
+    content: "";
+    @apply pointer-events-none absolute inset-x-0 inset-bs-0 -inset-be-2 bg-surface/50 backdrop-blur-panel;
+    mask-image: linear-gradient(to bottom, currentColor, --alpha(currentColor / 78%) 40%, --alpha(currentColor / 24%) 72%, transparent);
+  }
+  main > header > h1::before {
+    content: "";
+    @apply pointer-events-none absolute -inset-x-10 -inset-y-3 -z-10 blur-md;
+    background: radial-gradient(ellipse, --alpha(var(--rs-surface) / 60%) 28%, transparent 72%);
+  }
+  main > header > * { @apply relative; }
   body:has([data-body] > nav) [data-scenery] { opacity: .18; }
   body::before {
     content: "";
-    @apply fixed inset-0 -z-10 bg-accent/5;
+    @apply fixed inset-0 -z-10 bg-accent/3;
     mask: url(/contours.svg) center / cover;
   }
   h2, h3 { @apply text-balance tracking-tight; }
   bdi, code { @apply wrap-anywhere; }
   button:enabled, a { cursor: pointer; }
   button[data-action]:enabled:active { transform: scale(.975); }
-  button[data-action]:enabled:hover { filter: brightness(1.08); }
+  button[data-action]:enabled:hover { filter: brightness(1.035); }
   button, a { transition: transform var(--duration-press) var(--ease-settle), filter var(--duration-press); }
   @media (hover:hover) {
-    button:not([data-action]):enabled:hover, a:hover { filter: brightness(1.15); transform: translateY(-2%); }
+    button:not([data-action]):enabled:hover, a:hover { filter: brightness(1.05); transform: translateY(-2%); }
   }
   button:not([data-action]):enabled:active, a:active { transform: scale(.975); }
   :focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
@@ -71,7 +84,11 @@
     @apply -inset-1;
     background: conic-gradient(transparent 80%, var(--rs-gold));
     mask: radial-gradient(closest-side, transparent 98%, currentColor 99%);
-    animation: sweep 4s ease-out;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-scope] > :first-child::after, [data-bearing] > span::after {
+      animation: sweep 4s linear infinite;
+    }
   }
   [data-console]:has(nav) [data-scope] { display:none; }
   [data-body]:not(:has(nav)), #profile {
@@ -103,7 +120,7 @@
     [data-body] > nav { @apply fixed start-4 inset-bs-24 z-10 grid inline-rail shadow-rim; max-block-size: calc(100dvh - --spacing(28)); }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-    body::before, [data-scenery] { display:none; }
+    body::before, main > header::before, [data-scenery] { display:none; }
     #workspace section.bg-surface-raised, #notifications .bg-surface-raised, main header, [data-body]:not(:has(nav)), #profile, [data-body] > nav { @apply bg-surface-raised backdrop-blur-none; }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -123,8 +140,15 @@
     background: radial-gradient(ellipse at 38% 42%, transparent 25%, --alpha(var(--rs-surface) / 64%)),
       linear-gradient(115deg, transparent 30%, --alpha(var(--rs-surface) / 48%));
   }
+  html[data-theme="light"] [data-scenery]::before {
+    background: radial-gradient(ellipse at 26% 75%, --alpha(var(--rs-surface) / 78%), transparent 37%);
+  }
+  html[data-theme="light"]:has([data-body] > nav) [data-scenery]::before { display: none; }
+  @media (width < theme(--breakpoint-lg)) {
+    html[data-theme="light"] [data-scenery]::before { display: none; }
+  }
   [data-scenery]::after {
-    @apply bg-accent/20;
+    @apply bg-accent/10;
     mask: url(/survey.svg) center repeat;
   }
   [dir=rtl] [data-scenery]::before { transform: scaleX(-1); }
@@ -153,12 +177,15 @@
 }
 
 @layer utilities {
-  [data-action="primary"] {
-    background-image: linear-gradient(to bottom, --alpha(var(--color-white) / 13%), transparent 55%, --alpha(var(--color-brand-night) / 6%));
+  [data-action="primary"]:not([aria-pressed],[aria-expanded]) {
+    background-image: linear-gradient(to bottom, transparent, --alpha(var(--color-brand-night) / 6%));
+  }
+  [data-action="primary"]:is([aria-pressed],[aria-expanded]) {
+    @apply border border-accent/30 bg-accent/15 text-fg shadow-none;
   }
   [data-access] > [data-action="primary"] { @apply min-block-12 text-base; }
   [data-options] [data-action], main > header [data-action] { @apply border-transparent bg-transparent shadow-none hover:bg-accent/10; }
-  [data-action][aria-expanded="true"] { @apply border-accent; }
+  [data-action][aria-expanded="true"] { @apply border-accent/35; }
   [data-action]:disabled { @apply shadow-none; }
   [data-appearance] { @apply max-block-11/12 overflow-y-auto overscroll-contain; }
   @media (prefers-contrast: more) {
@@ -194,7 +221,7 @@
   [data-floating]:focus-within label { @apply text-gold; }
   [data-eye]:has(.lucide-eye-off) { @apply text-gold; }
   [data-eye] svg { animation: reveal var(--duration-press) var(--ease-settle); }
-  [data-appearance] label:has(:checked) { @apply border-gold bg-gold/10; }
+  [data-appearance] label:has(:checked) { @apply border-gold/60 bg-field; }
   [data-appearance] label:has(:checked) svg { @apply text-gold; }
   [data-body] > nav a:is(:hover,:focus-visible) svg { @apply text-gold; }
 }
