@@ -180,6 +180,18 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource-variable/inter':
+        specifier: ^5.3.2
+        version: 5.3.2
+      '@fontsource-variable/oswald':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/ibm-plex-sans-arabic':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/jetbrains-mono':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@rescuevision/api':
         specifier: workspace:*
         version: link:../../packages/api
@@ -204,6 +216,9 @@ importers:
       geotiff:
         specifier: 3.0.5
         version: 3.0.5
+      lucide-react:
+        specifier: ^1.94.0
+        version: 1.94.0(@types/react@19.3.4)(react@19.3.0)
       maplibre-gl:
         specifier: 6.21.0
         version: 6.21.0(@types/react@19.3.4)(react@19.3.0)(use-sync-external-store@1.7.0(react@19.3.0))
@@ -1278,6 +1293,18 @@ packages:
   '@expo/xcpretty@4.4.7':
     resolution: {integrity: sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg==}
     hasBin: true
+
+  '@fontsource-variable/inter@5.3.2':
+    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+
+  '@fontsource-variable/oswald@5.3.1':
+    resolution: {integrity: sha512-UDeUPQDpMDP9V1PKDAcbP7YOtdy/9Uu3Zardqx9ZOXsqEnlM2zPO0eMyN9M/OTJEGb8M4vkNGyWA63SigYvHhA==}
+
+  '@fontsource/ibm-plex-sans-arabic@5.3.1':
+    resolution: {integrity: sha512-MGCFBnmbHH3AAsJCVVQE6MteuXGHhTub4RiRkgWog/Gqso7U1tGVQfH7Y6QgxKaF5am/b3i4g1wMvA/OpKuafw==}
+
+  '@fontsource/jetbrains-mono@5.3.1':
+    resolution: {integrity: sha512-3OfoLKmS/+uhTMWUhJRlrzkw/1L0fFQ76nMa6KEa4XooF2vI1h8kFIf2G7LOt9GMiYnXWHBfFKwDjrpjqy/5bQ==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -4306,6 +4333,15 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
+  lucide-react@1.94.0:
+    resolution: {integrity: sha512-24k8ZpNKUwjFWDVjNwywaE6Do7tWZNidqAk2oRWxvRd8u6xVOnmrcqUHpnwAJey76Kv3HHGZb0F/doLvuunJSQ==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
+
   lz-string@1.5.0:
     resolution: {integrity: sha512-h5bgJWpxJNswbU7qCrV0tIKQCaS3blPDrqKWx+QxzuzL1zGUzij9XCWLrSLsJPu5t+eWA/ycetzYAO5IOMcWAQ==}
     hasBin: true
@@ -6897,6 +6933,14 @@ snapshots:
       '@babel/code-frame': 7.29.17
       chalk: 4.1.2
       js-yaml: 4.3.3
+
+  '@fontsource-variable/inter@5.3.2': {}
+
+  '@fontsource-variable/oswald@5.3.1': {}
+
+  '@fontsource/ibm-plex-sans-arabic@5.3.1': {}
+
+  '@fontsource/jetbrains-mono@5.3.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -10305,6 +10349,12 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
+
+  lucide-react@1.94.0(@types/react@19.3.4)(react@19.3.0):
+    dependencies:
+      react: 19.3.0
+    optionalDependencies:
+      '@types/react': 19.3.4
 
   lz-string@1.5.0: {}
 

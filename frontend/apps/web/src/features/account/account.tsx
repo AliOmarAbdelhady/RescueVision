@@ -63,12 +63,12 @@ function Form({ client, locale, user, complete, mode, select }: FormProps) {
   const disabled = busy || seconds > 0;
   const choices: Mode[] = user ? ["edit", "change"] : ["login", "accept", "request", "confirm"];
   return (
-    <form className="grid min-inline-0 gap-5 rounded-lg bg-surface-raised p-5 shadow-panel"
+    <form id={user ? "profile" : undefined} data-access="" className="grid min-inline-0 gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         form.handleSubmit().catch(() => { fail(new ApiError(0)); });
       }}>
-      <h2 className="wrap-anywhere text-2xl font-semibold">{t(mode)}</h2>
+      <h2 className="wrap-anywhere text-3xl font-semibold tracking-tight">{t(mode)}</h2>
       {fields[mode].map(name => (
         <form.Field name={name} key={name} validators={{ onSubmit: ({ value }) => checks[name].safeParse(value).success ? undefined : t("invalidField") }}>
           {field => <Field label={t(name)} maxLength={limits[name]} value={field.state.value}
@@ -81,7 +81,7 @@ function Form({ client, locale, user, complete, mode, select }: FormProps) {
       {failure && <p role="alert">{t(failure.key)} <bdi>{failure.reference}</bdi></p>}
       {seconds > 0 && <p>{countdown}</p>}
       <Action submit onPress={() => undefined} label={t(busy ? "loading" : mode === "edit" ? "save" : mode)} disabled={disabled} />
-      <div className="grid gap-2">
+      <div data-options="" className="grid gap-1 border-bs border-border pbs-3">
         {choices.filter(item => item !== mode).map(item =>
           <Action key={item} variant="secondary" disabled={busy} label={t(item)} onPress={() => { select(item); }} />)}
       </div>
@@ -130,7 +130,7 @@ export function Account({ client, locale, children }: Props & { children?: (user
       setLeaving(false);
     }
   }
-  if (query.isPending || leaving) return <p role="status">{t("loading")}</p>;
+  if (query.isPending || leaving) return <p data-loading="" role="status">{t("loading")}</p>;
   if (challenge) return <Proof locale={locale} cancel={() => { setRemoteFailure(true); setChallenge(undefined); }}
     verify={async (kind, code) => {
       try { complete({ user: await challenge.verify(kind, code) }); }

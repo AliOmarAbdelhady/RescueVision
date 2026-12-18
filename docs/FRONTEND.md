@@ -74,3 +74,9 @@ A page such as `/incidents/$incidentId` does not hard-code its panels. It loads 
 - New screen: English and Arabic keys, RTL checked, all data states handled, keyboard reachable.
 - New component: lives in `packages/ui` if two features could use it; has variants instead of copies.
 - API change: generated client regenerated from the merged contract (C1), never edited by hand.
+
+## Console appearance
+
+The signed-out view pairs the identity mark with a bounded form. After sign-in the console uses the viewport for the role layout. Landmark links jump to notifications, operations and profile without unmounting a live widget. The navigation rail becomes a wrapping toolbar on small screens.
+
+The web build bundles Inter, IBM Plex Sans Arabic, Oswald and JetBrains Mono through Fontsource. Artwork uses the supplied iris and a decorative contour field independent of live map data. Reduced motion removes the rotating scale, and increased contrast or reduced transparency replaces glass surfaces with solid panels.

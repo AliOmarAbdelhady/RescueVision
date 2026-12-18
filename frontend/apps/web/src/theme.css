@@ -1,2 +1,85 @@
 @import "../../../packages/config/tailwind/theme.css";
 @source "../../../packages/ui";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/oswald";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
+
+@layer base {
+  html { @apply bg-surface font-sans text-fg antialiased scroll-pbs-24; color-scheme: dark; }
+  :lang(ar) { letter-spacing: normal; }
+  body::before {
+    content: "";
+    @apply fixed inset-0 -z-10 bg-accent/10;
+    mask: url(/contours.svg) center / cover;
+  }
+  h2, h3 { @apply text-balance tracking-tight; }
+  bdi, code { @apply wrap-anywhere; }
+  button:enabled, a { cursor: pointer; }
+  button, a { transition: transform var(--duration-press) var(--ease-settle), filter var(--duration-press); }
+  @media (hover:hover) {
+    button:enabled:hover, a:hover { filter: brightness(1.15); transform: translateY(-2%); }
+  }
+  button:enabled:active, a:active { transform: scale(.975); }
+  :focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
+  [role=alert] { @apply text-severity-critical; }
+  [role=status] { @apply text-fg-muted; }
+  [role=alert], [role=status], dialog[open], [data-access], #workspace > *, li:nth-child(-n+6) {
+    animation: reveal var(--duration-enter) var(--ease-settle) backwards;
+  }
+  li:nth-child(2) { animation-delay: 35ms; }
+  li:nth-child(3) { animation-delay: 70ms; }
+  li:nth-child(n+4) { animation-delay: 105ms; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(.4em); } }
+  @keyframes sweep { to { transform: rotate(1turn); } }
+  @keyframes pulse { from { opacity: .48; } }
+}
+@layer utilities {
+  [data-console]:not(:has(nav)) {
+    @apply items-center justify-center py-8;
+    min-block-size: calc(100dvh - --spacing(18));
+    grid-template-columns: minmax(0, var(--spacing-auth));
+    @variant lg { grid-template-columns: 1fr minmax(0, var(--spacing-auth)) .2fr; }
+  }
+  [data-scope] > :first-child::before, [data-scope] > :first-child::after {
+    content: "";
+    @apply absolute inset-5 rounded-full;
+    background: repeating-conic-gradient(var(--rs-accent) 0deg .45deg, transparent .45deg 3deg);
+    mask: radial-gradient(closest-side, transparent 94%, currentColor 95%);
+    opacity: .55;
+  }
+  [data-scope] > :first-child::after {
+    @apply -inset-1;
+    background: conic-gradient(transparent 80%, var(--rs-accent));
+    mask: radial-gradient(closest-side, transparent 98%, currentColor 99%);
+    animation: sweep 26s linear infinite;
+  }
+  [data-console]:has(nav) [data-scope] { display:none; }
+  [data-body]:not(:has(nav)), #profile {
+    @apply rounded-xl border border-border bg-surface-raised/80 p-6 shadow-rim backdrop-blur-panel sm:p-9;
+  }
+  [data-body] > [data-loading] { @apply rounded-md bg-surface-raised p-4; animation: pulse 1s alternate infinite; }
+  [data-body] > button { @apply justify-self-start; }
+  [data-options] button, header button {
+    @apply border-transparent bg-transparent text-sm font-medium text-fg-muted shadow-none hover:bg-accent/10 hover:text-accent;
+  }
+  [data-options] button:first-child { @apply text-accent; }
+  #profile { @apply max-inline-auth; }
+  [data-body] > nav a { @apply flex min-block-11 items-center gap-3 rounded-md px-3 text-sm font-medium hover:bg-accent/10; }
+  nav svg { @apply block-5 inline-5 shrink-0 text-accent; }
+  @media (width >= 64rem) {
+    [data-console]:has(nav) { @apply relative ps-rail; }
+    [data-body]:has(nav) { @apply ps-8; }
+    [data-body] > nav { @apply fixed start-4 inset-bs-24 z-10 grid inline-rail shadow-rim; }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+    body::before { display:none; }
+    main header, [data-body]:not(:has(nav)), #profile, [data-body] > nav { @apply bg-surface-raised backdrop-blur-none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    [data-access], [role=alert], dialog[open] { animation: fade var(--duration-press) !important; }
+  }
+  @keyframes fade { from { opacity: 0; } }
+}
