@@ -1,4 +1,4 @@
-// Contract SHA256 cee02b1211f144f5527ee7a16443834453a3836dbdd49f8c4e60ebe106544a4b
+// Contract SHA256 af2a74d50422e590db64b3ba45e1149ebb487c54868fcd71f95c3413c65b808d
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -2316,8 +2316,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Utility Unavailable */
-        post: operations["utility_unavailable_api_v1_integrations_utility_power_states_post"];
+        /** Apply Power States */
+        post: operations["apply_power_states_api_v1_integrations_utility_power_states_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3094,6 +3094,40 @@ export interface components {
             /** Review Note */
             review_note?: string | null;
         };
+        /** AsHazard */
+        AsHazard: {
+            /**
+             * Hazard Type
+             * @enum {string}
+             */
+            hazard_type: "FLOOD_WATER" | "FIRE" | "SMOKE" | "DOWNED_POWER_LINE" | "GAS_LEAK" | "COLLAPSE_RISK" | "DEBRIS" | "SINKHOLE" | "CHEMICAL_SPILL";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            outcome: "HAZARD";
+            /** Severity */
+            severity: number;
+            /** Water Depth Cm */
+            water_depth_cm?: number | null;
+        };
+        /** AsRoadObservation */
+        AsRoadObservation: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            outcome: "ROAD_OBSERVATION";
+            /**
+             * Road Condition
+             * @enum {string}
+             */
+            road_condition: "CLEAR" | "DAMAGED" | "DEBRIS" | "FLOODED" | "BLOCKED" | "UNKNOWN";
+            /** Segment Id */
+            segment_id: number;
+            /** Water Depth Cm */
+            water_depth_cm?: number | null;
+        };
         /** Assessment */
         Assessment: {
             /** Assessed By */
@@ -3207,6 +3241,19 @@ export interface components {
             user_id?: string | null;
             /** Vehicle Id */
             vehicle_id?: string | null;
+        };
+        /** AssignIncident */
+        AssignIncident: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "ASSIGN_INCIDENT";
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
         };
         /** Assignment */
         Assignment: {
@@ -3973,6 +4020,10 @@ export interface components {
         Decision: {
             /** Case Id */
             case_id?: string | null;
+            /** Hazard Id */
+            hazard_id?: string | null;
+            /** Observation Id */
+            observation_id?: number | null;
             /**
              * Request Id
              * Format: uuid
@@ -4593,6 +4644,12 @@ export interface components {
             /** Candidates */
             candidates: string[];
             /**
+             * Citizen Id
+             * Format: uuid
+             * @description For the platform admin, if the account is abusive.
+             */
+            citizen_id: string;
+            /**
              * Created At
              * Format: date-time
              */
@@ -4841,8 +4898,8 @@ export interface components {
              */
             existing_case_id: string;
             /**
-             * Outcome
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             outcome: "LINK_CASE";
         };
@@ -5136,8 +5193,8 @@ export interface components {
         /** NewCase */
         NewCase: {
             /**
-             * Outcome
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             outcome: "NEW_CASE";
             /** People Count */
@@ -5268,24 +5325,6 @@ export interface components {
             segment_ids: number[];
             /** Unverified */
             unverified: number[];
-        };
-        /** OtherTarget */
-        OtherTarget: {
-            /** Hazard Type */
-            hazard_type?: string | null;
-            /**
-             * Outcome
-             * @enum {string}
-             */
-            outcome: "HAZARD" | "ROAD_OBSERVATION";
-            /** Road Condition */
-            road_condition?: string | null;
-            /** Segment Id */
-            segment_id?: number | null;
-            /** Severity */
-            severity?: number | null;
-            /** Water Depth Cm */
-            water_depth_cm?: number | null;
         };
         /** Page[AccountInvitation] */
         Page_AccountInvitation_: {
@@ -5637,6 +5676,16 @@ export interface components {
              */
             next_cursor: string | null;
         };
+        /** Page[Unmatched] */
+        Page_Unmatched_: {
+            /** Items */
+            items: components["schemas"]["Unmatched"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
         /** Page[UserOut] */
         Page_UserOut_: {
             /** Items */
@@ -5804,6 +5853,39 @@ export interface components {
             /** Lon */
             lon: number;
         };
+        /** PowerState */
+        PowerState: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Observed At
+             * Format: date-time
+             */
+            observed_at: string;
+            /**
+             * Power State
+             * @enum {string}
+             */
+            power_state: "UNKNOWN" | "ENERGIZED" | "DE_ENERGIZED";
+        };
+        /** PowerStates */
+        PowerStates: {
+            /** Updates */
+            updates: components["schemas"]["PowerState"][];
+        };
+        /** PowerStatesApplied */
+        PowerStatesApplied: {
+            /**
+             * Accepted
+             * @description Assets changed. An older reading changes nothing.
+             */
+            accepted: number;
+            /** Alert Ids */
+            alert_ids: string[];
+        };
         /** Preference */
         Preference: {
             /**
@@ -5905,6 +5987,14 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** Proposed */
+        Proposed: {
+            /**
+             * Assessment Id
+             * Format: uuid
+             */
+            assessment_id: string;
+        };
         /** RaiseAlert */
         RaiseAlert: {
             location: components["schemas"]["rescuevision_api__core__inputs__Point"];
@@ -5989,6 +6079,16 @@ export interface components {
         };
         /** Reject */
         Reject: {
+            /** Reason */
+            reason: string;
+        };
+        /** RejectUnmatched */
+        RejectUnmatched: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            action: "REJECT";
             /** Reason */
             reason: string;
         };
@@ -6584,6 +6684,21 @@ export interface components {
              */
             limit: number;
         };
+        /**
+         * Standing
+         * @description Whether a citizen account may send requests.
+         */
+        Standing: {
+            /** Blocked At */
+            blocked_at: string | null;
+            /**
+             * Citizen Id
+             * Format: uuid
+             */
+            citizen_id: string;
+            /** Is Blocked */
+            is_blocked: boolean;
+        };
         /** Status */
         Status: {
             /**
@@ -6655,6 +6770,11 @@ export interface components {
         };
         /** TeamCreate */
         TeamCreate: {
+            /**
+             * Agency Id
+             * @description Required for the platform admin, who has no agency; else your own.
+             */
+            agency_id?: string | null;
             home_base?: components["schemas"]["rescuevision_api__core__inputs__Point"] | null;
             /** Name */
             name: string;
@@ -6774,17 +6894,20 @@ export interface components {
              */
             status: "ACTIVE" | "ACKNOWLEDGED" | "RESOLVED" | "FALSE_ALARM";
         };
-        /** Triage */
-        Triage: {
+        /** Triaged */
+        Triaged: {
+            /** Incident Id */
+            incident_id: string | null;
             /**
-             * Action
+             * Request Id
+             * Format: uuid
+             */
+            request_id: string;
+            /**
+             * Status
              * @enum {string}
              */
-            action: "ASSIGN_INCIDENT" | "REJECT";
-            /** Incident Id */
-            incident_id?: string | null;
-            /** Reason */
-            reason?: string | null;
+            status: "RECEIVED" | "VERIFYING" | "VERIFIED" | "DUPLICATE" | "REJECTED" | "CONVERTED";
         };
         /** Unblock */
         Unblock: {
@@ -6824,6 +6947,43 @@ export interface components {
              * @enum {string}
              */
             occupancy: "RESIDENTIAL" | "COMMERCIAL" | "HOSPITAL" | "SCHOOL" | "GOVERNMENT" | "INDUSTRIAL" | "RELIGIOUS" | "UNKNOWN";
+        };
+        /** Unmatched */
+        Unmatched: {
+            /**
+             * Citizen Id
+             * Format: uuid
+             */
+            citizen_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            location: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Location Accuracy M */
+            location_accuracy_m: number | null;
+            /** People Count */
+            people_count: number | null;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            /**
+             * Request Type
+             * @enum {string}
+             */
+            request_type: "TRAPPED" | "INJURED" | "MEDICAL" | "FIRE" | "HAZARD" | "MISSING_PERSON" | "OTHER";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "RECEIVED" | "VERIFYING" | "VERIFIED" | "DUPLICATE" | "REJECTED" | "CONVERTED";
         };
         /** UpdateProfile */
         UpdateProfile: {
@@ -6945,6 +7105,11 @@ export interface components {
         };
         /** VehicleCreate */
         VehicleCreate: {
+            /**
+             * Agency Id
+             * @description Required for the platform admin, who has no agency; else your own.
+             */
+            agency_id?: string | null;
             /** Call Sign */
             call_sign: string;
             /** Max Water Depth Cm */
@@ -7146,6 +7311,11 @@ export interface components {
             id: string;
             /** Location Error M */
             location_error_m: number | null;
+            /**
+             * Media Ids
+             * @description Photos: open one through /media/{media_id}/download-url.
+             */
+            media_ids: string[];
             /**
              * Observed At
              * Format: date-time
@@ -7873,15 +8043,28 @@ export interface operations {
     };
     unmatched_requests_api_v1_admin_citizen_requests_unmatched_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                request_type?: ("TRAPPED" | "INJURED" | "MEDICAL" | "FIRE" | "HAZARD" | "MISSING_PERSON" | "OTHER") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_Unmatched_"];
+                };
+            };
             /** @description Problem details (RFC 9457). */
-            403: {
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -7911,17 +8094,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Triage"];
+                "application/json": components["schemas"]["AssignIncident"] | components["schemas"]["RejectUnmatched"];
             };
         };
         responses: {
-            /** @description Problem details (RFC 9457). */
-            403: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["Triaged"];
                 };
             };
             /** @description Problem details (RFC 9457). */
@@ -7959,13 +8142,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Problem details (RFC 9457). */
-            403: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["Standing"];
                 };
             };
             /** @description Problem details (RFC 9457). */
@@ -7990,7 +8173,10 @@ export interface operations {
     };
     citizen_history_api_v1_admin_citizens__citizen_id__requests_get: {
         parameters: {
-            query?: never;
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
             header?: never;
             path: {
                 citizen_id: string;
@@ -7999,13 +8185,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Problem details (RFC 9457). */
-            403: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["Page_HelpRequest_"];
                 };
             };
             /** @description Problem details (RFC 9457). */
@@ -8043,13 +8229,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Problem details (RFC 9457). */
-            403: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["Standing"];
                 };
             };
             /** @description Problem details (RFC 9457). */
@@ -10348,13 +10534,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Problem details (RFC 9457). */
-            403: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["Proposed"];
                 };
             };
             /** @description Problem details (RFC 9457). */
@@ -11572,7 +11758,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["NewCase"] | components["schemas"]["LinkCase"] | components["schemas"]["OtherTarget"];
+                "application/json": components["schemas"]["NewCase"] | components["schemas"]["LinkCase"] | components["schemas"]["AsHazard"] | components["schemas"]["AsRoadObservation"];
             };
         };
         responses: {
@@ -11754,13 +11940,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Problem details (RFC 9457). */
-            403: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["DetectionDetail"];
                 };
             };
             /** @description Problem details (RFC 9457). */
@@ -12109,13 +12295,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Problem details (RFC 9457). */
-            403: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["CaptureImage"];
                 };
             };
             /** @description Problem details (RFC 9457). */
@@ -12154,13 +12340,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Problem details (RFC 9457). */
-            403: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                    "application/json": components["schemas"]["CaptureImage"];
                 };
             };
             /** @description Problem details (RFC 9457). */
@@ -14827,17 +15013,33 @@ export interface operations {
             };
         };
     };
-    utility_unavailable_api_v1_integrations_utility_power_states_post: {
+    apply_power_states_api_v1_integrations_utility_power_states_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description keyId=<operator>,t=<unix seconds>,v1=<hex HMAC-SHA256 of '<t>.<body>'>. Valid for five minutes, once. */
+                "RV-Signature"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PowerStates"];
+            };
+        };
         responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerStatesApplied"];
+                };
+            };
             /** @description Problem details (RFC 9457). */
-            403: {
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

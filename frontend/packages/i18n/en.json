@@ -81,7 +81,7 @@
   "errors.idempotency_key_reused": "This Idempotency-Key was already used for a different request.",
   "errors.idempotency_request_in_progress": "The first request with this Idempotency-Key is still running: retry later.",
   "errors.incident_closed": "This incident is closed.",
-  "errors.incident_lead_required": "Lead agency required. Support withdrawal awaits owner decision OD-11.",
+  "errors.incident_lead_required": "Only a commander of the lead agency can do this.",
   "errors.incident_not_found": "No such incident, or you do not take part in it.",
   "errors.incident_overlap": "Confirm the overlap with a visible incident.",
   "errors.incident_read_only": "You can see this incident but not act in it (historical, or platform admin).",
@@ -1312,5 +1312,14 @@
   "similarFind": "Find historical incidents for this scene",
   "similarClose": "Close historical references",
   "similarHelp": "Similarity is a reference only. Inspect each incident before drawing conclusions.",
-  "similarScore": "Similarity score"
+  "similarScore": "Similarity score",
+  "errors.citizen_block_unchanged": "The citizen account is already in that state.",
+  "errors.citizen_missing": "The citizen account was not found.",
+  "errors.image_excluded": "This image is already excluded.",
+  "errors.image_in_analysis": "An analysis already uses this image.",
+  "errors.image_position_known": "This image already has a recorded position.",
+  "errors.incident_lead_cannot_withdraw": "The lead agency cannot withdraw from its own incident. Close it instead.",
+  "errors.report_title_restricted": "Only someone with report approval permission can change the draft title.",
+  "errors.utility_asset_not_owned": "The operator does not own every asset in this update. Nothing changed.",
+  "errors.utility_signature_invalid": "The feed signature is missing, invalid, expired, or already used."
 }

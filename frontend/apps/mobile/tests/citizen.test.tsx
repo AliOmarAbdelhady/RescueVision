@@ -41,7 +41,7 @@ test("Arabic digits, independent account, language preference and logout", async
   expect(leave).toHaveBeenCalledTimes(1);
 });
 
-test.each(["citizen_blocked", "citizen_registration_owner_required", "invalid_token"] as const)(
+test.each(["citizen_blocked", "invalid_token"] as const)(
   "no profile or proof retained on %s", async code => {
     const { screen } = setup({ request: () => Promise.resolve(() => Promise.reject(new ApiError(code === "invalid_token" ? 401 : 403, code))) });
     const view = await screen;

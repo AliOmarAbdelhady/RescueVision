@@ -81,7 +81,7 @@
   "errors.idempotency_key_reused": "استُخدم المفتاح لطلب مختلف",
   "errors.idempotency_request_in_progress": "الطلب الأول قيد التنفيذ، انتظر قبل المحاولة مجددًا",
   "errors.incident_closed": "تم إغلاق الحادث",
-  "errors.incident_lead_required": "يلزم تدخل الجهة القائدة، وانسحاب جهة الدعم بانتظار قرار المالك OD-11",
+  "errors.incident_lead_required": "لا يمكن تنفيذ هذا الإجراء إلا لقائد الجهة القائدة.",
   "errors.incident_not_found": "الحادث غير موجود أو غير متاح لك",
   "errors.incident_overlap": "أكد التداخل مع حادث ظاهر",
   "errors.incident_read_only": "هذا الحادث متاح للقراءة فقط",
@@ -1312,5 +1312,14 @@
   "similarFind": "البحث عن حوادث سابقة لهذا المشهد",
   "similarClose": "إغلاق المراجع السابقة",
   "similarHelp": "التشابه للاستدلال فقط. افحص كل حادثة قبل استخلاص النتائج.",
-  "similarScore": "درجة التشابه"
+  "similarScore": "درجة التشابه",
+  "errors.citizen_block_unchanged": "حساب المواطن في هذه الحالة بالفعل.",
+  "errors.citizen_missing": "لم يتم العثور على حساب المواطن.",
+  "errors.image_excluded": "هذه الصورة مستبعدة بالفعل.",
+  "errors.image_in_analysis": "هذه الصورة مستخدمة بالفعل في تحليل.",
+  "errors.image_position_known": "لهذه الصورة موقع مسجل بالفعل.",
+  "errors.incident_lead_cannot_withdraw": "لا يمكن للجهة القائدة الانسحاب من حادثها. أغلقه بدلاً من ذلك.",
+  "errors.report_title_restricted": "لا يمكن تغيير عنوان المسودة إلا لمن لديه صلاحية اعتماد التقارير.",
+  "errors.utility_asset_not_owned": "لا يملك المشغّل جميع الأصول في هذا التحديث. لم يتغير شيء.",
+  "errors.utility_signature_invalid": "توقيع التغذية مفقود أو غير صالح أو منتهي الصلاحية أو مستخدم بالفعل."
 }
