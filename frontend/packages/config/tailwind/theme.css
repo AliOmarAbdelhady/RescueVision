@@ -68,6 +68,8 @@
   --color-border: var(--rs-border);
   --color-accent: var(--rs-accent);
   --color-wordmark: var(--rs-wordmark);
+  --color-glass: var(--rs-glass);
+  --color-field: var(--rs-field);
   --color-gold: var(--rs-gold);
   --color-agency: var(--rs-agency);
 
@@ -89,7 +91,9 @@
   --rs-border: #34465c;
   --rs-accent: #80bce1;
   --rs-wordmark: var(--color-brand-steel);
-  --rs-gold: #eac36b;
+  --rs-gold: #f0c96e;
+  --rs-glass: rgb(18 31 49 / .91);
+  --rs-field: #0e1b2c;
   --rs-agency: var(--color-brand-cyan);
 
   --rs-severity-critical: #ff8087;
@@ -109,7 +113,9 @@
   --rs-border: #c9d1db;
   --rs-accent: #205879;
   --rs-wordmark: #47647e;
-  --rs-gold: #8b5d0a;
+  --rs-gold: #885905;
+  --rs-glass: rgb(250 252 255 / .94);
+  --rs-field: #f6f9fc;
 
   --rs-severity-critical: #c62828;
   --rs-severity-high: #984700;
