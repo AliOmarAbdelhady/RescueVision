@@ -1,6 +1,7 @@
 """Parameterised SQLAlchemy queries for this domain; never commits (B1)."""
 
 import json
+from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
@@ -245,6 +246,55 @@ async def image(
         .one_or_none()
     )
     return (c.CaptureImage.model_validate(row), row["storage_key"]) if row else None
+
+
+@dataclass(frozen=True, slots=True)
+class ImageState:
+    located: bool
+    excluded: bool
+    analyzed: bool
+
+
+async def lock_image(session: AsyncSession, incident: UUID, identifier: UUID) -> ImageState | None:
+    row = (
+        await session.execute(
+            text("""
+        SELECT i.camera_position IS NOT NULL AS located,i.excluded,
+          EXISTS (SELECT FROM processing_jobs j WHERE j.session_id=i.session_id
+                    AND j.job_type='ANALYZE' AND j.status<>'FAILED')
+          OR EXISTS (SELECT FROM person_detections d WHERE d.image_id=i.id) AS analyzed
+        FROM images i JOIN capture_sessions s ON s.id=i.session_id
+        WHERE s.incident_id=:incident AND i.id=:id FOR UPDATE OF i
+    """),
+            {"incident": incident, "id": identifier},
+        )
+    ).one_or_none()
+    return ImageState(row.located, row.excluded, row.analyzed) if row else None
+
+
+async def locate_image(session: AsyncSession, identifier: UUID, body: c.Correction) -> None:
+    await session.execute(
+        text("""
+        UPDATE images SET camera_position=ST_SetSRID(ST_MakePoint(:lon,:lat,:up),4326),
+          altitude_agl_m=coalesce(CAST(:agl AS numeric),altitude_agl_m),gps_accuracy_m=:accuracy
+        WHERE id=:id
+    """),
+        {
+            "id": identifier,
+            "lon": body.camera_position.lon,
+            "lat": body.camera_position.lat,
+            "up": body.camera_position.altitude,
+            "agl": body.altitude_agl_m,
+            "accuracy": body.gps_accuracy_m,
+        },
+    )
+
+
+async def exclude_image(session: AsyncSession, identifier: UUID) -> None:
+    await session.execute(
+        text("UPDATE images SET excluded=true,excluded_reason='BY_UPLOADER' WHERE id=:id"),
+        {"id": identifier},
+    )
 
 
 _MODELS = """

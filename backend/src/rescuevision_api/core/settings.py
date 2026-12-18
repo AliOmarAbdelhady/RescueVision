@@ -30,6 +30,7 @@ from sqlalchemy.exc import ArgumentError
 
 SECRETS_DIR = Path("/run/secrets")
 MIN_KEY_LENGTH = 32
+UTILITY_KEY_ID: Final = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 
 _PLACEHOLDER = re.compile(
     r"^$|^<.*>$|^\.\.\.$|change[-_ ]?me|placeholder|^x+$|^secret$|^password$|^example|^todo\b",
@@ -161,6 +162,11 @@ class Settings(BaseSettings):
     session_token_pepper: Key
     cursor_signing_key: Key
     otp_pepper: Key
+    # Utility operators allowed to send power states: key id -> HMAC secret, as a
+    # JSON object in the secret file rv_utility_feed_keys (OD-37). None: no feed.
+    utility_feed_keys: dict[Annotated[str, Field(pattern=UTILITY_KEY_ID)], Key] = Field(
+        default_factory=dict, max_length=32, repr=False
+    )
 
     s3_endpoint_url: str = Field(pattern=r"^https?://[^\s]+$")
     s3_region: str = Field(default="us-east-1", min_length=1, max_length=64)

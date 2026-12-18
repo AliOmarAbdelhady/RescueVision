@@ -1,5 +1,6 @@
 """Incident-scoped PostGIS operations. The service owns the transaction."""
 
+import json
 from uuid import UUID
 
 from sqlalchemy import text
@@ -79,7 +80,9 @@ async def detail(session: AsyncSession, incident: UUID, hazard: UUID) -> m.Detai
         SELECT id,hazard_type,ST_AsGeoJSON(geom)::jsonb AS geom,origin,severity,status,
                location_error_m,observed_at,expires_at,
                ARRAY(SELECT alert_id FROM compound_alert_sources
-                     WHERE hazard_id=h.id ORDER BY alert_id) AS alert_ids
+                     WHERE hazard_id=h.id ORDER BY alert_id) AS alert_ids,
+               ARRAY(SELECT media_id FROM platform.hazard_media
+                     WHERE hazard_id=h.id ORDER BY media_id) AS media_ids
         FROM hazards h WHERE incident_id=:incident AND id=:id
     """),
                 {"incident": incident, "id": hazard},
@@ -206,39 +209,55 @@ async def update_asset(
     return m.Asset.model_validate(row) if row else None
 
 
-async def evaluate(session: AsyncSession, incident: UUID, correlation: UUID) -> None:
-    """Publish all effects of this evaluation in one statement per event set."""
-    # Idempotent commands run in a savepoint. Its row versions carry the
-    # subtransaction ID, so use returned IDs and match closures to their routes.
-    raised = await session.scalars(text("SELECT evaluate_hazard_rules(:id)"), {"id": incident})
-    await session.execute(
-        text("""
-        WITH changes AS (
-            SELECT 'alert.raised' AS kind,jsonb_build_object('alert_id',id) AS body,
-                   jsonb_build_array(jsonb_build_object('all',true)) AS audience
-            FROM compound_alerts WHERE incident_id=:id AND id=ANY(CAST(:raised AS uuid[]))
-            UNION ALL
-            SELECT DISTINCT 'roads.closed',jsonb_build_object('alert_id',a.id),
-                    jsonb_build_array(jsonb_build_object('all',true))
-            FROM alert_closed_segments c JOIN compound_alerts a ON a.id=c.alert_id
-            WHERE a.incident_id=:id AND c.closed_at=now()
-            UNION ALL
-            SELECT 'route.invalidated',jsonb_build_object('route_id',r.id),
-              CASE WHEN m.id IS NOT NULL THEN
-                jsonb_build_array(jsonb_build_object('agency',m.agency_id))
-              ELSE jsonb_build_array(jsonb_build_object('users',jsonb_build_array(r.requested_by)))
-              END
-            FROM routes r LEFT JOIN missions m ON m.id=r.mission_id
-            WHERE r.incident_id=:id AND r.status='INVALIDATED'
-              AND EXISTS (SELECT FROM alert_closed_segments c
-                          WHERE c.alert_id=r.invalidated_by_alert_id
-                            AND c.closed_at=now() AND c.xmin=r.xmin)
-              AND (m.id IS NOT NULL OR r.requested_by IS NOT NULL)
-        )
-        SELECT platform.append_event(:id,kind,1,audience,body,:correlation,NULL) FROM changes
+async def attach(session: AsyncSession, hazard: UUID, media: UUID) -> bool:
+    """Link the caller's accepted hazard photo of the same incident."""
+    return (
+        await session.scalar(
+            text("""
+        INSERT INTO platform.hazard_media(hazard_id,media_id)
+        SELECT h.id,u.result_id FROM hazards h JOIN platform.upload_intents u
+          ON u.incident_id=h.incident_id
+        WHERE h.id=:hazard AND u.result_id=:media AND u.purpose='HAZARD_PHOTO'
+          AND u.status='ACCEPTED' AND u.owner_user_id=app.current_user_id()
+        RETURNING media_id
     """),
-        {"id": incident, "correlation": correlation, "raised": raised.all()},
+            {"hazard": hazard, "media": media},
+        )
+        is not None
     )
+
+
+async def evaluate_hazard(session: AsyncSession, hazard: UUID, correlation: UUID) -> None:
+    """Run the engine as its owner. Alerts, closures and their events commit together."""
+    await session.execute(
+        text("SELECT app.evaluate_hazards_for(:id,:correlation)"),
+        {"id": hazard, "correlation": correlation},
+    )
+
+
+async def evaluate_asset(session: AsyncSession, asset: UUID, correlation: UUID) -> None:
+    await session.execute(
+        text("SELECT app.evaluate_hazards_near_asset(:id,:correlation)"),
+        {"id": asset, "correlation": correlation},
+    )
+
+
+async def apply_power_states(
+    session: AsyncSession, key_id: str, signature: str, correlation: UUID, body: m.PowerStates
+) -> m.PowerStatesApplied:
+    result = await session.scalar(
+        text("""
+        SELECT platform.apply_utility_power_states(:key,:signature,:correlation,
+          CAST(:updates AS jsonb))
+    """),
+        {
+            "key": key_id,
+            "signature": signature,
+            "correlation": correlation,
+            "updates": json.dumps(body.model_dump(mode="json")["updates"]),
+        },
+    )
+    return m.PowerStatesApplied.model_validate(result)
 
 
 async def active_alerts(

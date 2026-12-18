@@ -23,10 +23,9 @@ historical one, or any incident for the platform admin) is 403
 ``incident_read_only``: its existence is no secret to them. A visible object
 that another agency owns is 403.
 RLS repeats most of these rules in the database (the second wall), so a check
-that races a withdrawal still cannot write into the incident. Two are not yet
-repeated there (OD-43): writes into historical incidents and declined
-assignments; until the owner changes the policies, these checks are the only
-wall, and tests/api/test_authorization.py proves they hold.
+that races a withdrawal still cannot write into the incident. With individual
+access on, RLS also asks for the person's own access to the incident, and a
+closed incident takes no writes (docs/ingest-plan/07-database.md).
 
 Every check runs in the user's own unit of work (``db.as_user``); any other
 session is a programming error and is refused.

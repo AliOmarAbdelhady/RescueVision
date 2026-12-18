@@ -211,6 +211,32 @@
       "schema_version": 1,
       "type": "alert.resolved"
     },
+    "assessment.created@1": {
+      "schema": {
+        "additionalProperties": false,
+        "description": "A responder proposed a grade for a reviewer to decide (OD-26).",
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "building_id": {
+            "format": "uuid",
+            "title": "Building Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "building_id",
+          "assessment_id"
+        ],
+        "title": "AssessmentCreated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "assessment.created"
+    },
     "assessment.reviewed@1": {
       "schema": {
         "additionalProperties": false,
@@ -443,6 +469,33 @@
       },
       "schema_version": 1,
       "type": "cost.estimated"
+    },
+    "detection.reviewed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detection_id": {
+            "title": "Detection Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "CONFIRMED",
+              "REJECTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detection_id",
+          "status"
+        ],
+        "title": "DetectionReviewed",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "detection.reviewed"
     },
     "hazard.reported@1": {
       "schema": {

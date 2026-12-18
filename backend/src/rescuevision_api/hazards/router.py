@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 
 from rescuevision_api.core.auth import (
@@ -14,12 +14,12 @@ from rescuevision_api.core.auth import (
     current_principal,
     require,
 )
-from rescuevision_api.core.errors import CORRELATION_STATE_KEY, ForbiddenError
+from rescuevision_api.core.errors import CORRELATION_STATE_KEY
 from rescuevision_api.core.idempotency import idempotency_key
 from rescuevision_api.core.pagination import CursorCodec, Page, PageQuery, cursor_codec
 from rescuevision_api.core.ratelimit import LimitedRoute, limited
 from rescuevision_api.hazards import schemas as m
-from rescuevision_api.hazards.service import Operations
+from rescuevision_api.hazards.service import Operations, UtilityFeed
 
 router = APIRouter(tags=["hazards"], route_class=LimitedRoute)
 
@@ -89,10 +89,26 @@ async def set_power(incident_id: UUID, asset_id: UUID, body: m.SetPower, ops: Op
 
 
 @router.post(
-    "/integrations/utility/power-states", dependencies=limited("utility_feed"), status_code=403
+    "/integrations/utility/power-states",
+    dependencies=limited("utility_feed"),
 )
-async def utility_unavailable() -> None:
-    raise ForbiddenError("utility_owner_required")
+async def apply_power_states(
+    request: Request,
+    body: m.PowerStates,
+    signature: Annotated[
+        str | None,
+        Header(
+            alias="RV-Signature",
+            max_length=200,
+            description="keyId=<operator>,t=<unix seconds>,v1=<hex HMAC-SHA256 of '<t>.<body>'>."
+            " Valid for five minutes, once.",
+        ),
+    ] = None,
+) -> m.PowerStatesApplied:
+    state = request.app.state
+    feed = UtilityFeed(auth_services(request).db, state.utility_feed_keys, state.clock)
+    correlation = UUID(getattr(request.state, CORRELATION_STATE_KEY))
+    return await feed.apply(signature, await request.body(), body, correlation)
 
 
 ALERT = "/incidents/{incident_id}/alerts"

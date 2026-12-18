@@ -143,6 +143,10 @@ class Proposal(StrictInput):
     reason: Reason
 
 
+class Proposed(StorableAnswer):
+    assessment_id: UUID
+
+
 class Compute(StrictInput):
     cost_profile_id: UUID
     default_floors: Floors | None = None

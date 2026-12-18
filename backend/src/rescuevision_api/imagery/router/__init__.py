@@ -230,16 +230,16 @@ async def image_detail(
     return await catalog.image(incident_id, image_id, download=include_download_url)
 
 
-@router.patch(IMAGE + "/location", dependencies=UPLOAD, status_code=403)
+@router.patch(IMAGE + "/location", dependencies=UPLOAD)
 async def correct_location(
     incident_id: UUID, image_id: UUID, body: c.Correction, catalog: Catalog
-) -> None:
-    await catalog.correction(incident_id, image_id)
+) -> c.CaptureImage:
+    return await catalog.correct(incident_id, image_id, body)
 
 
-@router.delete(IMAGE, dependencies=UPLOAD, status_code=403)
-async def exclude_image(incident_id: UUID, image_id: UUID, catalog: Catalog) -> None:
-    await catalog.correction(incident_id, image_id)
+@router.delete(IMAGE, dependencies=UPLOAD)
+async def exclude_image(incident_id: UUID, image_id: UUID, catalog: Catalog) -> c.CaptureImage:
+    return await catalog.correct(incident_id, image_id, None)
 
 
 MODELS = "/admin/ai-models"

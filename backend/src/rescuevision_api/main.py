@@ -99,6 +99,7 @@ def create_app(
         signer = create_s3_client(settings, signing=True)
         app.state.quarantine = Quarantine(s3, settings.s3_bucket, signer=signer)
         timeout = settings.readiness_timeout_s
+        app.state.utility_feed_keys = settings.utility_feed_keys
         app.state.vision_enabled = settings.vision_enabled
         app.state.embeddings_enabled = settings.embeddings_enabled
         app.state.engines = engines

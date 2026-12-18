@@ -18,10 +18,12 @@ from rescuevision_api.core.errors import (
     ForbiddenError,
     InvalidInputError,
     NotFoundError,
+    UnauthenticatedError,
 )
 
 _CLASSES: Final = MappingProxyType(
     {
+        "RV401": UnauthenticatedError,
         "RV403": ForbiddenError,
         "RV404": NotFoundError,
         "RV409": ConflictError,
@@ -37,13 +39,25 @@ DATABASE_CODES: Final = frozenset(
         "assignment_exists",
         "assignment_expiry_past",
         "assignment_not_found",
+        "asset_not_found",
+        "citizen_block_unchanged",
+        "citizen_missing",
+        "citizen_request_decided",
+        "citizen_request_missing",
+        "hazard_not_found",
         "incident_closed",
+        "incident_lead_cannot_withdraw",
         "incident_lead_required",
         "incident_not_found",
         "incident_read_only",
         "invitation_not_found",
         "invitation_not_open",
+        "road_hazard_closed",
+        "road_not_found",
         "staff_not_assignable",
+        "support_not_participating",
+        "utility_asset_not_owned",
+        "utility_signature_invalid",
     }
 )
 

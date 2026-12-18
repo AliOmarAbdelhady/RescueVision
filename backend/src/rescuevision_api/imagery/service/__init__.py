@@ -217,12 +217,31 @@ class Inventory:
                 raise UnavailableError from exc
         return c.ImageDetail(**image.model_dump(), download_url=url)
 
-    async def correction(self, incident: UUID, identifier: UUID) -> None:
+    async def correct(
+        self, incident: UUID, identifier: UUID, body: c.Correction | None
+    ) -> c.CaptureImage:
+        """Supply a missing position, or leave the image out (None), before analysis (OD-25)."""
         async with self.services.db.as_user(self.actor.user_id) as session:
-            await access.participating_agency(session, self.actor, incident)
-            if not await repo.image(session, incident, identifier):
+            scope = await access.participating_agency(session, self.actor, incident)
+            if scope.status == "CLOSED":
+                raise ConflictError("incident_closed")
+            state = await repo.lock_image(session, incident, identifier)
+            if state is None:
                 raise NotFoundError("image_missing")
-            raise ForbiddenError("image_update_owner_required")
+            if state.analyzed:
+                raise ConflictError("image_in_analysis")
+            if state.excluded:
+                raise ConflictError("image_excluded")
+            if body is None:
+                await repo.exclude_image(session, identifier)
+            elif state.located:
+                raise ConflictError("image_position_known")
+            else:
+                await repo.locate_image(session, identifier, body)
+            result = await repo.image(session, incident, identifier)
+            if result is None:
+                raise NotFoundError("image_missing")
+            return result[0]
 
     async def models(self, q: c.ModelQuery) -> Page[c.Model]:
         scope = q.scope("imagery.models", actor=self.actor.user_id)

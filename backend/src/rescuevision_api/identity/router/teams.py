@@ -29,10 +29,17 @@ Reader = Annotated[service.Resources, Depends(_reader)]
 Writer = Annotated[service.Resources, Depends(_manager)]
 
 
+OwningAgency = Annotated[
+    UUID | None,
+    Field(description="Required for the platform admin, who has no agency; else your own."),
+]
+
+
 class TeamCreate(StrictInput):
     name: Name
     team_type: service.TeamType
     home_base: Point | None = None
+    agency_id: OwningAgency = None
 
 
 class TeamEdit(StrictInput):
@@ -67,6 +74,7 @@ class VehicleCreate(StrictInput):
     team_id: UUID | None = None
     plate_number: Plate | None = None
     max_water_depth_cm: Depth | None = None
+    agency_id: OwningAgency = None
 
 
 class VehicleEdit(StrictInput):

@@ -170,10 +170,17 @@ class Operations:
 
     async def withdraw(self, incident: UUID, agency: UUID) -> m.Participant:
         async with self.services.db.as_user(self.actor.user_id) as session:
-            await _writable(session, self.actor, incident, lead=True)
+            # Either the lead ends a support agency's part, or a support agency
+            # leaves by itself (OD-11). The event comes first: afterwards the
+            # leaving agency can no longer write to the incident.
+            own = agency == self.actor.agency_id
+            await _writable(session, self.actor, incident, lead=not own)
             await self.publish(
                 session, incident, ParticipationChanged(agency_id=agency, status="WITHDRAWN")
             )
+            if own:
+                with refusals():
+                    return await repo.leave(session, incident)
             result = await repo.withdraw(session, incident, agency)
             if result is None:
                 raise ConflictError("support_not_participating")

@@ -214,6 +214,23 @@ async def withdraw(session: AsyncSession, incident: UUID, agency: UUID) -> m.Par
     return m.Participant.model_validate(row) if row else None
 
 
+async def leave(session: AsyncSession, incident: UUID) -> m.Participant:
+    row = (
+        (
+            await session.execute(
+                text("""
+        SELECT p.agency_id,p.participation,p.status,p.invited_at,p.joined_at,a.name AS agency_name
+        FROM app.withdraw_from_incident(:id) p JOIN agencies a ON a.id=p.agency_id
+    """),
+                {"id": incident},
+            )
+        )
+        .mappings()
+        .one()
+    )
+    return m.Participant.model_validate(row)
+
+
 async def list_zones(
     session: AsyncSession, incident: UUID, query: m.ZoneQuery, after: Position | None
 ) -> list[m.Zone]:

@@ -4,6 +4,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
 
 from rescuevision_api.buildings import schemas as m
 from rescuevision_api.buildings.service import Inventory
@@ -90,13 +91,14 @@ async def review_assessment(
 
 @router.post(
     ITEM + "/assessments/propose",
-    dependencies=[*limited("write"), Depends(require("incident.view"))],
-    status_code=403,
+    dependencies=[*limited("write"), Depends(require("assessment.propose"))],
+    status_code=201,
+    response_model=m.Proposed,
 )
 async def propose_grade(
     incident_id: UUID, building_id: UUID, body: m.Proposal, key: Key, ops: Ops
-) -> None:
-    await ops.proposal(incident_id, building_id)
+) -> JSONResponse:
+    return (await ops.propose(incident_id, building_id, body, key)).response()
 
 
 @router.get(ITEM + "/cost-estimates", dependencies=VIEW)

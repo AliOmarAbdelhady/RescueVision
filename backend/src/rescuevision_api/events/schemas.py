@@ -303,6 +303,20 @@ class JobFinished(EventPayload):
     status: Literal["SUCCEEDED", "FAILED"]
 
 
+class DetectionReviewed(EventPayload):
+    event_type: ClassVar[str] = "detection.reviewed"
+    detection_id: int
+    status: Literal["CONFIRMED", "REJECTED"]
+
+
+class AssessmentCreated(EventPayload):
+    """A responder proposed a grade for a reviewer to decide (OD-26)."""
+
+    event_type: ClassVar[str] = "assessment.created"
+    building_id: UUID
+    assessment_id: UUID
+
+
 class AssessmentReviewed(EventPayload):
     event_type: ClassVar[str] = "assessment.reviewed"
     building_id: UUID

@@ -71,17 +71,10 @@
     ]
   },
   "agency_required": {
-    "meaning": "Name the agency the new user belongs to.",
+    "meaning": "Name the agency the new user, team or vehicle belongs to.",
     "message_key": "errors.agency_required",
     "statuses": [
       422
-    ]
-  },
-  "agency_team_manager_required": {
-    "meaning": "Platform management of team resources awaits owner decision OD-10.",
-    "message_key": "errors.agency_team_manager_required",
-    "statuses": [
-      403
     ]
   },
   "agency_unknown": {
@@ -124,13 +117,6 @@
     "message_key": "errors.assessment_not_pending",
     "statuses": [
       409
-    ]
-  },
-  "assessment_proposal_owner_required": {
-    "meaning": "Field proposals await owner approval under OD-26.",
-    "message_key": "errors.assessment_proposal_owner_required",
-    "statuses": [
-      403
     ]
   },
   "asset_not_found": {
@@ -287,16 +273,16 @@
       422
     ]
   },
+  "citizen_block_unchanged": {
+    "meaning": "The account is already in that state.",
+    "message_key": "errors.citizen_block_unchanged",
+    "statuses": [
+      409
+    ]
+  },
   "citizen_blocked": {
     "meaning": "This account cannot submit requests.",
     "message_key": "errors.citizen_blocked",
-    "statuses": [
-      403
-    ]
-  },
-  "citizen_conversion_owner_required": {
-    "meaning": "Hazard and road conversion await owner approval under OD-31.",
-    "message_key": "errors.citizen_conversion_owner_required",
     "statuses": [
       403
     ]
@@ -308,18 +294,11 @@
       409
     ]
   },
-  "citizen_moderation_owner_required": {
-    "meaning": "Citizen history and blocking await owner approval under OD-05.",
-    "message_key": "errors.citizen_moderation_owner_required",
+  "citizen_missing": {
+    "meaning": "The citizen account was not found.",
+    "message_key": "errors.citizen_missing",
     "statuses": [
-      403
-    ]
-  },
-  "citizen_registration_owner_required": {
-    "meaning": "New citizen registration awaits owner approval under OD-09.",
-    "message_key": "errors.citizen_registration_owner_required",
-    "statuses": [
-      403
+      404
     ]
   },
   "citizen_request_decided": {
@@ -362,13 +341,6 @@
     "message_key": "errors.detection_not_found",
     "statuses": [
       404
-    ]
-  },
-  "detection_review_owner_required": {
-    "meaning": "Detection review awaits owner approval under OD-07.",
-    "message_key": "errors.detection_review_owner_required",
-    "statuses": [
-      403
     ]
   },
   "device_not_found": {
@@ -430,20 +402,6 @@
   "forbidden": {
     "meaning": "The request is not allowed.",
     "message_key": "errors.forbidden",
-    "statuses": [
-      403
-    ]
-  },
-  "hazard_engine_owner_required": {
-    "meaning": "Responder hazard evaluation awaits owner approval under OD-01.",
-    "message_key": "errors.hazard_engine_owner_required",
-    "statuses": [
-      403
-    ]
-  },
-  "hazard_media_owner_required": {
-    "meaning": "Hazard photos await owner approval under OD-12.",
-    "message_key": "errors.hazard_media_owner_required",
     "statuses": [
       403
     ]
@@ -522,6 +480,20 @@
       409
     ]
   },
+  "image_excluded": {
+    "meaning": "This image is already left out.",
+    "message_key": "errors.image_excluded",
+    "statuses": [
+      409
+    ]
+  },
+  "image_in_analysis": {
+    "meaning": "An analysis already uses this image.",
+    "message_key": "errors.image_in_analysis",
+    "statuses": [
+      409
+    ]
+  },
   "image_missing": {
     "meaning": "The image was not found.",
     "message_key": "errors.image_missing",
@@ -529,11 +501,11 @@
       404
     ]
   },
-  "image_update_owner_required": {
-    "meaning": "Image changes await owner approval under OD-25.",
-    "message_key": "errors.image_update_owner_required",
+  "image_position_known": {
+    "meaning": "This image already has a position.",
+    "message_key": "errors.image_position_known",
     "statuses": [
-      403
+      409
     ]
   },
   "incident_closed": {
@@ -543,8 +515,15 @@
       409
     ]
   },
+  "incident_lead_cannot_withdraw": {
+    "meaning": "The lead agency cannot leave its own incident. Close it instead.",
+    "message_key": "errors.incident_lead_cannot_withdraw",
+    "statuses": [
+      409
+    ]
+  },
   "incident_lead_required": {
-    "meaning": "Lead agency required. Support withdrawal awaits owner decision OD-11.",
+    "meaning": "Only a commander of the lead agency may do this.",
     "message_key": "errors.incident_lead_required",
     "statuses": [
       403
@@ -893,13 +872,6 @@
       429
     ]
   },
-  "report_draft_owner_required": {
-    "meaning": "Draft changes for this role await owner decision OD-03.",
-    "message_key": "errors.report_draft_owner_required",
-    "statuses": [
-      403
-    ]
-  },
   "report_missing": {
     "meaning": "The report was not found.",
     "message_key": "errors.report_missing",
@@ -912,13 +884,6 @@
     "message_key": "errors.report_pdf_missing",
     "statuses": [
       404
-    ]
-  },
-  "report_queue_owner_required": {
-    "meaning": "PDF queueing for this role awaits owner decision OD-06.",
-    "message_key": "errors.report_queue_owner_required",
-    "statuses": [
-      403
     ]
   },
   "report_recipient_missing": {
@@ -935,6 +900,13 @@
       404
     ]
   },
+  "report_title_restricted": {
+    "meaning": "Only someone who may approve reports changes the title of a draft.",
+    "message_key": "errors.report_title_restricted",
+    "statuses": [
+      403
+    ]
+  },
   "report_transition_invalid": {
     "meaning": "The report is in the wrong state for this operation.",
     "message_key": "errors.report_transition_invalid",
@@ -947,13 +919,6 @@
     "message_key": "errors.responder_not_found",
     "statuses": [
       404
-    ]
-  },
-  "road_effects_owner_required": {
-    "meaning": "Responder road changes await an owner decision under OD-30.",
-    "message_key": "errors.road_effects_owner_required",
-    "statuses": [
-      403
     ]
   },
   "road_hazard_closed": {
@@ -1103,13 +1068,6 @@
       503
     ]
   },
-  "unmatched_owner_required": {
-    "meaning": "Unmatched request handling awaits owner approval under OD-04.",
-    "message_key": "errors.unmatched_owner_required",
-    "statuses": [
-      403
-    ]
-  },
   "unsupported_media_type": {
     "meaning": "The request body has the wrong media type.",
     "message_key": "errors.unsupported_media_type",
@@ -1180,11 +1138,18 @@
       409
     ]
   },
-  "utility_owner_required": {
-    "meaning": "Utility updates await owner approval under OD-37.",
-    "message_key": "errors.utility_owner_required",
+  "utility_asset_not_owned": {
+    "meaning": "The operator does not own every asset in this update. Nothing changed.",
+    "message_key": "errors.utility_asset_not_owned",
     "statuses": [
       403
+    ]
+  },
+  "utility_signature_invalid": {
+    "meaning": "The feed signature is missing, wrong, too old or already used.",
+    "message_key": "errors.utility_signature_invalid",
+    "statuses": [
+      401
     ]
   },
   "vehicle_not_found": {
