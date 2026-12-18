@@ -94,6 +94,7 @@
   --rs-status-ok: #4cc38a;
 }
 
+.theme-light,
 [data-theme="light"] {
   --rs-surface: var(--color-brand-light);
   --rs-surface-raised: var(--color-white);
@@ -121,3 +122,15 @@
 [data-agency="police"] { --rs-agency: #3d7bff; }
 [data-agency="ems"] { --rs-agency: #22b8a7; }
 [data-agency="fire"] { --rs-agency: #d946a8; }
+
+/* Font aliases registered at startup by the field app. */
+.field-latin {
+  --font-sans: Inter;
+  --font-mono: JetBrainsMono;
+  --font-display: Oswald;
+}
+.field-arabic {
+  --font-sans: IBMPlexSansArabic;
+  --font-mono: JetBrainsMono;
+  --font-display: IBMPlexSansArabic;
+}
