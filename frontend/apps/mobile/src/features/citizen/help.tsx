@@ -45,10 +45,10 @@ function HelpForm({ locale, submit, busy, api }: {
     },
   });
   return <>
-    <Text className="text-fg">{t("helpKind")}</Text>
+    <Text className="font-sans text-lg font-semibold text-fg">{t("helpKind")}</Text>
     {kinds.map(name => <Action key={name} label={t(name)} disabled={busy} variant={name === kind ? "primary" : "secondary"}
       onPress={() => { select(name); warn(false); }} />)}
-    {kind && <Text className="text-fg" accessibilityLiveRegion="polite">{t(kind)}</Text>}
+    {kind && <Text className="font-sans text-base font-semibold text-accent" accessibilityLiveRegion="polite">{t(kind)}</Text>}
     <Measure locale={locale} busy={busy} stamp={stamp} apply={fix => {
       form.setFieldValue("latitude", String(fix.lat));
       form.setFieldValue("longitude", String(fix.lon));
@@ -65,9 +65,9 @@ function HelpForm({ locale, submit, busy, api }: {
           if (name !== "helpNotes" && name !== "helpCount") record(undefined);
         }} />}
     </form.Field>)}
-    {invalid && !kind && <Text accessibilityRole="alert" className="text-fg">{t("invalidField")}</Text>}
+    {invalid && !kind && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("invalidField")}</Text>}
     {media ? <>
-      <Text className="text-fg">{t("helpPhotoIncluded")}</Text>
+      <Text className="font-sans text-base text-fg">{t("helpPhotoIncluded")}</Text>
       <Action variant="secondary" disabled={busy} label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
     </> : <QueryClientProvider client={cache}>
       <RecoveryBoundary locale={locale}>
@@ -113,21 +113,21 @@ export function Help({ session, locale, close, paused = false }: { paused?: bool
   }
   const reason = savedProblem(row?.last_error ?? null);
   const review = row?.state === "review" || row?.state === "expired";
-  return <ScrollView className="px-6" keyboardShouldPersistTaps="handled">
+  return <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
     <View className="gap-3 py-4">
       <Action label={t("citizenBack")} variant="secondary" disabled={busy} onPress={close} />
-      <Text className="text-2xl text-fg" accessibilityRole="header">{t("helpStart")}</Text>
-      {busy && <Text className="text-fg">{t("loading")}</Text>}
+      <Text className="font-sans text-2xl font-semibold text-fg" accessibilityRole="header">{t("helpStart")}</Text>
+      {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
       {failure && <>
-        <Text className="text-fg" accessibilityRole="alert">{failure}</Text>
+        <Text className="font-sans text-base font-medium text-severity-high" accessibilityRole="alert">{failure}</Text>
         <Action label={t("retry")} onPress={() => { void run(); }} />
       </>}
       {row === null && <HelpForm api={api} locale={locale} busy={busy} submit={body => run((box, signal) => api.submit(box, body, signal))} />}
       {row && <>
-        <Text className="text-fg">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
-        <Text className="text-fg" accessibilityLiveRegion="polite">{t(row.state === "confirmed" ? "helpReceipt" :
+        <Text className="font-sans text-sm text-fg-muted">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
+        <Text className="font-sans text-base font-semibold text-fg" accessibilityLiveRegion="polite">{t(row.state === "confirmed" ? "helpReceipt" :
           review ? "helpReview" : row.state === "queued" && !row.attempts ? "helpQueued" : "helpUnknown")}</Text>
-        {reason && <Text className="text-fg" accessibilityRole="alert">{t(reason)}</Text>}
+        {reason && <Text className="font-sans text-base font-medium text-severity-high" accessibilityRole="alert">{t(reason)}</Text>}
         {row.state === "confirmed" ?
           <Action label={t("helpAgain")} disabled={busy} onPress={() => { show(null); }} /> :
           (row.state === "queued" || row.state === "unconfirmed" || row.last_error === "retry_limit" || row.last_error === "clock_rollback") &&

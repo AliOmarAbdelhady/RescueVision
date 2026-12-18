@@ -36,20 +36,20 @@ function Surface({ points, locale, rows = [], query }: Input & { rows?: Item[]; 
   const fresh = !query || (query.isFetchedAfterMount && query.isSuccess && query.fetchStatus === "idle");
   const visible = fresh ? rows : [];
   const shapes = bounded(visible);
-  return <View className="gap-2">
+  return <View className="gap-3">
     {query && <>
-      <Text className="text-fg">{t("fieldContextPages")}</Text>
+      <Text className="font-sans text-sm text-fg-muted">{t("fieldContextPages")}</Text>
       <Status locale={locale} query={query} />
-      {query.fetchStatus === "paused" && <Text className="text-fg">{t("stale")}</Text>}
-      {fresh && !visible.length && <Text className="text-fg">{t("noRecords")}</Text>}
+      {query.fetchStatus === "paused" && <Text className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text>}
+      {fresh && !visible.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     </>}
     <RecoveryBoundary locale={locale}>
-      <Suspense fallback={<Text className="text-fg">{t("loading")}</Text>}>
+      <Suspense fallback={<Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}>
         {shapes ? <FieldMap points={points} shapes={shapes} unavailable={t("mapUnavailable")} /> :
-          <Text className="text-fg">{t("mapUnavailable")}</Text>}
+          <Text className="font-sans text-base text-fg">{t("mapUnavailable")}</Text>}
       </Suspense>
     </RecoveryBoundary>
-    {visible.map(item => <Text key={item.id} className="text-fg">{item.label}</Text>)}
+    {visible.map(item => <Text key={item.id} className="font-mono text-sm text-fg">{item.label}</Text>)}
     {query?.shifted && <Action label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}
     {query?.hasNextPage && <Action disabled={!fresh} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
   </View>;
@@ -83,12 +83,12 @@ export function RouteContext(props: Input) {
   const { t } = props.locale;
   const [layer, choose] = useState<"zones" | "roads" | "hazards">();
   const box = viewport.safeParse(routeBounds(props.points)?.map(value => value.toFixed(7)).join(","));
-  return <View className="gap-2">
+  return <View className="gap-3">
     <Action variant="secondary" label={t("zones")} onPress={() => { choose("zones"); }} />
     {box.success ? <>
       <Action variant="secondary" label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
       <Action variant="secondary" label={t("hazards")} onPress={() => { choose("hazards"); }} />
-    </> : <Text className="text-fg">{t("fieldContextLarge")}</Text>}
+    </> : <Text className="font-sans text-base text-fg">{t("fieldContextLarge")}</Text>}
     {layer && <Action variant="secondary" label={t("fieldContextHide")} onPress={() => { choose(undefined); }} />}
     {layer === "zones" ? <Zones {...props} /> : layer === "roads" && box.success ? <Roads {...props} bbox={box.data} /> :
       layer === "hazards" && box.success ? <Hazards {...props} bbox={box.data} /> : <Surface {...props} />}

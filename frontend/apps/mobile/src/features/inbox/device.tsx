@@ -40,9 +40,9 @@ export function Device({ session, actor, locale, lock }: Props) {
       if (active.current) { show(session.registered()); lock(false); wait(false); }
     }
   }
-  return <View className="gap-2">
-    <Text className="text-fg-muted">{t(registered ? "deviceSaved" : "deviceOff")}</Text>
-    {error && <Text accessibilityRole="alert" className="text-fg">{error}</Text>}
+  return <View className="gap-3">
+    <Text className="font-sans text-sm text-fg-muted">{t(registered ? "deviceSaved" : "deviceOff")}</Text>
+    {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{error}</Text>}
     <Action variant="secondary" disabled={busy} label={t(busy ? "loading" : registered ? "deviceRemove" : "deviceAdd")}
       onPress={() => { change().catch((cause: unknown) => { report(message(locale, cause)); }); }} />
   </View>;

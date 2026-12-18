@@ -1,16 +1,17 @@
-import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { AppState, FlatList, ScrollView, Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { Proof, Setup } from "./mfa";
-import { needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
+import { AgencyScene } from "../agency-scene";
+import { usePreset, needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
 import { Action, Field, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
 import { deviceQueue } from "../services";
-import { report as reportFailure } from "../status";
+import { Loading, report as reportFailure } from "../status";
 import { useQueue } from "../sos/queue";
 import { useInboxRows } from "../inbox/list";
 import { Device } from "../inbox/device";
@@ -29,6 +30,17 @@ const validators = {
   password: z.string().min(1).max(128),
 };
 
+function AgencyBackdrop({ session, user }: { session: StaffSession; user: Profile }) {
+  const update = useContext(AgencyScene);
+  const preset = usePreset(session.client, { channel: "mobile", actor: user.id, agency: user.agency?.id });
+  const accent = preset.isError ? undefined : preset.data?.layout.accent;
+  useEffect(() => {
+    update(accent === "platform" ? "drone" : accent);
+    return () => { update(); };
+  }, [accent, update]);
+  return null;
+}
+
 function FieldList({ session, locale, user, header, saving, footer, sos }: Props & {
   header: ReactElement; footer: ReactElement; user: Profile; saving: (busy: boolean) => void; sos: boolean;
 }) {
@@ -40,7 +52,7 @@ function FieldList({ session, locale, user, header, saving, footer, sos }: Props
   return <View className="flex-1">
     {sos && <Action variant="secondary" label={locale.t("backToSos")}
       onPress={() => { ref.current?.scrollToOffset({ offset: 0, animated: false }); }} />}
-    <FlatList ref={ref} keyboardShouldPersistTaps="handled" className="flex-1 px-6"
+    <FlatList ref={ref} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets className="flex-1 px-5"
       ListHeaderComponent={<>{header}<RecoveryBoundary locale={locale}>{caseHeader}</RecoveryBoundary></>} ListFooterComponent={footer}
       data={[...assigned, ...missions, ...inbox]} keyExtractor={row => String(row.key)} windowSize={5} initialNumToRender={6}
       renderItem={({ item }) => <View className="py-2"><RecoveryBoundary locale={locale}>{item}</RecoveryBoundary></View>} />
@@ -59,10 +71,10 @@ function PendingWork({ actor, locale }: Pick<Props, "locale"> & { actor: string 
     });
     return () => { listener.remove(); };
   }, [refetch]);
-  if (query.isError) return <Text accessibilityRole="alert" className="text-fg">{locale.t("fieldStorage")}</Text>;
+  if (query.isError) return <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{locale.t("fieldStorage")}</Text>;
   const count = query.isPending || query.isFetching ? locale.t("loading") :
     locale.t("fieldPending").replace("{count}", query.data.toLocaleString(locale.locale));
-  return <Text accessibilityLiveRegion="polite" className="text-fg">{count}</Text>;
+  return <Text accessibilityLiveRegion="polite" className="font-sans text-base font-semibold text-fg">{count}</Text>;
 }
 
 // A fresh query cache per signed-in user: switching accounts never shows the previous user's data (M4).
@@ -87,9 +99,9 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
       (enabled || positions || reports || user.permissions.some(permission =>
         permission === "case.update" || permission === "case.verify" || permission === "mission.update_status")) &&
       <RecoveryBoundary locale={locale}><PendingWork actor={actor} locale={locale} /></RecoveryBoundary>}
-    {(failed || queue.error) && <Text accessibilityRole="alert" className="text-fg">{t(queue.error ?? "sosStorage")}</Text>}
+    {(failed || queue.error) && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(queue.error ?? "sosStorage")}</Text>}
     {queue.warning && <>
-      <Text accessibilityRole="alert" className="text-fg">{t("sosPurgeWarning")}</Text>
+      <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t("sosPurgeWarning")}</Text>
       <Action label={t("cancel")} variant="secondary" onPress={() => { queue.warn(false); }} />
     </>}
     <Action label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || progress > 0 || changing || queue.busy}
@@ -99,11 +111,12 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
     </RecoveryBoundary>}
   </View>;
   return <QueryClientProvider client={cache}>
+    {user && !leaving && <AgencyBackdrop session={session} user={user} />}
     {user && !busy && !leaving && !queue.warning ?
       <FieldList key={user.agency?.id} session={session} user={user} locale={locale} header={header} sos={enabled}
         saving={active => { savingProgress(n => n + (active ? 1 : -1)); }}
         footer={<RecoveryBoundary locale={locale}><Device session={session} locale={locale} actor={actor} lock={lock} /></RecoveryBoundary>} /> :
-      <ScrollView className="px-6" keyboardShouldPersistTaps="handled">{header}</ScrollView>}
+      <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">{header}</ScrollView>}
   </QueryClientProvider>;
 }
 
@@ -191,11 +204,15 @@ export function Staff({ session, locale, citizen }: Props) {
       setBusy(false);
     }).catch(() => { report(new ApiError(0)); });
   }
-  if (user === undefined && !problem) return <Text className="text-fg">{t("loading")}</Text>;
-  const account = <View className="gap-4 py-6">
-    {problem && <Text accessibilityRole="alert" className="text-fg">{t(problem.key)}</Text>}
-    {remoteFailure && <Text accessibilityRole="alert" className="text-fg">{t("staffLogoutFailed")}</Text>}
-    {restart && <Text accessibilityRole="alert" className="text-fg">{t("mfaRestart")}</Text>}
+  if (user === undefined && !problem) return <Loading locale={locale} />;
+  const account = <View className={owner ? "gap-3 border-be border-border pbe-4" : "my-10 gap-5 rounded-xl border border-border bg-glass p-5"}>
+    {!owner && !challenge && <View className="block-1 inline-8 rounded-full bg-gold" />}
+    {!owner && !challenge && <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">
+      {t("staffEntry")}
+    </Text>}
+    {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(problem.key)}</Text>}
+    {remoteFailure && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("staffLogoutFailed")}</Text>}
+    {restart && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("mfaRestart")}</Text>}
     {challenge ? !hidden && <Proof locale={locale} cancel={() => { setChallenge(undefined); }}
       verify={async (kind, code) => {
         try { complete(await challenge.verify(kind, code)); }
@@ -209,7 +226,7 @@ export function Staff({ session, locale, citizen }: Props) {
         <form.Field key={name} name={name} validators={{
           onSubmit: ({ value }) => validators[name].safeParse(value).success ? undefined : t("invalidField"),
         }}>
-          {field => <Field label={t(name)} secret={name === "password"} value={field.state.value}
+          {field => <Field label={t(name)} secret={name === "password"} passwordLocale={name === "password" ? locale : undefined} value={field.state.value}
             maxLength={name === "email" ? 254 : 128} onChange={field.handleChange}
             error={field.state.meta.errors.length ? t("invalidField") : undefined} />}
         </form.Field>
@@ -218,11 +235,11 @@ export function Staff({ session, locale, citizen }: Props) {
         onPress={() => { form.handleSubmit().catch(() => { report(new ApiError(0)); }); }} />
       {citizen && <Action label={t("citizenEntry")} variant="secondary" disabled={busy} onPress={citizen} />}
     </> : <>
-      {user && !problem && <Text className="text-fg">{user.full_name}</Text>}
-      {user && problem && <Text className="text-fg">{t("stale")}</Text>}
+      {user && !problem && <Text className="font-sans text-lg font-semibold text-fg">{user.full_name}</Text>}
+      {user && problem && <Text className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text>}
       {user && restricted && !busy ? <>
         {(needsEnrollment(user) || setup?.required) &&
-          <Text accessibilityRole="alert" className="text-fg">{t("errors.mfa_enrollment_required")}</Text>}
+          <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("errors.mfa_enrollment_required")}</Text>}
         <Setup key={user.id} actor={user.id} locale={locale} session={session} finish={complete} hidden={hidden}
           cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} />
       </> : <>
@@ -235,5 +252,5 @@ export function Staff({ session, locale, citizen }: Props) {
   </View>;
   return owner ? <Signed account={account} busy={busy} logout={logout} key={owner} actor={owner}
     stopRestore={() => { generation.current++; }} session={session} locale={locale} user={restricted ? undefined : user ?? undefined} /> :
-    <ScrollView className="px-6" keyboardShouldPersistTaps="handled">{account}</ScrollView>;
+    <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">{account}</ScrollView>;
 }

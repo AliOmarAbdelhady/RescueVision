@@ -101,23 +101,23 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
     }
   }
   const submit = (cleanup = false) => { run(cleanup).catch(() => { fail(t("fieldStorage")); }); };
-  return <View className="gap-2">
+  return <View className="gap-3">
     <Status query={access} locale={locale} />
     {queue.isError && <Status query={queue} locale={locale} />}
-    {problem && <Text accessibilityRole="alert" className="text-fg">{problem}</Text>}
-    {access.isSuccess && access.isFetchedAfterMount && !access.isFetching && !writable && <Text className="text-fg">{t("fieldLocked")}</Text>}
+    {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{problem}</Text>}
+    {access.isSuccess && access.isFetchedAfterMount && !access.isFetching && !writable && <Text className="font-sans text-base font-medium text-severity-high">{t("fieldLocked")}</Text>}
     {change && writable && ("triage" in change || "status" in change
-      ? <Text className="text-fg">{t("triage" in change ? change.triage : change.status)}</Text>
+      ? <Text className="font-sans text-base text-fg">{t("triage" in change ? change.triage : change.status)}</Text>
       : <EntrySummary locale={locale} item={change} />)}
     {rescued && writable && <>
       <Status query={facilities} locale={locale} />
-      {facilities.isSuccess && !facilities.isFetching && !destinations.length && <Text className="text-fg">{t("noRecords")}</Text>}
-      {!pending && !confirm && <Text className="text-fg">{t("fieldFacility")}</Text>}
+      {facilities.isSuccess && !facilities.isFetching && !destinations.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
+      {!pending && !confirm && <Text className="font-sans text-base text-fg">{t("fieldFacility")}</Text>}
       {!pending && !confirm && destinations.map(facility => {
         const capacity = capacityLabel(facility.capacity_available);
         return <View key={facility.id} className="gap-1">
-          <Text className="text-fg">{t(facility.facility_type)} · {capacity}</Text>
-          <Text className="text-fg">{facility.id}</Text>
+          <Text className="font-sans text-base text-fg">{t(facility.facility_type)} · {capacity}</Text>
+          <Text className="font-mono text-sm text-fg">{facility.id}</Text>
           <Action variant="secondary" disabled={!ready} label={facility.name}
             onPress={() => { choose({ status: "TRANSPORTED", transported_to_facility_id: facility.id }); }} />
         </View>;
@@ -127,11 +127,11 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
       {facilities.shifted && !destination && <Action label={t("firstPage")} disabled={facilities.isFetching}
         onPress={() => { facilities.restart().catch(report); }} />}
     </>}
-    {transport && <Text className="text-fg">{destination?.name} · {transport}</Text>}
+    {transport && <Text className="font-sans text-base text-fg">{destination?.name} · {transport}</Text>}
     {pending ? <>
-      <Text accessibilityRole="alert" className="text-fg">{t(pending.state === "queued" ? "sosQueued" : pending.state === "sending"
+      <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(pending.state === "queued" ? "sosQueued" : pending.state === "sending"
         ? "sosSending" : pending.state === "expired" ? "sosExpired" : review ? "sosReview" : "sosUnconfirmed")}</Text>
-      {code && <Text className="text-fg">{t(code)}</Text>}
+      {code && <Text className="font-sans text-base text-fg">{t(code)}</Text>}
       {!review && valid && <Action disabled={!ready} label={t("progressRetry")} onPress={() => { submit(); }} />}
       <Action variant="secondary" disabled={busy || pending.state === "sending"} label={t(review ? "fieldRemove" : "fieldHold")}
         onPress={() => { submit(true); }} />
@@ -146,9 +146,9 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
           if (media) choose({ event_type: "PHOTO", media_id: media });
         }} /> : <Action variant="secondary" label={t("casePhotoEvent")} onPress={() => { display(true); }} />)}
       {!rescued && <CaseEntry locale={locale} row={row} choose={choose} />}
-      {!!triage.length && <Text className="text-fg">{t("fieldTriage")}</Text>}
+      {!!triage.length && <Text className="font-sans text-base text-fg">{t("fieldTriage")}</Text>}
       {triage.map(value => <Action key={value} label={t(value)} onPress={() => { choose({ triage: value }); }} />)}
-      {!!statuses.length && <Text className="text-fg">{t("fieldStatus")}</Text>}
+      {!!statuses.length && <Text className="font-sans text-base text-fg">{t("fieldStatus")}</Text>}
       {statuses.map(value => <Action key={value} label={t(value)} onPress={() => { choose({ status: value }); }} />)}
     </>)}
   </View>;

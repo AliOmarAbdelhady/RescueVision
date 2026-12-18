@@ -11,8 +11,8 @@ type Row = components["schemas"]["HelpRequest"];
 type Api = ReturnType<CitizenSession["requests"]>;
 function Outcome({ row, locale }: { row: Row; locale: Locale }) {
   return <>
-    <Text className="text-fg">{locale.t(requestStates[row.status])}</Text>
-    {row.status === "REJECTED" && <Text className="text-fg">{row.rejection_reason ?? locale.t("citizenNoReason")}</Text>}
+    <Text className="font-sans text-base text-fg">{locale.t(requestStates[row.status])}</Text>
+    {row.status === "REJECTED" && <Text className="font-sans text-base text-fg">{row.rejection_reason ?? locale.t("citizenNoReason")}</Text>}
   </>;
 }
 
@@ -31,15 +31,15 @@ function Requests({ api, locale }: { api: Api; locale: Locale }) {
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : [];
   return <FlatList className="flex-1" data={rows} keyExtractor={row => row.id}
     ListHeaderComponent={<View className="gap-3">
-      <Text accessibilityRole="header" className="text-2xl text-fg">{t("citizenRequests")}</Text>
+      <Text accessibilityRole="header" className="font-sans text-2xl font-semibold text-fg">{t("citizenRequests")}</Text>
       <Status locale={locale} query={query} />
-      {query.isSuccess && !rows.length && <Text className="text-fg">{t("noRecords")}</Text>}
+      {query.isSuccess && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
       {query.shifted && <Action label={t("firstPage")} disabled={query.isFetching}
         onPress={() => { select(undefined); query.restart().catch(report); }} />}
     </View>}
-    renderItem={({ item }) => <View className="gap-3 py-4">
-      <Text className="text-fg">{t(item.request_type)} · {new Date(item.created_at).toLocaleString(locale.locale)}</Text>
-      <Text className="text-fg-muted">{item.id}</Text>
+    renderItem={({ item }) => <View className="gap-3 border-be border-border py-5">
+      <Text className="font-sans text-lg font-semibold text-fg">{t(item.request_type)} · {new Date(item.created_at).toLocaleString(locale.locale)}</Text>
+      <Text className="font-mono text-sm text-fg">{item.id}</Text>
       {item.id === selected && !query.isFetching ? <Detail api={api} locale={locale} id={item.id} /> :
         <Outcome row={item} locale={locale} />}
       <Action label={t("citizenDetails")} variant="secondary" disabled={query.isFetching}
@@ -54,7 +54,7 @@ export function RequestHistory({ session, locale, close }: { session: CitizenSes
   const [api] = useState(() => session.requests());
   useEffect(() => () => { cache.clear(); }, [cache]);
   return <QueryClientProvider client={cache}>
-    <View className="flex-1 gap-3 px-6">
+    <View className="flex-1 gap-3 px-5">
       <Action label={locale.t("citizenBack")} variant="secondary" onPress={close} />
       <Requests api={api} locale={locale} />
     </View>

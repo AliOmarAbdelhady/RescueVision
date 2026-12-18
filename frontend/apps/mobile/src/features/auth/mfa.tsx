@@ -43,15 +43,15 @@ export function Setup({ session, actor, locale, finish, hidden, cancel }: {
   if (hidden) return null;
   const next = () => { advance().catch(() => { fail(new ApiError(0)); }); };
   return <View className="gap-4">
-    {error && <Text accessibilityRole="alert" className="text-fg">{t(error.key)}</Text>}
+    {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(error.key)}</Text>}
     {stage.step === "confirm" ? <>
-      <Text className="text-fg">{t("mfaManual")}</Text>
-      <Text className="text-fg">{stage.secret}</Text>
+      <Text className="font-sans text-base text-fg">{t("mfaManual")}</Text>
+      <Text className="font-mono text-sm text-fg">{stage.secret}</Text>
       <Proof locale={locale} verify={(_, code) => advance(code)} />
     </> : <>
       {stage.step === "save" && <>
-        <Text className="text-fg">{t("mfaSave")}</Text>
-        {stage.codes.map((code, index) => <Text key={index} className="text-fg">{code}</Text>)}
+        <Text className="font-sans text-base text-fg">{t("mfaSave")}</Text>
+        {stage.codes.map((code, index) => <Text key={index} className="font-mono text-sm text-fg">{code}</Text>)}
       </>}
       <Action disabled={busy} label={t(busy ? "loading" : stage.step === "save" ? "mfaSaved" :
         stage.step === "refresh" ? "mfaRefresh" : "mfaStart")} onPress={next} />

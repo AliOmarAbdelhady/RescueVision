@@ -22,3 +22,5 @@ cross-field mismatch found locally: nothing is sent and the named fields are
 marked. describe() turns a server failure into a translated message plus
 field errors for the given input keys. A second submit while one is in flight
 is ignored. Lists refresh through after() only once the server confirms.
+
+Text and password fields float their label on focus or when populated. The label remains the accessible name after blur. File pickers and selects retain an external label so native prompts stay legible.

@@ -1,3 +1,4 @@
+import { SlidersHorizontal } from "lucide-react";
 import { Jurisdiction } from "./jurisdiction";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
@@ -123,7 +124,7 @@ export function Administration({ user, locale, client, supplemental = false }: O
   if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
     <section className="grid min-inline-0 gap-4 border-bs border-border pbs-6" aria-label={t("administration")}>
-      <h2 className="text-2xl font-semibold">{t("administration")}</h2>
+      <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><SlidersHorizontal aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("administration")}</h2>
       <div className="flex flex-wrap gap-2">
         {panels.map(name => <Action key={name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
           onPress={() => { select(name); }} />)}

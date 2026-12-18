@@ -1,3 +1,4 @@
+import { Bell } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { inbox, type Gateway, type Notification, type Profile } from "@rescuevision/api";
@@ -47,7 +48,7 @@ export function InboxPanel({ client, user, locale }: Props) {
   }
   return <section className="grid min-inline-0 gap-3" aria-label={t("notifications")}>
     <div className="flex flex-wrap items-center gap-2">
-      <h2 className="me-auto text-2xl font-semibold">{t("notifications")}</h2>
+      <h2 className="me-auto flex items-center gap-3 text-2xl font-semibold tracking-tight"><Bell aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("notifications")}</h2>
       <Action label={t("unreadOnly")} variant={unread ? "primary" : "secondary"} onPress={() => { setUnread(true); }} />
       <Action label={t("allNotifications")} variant={unread ? "secondary" : "primary"} onPress={() => { setUnread(false); }} />
     </div>

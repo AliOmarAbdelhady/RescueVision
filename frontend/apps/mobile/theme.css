@@ -1,3 +1,22 @@
 @import "../../packages/config/tailwind/theme.css";
 @import "nativewind/theme";
 @source "../../packages/ui";
+
+/* Yoga needs physical dimensions for the shared logical sizing utilities. */
+.block-full.inline-full { @apply size-full; }
+.block-9.inline-9 { @apply size-9; }
+.block-16.inline-16 { @apply size-16; }
+.block-1 { @apply h-1; }
+.block-4 { @apply h-4; }
+.block-5 { @apply h-5; }
+.block-80 { @apply h-80; }
+.inline-1 { @apply w-1; }
+.inline-1\/2 { @apply w-1/2; }
+.inline-3\/4 { @apply w-3/4; }
+.min-block-12 { @apply min-h-12; }
+.min-inline-12 { @apply min-w-12; }
+.block-16.inline-24 { @apply h-16 w-24; }
+.min-block-14 { @apply min-h-14; }
+.max-inline-11\/12 { @apply max-w-11/12; }
+.inline-8 { @apply w-8; }
+.max-block-full { @apply max-h-full; }

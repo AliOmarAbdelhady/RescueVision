@@ -73,6 +73,7 @@ function Form({ client, locale, user, complete, mode, select }: FormProps) {
         <form.Field name={name} key={name} validators={{ onSubmit: ({ value }) => checks[name].safeParse(value).success ? undefined : t("invalidField") }}>
           {field => <Field label={t(name)} maxLength={limits[name]} value={field.state.value}
             secret={name.includes("password") || name === "token"}
+            passwordLocale={name.includes("password") ? locale : undefined}
             onChange={value => { fail(undefined); field.handleChange(value); }}
             error={field.state.meta.errors.length || failure?.validationFor(fields[mode]).fields.has(name)
               ? t("invalidField") : undefined} />}

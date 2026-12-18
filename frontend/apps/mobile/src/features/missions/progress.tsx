@@ -83,35 +83,35 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
     run(remove).catch(() => { report(t("progressStorage")); });
   }
 
-  return <View className="gap-2">
+  return <View className="gap-3">
     <Status locale={locale} query={access} />
-    <Text accessibilityRole="header" className="text-fg">{t("history")}</Text>
+    <Text accessibilityRole="header" className="font-sans text-lg font-semibold text-fg">{t("history")}</Text>
     <Status locale={locale} query={history} />
-    {history.isSuccess && !history.data.pages[0]?.items.length && <Text className="text-fg">{t("noRecords")}</Text>}
+    {history.isSuccess && !history.data.pages[0]?.items.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {history.isSuccess && history.data.pages.flatMap(page => page.items).map(change => {
       const label = entry(t(change.from_status ?? "unset"), t(change.to_status));
-      return <Text key={change.id} className="text-fg">{label} · {new Date(change.changed_at).toLocaleString(locale.locale)}</Text>;
+      return <Text key={change.id} className="font-sans text-sm text-fg-muted">{label} · {new Date(change.changed_at).toLocaleString(locale.locale)}</Text>;
     })}
     {history.isSuccess && history.hasNextPage && <Action variant="secondary" disabled={history.isFetching} label={t("more")}
       onPress={() => { history.fetchNextPage().catch(() => { report(t("errors.unknown")); }); }} />}
-    {queue.isPending && <Text className="text-fg">{t("loading")}</Text>}
+    {queue.isPending && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
     {queue.isError && <Status locale={locale} query={queue} />}
-    {problem !== "" && <Text accessibilityRole="alert" className="text-fg">{problem}</Text>}
-    {(!writable || !next) && <Text className="text-fg">{t("progressLocked")}</Text>}
+    {problem !== "" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{problem}</Text>}
+    {(!writable || !next) && <Text className="font-sans text-base font-medium text-severity-high">{t("progressLocked")}</Text>}
     {row && <>
-      {pending && <Text className="text-fg">{t(pending)}</Text>}
-      <Text accessibilityRole="alert" className="text-fg">{t(row.state === "queued" ? "sosQueued" :
+      {pending && <Text className="font-sans text-base text-fg">{t(pending)}</Text>}
+      <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(row.state === "queued" ? "sosQueued" :
         row.state === "sending" ? "sosSending" : row.state === "expired" ? "sosExpired" : review ? "sosReview" : "sosUnconfirmed")}</Text>
-      {code && <Text className="text-fg">{t(code)}</Text>}
+      {code && <Text className="font-sans text-base text-fg">{t(code)}</Text>}
       {superseded && <Action disabled={busy} label={t("progressHold")} onPress={() => { submit(true); }} />}
       {review ? <>
-        <Text className="text-fg">{t("progressReview")}</Text>
+        <Text className="font-sans text-base text-fg">{t("progressReview")}</Text>
         <Action disabled={busy} label={t("progressRemove")} onPress={() => { submit(true); }} />
       </> : next && pending === next && <Action disabled={!ready} label={t("progressRetry")} onPress={() => { submit(); }} />}
     </>}
     {queue.isSuccess && row === null && next && writable && (confirm === next ? <>
-      <Text className="text-fg">{t(next)}</Text>
-      {next === "IN_PROGRESS" && <Text className="text-fg">{t("startWarning")}</Text>}
+      <Text className="font-sans text-base text-fg">{t(next)}</Text>
+      {next === "IN_PROGRESS" && <Text className="font-sans text-base font-medium text-severity-high">{t("startWarning")}</Text>}
       <Action disabled={!ready} label={t("continueAction")} onPress={() => { submit(); }} />
       <Action disabled={busy} variant="secondary" label={t("cancel")} onPress={() => { choose(undefined); }} />
     </> : <Action disabled={!ready} label={t(next === "IN_PROGRESS" ? "missionStart" : "missionFinish")} onPress={() => { choose(next); }} />)}
@@ -120,7 +120,7 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
 
 export function Progress(props: Props) {
   const [shown, toggle] = useState(false);
-  return <View className="gap-2">
+  return <View className="gap-3">
     <Action variant="secondary" label={props.locale.t(shown ? "hideProgress" : "missionProgress")} onPress={() => { toggle(!shown); }} />
     {shown && <Controls {...props} />}
   </View>;

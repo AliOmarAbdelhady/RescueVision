@@ -1,9 +1,24 @@
 import "../theme.css";
-import { Slot } from "expo-router";
+import { Stack } from "expo-router";
 import { useLocales } from "expo-localization";
+import { useFonts } from "expo-font";
+import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
+import { IBMPlexSansArabic_400Regular } from "@expo-google-fonts/ibm-plex-sans-arabic/400Regular";
+import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Medium";
+import { Oswald_700Bold } from "@expo-google-fonts/oswald/700Bold";
 import { RecoveryBoundary } from "@rescuevision/ui/native";
 import { language } from "@rescuevision/i18n";
 
 export default function Layout() {
-  return <RecoveryBoundary locale={language(useLocales()[0].languageTag)}><Slot /></RecoveryBoundary>;
+  const locale = language(useLocales()[0].languageTag);
+  const [loaded, error] = useFonts({
+    Inter: Inter_400Regular,
+    IBMPlexSansArabic: IBMPlexSansArabic_400Regular,
+    JetBrainsMono: JetBrainsMono_500Medium,
+    Oswald: Oswald_700Bold,
+  });
+  if (!loaded && !error) return null;
+  return <RecoveryBoundary locale={locale}>
+    <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
+  </RecoveryBoundary>;
 }

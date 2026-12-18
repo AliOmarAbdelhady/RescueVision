@@ -1,0 +1,10 @@
+@reference "../../../../packages/config/tailwind/theme.css";
+
+html[data-theme="light"] { color-scheme: light; }
+html:has(dialog[data-appearance][open]) { overflow: hidden; }
+dialog[data-appearance]::backdrop { @apply bg-brand-night/60 backdrop-blur-sm; }
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  dialog[data-appearance] { @apply bg-surface-raised backdrop-blur-none; }
+  dialog[data-appearance]::backdrop { @apply bg-brand-night backdrop-blur-none; }
+}

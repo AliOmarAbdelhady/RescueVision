@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="0 0 384 384" fill="none" stroke="currentColor">
+  <defs>
+    <pattern id="cell" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M0 48V0H48" opacity=".36"/>
+    </pattern>
+    <pattern id="register" width="192" height="192" patternUnits="userSpaceOnUse">
+      <rect width="192" height="192" fill="url(#cell)" stroke="none"/>
+      <path d="M89 96h14m-7-7v14"/>
+      <circle cx="96" cy="96" r="13" stroke-dasharray="4 16.42" opacity=".72"/>
+    </pattern>
+  </defs>
+  <rect width="384" height="384" fill="url(#register)" stroke="none"/>
+</svg>

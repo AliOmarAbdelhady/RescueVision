@@ -34,9 +34,9 @@ export function FieldReports(props: Props) {
     <Action variant="secondary" label={props.locale.t("fieldReports")} onPress={() => { toggle(!open); }} />
     {open && <Reports {...props} />}
     <Action variant="secondary" label={t(limits ? "back" : "otherFieldReports")} onPress={() => { explain(!limits); }} />
-    {limits && <View className="gap-2">
-      <Text accessibilityRole="header" className="text-fg">{t("fieldReportLimits")}</Text>
-      {refused.map(key => <Text className="text-fg" key={key}>{t(key)}</Text>)}
+    {limits && <View className="gap-3">
+      <Text accessibilityRole="header" className="font-sans text-lg font-semibold text-fg">{t("fieldReportLimits")}</Text>
+      {refused.map(key => <Text className="font-sans text-base text-fg" key={key}>{t(key)}</Text>)}
     </View>}
   </>;
 }
@@ -98,20 +98,20 @@ function Reports({ scope, client, incident, locale, saving }: Props) {
       });
     },
   });
-  return <View className="gap-2">
+  return <View className="gap-3">
     <Status locale={locale} query={query} />
-    {error && <Text accessibilityRole="alert" className="text-fg">{t(error)}</Text>}
+    {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(error)}</Text>}
     {query.isSuccess && <>
-      {!row ? <Text className="text-fg">{t("noRecords")}</Text> : <>
-        <Text className="text-fg">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
-        <Text className="text-fg" accessibilityLiveRegion="polite">{t(row.state === "confirmed" && !receipt ? "fieldStorage" : states[row.state])}</Text>
-        {received && <Text className="text-fg">{received}</Text>}
+      {!row ? <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text> : <>
+        <Text className="font-sans text-sm text-fg-muted">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
+        <Text className="font-sans text-base font-semibold text-fg" accessibilityLiveRegion="polite">{t(row.state === "confirmed" && !receipt ? "fieldStorage" : states[row.state])}</Text>
+        {received && <Text className="font-sans text-base text-fg">{received}</Text>}
         {body && <>
-          <Text className="text-fg">{count}</Text>
-          <Text className="text-fg">{body.location.lat} · {body.location.lon} · {accuracy}</Text>
-          {body.note && <Text className="text-fg">{body.note}</Text>}
+          <Text className="font-sans text-base text-fg">{count}</Text>
+          <Text className="font-mono text-sm text-fg">{body.location.lat} · {body.location.lon} · {accuracy}</Text>
+          {body.note && <Text className="font-sans text-base text-fg">{body.note}</Text>}
         </>}
-        {reason && <Text accessibilityRole="alert" className="text-fg">{t(reason)}</Text>}
+        {reason && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(reason)}</Text>}
         {pending && body && <Action disabled={busy} label={t("fieldSendReport")}
           onPress={() => { run((box, signal) => box.sendReport(client, actor, incident, row.id, signal)).catch(report); }} />}
         {row.state !== "sending" && <Action disabled={busy} variant="secondary" label={t(pending ? "fieldHold" : "fieldDeleteReport")}

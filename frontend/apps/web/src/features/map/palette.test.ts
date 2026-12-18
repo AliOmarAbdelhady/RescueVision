@@ -11,7 +11,7 @@ function token(name: string, css = theme) {
 
 test("Vite resolves both map palettes from semantic theme tokens", () => {
   expect(palette("dark")).toEqual({
-    surface: token("color-brand-navy"), accent: token("color-brand-cyan"), ink: token("color-white"),
+    surface: token("color-brand-navy"), accent: token("rs-accent", theme.split('[data-theme="dark"]')[1]), ink: token("color-white"),
   });
   expect(palette("light")).toEqual({
     surface: token("color-brand-light"), accent: token("rs-accent", theme.split('[data-theme="light"]')[1]),

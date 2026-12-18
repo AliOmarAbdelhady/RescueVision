@@ -127,19 +127,19 @@ export function SharePosition({ client, actor, incident, locale, saving }: Props
     .replace("{seconds}", Math.max(0, Math.floor(age / 1000)).toLocaleString(locale.locale))
     .replace("{accuracy}", Number(fix.accuracy).toLocaleString(locale.locale));
   const failure = savedProblem(saved?.last_error ?? null);
-  return <View className="gap-2">
-    <Text accessibilityRole="header" className="text-fg">{t("positionOnce")}</Text>
-    {busy && <Text className="text-fg">{t("loading")}</Text>}
-    {issue && <Text accessibilityRole="alert" className="text-fg">{t(issue)}</Text>}
-    {measure && <Text className="text-fg">{measure}</Text>}
-    {saved && <Text className="text-fg">
+  return <View className="gap-3">
+    <Text accessibilityRole="header" className="font-sans text-lg font-semibold text-fg">{t("positionOnce")}</Text>
+    {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
+    {issue && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(issue)}</Text>}
+    {measure && <Text className="font-mono text-sm text-fg">{measure}</Text>}
+    {saved && <Text className="font-sans text-sm text-fg-muted">
       {new Date(saved.queued_at).toLocaleString(locale.locale)} · {t(pending ? "positionPending" :
         saved.state === "confirmed" ? "positionAccepted" : "positionReview")}
     </Text>}
-    {failure && <Text accessibilityRole="alert" className="text-fg">{t(failure)}</Text>}
-    {reviews.slice(0, reviewCount).map(row => <View key={row.id} className="gap-2">
-      <Text className="text-fg">{new Date(row.queued_at).toLocaleString(locale.locale)} · {t("positionReview")}</Text>
-      <Text className="text-fg">{t(savedProblem(row.last_error) ?? "errors.unknown")}</Text>
+    {failure && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(failure)}</Text>}
+    {reviews.slice(0, reviewCount).map(row => <View key={row.id} className="gap-3 border-bs border-border pbs-4">
+      <Text className="font-sans text-sm text-fg-muted">{new Date(row.queued_at).toLocaleString(locale.locale)} · {t("positionReview")}</Text>
+      <Text className="font-sans text-base text-fg">{t(savedProblem(row.last_error) ?? "errors.unknown")}</Text>
       {deleting === row.id ? <>
         <Action label={t("continueAction")} disabled={busy} onPress={() => {
           remove(row.id).catch(() => { report("positionStorage"); });

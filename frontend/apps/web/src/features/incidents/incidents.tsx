@@ -1,3 +1,4 @@
+import { MapPinned } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useIncidents, type Profile, type Scope } from "@rescuevision/api";
@@ -14,7 +15,7 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
   const query = useIncidents(client, scope, { status: selection.status });
   const items = query.data?.pages.flatMap(page => page.items);
   return <>
-    <h2 className="text-2xl font-semibold">{t("incidents")}</h2>
+    <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><MapPinned aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("incidents")}</h2>
     <Declare client={client} scope={scope} user={user} locale={locale} />
     <div className="flex flex-wrap gap-2">
       {[undefined, ...statuses].map(status => <Action key={status ?? "all"} label={t(status ?? "all")}

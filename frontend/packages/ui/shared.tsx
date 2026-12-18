@@ -16,6 +16,7 @@ export interface FieldProps {
   maxLength: number;
   error?: string;
   secret?: boolean;
+  passwordLocale?: Locale;
 }
 export interface BoundaryProps {
   children: ReactNode;
