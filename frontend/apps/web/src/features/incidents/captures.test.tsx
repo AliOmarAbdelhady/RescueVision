@@ -122,6 +122,40 @@ test("frame zero requires video, then only status acceptance exposes the image I
   await person.click(within(area).getByRole("button", { name: t("refresh") }));
   await view.findByText(result);
 });
+test.each(["en", "ar"] as const)("an interrupted capture keeps one upload and one key until it resumes (%s)", async lang => {
+  const origin = "https://objects.example";
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  const put = vi.fn().mockRejectedValueOnce(new TypeError("offline")).mockResolvedValue(new Response(null));
+  vi.stubGlobal("fetch", put);
+  const expires_at = "2099-01-01T00:00:00Z";
+  let received = false;
+  const { click, view, t, seen, person } = setup(url => {
+    if (url.pathname.endsWith("/upload-intents")) return Response.json({ intent_id: image, expires_at, part_size: null,
+      put_urls: [origin + "/bucket/quarantine/" + image + "?X-Amz-Signature=test"] }, { status: 201 });
+    if (url.pathname.endsWith("/complete")) {
+      received = true;
+      return Response.json({ intent_id: image, status_url: "/status" }, { status: 202 });
+    }
+    if (url.pathname.endsWith("/upload-intents/" + image)) return Response.json({ intent_id: image, expires_at,
+      status: received ? "REJECTED" : "PENDING", result_id: null, reject_code: received ? "duplicate_image" : null });
+    return undefined;
+  }, true, language(lang));
+  await click(id);
+  await person.upload(await view.findByLabelText(t("captureFile")), new File(["image"], "capture.png", { type: "image/png" }));
+  await click(t("captureUpload"));
+  await person.selectOptions(view.getByLabelText(t("captureKind")), "PHOTO");
+  await person.selectOptions(view.getByLabelText(t("captureBand")), "RGB");
+  await click(t("continueAction"));
+  await view.findByText(t("uploadPending"));
+  expect(seen.some(req => req.url.endsWith("/complete"))).toBe(false);
+  await person.click(within(view.getByRole("region", { name: t("captureUpload") })).getByRole("button", { name: t("retry") }));
+  // The server found the same image already in this session. The screen shows its reason instead of success.
+  await view.findByText("duplicate_image");
+  expect(view.queryByText(t("uploadAccepted"))).toBeNull();
+  const created = seen.filter(req => req.method === "POST" && req.url.endsWith("/upload-intents"));
+  expect(new Set(created.map(req => req.headers.get("Idempotency-Key"))).size).toBe(1);
+  expect(put).toHaveBeenCalledTimes(2);
+});
 test("closed scope never offers upload despite an open session", async () => {
   vi.stubEnv("VITE_STORAGE_ORIGIN", "https://objects.example");
   const { view, click, t } = setup(() => undefined, false);

@@ -1079,6 +1079,7 @@
   "detectionCrop": "Proposed detection enlarged from the original image",
   "detectionOverlay": "Original image with the proposed detection outlined",
   "detectionDownload": "Save original image",
+  "originalPreview": "This TIFF cannot be previewed here. Save the original to inspect it.",
   "trackCheck": "Compare existing cases",
   "trackConfirm": "I checked the evidence and cases. Create a verified case",
   "trackOverride": "Create a separate verified case despite the nearby case",

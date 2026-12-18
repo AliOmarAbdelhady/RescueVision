@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { writeArrayBuffer } from "geotiff";
 import { row as existing } from "./case-fixture";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
@@ -21,7 +22,7 @@ const track = { id, first_seen_at: time, last_seen_at: time, last_position: loca
 const history = { ...track, detection_ids: [23], path: [location], nearby_request_ids: [incident] };
 const cache = new QueryClient();
 const page = (items: unknown[]) => Response.json({ items, next_cursor: null });
-afterEach(() => { cleanup(); cache.clear(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { cleanup(); cache.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined, writable = false, review?: string) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
@@ -106,6 +107,43 @@ test.each(["allowed", "allowed Arabic", "wrong image", "wrong path", "overrun"])
     expect(read).not.toHaveBeenCalled();
   }
   expect(JSON.stringify(cache.getQueryCache().getAll().map(q => q.state.data))).not.toContain("X-Amz");
+});
+
+test.each(["drawn", "unsupported"])("a TIFF original is %s without losing the saved file", async mode => {
+  const origin = "https://objects.example";
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  const bytes = mode === "drawn" ? writeArrayBuffer(new Uint8Array(40 * 30 * 3), { width: 40, height: 30, SamplesPerPixel: 3,
+    BitsPerSample: [8, 8, 8], PhotometricInterpretation: 2 }) : new ArrayBuffer(8);
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(bytes, { headers: {
+    "Content-Length": String(bytes.byteLength), "Content-Type": "image/tiff" } })));
+  vi.stubGlobal("ImageData", vi.fn());
+  vi.stubGlobal("URL", class extends URL {
+    static override createObjectURL = () => "blob:preview";
+    static override revokeObjectURL = () => undefined;
+  });
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(vi.fn().mockReturnValue({ putImageData: vi.fn() }));
+  vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation(done => { done(new Blob(["png"])); });
+  // jsdom has no Blob.arrayBuffer.
+  Object.defineProperty(window.Blob.prototype, "arrayBuffer", { configurable: true, value: () => Promise.resolve(bytes) });
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const { click, t, view } = setup(language("ar"), url => url.searchParams.get("include_download_url") === "true" ?
+    Response.json({ id: incident, session_id: id, media_kind: "PHOTO", frame_index: null, width_px: 40, height_px: 30,
+      spectral_band: "RGB", captured_at: time, camera_position: null, altitude_agl_m: null, gps_accuracy_m: null,
+      gimbal_pitch: null, gimbal_yaw: null, gimbal_roll: null, gsd_cm: null, excluded: false, excluded_reason: null,
+      download_url: origin + "/bucket/incidents/" + incident + "/captures/" + id + "/raw/" + incident +
+        "?X-Amz-Date=" + stamp + "&X-Amz-Expires=60&X-Amz-Signature=test" }) : undefined);
+  await click("23");
+  await click(t("detectionOriginal"));
+  await view.findByRole("button", { name: t("detectionDownload") });
+  if (mode === "drawn") {
+    const overlay = view.getByRole("img", { name: t("detectionOverlay") });
+    expect(overlay.getAttribute("viewBox")).toBe("0 0 40 30");
+    expect(warn).not.toHaveBeenCalled();
+  } else {
+    expect(view.getByText(t("originalPreview"))).toBeTruthy();
+    expect(view.queryByRole("img")).toBeNull();
+  }
 });
 
 const recent = { ...history, age_seconds: 4, is_outdated: false };
