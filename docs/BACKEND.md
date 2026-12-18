@@ -198,6 +198,18 @@ Run `uv run --locked pytest -q -o addopts="" tests/unit/test_imagery_submission.
 
 Cookie-authenticated writes need an `Origin` equal to `RV_CONSOLE_ORIGIN` and `Sec-Fetch-Site: same-origin`; otherwise 403. Web sign-in needs the same checks (login CSRF). Bearer requests skip it. Every response carries `Cache-Control: no-store` unless the route sets its own.
 
+### Local demo MFA
+
+On an isolated demo API, set `RV_ENVIRONMENT=development`, `RV_TLS_MODE=local` and
+`RV_DEV_FIXED_MFA_CODE=111111`. The optional code must contain exactly six ASCII digits.
+The API refuses to start with a fixed code outside development or with public TLS.
+It warns once at startup without logging the code. Leave the setting unset on real servers.
+
+The demo code works for staff TOTP enrollment confirmation and fresh password-backed
+challenges, including repeated challenges within one authenticator interval. Each challenge
+still allows one attempt. Authenticator codes, recovery codes, lockouts, rate limits and
+citizen SMS verification keep their usual rules. See the [demo overlay](../deploy/backend.md#local-demo-sign-in).
+
 ## Rate limits
 
 Each route names one bucket with `dependencies=limited("<bucket>")`. `LimitedRoute` runs the address check before the body is read, and `tests/api/test_rate_limits.py` pins every route to its bucket. Counters are exact GCRA on a monotonic clock, held in memory by one API process (OD-21). Running several processes multiplies every limit. The durable counters are the sign-in lockout and the citizen code limits. Limits count attempts, not successes. The client address is the TCP peer; `X-Forwarded-For` is read only from a peer in `RV_TRUSTED_PROXIES`, and IPv6 is also counted per /64. Over a limit the answer is 429 `rate_limited` with `Retry-After`. Bodies are limited to 1 MiB (413).

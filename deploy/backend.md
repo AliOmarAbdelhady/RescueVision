@@ -14,6 +14,23 @@ deploy/tests/backend-compose.sh
 
 For the actual deployment, export RV_BACKEND_IMAGE, RV_SECRET_ROOT, RV_STORAGE_DATA, RV_CONSOLE_ORIGIN and RV_TRUSTED_PROXIES. The proxy list is a JSON array of Caddy's private addresses. Use a dedicated, persistent storage directory writable by UID 10001. Do not use the Docker writable layer for objects. Set RV_S3_BUCKET consistently on Caddy and the backend. See [signed objects](../docs/DEPLOY.md#signed-objects) for build origins.
 
+## Local demo sign-in
+
+Use only on an isolated local stack with demo accounts and local TLS. After building
+the local image and setting the usual stack variables, run from the repository root.
+
+```sh
+export RV_BACKEND_IMAGE=rescuevision/backend:local
+export RV_ENVIRONMENT=development RV_TLS_MODE=local RV_DEV_FIXED_MFA_CODE=111111
+docker compose -f deploy/compose.yaml -f deploy/compose.demo.yaml up -d --no-deps --force-recreate api
+```
+
+The overlay passes the settings to the API only. Confirm the startup warning
+`development_fixed_mfa_code_enabled_local_use_only`. Use the account password, then
+`111111` for enrollment or sign-in. The API rejects a fixed code in production or
+with public TLS. To disable it, unset `RV_DEV_FIXED_MFA_CODE` and recreate the API
+with the base Compose file alone. Never include this overlay on a real server.
+
 ## Provision privately
 
 1. Follow [first start](../docs/DEPLOY.md#first-start) for the core stack. With the fragment alone, prepare the migrated PostgreSQL database and non-owner role logins. The database must be reachable from the private network. Do not run the destructive test builder on a persistent database.

@@ -109,6 +109,7 @@ def create_app(
             passwords=PasswordHasher(max_concurrent=settings.password_hash_concurrency),
             email=email or LogOnlyEmailSender(),
             console_origin=settings.console_origin,
+            dev_fixed_mfa_code=settings.dev_fixed_mfa_code,
         )
         if sleep is not None:
             services = replace(services, sleep=sleep)
@@ -166,6 +167,8 @@ def create_app(
         )
         app.state.event_listener = listener
         listener.start()
+        if settings.dev_fixed_mfa_code is not None:
+            log.warning("development_fixed_mfa_code_enabled_local_use_only")
         log.info("startup", environment=settings.environment)
         try:
             yield

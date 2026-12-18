@@ -14,7 +14,16 @@ import re
 from pathlib import Path
 from typing import Annotated, Final, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr, ValidationError
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
@@ -123,6 +132,22 @@ class Settings(BaseSettings):
     stationary_policy: StationaryPolicy | None = None
     embeddings_enabled: bool = False
     environment: Literal["development", "test", "production"] = "production"
+    tls_mode: Literal["local", "plain", "public"] | None = None
+    dev_fixed_mfa_code: SecretStr | None = Field(default=None, repr=False)
+
+    @field_validator("dev_fixed_mfa_code")
+    @classmethod
+    def _local_mfa(cls, code: SecretStr | None, info: ValidationInfo) -> SecretStr | None:
+        if code is None:
+            return None
+        if info.data.get("environment") != "development" or info.data.get("tls_mode") == "public":
+            msg = "requires RV_ENVIRONMENT=development and non-public TLS"
+            raise ValueError(msg)
+        if not re.fullmatch(r"[0-9]{6}", code.get_secret_value()):
+            msg = "requires exactly six ASCII digits"
+            raise ValueError(msg)
+        return code
+
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # Inside the container this is 0.0.0.0, set by the Compose file; Caddy is the only client.
     bind_host: str = Field(default="127.0.0.1", pattern=r"^[0-9a-fA-F.:]+$|^localhost$")
