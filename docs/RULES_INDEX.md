@@ -30,4 +30,4 @@ Locked. Every rule ID, the one document that defines it, and how it is enforced.
 9. A list without pagination or an input without bounds (B2, B3).
 10. A weakened, skipped or deleted test, or a new lint suppression (P2).
 11. An edit to a locked file (G2).
-12. "Done" without having run the gates (P3).
+12. "Done" without having run the gates during the PR (P3).

@@ -52,7 +52,7 @@ The web app is static files. There is no Node.js server in production.
 
 | ID | Rule | Gate |
 |---|---|---|
-| C1 | OpenAPI generated from FastAPI is the only API source. The web and mobile clients are generated from it; never hand-write API types. A contract change is its own PR, merged before code that uses it. | Regenerate and fail on drift; compile both clients |
+| C1 | OpenAPI generated from FastAPI is the only API source. The web and mobile clients are generated from it; never hand-write API types. A contract change is its own commit, landed before code that uses it. | Regenerate and fail on drift; compile both clients |
 | C2 | Events use one versioned envelope: `id` (per-incident cursor), `schema_version`, `incident_id`, `type`, `occurred_at` (UTC), `correlation_id`, typed `payload`. Clients deduplicate by `id` and resync when told their cursor is too old. | Event fixtures replayed on web and mobile |
 | C3 | The AI service contract carries job ID, input object key and hash, coordinate system, units, model digest, result provenance, failure reason and deadline. Unknown models, external URLs and unit mismatches are rejected before anything is stored. | Same golden requests run by the service and the worker |
 | C4 | Never break the last released API or a queued offline payload: no removed fields, changed enum meanings or changed status semantics while old mobile clients can still reconnect. | `oasdiff breaking` against the released schema; old payload fixtures |

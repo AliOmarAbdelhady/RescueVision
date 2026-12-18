@@ -35,11 +35,15 @@ Each folder has its own short `AGENTS.md` with its gate and its most-broken rule
 
 ## Every task: before and after
 
-Before you edit:
-1. Your base is `dev`, never `main`. Pull `dev`, create your branch from it (`<github-user>/<topic>`), and open the PR into `dev`. Only the owner merges `dev` into `main`.
-2. Read this file, the folder's `AGENTS.md`, and the area doc. Write a short plan naming the rule IDs and tests you will satisfy.
+How work flows (fast by design; details in [docs/DEV_WORKFLOW.md](docs/DEV_WORKFLOW.md#git)):
+- Work on one working branch from `dev` (`<github-user>/<topic>`) and keep committing to it. No new branch, PR or test run for each small change.
+- After a large change, ask the owner: "Shall I open a PR into `dev` and run the tests?" Open a PR only when the owner says yes.
+- Testing runs during the PR, not before and not after: open the PR into `dev`, run `make check` (CI runs too), and fix failures on the branch until green. Only the owner merges.
 
-After you edit, check every item and report each one:
+Before you edit:
+1. Read this file, the folder's `AGENTS.md`, and the area doc. Know the rule IDs your change touches.
+
+While you edit, follow these (checked again during the PR):
 1. No hard-coded colours, sizes or styles; tokens only (W1).
 2. No hard-coded user-visible text; English and Arabic keys added together (W3).
 3. Reused shared components; nothing copied (W2).
@@ -47,9 +51,10 @@ After you edit, check every item and report each one:
 5. No N+1 queries; lists paginated; inputs bounded (B9, B3, B2).
 6. Every endpoint has allowed and denied authorization tests (B4).
 7. Tests added for the changed behaviour; bug fixes have a failing-first test (T1).
-8. `make check` passed, or the unrun gates are named.
-9. No locked file changed.
-10. Docs updated in the same PR, and any Markdown file your change made obsolete deleted (no stale docs; Git history is the archive).
+8. No locked file changed.
+9. Docs updated with the change, and any Markdown file your change made obsolete deleted (no stale docs; Git history is the archive).
+
+During the PR: `make check` passed, or the unrun gates are named, and each item above is reported.
 
 ## Locked files
 
@@ -57,7 +62,7 @@ Only the owner may change the files in `.github/locked-paths.txt`: all `AGENTS.m
 
 ## Never
 
-- Push to `main` or `dev`, branch from `main`, open a PR into `main` from anything but `dev`, force-push a shared branch, or merge your own PR.
+- Push to `main` or `dev`, branch from `main`, open a PR the owner did not ask for, open a PR into `main` from anything but `dev`, force-push a shared branch, or merge your own PR.
 - Change architecture, decisions, the workflow, CI, gates or the database security model.
 - Add the `owner-approved` label or set `RESCUEVISION_LOCKED_CHANGE_APPROVED`.
 - Weaken, skip or delete a test; add `eslint-disable`, `noqa` or `type: ignore` to get green (P2).
@@ -72,10 +77,10 @@ Only the owner may change the files in `.github/locked-paths.txt`: all `AGENTS.m
 ```
 make help        list commands
 make bootstrap   install git hooks
-make check       run every gate (UNRUN lines are gates not built yet)
+make check       run every gate during a PR (UNRUN lines are gates not built yet)
 make check-db    build the schema in a throwaway PostGIS and run its self-checks
 ```
 
 ## Done means
 
-The change does one thing, its gates pass, its tests prove the behaviour, the PR template is filled in (rule IDs, commands run, contract and migration effects, rollback), and nothing above was broken. All rules: [docs/RULES_INDEX.md](docs/RULES_INDEX.md). Git and CI details: [docs/DEV_WORKFLOW.md](docs/DEV_WORKFLOW.md).
+The owner asked for the PR, its gates pass during the PR, its tests prove the behaviour, the PR template is filled in (rule IDs, commands run, contract and migration effects, rollback), and nothing above was broken. All rules: [docs/RULES_INDEX.md](docs/RULES_INDEX.md). Git and CI details: [docs/DEV_WORKFLOW.md](docs/DEV_WORKFLOW.md).

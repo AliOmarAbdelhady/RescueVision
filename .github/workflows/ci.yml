@@ -4,11 +4,11 @@
 # exists but whose gate is missing fails (fail closed).
 name: ci
 
-# Owner rule: workflows run for the main branch only (pull requests into main,
-# and pushes to main). Pushes to other branches do not run CI.
+# Owner rule: tests run during a pull request (into dev or main) and on pushes
+# to main. Pushes to work branches do not run CI.
 on:
   pull_request:
-    branches: [main]
+    branches: [dev, main]
   push:
     branches: [main]
 
@@ -36,6 +36,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Only dev merges into main (DEC-14)
+        if: github.event.pull_request.base.ref == 'main'
         env:
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
