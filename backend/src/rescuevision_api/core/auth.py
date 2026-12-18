@@ -54,6 +54,7 @@ Permission = Literal[
     "incident.create",
     "incident.invite",
     "incident.view",
+    "incident.assign",
     "mission.create",
     "mission.assign",
     "mission.update_status",

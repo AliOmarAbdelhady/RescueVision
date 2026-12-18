@@ -19,6 +19,7 @@ INSERT INTO permissions (code, description) VALUES
   ('incident.create',      'Declare a new incident'),
   ('incident.invite',      'Invite other agencies to an incident'),
   ('incident.view',        'View incidents the agency has joined'),
+  ('incident.assign',      'Assign agency staff to an incident'),
   ('mission.create',       'Create missions'),
   ('mission.assign',       'Assign missions to teams or responders'),
   ('mission.update_status','Update the status of an assigned mission'),
@@ -43,11 +44,11 @@ INSERT INTO role_permissions (role_code, permission_code)
 SELECT 'PLATFORM_ADMIN', code FROM permissions;
 
 INSERT INTO role_permissions (role_code, permission_code)
-SELECT 'AGENCY_ADMIN', unnest(ARRAY['user.manage','team.manage','incident.view','report.generate']);
+SELECT 'AGENCY_ADMIN', unnest(ARRAY['user.manage','team.manage','incident.view','incident.assign','report.generate']);
 
 INSERT INTO role_permissions (role_code, permission_code)
 SELECT 'COMMANDER', unnest(ARRAY[
-  'incident.create','incident.invite','incident.view','mission.create','mission.assign',
+  'incident.create','incident.invite','incident.view','incident.assign','mission.create','mission.assign',
   'mission.update_status','assessment.review','route.plan','case.verify','case.triage',
   'alert.resolve','sos.respond','report.generate','report.approve','report.share']);
 
