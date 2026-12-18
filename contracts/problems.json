@@ -140,6 +140,48 @@
       404
     ]
   },
+  "assignee_access_missing": {
+    "meaning": "Someone this mission would reach has no access to the incident.",
+    "message_key": "errors.assignee_access_missing",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_changed": {
+    "meaning": "The assignment changed: reload it and try again.",
+    "message_key": "errors.assignment_changed",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_closed": {
+    "meaning": "This assignment has already ended.",
+    "message_key": "errors.assignment_closed",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_exists": {
+    "meaning": "This person already has access or an open offer.",
+    "message_key": "errors.assignment_exists",
+    "statuses": [
+      409
+    ]
+  },
+  "assignment_expiry_past": {
+    "meaning": "The end of access must be in the future.",
+    "message_key": "errors.assignment_expiry_past",
+    "statuses": [
+      422
+    ]
+  },
+  "assignment_not_found": {
+    "meaning": "No such assignment in your agency's roster.",
+    "message_key": "errors.assignment_not_found",
+    "statuses": [
+      404
+    ]
+  },
   "assignment_not_pending": {
     "meaning": "This assignment is no longer pending or is not yours.",
     "message_key": "errors.assignment_not_pending",
@@ -522,6 +564,13 @@
       409
     ]
   },
+  "incident_overlap_undisclosed": {
+    "meaning": "Another live operation, which you may not see, covers part of this area. Ask your control room to coordinate, or confirm the overlap.",
+    "message_key": "errors.incident_overlap_undisclosed",
+    "statuses": [
+      409
+    ]
+  },
   "incident_read_only": {
     "meaning": "You can see this incident but not act in it (historical, or platform admin).",
     "message_key": "errors.incident_read_only",
@@ -583,6 +632,13 @@
     "message_key": "errors.invalid_token",
     "statuses": [
       401
+    ]
+  },
+  "invitation_not_found": {
+    "meaning": "No such invitation for you or your agency.",
+    "message_key": "errors.invitation_not_found",
+    "statuses": [
+      404
     ]
   },
   "invitation_not_open": {
@@ -973,6 +1029,13 @@
   "sos_transition": {
     "meaning": "This SOS cannot make that transition.",
     "message_key": "errors.sos_transition",
+    "statuses": [
+      409
+    ]
+  },
+  "staff_not_assignable": {
+    "meaning": "Only an active analyst or responder of your own agency can be assigned.",
+    "message_key": "errors.staff_not_assignable",
     "statuses": [
       409
     ]

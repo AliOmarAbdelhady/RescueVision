@@ -80,6 +80,23 @@ _ENTRIES: dict[str, Problem] = {
         (403,), "Lead agency required. Support withdrawal awaits owner decision OD-11."
     ),
     "incident_closed": Problem((409,), "This incident is closed."),
+    "incident_overlap_undisclosed": Problem(
+        (409,),
+        "Another live operation, which you may not see, covers part of this area. Ask your "
+        "control room to coordinate, or confirm the overlap.",
+    ),
+    "staff_not_assignable": Problem(
+        (409,), "Only an active analyst or responder of your own agency can be assigned."
+    ),
+    "assignment_expiry_past": Problem((422,), "The end of access must be in the future."),
+    "assignment_exists": Problem((409,), "This person already has access or an open offer."),
+    "assignment_not_found": Problem((404,), "No such assignment in your agency's roster."),
+    "assignment_changed": Problem((409,), "The assignment changed: reload it and try again."),
+    "assignment_closed": Problem((409,), "This assignment has already ended."),
+    "assignee_access_missing": Problem(
+        (409,), "Someone this mission would reach has no access to the incident."
+    ),
+    "invitation_not_found": Problem((404,), "No such invitation for you or your agency."),
     "incident_overlap": Problem((409,), "Confirm the overlap with a visible incident."),
     "incident_status_unchanged": Problem((409,), "This incident already has the requested status."),
     "agency_not_invitable": Problem((409,), "The agency cannot be invited to this incident."),

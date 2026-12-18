@@ -4,7 +4,7 @@
 -- app.* helpers (part 3) call them only with the signed-in user, so no caller
 -- can ask about somebody else. The worker gets narrow checks of its own.
 --
--- Errors: SQLSTATE RV403, RV404 or RV409, with the problem code as the message.
+-- Errors: SQLSTATE RV403, RV404, RV409 or RV422, with the problem code as the message.
 SET LOCAL lock_timeout = '2s';
 SET LOCAL statement_timeout = '30s';
 
@@ -140,6 +140,33 @@ CREATE TRIGGER stop_work AFTER UPDATE ON platform.incident_assignments
   FOR EACH ROW WHEN (OLD.state = 'ACTIVE' AND NEW.state <> 'ACTIVE')
   EXECUTE FUNCTION platform.assignment_closed();
 
+-- The roster changed: tell the managers of that agency, and nobody else. Runs
+-- for every transition, also an expiry, a withdrawal or a suspension.
+CREATE FUNCTION platform.assignment_changed() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = platform, public, pg_temp AS $$
+DECLARE
+  v_correlation text := current_setting('app.correlation_id', true);
+  v_managers jsonb;
+BEGIN
+  SELECT jsonb_agg(m.id) INTO v_managers FROM (
+    SELECT u.id FROM users u WHERE u.agency_id = NEW.agency_id AND u.status = 'ACTIVE'
+       AND u.deleted_at IS NULL AND u.role_code IN ('COMMANDER', 'AGENCY_ADMIN')
+     ORDER BY u.id LIMIT 200) m;
+  IF v_managers IS NOT NULL THEN
+    PERFORM platform.append_event_system(
+      NEW.incident_id, 'incident.assignment.changed', 1,
+      jsonb_build_array(jsonb_build_object('users', v_managers)),
+      jsonb_build_object('assignment_id', NEW.id, 'version', NEW.version, 'state', NEW.state),
+      CASE WHEN v_correlation ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           THEN v_correlation::uuid ELSE uuidv7() END,
+      app.current_user_id(), NULL);
+  END IF;
+  RETURN NULL;
+END $$;
+REVOKE EXECUTE ON FUNCTION platform.assignment_changed() FROM PUBLIC;
+CREATE TRIGGER y_changed AFTER INSERT OR UPDATE ON platform.incident_assignments
+  FOR EACH ROW EXECUTE FUNCTION platform.assignment_changed();
+
 -- An agency that leaves loses every grant and offer of its people. Joining
 -- again starts with an empty roster.
 CREATE FUNCTION platform.close_agency_grants() RETURNS trigger
@@ -258,7 +285,7 @@ DECLARE
 BEGIN
   u := platform.lock_assignable(p_incident, p_user);
   IF p_expires IS NOT NULL AND p_expires <= now() THEN
-    RAISE EXCEPTION USING ERRCODE = 'RV409', MESSAGE = 'assignment_expiry_past';
+    RAISE EXCEPTION USING ERRCODE = 'RV422', MESSAGE = 'assignment_expiry_past';
   END IF;
   -- A row whose time has run out no longer blocks a new grant.
   UPDATE platform.incident_assignments SET state = 'EXPIRED', closed_at = now(), version = version + 1
@@ -275,6 +302,9 @@ BEGIN
   IF v_id IS NULL THEN
     RAISE EXCEPTION USING ERRCODE = 'RV409', MESSAGE = 'assignment_exists';
   END IF;
+  -- An account notice: it names neither the incident nor the person who sent it.
+  INSERT INTO notifications (user_id, incident_id, kind, title, body, severity, next_delivery_at)
+  VALUES (u.id, NULL, 'INVITATION', 'notifications.invitation.title', 'notifications.invitation.body', 3, now());
   RETURN v_id;
 END $$;
 

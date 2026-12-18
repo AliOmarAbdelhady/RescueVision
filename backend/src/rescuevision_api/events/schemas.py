@@ -136,6 +136,15 @@ class ParticipationChanged(EventPayload):
     status: Literal["ACTIVE", "INVITED", "WITHDRAWN"]
 
 
+class IncidentAssignmentChanged(EventPayload):
+    """For the roster managers of one agency. Written by the database (07, 3)."""
+
+    event_type: ClassVar[str] = "incident.assignment.changed"
+    assignment_id: UUID
+    version: int
+    state: Literal["PENDING", "ACTIVE", "DECLINED", "REVOKED", "EXPIRED"]
+
+
 class ZoneChanged(EventPayload):
     event_type: ClassVar[str] = "zone.changed"
     zone_id: UUID

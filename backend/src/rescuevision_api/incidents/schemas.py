@@ -31,6 +31,7 @@ class IncidentQuery(PageQuery):
     disaster_type: Disaster | None = None
     is_historical: bool | None = None
     participation_status: Participation | None = None
+    q: Annotated[ShortText | None, Field(max_length=100)] = None
 
 
 IncidentName = Annotated[ShortText, Field(max_length=160)]
@@ -75,10 +76,20 @@ class Answer(StrictInput):
 
 class Participant(BaseModel):
     agency_id: UUID
+    agency_name: str
     participation: Literal["LEAD", "SUPPORT"]
     status: Participation
     invited_at: datetime
     joined_at: datetime | None
+
+
+class Capabilities(BaseModel):
+    """What the reader may do in this incident now."""
+
+    operations: bool = Field(description="Read its operational content, not only this header.")
+    manage_roster: bool
+    upload: bool
+    analyze: bool
 
 
 class Summary(BaseModel):
@@ -93,6 +104,10 @@ class Summary(BaseModel):
     started_at: datetime
     closed_at: datetime | None
     participation_status: Participation | None
+    capabilities: Capabilities
+    access_expires_at: datetime | None = Field(
+        description="When the reader's own assignment ends; null without an end."
+    )
 
 
 class Detail(Summary):

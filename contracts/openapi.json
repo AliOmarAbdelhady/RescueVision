@@ -24,6 +24,104 @@
         "title": "AcceptInvitationIn",
         "type": "object"
       },
+      "AccessReceipt": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "DECLINED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "state",
+          "version",
+          "expires_at"
+        ],
+        "title": "AccessReceipt",
+        "type": "object"
+      },
+      "AccountInvitation": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invited_at": {
+            "format": "date-time",
+            "title": "Invited At",
+            "type": "string"
+          },
+          "kind": {
+            "description": "STAFF: access offered to you. AGENCY: your agency is asked to join.",
+            "enum": [
+              "STAFF",
+              "AGENCY"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "version",
+          "invited_at",
+          "expires_at"
+        ],
+        "title": "AccountInvitation",
+        "type": "object"
+      },
       "ActiveAlert": {
         "properties": {
           "id": {
@@ -922,6 +1020,12 @@
       "Assign": {
         "additionalProperties": false,
         "properties": {
+          "grant_access": {
+            "default": false,
+            "description": "Also give the people who need it access to this incident. Without it, missing access is refused with assignee_access_missing.",
+            "title": "Grant Access",
+            "type": "boolean"
+          },
           "team_id": {
             "anyOf": [
               {
@@ -1061,6 +1165,58 @@
           "responded_at"
         ],
         "title": "Assignment",
+        "type": "object"
+      },
+      "AssignmentCandidate": {
+        "properties": {
+          "access": {
+            "enum": [
+              "NONE",
+              "PENDING",
+              "ACTIVE"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "assignment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open offer or access, if any.",
+            "title": "Assignment Id"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "role_code": {
+            "enum": [
+              "ANALYST",
+              "FIELD_RESPONDER"
+            ],
+            "title": "Role Code",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "full_name",
+          "role_code",
+          "access",
+          "assignment_id"
+        ],
+        "title": "AssignmentCandidate",
         "type": "object"
       },
       "Attributes": {
@@ -1675,6 +1831,36 @@
           "intent_id"
         ],
         "title": "BuildingImport",
+        "type": "object"
+      },
+      "Capabilities": {
+        "description": "What the reader may do in this incident now.",
+        "properties": {
+          "analyze": {
+            "title": "Analyze",
+            "type": "boolean"
+          },
+          "manage_roster": {
+            "title": "Manage Roster",
+            "type": "boolean"
+          },
+          "operations": {
+            "description": "Read its operational content, not only this header.",
+            "title": "Operations",
+            "type": "boolean"
+          },
+          "upload": {
+            "title": "Upload",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "operations",
+          "manage_roster",
+          "upload",
+          "analyze"
+        ],
+        "title": "Capabilities",
         "type": "object"
       },
       "Capture": {
@@ -4235,6 +4421,43 @@
         "title": "Footprint",
         "type": "object"
       },
+      "GrantAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "DIRECT: when access ends. INVITE: the deadline to answer, 24 hours if unset.",
+            "title": "Expires At"
+          },
+          "mode": {
+            "default": "DIRECT",
+            "enum": [
+              "DIRECT",
+              "INVITE"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "GrantAccess",
+        "type": "object"
+      },
       "Hazard": {
         "properties": {
           "expires_at": {
@@ -5169,6 +5392,69 @@
           "candidates"
         ],
         "title": "IntakeDetail",
+        "type": "object"
+      },
+      "InvitationAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "accept": {
+            "title": "Accept",
+            "type": "boolean"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accept",
+          "version"
+        ],
+        "title": "InvitationAnswer",
+        "type": "object"
+      },
+      "InvitationReceipt": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only after acceptance.",
+            "title": "Incident Id"
+          },
+          "kind": {
+            "enum": [
+              "STAFF",
+              "AGENCY"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "accepted",
+          "incident_id"
+        ],
+        "title": "InvitationReceipt",
         "type": "object"
       },
       "Invite": {
@@ -7065,6 +7351,35 @@
         "title": "OtherTarget",
         "type": "object"
       },
+      "Page_AccountInvitation_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AccountInvitation"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[AccountInvitation]",
+        "type": "object"
+      },
       "Page_ActiveAlert_": {
         "properties": {
           "items": {
@@ -7179,6 +7494,35 @@
           "next_cursor"
         ],
         "title": "Page[Asset]",
+        "type": "object"
+      },
+      "Page_AssignmentCandidate_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssignmentCandidate"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[AssignmentCandidate]",
         "type": "object"
       },
       "Page_AuditEntryOut_": {
@@ -7848,6 +8192,35 @@
         "title": "Page[ReportSummary]",
         "type": "object"
       },
+      "Page_RosterEntry_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RosterEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[RosterEntry]",
+        "type": "object"
+      },
       "Page_Rule_": {
         "properties": {
           "items": {
@@ -8109,6 +8482,10 @@
             "title": "Agency Id",
             "type": "string"
           },
+          "agency_name": {
+            "title": "Agency Name",
+            "type": "string"
+          },
           "invited_at": {
             "format": "date-time",
             "title": "Invited At",
@@ -8146,6 +8523,7 @@
         },
         "required": [
           "agency_id",
+          "agency_name",
           "participation",
           "status",
           "invited_at",
@@ -9790,6 +10168,92 @@
         "title": "ReviewResult",
         "type": "object"
       },
+      "RevokeAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "RevokeAccess",
+        "type": "object"
+      },
+      "RevokeReceipt": {
+        "properties": {
+          "closed_at": {
+            "format": "date-time",
+            "title": "Closed At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "open_mission_count": {
+            "description": "Unfinished missions still assigned to the person or their team.",
+            "minimum": 0.0,
+            "title": "Open Mission Count",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "DECLINED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "state",
+          "version",
+          "expires_at",
+          "closed_at",
+          "open_mission_count"
+        ],
+        "title": "RevokeReceipt",
+        "type": "object"
+      },
       "RoleOut": {
         "properties": {
           "code": {
@@ -9847,6 +10311,116 @@
           "permissions"
         ],
         "title": "RolesOut",
+        "type": "object"
+      },
+      "RosterEntry": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a manager wrote, or participation_ended or account_changed.",
+            "title": "Closed Reason"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the offer or the access ends; null for access without an end.",
+            "title": "Expires At"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invited_at": {
+            "format": "date-time",
+            "title": "Invited At",
+            "type": "string"
+          },
+          "role_code": {
+            "enum": [
+              "ANALYST",
+              "FIELD_RESPONDER"
+            ],
+            "title": "Role Code",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "DECLINED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "full_name",
+          "role_code",
+          "state",
+          "version",
+          "invited_at",
+          "accepted_at",
+          "expires_at",
+          "closed_at",
+          "closed_reason"
+        ],
+        "title": "RosterEntry",
         "type": "object"
       },
       "Rule": {
@@ -13250,6 +13824,19 @@
       },
       "rescuevision_api__incidents__schemas__Detail": {
         "properties": {
+          "access_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the reader's own assignment ends; null without an end.",
+            "title": "Access Expires At"
+          },
           "agencies": {
             "items": {
               "$ref": "#/components/schemas/Participant"
@@ -13259,6 +13846,9 @@
           },
           "area": {
             "$ref": "#/components/schemas/MultiPolygonIn"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
           },
           "closed_at": {
             "anyOf": [
@@ -13366,6 +13956,8 @@
           "started_at",
           "closed_at",
           "participation_status",
+          "capabilities",
+          "access_expires_at",
           "area",
           "agencies",
           "next_cursor"
@@ -13375,6 +13967,22 @@
       },
       "rescuevision_api__incidents__schemas__Summary": {
         "properties": {
+          "access_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the reader's own assignment ends; null without an end.",
+            "title": "Access Expires At"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
           "closed_at": {
             "anyOf": [
               {
@@ -13469,7 +14077,9 @@
           "is_historical",
           "started_at",
           "closed_at",
-          "participation_status"
+          "participation_status",
+          "capabilities",
+          "access_expires_at"
         ],
         "title": "Summary",
         "type": "object"
@@ -16862,6 +17472,24 @@
               ],
               "title": "Participation Status"
             }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
           }
         ],
         "responses": {
@@ -17555,6 +18183,441 @@
         "summary": "Resolve Alert",
         "tags": [
           "hazards"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/assignment-candidates": {
+      "get": {
+        "operationId": "list_assignment_candidates_api_v1_incidents__incident_id__assignment_candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ANALYST",
+                    "FIELD_RESPONDER"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "access",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "NONE",
+                    "PENDING",
+                    "ACTIVE"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AssignmentCandidate_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Assignment Candidates",
+        "tags": [
+          "incident roster"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/assignments": {
+      "get": {
+        "operationId": "list_incident_assignments_api_v1_incidents__incident_id__assignments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDING",
+                    "ACTIVE",
+                    "DECLINED",
+                    "REVOKED",
+                    "EXPIRED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RosterEntry_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Incident Assignments",
+        "tags": [
+          "incident roster"
+        ]
+      },
+      "post": {
+        "operationId": "assign_to_incident_api_v1_incidents__incident_id__assignments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Assign To Incident",
+        "tags": [
+          "incident roster"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/assignments/{assignment_id}/revoke": {
+      "post": {
+        "operationId": "revoke_incident_assignment_api_v1_incidents__incident_id__assignments__assignment_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assignment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assignment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Revoke Incident Assignment",
+        "tags": [
+          "incident roster"
         ]
       }
     },
@@ -27589,6 +28652,160 @@
         "summary": "Remove Device",
         "tags": [
           "devices"
+        ]
+      }
+    },
+    "/api/v1/me/invitations": {
+      "get": {
+        "operationId": "list_my_invitations_api_v1_me_invitations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AccountInvitation_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List My Invitations",
+        "tags": [
+          "incident roster"
+        ]
+      }
+    },
+    "/api/v1/me/invitations/{invitation_id}/response": {
+      "post": {
+        "operationId": "answer_invitation_api_v1_me_invitations__invitation_id__response_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Answer Invitation",
+        "tags": [
+          "incident roster"
         ]
       }
     },
