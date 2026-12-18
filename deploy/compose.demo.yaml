@@ -1,0 +1,7 @@
+# Opt in only on an isolated demo machine, after compose.yaml.
+services:
+  api:
+    environment:
+      RV_ENVIRONMENT: ${RV_ENVIRONMENT:?Set development for the local demo}
+      RV_TLS_MODE: ${RV_TLS_MODE:-local}
+      RV_DEV_FIXED_MFA_CODE: ${RV_DEV_FIXED_MFA_CODE:?Set the local demo code}

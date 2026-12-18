@@ -32,6 +32,8 @@ from rescuevision_api.core.errors import ForbiddenError, UnauthenticatedError
 from rescuevision_api.core.throttle import FailureCounter
 
 if TYPE_CHECKING:
+    from pydantic import SecretStr
+
     from rescuevision_api.core.email import EmailSender
     from rescuevision_api.core.passwords import PasswordHasher
     from rescuevision_api.core.uow import Database
@@ -101,6 +103,7 @@ class AuthServices:
     failures: FailureCounter = field(default_factory=FailureCounter)
     # Work after the response (the password-reset e-mail).
     background: BackgroundRunner = field(default_factory=BackgroundRunner)
+    dev_fixed_mfa_code: SecretStr | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, slots=True)
