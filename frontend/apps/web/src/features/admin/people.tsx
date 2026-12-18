@@ -96,7 +96,7 @@ function Invitation(props: AdminProps & { agencies?: Agency[]; loading?: boolean
     choices: props.agencies?.map(row => ({ value: row.id, label: row.name })),
   };
   return <Results locale={locale} query={roles} empty={!choices.length}>
-    <Command {...command} label={t("invite")} inputs={[
+    <Command {...command} primary label={t("invite")} inputs={[
       text("full_name", t("full_name")),
       { key: "email", label: t("email"), limit: 254, schema: z.email().max(254) },
       roleInput(props, choices),

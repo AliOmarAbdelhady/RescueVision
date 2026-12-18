@@ -44,3 +44,5 @@ Directory rows use the shared disclosure action. The selected record opens
 inline with a gold edge on the reading side. Narrow widgets stack status and
 detail fields. On wider widgets, price ranges and repair ratios appear side
 by side. Digests and price ranges retain left-to-right order in Arabic.
+
+The audit table keeps its column headings visible while scrolling. It shows the action, record and timestamp from each loaded audit page.

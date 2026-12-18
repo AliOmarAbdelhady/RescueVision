@@ -1,6 +1,7 @@
+import { Action } from "@rescuevision/ui";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
-import type { Map as Surface, GeoJSONSource, CanvasSourceSpecification } from "maplibre-gl";
+import type { Map as Surface, GeoJSONSource, CanvasSourceSpecification, ExpressionSpecification } from "maplibre-gl";
 import type { language } from "@rescuevision/i18n";
 import { palette } from "./palette";
 import type { Collection } from "./features";
@@ -65,12 +66,27 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
     const element = host.current;
     if (!element) return;
     let live = true;
+    const resize = new ResizeObserver(() => {
+      const instance = map.current;
+      if (!instance) return;
+      instance.resize();
+      const box = bounds(latest.current.data);
+      if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+    });
+    resize.observe(element);
     Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map, setWorkerUrl, addProtocol }]) => {
       if (!live) return;
       setWorkerUrl(new URL(workerUrl, document.baseURI).href);
       const { surface, accent, ink } = palette(theme);
+      const style = getComputedStyle(element);
+      const token = (key: string) => style.getPropertyValue("--rs-" + key).trim() || accent;
+      const critical = token("severity-critical");
+      const colour: ExpressionSpecification = ["match", ["get", "layer"],
+        "buildings", ["match", ["get", "grade"], "NO_DAMAGE", token("status-ok"), "MINOR", token("gold"),
+          "MAJOR", token("severity-high"), "DESTROYED", critical, token("fg-muted")],
+        "hazards", critical, "zones", token("gold"), "incidentArea", accent, accent];
       const instance = new Map({ container: element, locale: { "Map.Title": label }, attributionControl: false, style: { version: 8, sources: {},
-        layers: [{ id: "background", type: "background", paint: { "background-color": surface } }] } });
+        layers: [{ id: "background", type: "background", paint: { "background-color": surface, "background-opacity": 0 } }] } });
       map.current = instance;
       instance.on("error", event => {
         if (!live) return;
@@ -92,16 +108,16 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
         instance.addSource(source, { type: "geojson", data: latest.current.data });
         const road = ["==", ["geometry-type"], "LineString"] as ["==", ["geometry-type"], string];
         instance.addLayer({ id: "road-line", type: "line", source, filter: ["all", road, ["any", ["==", ["get", "closed"], false], ["!", ["any", ["has", "route"], ["has", "closed"]]]]],
-          paint: { "line-color": accent, "line-width": 3 } });
+          paint: { "line-color": colour, "line-width": 3 } });
         instance.addLayer({ id: "road-closed", type: "line", source, filter: ["all", road, ["==", ["get", "closed"], true]],
           paint: { "line-color": ink, "line-width": 4, "line-dasharray": [2, 2] } });
         instance.addLayer({ id: "mission-route", type: "line", source, filter: ["all", road, ["has", "route"]],
           paint: { "line-color": accent, "line-width": 5 } });
         const polygon = ["==", ["geometry-type"], "Polygon"] as ["==", ["geometry-type"], string];
         const point = ["==", ["geometry-type"], "Point"] as ["==", ["geometry-type"], string];
-        instance.addLayer({ id: layers[0], type: "fill", source, filter: polygon, paint: { "fill-color": accent, "fill-opacity": 0.2 } });
-        instance.addLayer({ id: layers[1], type: "line", source, filter: polygon, paint: { "line-color": accent, "line-width": 2 } });
-        instance.addLayer({ id: layers[2], type: "circle", source, filter: point, paint: { "circle-color": accent, "circle-radius": 6 } });
+        instance.addLayer({ id: layers[0], type: "fill", source, filter: polygon, paint: { "fill-color": colour, "fill-opacity": ["match", ["get", "layer"], "buildings", 0.82, "incidentArea", 0.09, "hazards", 0.46, 0.2] } });
+        instance.addLayer({ id: layers[1], type: "line", source, filter: polygon, paint: { "line-color": colour, "line-width": ["match", ["get", "layer"], "buildings", 1, 2] } });
+        instance.addLayer({ id: layers[2], type: "circle", source, filter: point, paint: { "circle-color": colour, "circle-radius": 6, "circle-stroke-color": surface, "circle-stroke-width": 2 } });
         instance.addLayer({ id: "building-height", type: "fill-extrusion", source, filter: ["all", polygon, ["has", "height"]],
           layout: { visibility: latest.current.raised ? "visible" : "none" },
           paint: { "fill-extrusion-color": accent, "fill-extrusion-height": ["get", "height"], "fill-extrusion-opacity": 0.8 } });
@@ -122,6 +138,7 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
     }).catch(() => { if (live) fail(true); });
     return () => {
       live = false;
+      resize.disconnect();
       map.current?.remove();
       map.current = undefined;
     };
@@ -151,9 +168,15 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
   }, [raised]);
 
   return <>
-    {missing && <p role="status">{locale.t("basemapMissing")}</p>}
+    <div data-map-tools="" className="flex flex-wrap items-center justify-between gap-2 text-sm text-fg-muted">
+      {missing && <p role="status">{locale.t("basemapMissing")}</p>}
+      <Action variant="secondary" label={locale.t("fitBounds")} disabled={!data.features.length} onPress={() => {
+        const box = bounds(data);
+        if (box) map.current?.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+      }} />
+    </div>
     {credit && <p className="wrap-anywhere text-sm text-fg-muted"><bdi>{credit}</bdi></p>}
     {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}
-    <div ref={host} role="img" aria-label={label} className="block-80 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144" />
+    <div data-map-grid="" ref={host} role="img" aria-label={label} className="block-80 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144" />
   </>;
 }

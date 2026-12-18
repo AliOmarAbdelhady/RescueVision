@@ -106,6 +106,9 @@ test("dispatch list does not request incident detail before selection", async ()
   window.history.replaceState(null, "", "/");
   const { view, seen } = setup(() => Response.json(preset([{ key: "dispatch", row: 1, column: 1 }])));
   await view.findByText(t("noIncidents"));
+  expect(await view.findByText(t("noActiveMap"))).toBeTruthy();
+  expect(view.getByText(t("activeIncidents")).nextElementSibling?.textContent).toBe((0).toLocaleString(locale.locale));
+  expect(view.getByText(t("openCases")).nextElementSibling?.textContent).toBe("—");
   expect(seen).toContain("/api/v1/incidents");
   expect(seen.some(path => path.startsWith("/api/v1/incidents/"))).toBe(false);
   expect(view.queryByRole("heading", { name: t("incidentDetails") })).toBeNull();

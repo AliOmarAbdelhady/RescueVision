@@ -166,7 +166,15 @@ The platform admin queue explains OD-04 and OD-05 without calling the blocked CI
 
 ### Workspace navigation
 
-The signed-in console places the dashboard before notifications and the profile form.
+The signed-in console places the incident register, incident map and inbox together.
+The overview follows the first active incident or the first result of a status filter.
+Active incidents counts the whole accessible active list. The other four counts
+refer to the named incident. A plus marks a loaded page with more results and a
+dash means a count is unavailable. Opening the incident keeps its detail controls
+and the agency map preset. The map combines the incident boundary, building damage
+grades, hazards and zones with roads when the boundary fits the viewport limit.
+Layer switches filter the loaded features. The reference grid has no distance scale.
+The sidebar contains the account details and sign-out action.
 The rail links to each region. Incident shortcuts jump to the relevant section
 without replacing the current selection. The preset controls agency art and widget
 order. Increased contrast and reduced transparency hide the decorative photo layer.

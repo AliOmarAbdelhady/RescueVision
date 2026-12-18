@@ -96,7 +96,7 @@ export function TeamsPanel(props: Props) {
   const rows = query.data?.pages.flatMap(page => page.items);
   return <>
     <Writer {...props}>
-      <Command {...command} label={t("addTeam")} inputs={[text("name", t("name")), choice(t, "team_type", t("teamType"), teamTypes)]}
+      <Command {...command} primary label={t("addTeam")} inputs={[text("name", t("name")), choice(t, "team_type", t("teamType"), teamTypes)]}
         run={async values => {
           await api.createTeam({ name: value(values, "name"), team_type: z.enum(teamTypes).parse(values.team_type) });
           return t("done");

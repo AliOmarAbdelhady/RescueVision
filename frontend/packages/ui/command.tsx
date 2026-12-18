@@ -26,6 +26,7 @@ export class Invalid extends Error {
 interface Props {
   locale: Locale;
   label: string;
+  primary?: boolean;
   inputs?: Input[];
   run: (values: Record<string, string>) => Promise<string>;
   describe: (error: unknown, keys: string[]) => Failure;
@@ -46,7 +47,7 @@ function Choice({ item, value, change, prompt, error }: {
   </LabeledControl>;
 }
 
-export function Command({ locale, label, inputs = [], run, describe, after }: Props) {
+export function Command({ locale, label, primary, inputs = [], run, describe, after }: Props) {
   const { t } = locale;
   const [open, toggle] = useState(false);
   const [message, show] = useState("");
@@ -86,7 +87,7 @@ export function Command({ locale, label, inputs = [], run, describe, after }: Pr
   }
   return <div className="grid min-inline-0 content-start gap-2">
     {message && <p className="text-sm font-medium text-status-ok" role="status">{message}</p>}
-    {!open && <Action variant="secondary" label={label} onPress={() => {
+    {!open && <Action variant={primary ? "primary" : "secondary"} label={label} onPress={() => {
       show(""); fail(""); toggle(true);
     }} />}
     {open && <form data-command="" className="grid min-inline-0 gap-5 rounded-xl border border-border bg-glass p-5 text-fg shadow-rim" aria-label={label}

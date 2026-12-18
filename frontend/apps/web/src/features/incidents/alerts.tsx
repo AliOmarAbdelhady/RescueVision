@@ -109,7 +109,7 @@ function Warning({ api, locale, review }: Pick<Panel, "api" | "locale"> & { revi
   const denied = query.error instanceof ApiError && [401, 403, 404].includes(query.error.status);
   if (!first || denied || !query.isFetchedAfterMount) return null;
   const { t } = locale;
-  return <aside className="sticky inset-bs-0 z-10 flex min-inline-0 flex-wrap items-center gap-2 border-s-4 border-severity-critical bg-surface p-3 shadow-panel">
+  return <aside className="rounded-lg flex min-inline-0 flex-wrap items-center gap-2 border-s-4 border-severity-critical bg-surface p-3 shadow-panel">
     <p role="alert" className="line-clamp-2 min-inline-0 flex-1 wrap-anywhere font-semibold text-severity-critical">
       {t("alertActive")} · {first.title}
     </p>

@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { browserGateway } from "@rescuevision/api";
+import { roleLabel } from "../features/common";
 import { Account } from "../features/account/account";
 import { lazy, Suspense, useState } from "react";
 import { language } from "@rescuevision/i18n";
@@ -55,8 +56,9 @@ export function Home() {
             {citizen ? <Suspense fallback={<p data-loading="" role="status">{locale.t("loading")}</p>}>
               <Citizen locale={locale} leave={() => { visit(false); }} />
             </Suspense> : <Account citizen={() => { visit(true); }} client={client} locale={locale}>
-              {user => <RecoveryBoundary key={user.id} locale={locale}>
+              {(user, identity) => <RecoveryBoundary key={user.id} locale={locale}>
                 <nav aria-label={locale.t("consoleName")} className="flex flex-wrap gap-1 rounded-xl border border-border bg-glass p-2 backdrop-blur-panel">
+                  <strong>{locale.t("operationsGroup")}</strong>
                   <a href="#workspace"><LayoutDashboard aria-hidden />{locale.t("consoleName")}</a>
                   {user.permissions.includes("incident.view") && <a data-jump="" href="#incidents"><MapPinned aria-hidden />{locale.t("incidents")}</a>}
                   <a data-jump="" href="#incident_map"><MapIcon aria-hidden />{locale.t("incidentMap")}</a>
@@ -68,9 +70,18 @@ export function Home() {
                   <a data-jump="" href="#teams"><UsersRound aria-hidden />{locale.t("teams")}</a>
                   <a data-jump="" href="#audit_log"><History aria-hidden />{locale.t("audit")}</a>
                   <a data-jump="" href="#administration"><SlidersHorizontal aria-hidden />{locale.t("administration")}</a>
+                  <strong>{locale.t("account")}</strong>
                   <a href="#notifications"><Bell aria-hidden />{locale.t("notifications")}</a>
                   <a href="#profile"><UserRound aria-hidden />{locale.t("edit")}</a>
+                  {identity}
                 </nav>
+                <div data-greeting="" className="flex min-inline-0 flex-wrap items-center justify-between gap-2">
+                  <bdi className="text-2xl font-semibold tracking-tight">{user.full_name}</bdi>
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
+                    {user.agency && <bdi>{user.agency.name}</bdi>}
+                    <span className="border-s-2 border-gold ps-3 font-medium text-fg">{roleLabel(locale.t, user.role_code)}</span>
+                  </div>
+                </div>
                 <RecoveryBoundary locale={locale}>
                   <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
                     <ActiveAlerts client={client} user={user} locale={locale} />
@@ -78,16 +89,17 @@ export function Home() {
                 </RecoveryBoundary>
                 <div id="workspace" tabIndex={-1}>
                   <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
-                    <Dashboard client={client} user={user} locale={locale} />
+                    <Dashboard client={client} user={user} locale={locale} inbox={
+                      <RecoveryBoundary locale={locale}>
+                        <div id="notifications" tabIndex={-1}>
+                          <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+                            <InboxPanel client={client} user={user} locale={locale} />
+                          </Suspense>
+                        </div>
+                      </RecoveryBoundary>
+                    } />
                   </Suspense>
                 </div>
-                <RecoveryBoundary locale={locale}>
-                  <div id="notifications" tabIndex={-1}>
-                    <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
-                      <InboxPanel client={client} user={user} locale={locale} />
-                    </Suspense>
-                  </div>
-                </RecoveryBoundary>
               </RecoveryBoundary>}
             </Account>}
           </div>

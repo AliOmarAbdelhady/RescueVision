@@ -1,10 +1,9 @@
 import { BellRing } from "lucide-react";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ApiError, useActiveAlerts, type Gateway, type Profile } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui";
 import { Results } from "../common";
-import { incidentSearch } from "./search";
 import type { Locale } from "./manage";
 
 interface Props { client: Gateway; user: Profile; locale: Locale }
@@ -13,7 +12,6 @@ function Feed({ client, user, locale }: Props) {
   const query = useActiveAlerts(client, { actor: user.id, agency: user.agency?.id, channel: "web" });
   const { t } = locale;
   const navigate = useNavigate();
-  const { incident: selected } = useSearch({ strict: false, select: incidentSearch });
   const [expanded, expand] = useState(false);
   const [failed, fail] = useState(false);
   const denied = query.error instanceof ApiError && [401, 403, 404].includes(query.error.status);
@@ -29,10 +27,7 @@ function Feed({ client, user, locale }: Props) {
       <p role="status">{t("loading")}</p>
     </Results>
   </section>;
-  // Inside detail the incident stream owns the sticky warning. Do not cover its keyboard controls.
-  return <aside aria-label={t("alertActive")} className={selected
-    ? "grid min-inline-0 gap-2 border-s-4 border-severity-critical bg-surface p-3 shadow-panel"
-    : "sticky inset-bs-0 z-20 grid min-inline-0 gap-2 border-s-4 border-severity-critical bg-surface p-3 shadow-panel"}>
+  return <aside aria-label={t("alertActive")} className="grid min-inline-0 gap-2 rounded-lg border-s-4 border-severity-critical bg-surface p-3 shadow-panel">
     <div className="flex flex-wrap items-center gap-2">
       <p role="alert" className="line-clamp-2 min-inline-0 flex-1 wrap-anywhere font-semibold text-severity-critical">
         {t("alertActive")} · <bdi>{first.incident_name}</bdi> · <bdi>{first.title}</bdi>

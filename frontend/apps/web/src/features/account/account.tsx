@@ -96,7 +96,7 @@ function Form({ citizen, enroll, client, locale, user, complete, mode, select }:
   );
 }
 
-export function Account({ citizen, client, locale, children }: Props & { children?: (user: Profile) => ReactNode }) {
+export function Account({ citizen, client, locale, children }: Props & { children?: (user: Profile, identity: ReactNode) => ReactNode }) {
   const { t } = locale;
   const cache = useQueryClient();
   const [mode, setMode] = useState<Mode>();
@@ -157,11 +157,7 @@ export function Account({ citizen, client, locale, children }: Props & { childre
   }
   const user = query.data;
   const updated = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
-  const active = user ? (mode === "change" ? mode : "edit") : (mode === "edit" || mode === "change" ? "login" : mode ?? "login");
-  return <>
-    {failure && <p role="alert">{t(failure.key)} {t("mfaRestart")}</p>}
-    {notice && <p role="status">{t(notice)}</p>}
-    {user && <div data-identity="" className="flex min-inline-0 flex-wrap items-center gap-x-4 gap-y-2">
+  const identity = user && <div data-identity="" className="flex min-inline-0 flex-wrap items-center gap-x-4 gap-y-2">
       <div className="me-auto grid min-inline-0 gap-1">
         <span className="flex items-center gap-2 text-sm font-semibold text-accent">
           <ShieldCheck aria-hidden className="block-4 inline-4 shrink-0 text-gold" />{roleLabel(t, user.role_code)}
@@ -176,12 +172,17 @@ export function Account({ citizen, client, locale, children }: Props & { childre
       <Action variant="secondary" label={t("logout")} onPress={() => {
         logout().catch(() => { notify("signoutFailed"); setLeaving(false); });
       }} />
-    </div>}
+    </div>;
+  const active = user ? (mode === "change" ? mode : "edit") : (mode === "edit" || mode === "change" ? "login" : mode ?? "login");
+  return <>
+    {failure && <p role="alert">{t(failure.key)} {t("mfaRestart")}</p>}
+    {notice && <p role="status">{t(notice)}</p>}
+    {(!children || (user && (needsEnrollment(user) || setup?.actor === user.id))) && identity}
     {user && (needsEnrollment(user) || setup?.actor === user.id) ? <>
       {(needsEnrollment(user) || setup?.required) && <p role="status">{t("errors.mfa_enrollment_required")}</p>}
       <Setup cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} key={user.id} actor={user.id} client={client} locale={locale} finish={next => { complete({ user: next }); }} />
     </> : <>
-    {user && children?.(user)}
+    {user && children?.(user, identity)}
     <Form citizen={citizen} enroll={user && !user.mfa_enabled ? () => { restrict({ actor: user.id, required: false }); } : undefined}
       key={(user?.id ?? "") + active} client={client} locale={locale} mode={active} user={user}
       complete={complete} select={next => { setMode(next); notify(undefined); }} />

@@ -69,7 +69,7 @@ export function Agencies(props: AdminProps) {
   const rows = query.data?.pages.flatMap(page => page.items);
   const command = useCommand(props);
   return <>
-    {user.permissions.includes("agency.manage") && <Command {...command} label={t("addAgency")}
+    {user.permissions.includes("agency.manage") && <Command {...command} primary label={t("addAgency")}
       inputs={[text("name", t("name")), {
         key: "agency_type", label: t("agencyType"), limit: 16, schema: z.enum(types),
         choices: types.map(code => ({ value: code, label: t(code) })),
@@ -91,18 +91,28 @@ export function Audit({ locale, api }: AdminProps) {
   const query = api.useAudit();
   const rows = query.data?.pages.flatMap(page => page.items);
   return <Results locale={locale} query={query} empty={!rows?.length}>
-    <div className="divide-y divide-border">
-      {rows?.map(row => <article key={row.id} className="grid items-center gap-2 rounded-lg px-2 py-4 text-sm hover:bg-field @2xl:grid-cols-6 @2xl:gap-4">
-        <div className="flex min-inline-0 items-center gap-3 font-semibold @2xl:col-span-2">
-          <History aria-hidden className="block-4 inline-4 shrink-0 text-accent" />
-          <bdi>{row.action}</bdi>
-        </div>
-        <div className="grid min-inline-0 gap-1 font-mono text-xs text-fg-muted @2xl:col-span-2">
-          <bdi className="text-sm text-fg">{row.entity_table}</bdi>
-          {row.entity_id && <bdi>{row.entity_id}</bdi>}
-        </div>
-        <time className="tabular-nums @2xl:col-span-2 @2xl:text-end" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
-      </article>)}
+    <div className="max-block-144 min-inline-0 overflow-auto rounded-lg border border-border" tabIndex={0} role="region" aria-label={locale.t("audit")}>
+      <table className="inline-full table-fixed" aria-label={locale.t("audit")}>
+        <thead className="text-fg-muted">
+          <tr>
+            <th scope="col">{locale.t("auditAction")}</th>
+            <th scope="col">{locale.t("auditRecord")}</th>
+            <th scope="col">{locale.t("auditWhen")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows?.map(row => <tr key={row.id} className="border-bs border-border hover:bg-field">
+            <td><div className="flex min-inline-0 items-center gap-2 font-medium">
+              <History aria-hidden className="hidden block-4 inline-4 shrink-0 text-accent @xl:block" />
+              <bdi className="min-inline-0 wrap-anywhere">{row.action}</bdi>
+            </div></td>
+            <td><bdi>{row.entity_table}</bdi>
+              {row.entity_id && <bdi className="block wrap-anywhere font-mono text-xs text-fg-muted">{row.entity_id}</bdi>}
+            </td>
+            <td><time className="tabular-nums text-fg-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time></td>
+          </tr>)}
+        </tbody>
+      </table>
     </div>
   </Results>;
 }

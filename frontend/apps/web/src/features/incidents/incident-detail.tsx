@@ -77,7 +77,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </RecoveryBoundary>
       <MapContent>
         <RecoveryBoundary locale={locale}>
-          <ZoneMap client={client} user={user} locale={locale} incident={id} />
+          <ZoneMap area={item.area} client={client} user={user} locale={locale} incident={id} />
         </RecoveryBoundary>
       </MapContent>
       <div data-assignment="" className="grid min-inline-0 items-start gap-5 @5xl:grid-cols-2">

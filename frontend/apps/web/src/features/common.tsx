@@ -1,3 +1,4 @@
+import { Inbox } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { ApiError, type Directory, type Profile } from "@rescuevision/api";
@@ -69,7 +70,7 @@ export function Results({ locale, query, empty, children }: {
       {stale && <p>{t("stale")}</p>}
       {describe(locale, error).message}
     </div>}
-    {!denied && (!error || stale) && (empty ? <p role="status" className="border-bs border-border py-4 text-center text-sm text-fg-muted">{t("noRecords")}</p> : children)}
+    {!denied && (!error || stale) && (empty ? <p role="status" className="flex items-center justify-center gap-2 border-bs border-border py-4 text-center text-sm text-fg-muted"><Inbox aria-hidden className="block-5 inline-5 shrink-0" />{t("noRecords")}</p> : children)}
     <div data-footer="" className="flex flex-wrap items-center justify-end gap-2 border-bs border-border pbs-3">
       {query.dataUpdatedAt > 0 && !denied && <p className="me-auto text-sm text-fg-muted tabular-nums">{stamp}</p>}
       {query.hasNextPage && !error && query.fetchNextPage && <Action label={t("more")}

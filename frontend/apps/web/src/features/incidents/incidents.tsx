@@ -1,4 +1,4 @@
-import { ChevronRight, MapPinned } from "lucide-react";
+import { ChevronRight, MapPinned, Inbox } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useIncidents, type Profile, type Scope } from "@rescuevision/api";
@@ -22,7 +22,7 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
         pressed={status === selection.status} variant={status === selection.status ? "primary" : "secondary"}
         onPress={() => { select({ status }); }} />)}
     </div>
-    {query.isSuccess && items?.length === 0 && <p className="py-6 text-center text-fg-muted" role="status">{t("noIncidents")}</p>}
+    {query.isSuccess && items?.length === 0 && <p className="py-6 text-center text-fg-muted" role="status"><Inbox aria-hidden className="mx-auto mbe-2 block-6 inline-6" />{t("noIncidents")}</p>}
     {query.isSuccess && <ul data-register="" className="divide-y divide-border">
       {items?.map(item => <li key={item.id} className="grid min-inline-0 items-center gap-2 py-3 @2xl:grid-cols-6 @2xl:gap-4">
         <bdi className="wrap-anywhere font-mono text-sm text-fg-muted">{item.code}</bdi>

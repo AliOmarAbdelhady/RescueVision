@@ -42,7 +42,7 @@ export function Declare(props: Props) {
   const [api] = useState(() => lifecycle(client, scope));
   const command = useCommand({ api, locale });
   if (!user.agency || !user.permissions.includes("incident.create")) return null;
-  return <Command {...command} label={t("declareIncident")} inputs={[
+  return <Command {...command} primary label={t("declareIncident")} inputs={[
     text("name", t("name"), "", 160), pick(t, "disaster_type", t("disasterType"), disasters), severity(locale),
     ...edges(t),
     pick(t, "confirm_overlap", t("confirmOverlap"), ["no", "yes"], "no"),
