@@ -65,7 +65,7 @@ pytestmark = pytest.mark.authz
 # Reachable without a session, by design.
 PUBLIC: frozenset[tuple[str, str]] = frozenset(
     {
-        # Refused before body parsing until the signed utility feed is approved (OD-37).
+        # Authenticated by RV-Signature HMAC header instead of a user session (OD-37).
         ("POST", "/api/v1/integrations/utility/power-states"),
         ("POST", "/api/v1/citizen/auth/otp/request"),
         ("POST", "/api/v1/citizen/auth/otp/verify"),
@@ -221,7 +221,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("POST", "/api/v1/teams"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call("/api/v1/teams", {"name": "Unit A", "team_type": "POLICE_PATROL"}),
         ok_status=201,
         role="AGENCY_ADMIN",
@@ -230,7 +230,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("PATCH", "/api/v1/teams/{team_id}"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/teams/{w.team}", {"status": "OFF_DUTY"}),
         ok_status=200,
         role="AGENCY_ADMIN",
@@ -245,7 +245,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("POST", "/api/v1/teams/{team_id}/members"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/teams/{w.team}/members", {"user_id": str(w.colleague)}),
         ok_status=201,
         role="AGENCY_ADMIN",
@@ -254,7 +254,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("PATCH", "/api/v1/teams/{team_id}/members/{user_id}"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/teams/{w.team}/members/{w.member}", {"is_leader": True}),
         ok_status=200,
         role="AGENCY_ADMIN",
@@ -263,7 +263,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("POST", "/api/v1/teams/{team_id}/members/{user_id}/remove"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/teams/{w.team}/members/{w.member}/remove"),
         ok_status=200,
         role="AGENCY_ADMIN",
@@ -278,7 +278,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("POST", "/api/v1/vehicles"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call("/api/v1/vehicles", {"call_sign": "Alpha", "vehicle_type": "BOAT"}),
         ok_status=201,
         role="AGENCY_ADMIN",
@@ -287,12 +287,81 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("PATCH", "/api/v1/vehicles/{vehicle_id}"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/vehicles/{w.vehicle}", {"team_id": str(w.team)}),
         ok_status=200,
         role="AGENCY_ADMIN",
         permission="team.manage",
         denied_role="COMMANDER",
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/assignments"): RouteCases(
+        allowed=("incident manager in scope",),
+        denied=("caller without incident.assign",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/assignments"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.assign",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/assignment-candidates"): RouteCases(
+        allowed=("incident manager in scope",),
+        denied=("caller without incident.assign",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/assignment-candidates"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.assign",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/assignments"): RouteCases(
+        allowed=("incident manager assigns own agency staff",),
+        denied=("caller without incident.assign",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/assignments",
+            {"user_id": str(w.colleague), "mode": "DIRECT"},
+        ),
+        ok_status=201,
+        role="COMMANDER",
+        permission="incident.assign",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/assignments/{assignment_id}/revoke"): RouteCases(
+        allowed=("incident manager revokes own agency staff",),
+        denied=("caller without incident.assign",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/assignments/{w.assignment}/revoke",
+            {"version": 1, "reason": "Shift ended"},
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.assign",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/me/invitations"): RouteCases(
+        allowed=("signed-in staff with incident.view",),
+        denied=("caller without incident.view",),
+        call=lambda w: Call("/api/v1/me/invitations"),
+        ok_status=200,
+        role="FIELD_RESPONDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=False,
+    ),
+    ("POST", "/api/v1/me/invitations/{invitation_id}/response"): RouteCases(
+        allowed=("invited staff answers own offer",),
+        denied=("caller without incident.view",),
+        call=lambda w: Call(
+            f"/api/v1/me/invitations/{w.assignment}/response",
+            {"accept": True, "version": 1},
+        ),
+        ok_status=200,
+        role="FIELD_RESPONDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=False,
     ),
     ("GET", "/api/v1/incidents"): RouteCases(
         allowed=("commander in scope",),
@@ -1102,13 +1171,13 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         incident_scoped=True,
     ),
     ("POST", "/api/v1/incidents/{incident_id}/detections/{detection_id}/review"): RouteCases(
-        allowed=("eligible verifier reaches OD-07",),
+        allowed=("eligible verifier confirms or rejects detection",),
         denied=("wrong agency or role",),
         call=lambda w: Call(
             f"/api/v1/incidents/{w.incident}/detections/{w.detection}/review",
             {"decision": "CONFIRMED"},
         ),
-        ok_status=403,
+        ok_status=200,
         role="ANALYST",
         permission="case.verify",
         denied_role="FIELD_RESPONDER",
@@ -1194,23 +1263,23 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         incident_scoped=True,
     ),
     ("GET", "/api/v1/admin/citizen-requests/unmatched"): RouteCases(
-        allowed=("platform reaches OD-04",),
+        allowed=("platform admin reads unmatched requests",),
         denied=("wrong agency or role",),
         call=lambda w: Call("/api/v1/admin/citizen-requests/unmatched"),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
         permission="case.verify",
         denied_role="FIELD_RESPONDER",
         incident_scoped=False,
     ),
     ("POST", "/api/v1/admin/citizen-requests/{request_id}/triage"): RouteCases(
-        allowed=("platform reaches OD-04",),
+        allowed=("platform admin triages unmatched request",),
         denied=("wrong agency or role",),
         call=lambda w: Call(
             f"/api/v1/admin/citizen-requests/{w.request}/triage",
             {"action": "REJECT", "reason": "invalid"},
         ),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
         permission="case.verify",
         denied_role="FIELD_RESPONDER",
@@ -1223,25 +1292,31 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         ok_status=200,
     ),
     ("GET", "/api/v1/admin/citizens/{citizen_id}/requests"): RouteCases(
-        allowed=("platform reaches OD-05",),
+        allowed=("platform admin reads citizen history",),
         denied=("agency admin cannot moderate citizens",),
         call=lambda w: Call(f"/api/v1/admin/citizens/{w.citizen}/requests"),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
+        permission="citizen.block",
+        denied_role="AGENCY_ADMIN",
     ),
     ("POST", "/api/v1/admin/citizens/{citizen_id}/block"): RouteCases(
-        allowed=("platform reaches OD-05",),
+        allowed=("platform admin blocks citizen",),
         denied=("agency admin cannot moderate citizens",),
         call=lambda w: Call(f"/api/v1/admin/citizens/{w.citizen}/block", {"reason": "Abuse"}),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
+        permission="citizen.block",
+        denied_role="AGENCY_ADMIN",
     ),
     ("POST", "/api/v1/admin/citizens/{citizen_id}/unblock"): RouteCases(
-        allowed=("platform reaches OD-05",),
+        allowed=("platform admin unblocks citizen",),
         denied=("agency admin cannot moderate citizens",),
         call=lambda w: Call(f"/api/v1/admin/citizens/{w.citizen}/unblock", {"reason": "Abuse"}),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
+        permission="citizen.block",
+        denied_role="AGENCY_ADMIN",
     ),
     ("POST", "/api/v1/incidents/{incident_id}/tracks/{track_id}/convert-to-case"): RouteCases(
         allowed=("authorized staff",),
@@ -1464,23 +1539,23 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         incident_scoped=True,
     ),
     ("PATCH", "/api/v1/incidents/{incident_id}/images/{image_id}/location"): RouteCases(
-        allowed=("analyst reaches OD-25",),
+        allowed=("analyst fills missing image position",),
         denied=("wrong role or agency",),
         call=lambda w: Call(
             f"/api/v1/incidents/{w.incident}/images/{w.image}/location",
             {"camera_position": {"lon": 31, "lat": 30, "altitude": 5}, "gps_accuracy_m": 2},
         ),
-        ok_status=403,
+        ok_status=200,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
     ("DELETE", "/api/v1/incidents/{incident_id}/images/{image_id}"): RouteCases(
-        allowed=("analyst reaches OD-25",),
+        allowed=("analyst excludes image before analysis",),
         denied=("wrong role or agency",),
         call=lambda w: Call(f"/api/v1/incidents/{w.incident}/images/{w.image}"),
-        ok_status=403,
+        ok_status=200,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1676,15 +1751,15 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         "POST",
         "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/propose",
     ): RouteCases(
-        allowed=("responder reaches OD-26",),
+        allowed=("responder proposes pending damage grade",),
         denied=("wrong role or identity",),
         call=lambda w: Call(
             f"/api/v1/incidents/{w.incident}/buildings/{w.building}/assessments/propose",
             {"damage_grade": "MINOR", "reason": "Field observation"},
         ),
-        ok_status=403,
+        ok_status=201,
         role="FIELD_RESPONDER",
-        permission="incident.view",
+        permission="assessment.propose",
         denied_role="AGENCY_ADMIN",
         incident_scoped=True,
     ),
@@ -2381,6 +2456,7 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "sos_id": {str(world.sos)},
         "mission_id": {str(world.mission)},
         "assignment_id": {str(world.assignment)},
+        "invitation_id": {str(world.assignment)},
         "zone_id": {str(world.zone)},
         "team_id": {str(world.team)},
         "vehicle_id": {str(world.vehicle)},
@@ -2576,9 +2652,64 @@ async def _media(owner: AsyncEngine, world: World, user: UUID) -> None:
 async def _reports(
     owner: AsyncEngine, incident: UUID, operation: tuple[str, str]
 ) -> tuple[UUID, UUID]:
+    if operation[1].startswith("/api/v1/admin/citizen-requests"):
+        async with owner.begin() as conn:
+            citizen = await conn.scalar(
+                text(
+                    "INSERT INTO citizens(phone) VALUES ('+201234567898') "
+                    "ON CONFLICT (phone) DO UPDATE SET phone=EXCLUDED.phone RETURNING id"
+                )
+            )
+            unmatched = await conn.scalar(
+                text("""
+                INSERT INTO citizen_requests(citizen_id,category,location,description)
+                VALUES (:c,'TRAPPED',ST_SetSRID(ST_Point(31.5,30.5),4326),'Unmatched')
+                RETURNING id
+            """),
+                {"c": citizen},
+            )
+        return uuid4(), unmatched
     if "citizen-requests" in operation[1]:
         return await reports(owner, incident)
     return uuid4(), uuid4()
+
+
+async def _prepare_citizens(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
+    if "{citizen_id}" not in operation[1]:
+        return
+    blocked = operation[1].endswith("/unblock")
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+            INSERT INTO citizens(id,phone,is_blocked,blocked_at,blocked_reason)
+            VALUES (:id,'+201234567897',:blocked,
+                    CASE WHEN :blocked THEN now() ELSE NULL END,
+                    CASE WHEN :blocked THEN 'Fixture' ELSE NULL END)
+        """),
+            {"id": world.citizen, "blocked": blocked},
+        )
+
+
+async def _prepare_roster(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
+    if not operation[1].endswith("/assignments/{assignment_id}/revoke"):
+        return
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+            INSERT INTO platform.incident_assignments(
+                id,incident_id,agency_id,user_id,role_code,issued_by,state,accepted_at
+            ) VALUES (
+                :id,:incident,:agency,:user,'FIELD_RESPONDER',:by,'ACTIVE',now()
+            )
+        """),
+            {
+                "id": world.assignment,
+                "incident": world.incident,
+                "agency": world.home_agency,
+                "user": world.colleague,
+                "by": world.member,
+            },
+        )
 
 
 async def _sample(
@@ -2662,6 +2793,26 @@ async def _credentials(
              VALUES (:id,:actor,'IOS','fake')
             """),
                 {"id": world.device, "actor": actor.user_id},
+            )
+    elif denial is None and operation[1].endswith("/me/invitations/{invitation_id}/response"):
+        responder = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
+        headers = responder.headers
+        async with matrix_data.owner.begin() as conn:
+            await conn.execute(
+                text("""
+                INSERT INTO platform.incident_assignments(
+                    id,incident_id,agency_id,user_id,role_code,issued_by,state
+                ) VALUES (
+                    :id,:incident,:agency,:user,'FIELD_RESPONDER',:by,'PENDING'
+                )
+            """),
+                {
+                    "id": world.assignment,
+                    "incident": incident,
+                    "agency": home,
+                    "user": responder.user_id,
+                    "by": world.member,
+                },
             )
     elif denial is None and operation[1].endswith(
         ("/assignments/{assignment_id}/respond", "/route")
@@ -2876,6 +3027,8 @@ async def _run(
     await _prepare_route(operation, world, matrix_data.owner)
     await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
+    await _prepare_citizens(operation, world, matrix_data.owner)
+    await _prepare_roster(operation, world, matrix_data.owner)
     if operation[0] in {"POST", "PATCH"} and (
         "/export-pdf" in operation[1]
         or "/rasters/register" in operation[1]
@@ -2885,7 +3038,9 @@ async def _run(
         or operation[1].endswith("/hazards")
         or "/roads/" in operation[1]
         or "upload-intents" in operation[1]
-        or operation[1].endswith(("/positions", "/sos", "/devices"))
+        or operation[1].endswith(
+            ("/positions", "/sos", "/devices", "/assignments", "/revoke", "/response")
+        )
     ):
         headers["Idempotency-Key"] = str(uuid4())
     if "{assignment_id}" in operation[1]:

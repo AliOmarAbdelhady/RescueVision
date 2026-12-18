@@ -60,31 +60,59 @@ async def test_team_vehicle_and_member_lifecycle(
     assert patch.json()["max_water_depth_cm"] == 0
 
 
-async def test_od_10_platform_admin_reads_but_cannot_manage_resources(
+async def test_od_10_platform_admin_manages_resources_with_explicit_agency(
     db_client: httpx.AsyncClient, factory: Factory
 ) -> None:
     agency = await factory.agency()
     member = await factory.user(agency_id=agency)
-    team = await factory.team(agency_id=agency, members=(member,))
+    team = await factory.team(agency_id=agency)
     vehicle = await factory.vehicle(agency_id=agency)
     actor = await signed_in(db_client, factory, agency_id=None, role="PLATFORM_ADMIN")
+    analyst = await signed_in(db_client, factory, agency_id=agency, role="ANALYST")
     members = f"/teams/{team}/members"
     for path in ("/teams", members, "/vehicles"):
         result = await db_client.get("/api/v1" + path, headers=actor.headers)
         assert result.status_code == 200
-        assert result.json()["items"]
-    for method, path, body in [
-        ("POST", "/teams", TEAM),
-        ("PATCH", f"/teams/{team}", {"name": "Other"}),
-        ("POST", members, {"user_id": str(member)}),
-        ("PATCH", members + f"/{member}", {"is_leader": True}),
-        ("POST", members + f"/{member}/remove", None),
-        ("POST", "/vehicles", VEHICLE),
-        ("PATCH", f"/vehicles/{vehicle}", {"team_id": None}),
-    ]:
-        result = await db_client.request(method, "/api/v1" + path, json=body, headers=actor.headers)
-        assert result.status_code == 403, result.text
-        assert result.json()["code"] == "agency_team_manager_required"
+    for path, body in (("/teams", TEAM), ("/vehicles", VEHICLE)):
+        missing = await db_client.post("/api/v1" + path, json=body, headers=actor.headers)
+        assert missing.status_code == 422, missing.text
+        assert missing.json()["code"] == "agency_required"
+        denied = await db_client.post(
+            "/api/v1" + path, json={**body, "agency_id": str(agency)}, headers=analyst.headers
+        )
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["code"] == "permission_denied"
+    created_team = await db_client.post(
+        "/api/v1/teams", json={**TEAM, "agency_id": str(agency)}, headers=actor.headers
+    )
+    assert created_team.status_code == 201, created_team.text
+    assert (
+        await db_client.patch(
+            f"/api/v1/teams/{team}", json={"name": "Other"}, headers=actor.headers
+        )
+    ).status_code == 200
+    assert (
+        await db_client.post(
+            "/api/v1" + members, json={"user_id": str(member)}, headers=actor.headers
+        )
+    ).status_code == 201
+    assert (
+        await db_client.patch(
+            f"/api/v1{members}/{member}", json={"is_leader": True}, headers=actor.headers
+        )
+    ).status_code == 200
+    assert (
+        await db_client.post(f"/api/v1{members}/{member}/remove", headers=actor.headers)
+    ).status_code == 200
+    created_vehicle = await db_client.post(
+        "/api/v1/vehicles", json={**VEHICLE, "agency_id": str(agency)}, headers=actor.headers
+    )
+    assert created_vehicle.status_code == 201, created_vehicle.text
+    assert (
+        await db_client.patch(
+            f"/api/v1/vehicles/{vehicle}", json={"team_id": None}, headers=actor.headers
+        )
+    ).status_code == 200
 
 
 async def test_partner_visibility_does_not_grant_write_access(
@@ -143,7 +171,7 @@ async def test_team_inputs_are_bounded(db_client: httpx.AsyncClient, factory: Fa
     user = await factory.user(agency_id=agency)
     members = f"/teams/{team}/members"
     for method, path, body in [
-        ("POST", "/teams", {**TEAM, "agency_id": str(agency)}),
+        ("POST", "/teams", {**TEAM, "extra": True}),
         ("PATCH", f"/teams/{team}", {"name": None}),
         ("POST", members, {"user_id": str(user), "extra": True}),
         ("PATCH", members + f"/{user}", {"is_leader": 1}),
@@ -267,5 +295,7 @@ async def test_users_can_be_filtered_by_active_team_membership(
 
     assert await ids("true") == {str(on_team)}
     assert await ids("false") == {str(free), str(former)}
-    refused = await db_client.get("/api/v1/users", params={"on_team": "maybe"}, headers=admin.headers)
+    refused = await db_client.get(
+        "/api/v1/users", params={"on_team": "maybe"}, headers=admin.headers
+    )
     assert refused.status_code == 422

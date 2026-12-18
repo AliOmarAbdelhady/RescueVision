@@ -44,29 +44,77 @@ def _key(actor: SignedIn) -> dict[str, str]:
     return {**actor.headers, "Idempotency-Key": str(uuid4())}
 
 
-async def test_od01_od12_and_od37_refuse_without_writing(
-    db_client: httpx.AsyncClient, scene: Incident, owner: AsyncEngine
+async def test_od01_od12_responder_hazard_and_photo_attachment(
+    db_client: httpx.AsyncClient, scene: Incident, owner: AsyncEngine, factory: Factory
 ) -> None:
-    for actor, body, code in (
-        (scene.responder, REPORT, "hazard_engine_owner_required"),
-        (scene.analyst, {**REPORT, "media_id": str(uuid4())}, "hazard_media_owner_required"),
-    ):
-        response = await db_client.post(scene.root + "/hazards", json=body, headers=_key(actor))
-        assert response.status_code == 403, response.text
-        assert response.json()["code"] == code
+    admin = await signed_in(
+        db_client,
+        factory,
+        agency_id=await factory.agency(),
+        role="AGENCY_ADMIN",
+    )
+    denied = await db_client.post(scene.root + "/hazards", json=REPORT, headers=_key(admin))
+    assert denied.status_code == 403, denied.text
+    assert denied.json()["code"] == "permission_denied"
+    missing_media = await db_client.post(
+        scene.root + "/hazards",
+        json={**REPORT, "media_id": str(uuid4())},
+        headers=_key(scene.analyst),
+    )
+    assert missing_media.status_code == 404, missing_media.text
+    assert missing_media.json()["code"] == "upload_not_found"
+    pole = await db_client.post(
+        scene.root + "/infrastructure-assets", json=ASSET, headers=scene.commander.headers
+    )
+    assert pole.status_code == 201, pole.text
+    async with owner.begin() as conn:
+        own_media = await conn.scalar(
+            text("""
+            WITH f AS (SELECT uuidv7() AS id)
+            INSERT INTO media_files(id,storage_key,mime_type,sha256,uploaded_by_user)
+            SELECT id,'incidents/'||CAST(:incident AS text)||'/media/'||id::text,
+                   'image/jpeg',repeat('c',64),:actor FROM f RETURNING id
+        """),
+            {"incident": str(scene.id), "actor": scene.responder.user_id},
+        )
+        await conn.execute(
+            text("""
+            INSERT INTO platform.upload_intents(
+                id,owner_user_id,incident_id,purpose,quarantine_key,declared_size,
+                declared_mime,status,result_id
+            ) VALUES (
+                uuidv7(),:actor,:incident,'HAZARD_PHOTO',
+                'quarantine/'||CAST(:media AS text),
+                100,'image/jpeg','ACCEPTED',:media
+            )
+        """),
+            {"actor": scene.responder.user_id, "incident": scene.id, "media": own_media},
+        )
+    foreign_media = await db_client.post(
+        scene.root + "/hazards",
+        json={**REPORT, "media_id": str(own_media)},
+        headers=_key(scene.analyst),
+    )
+    assert foreign_media.status_code == 404, foreign_media.text
+    assert foreign_media.json()["code"] == "upload_not_found"
+    reported = await db_client.post(
+        scene.root + "/hazards",
+        json={**REPORT, "media_id": str(own_media)},
+        headers=_key(scene.responder),
+    )
+    assert reported.status_code == 201, reported.text
+    detail = await db_client.get(
+        f"{scene.root}/hazards/{reported.json()['hazard_id']}", headers=scene.responder.headers
+    )
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["media_ids"] == [str(own_media)]
+    assert len(detail.json()["alert_ids"]) == 1
     for headers in ({}, {"RV-Signature": "bad"}, scene.analyst.headers):
         utility = await db_client.post(
             "/api/v1/integrations/utility/power-states", headers=headers, json={"updates": []}
         )
-        assert utility.status_code == 403, utility.text
-        assert utility.json()["code"] == "utility_owner_required"
-    async with owner.connect() as conn:
-        assert (
-            await conn.scalar(
-                text("SELECT count(*) FROM hazards WHERE incident_id=:id"), {"id": scene.id}
-            )
-            == 0
-        )
+        assert utility.status_code == 401, utility.text
+        assert utility.json()["code"] == "utility_signature_invalid"
 
 
 async def test_unknown_power_fires_once_with_the_report(
@@ -140,8 +188,10 @@ async def test_alert_detail_and_terminal_transitions(
     summary = await db_client.get("/api/v1/alerts/active")
     assert summary.status_code == 200, summary.text
     item = summary.json()["items"][0]
-    assert item["incident_id"] == str(scene.id) and item["incident_name"]
-    assert item["id"] == str(alert) and item["title"] == "Risk"
+    assert item["incident_id"] == str(scene.id)
+    assert item["incident_name"]
+    assert item["id"] == str(alert)
+    assert item["title"] == "Risk"
     first = await db_client.post(path + "/acknowledge")
     assert first.status_code == 200, first.text
     assert (await db_client.get("/api/v1/alerts/active")).json()["items"] == []

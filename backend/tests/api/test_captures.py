@@ -59,13 +59,23 @@ async def test_capture_inventory_and_od25(
     assert metadata.status_code == 200, metadata.text
     assert "X-Amz-Expires=60" in metadata.json()["download_url"]
     assert "storage_key" not in metadata.json()
+    responder = await signed_in(db_client, factory, agency_id=agency, role="FIELD_RESPONDER")
     pose = {"camera_position": {"lat": 30, "lon": 31, "altitude": 10}, "gps_accuracy_m": 2}
-    for answer in (
-        await db_client.patch(image + "/location", json=pose),
-        await db_client.delete(image),
+    for denied in (
+        await db_client.patch(image + "/location", headers=responder.headers, json=pose),
+        await db_client.delete(image, headers=responder.headers),
     ):
-        assert answer.status_code == 403, answer.text
-        assert answer.json()["code"] == "image_update_owner_required"
-    unchanged = (await db_client.get(image)).json()
-    assert not unchanged["excluded"]
-    assert unchanged["camera_position"] is None
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["code"] == "permission_denied"
+    located = await db_client.patch(image + "/location", json=pose)
+    assert located.status_code == 200, located.text
+    assert located.json()["camera_position"] is not None
+    again = await db_client.patch(image + "/location", json=pose)
+    assert again.status_code == 409, again.text
+    assert again.json()["code"] == "image_position_known"
+    excluded = await db_client.delete(image)
+    assert excluded.status_code == 200, excluded.text
+    assert excluded.json()["excluded"]
+    repeat = await db_client.delete(image)
+    assert repeat.status_code == 409, repeat.text
+    assert repeat.json()["code"] == "image_excluded"

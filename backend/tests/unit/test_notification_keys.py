@@ -65,9 +65,10 @@ def test_keys_follow_the_kind() -> None:
 
 
 def test_route_changed_covers_both_notification_sources() -> None:
-    for module in ("routing", "roads"):
-        writer = (SOURCE / module / "repository.py").read_text(encoding="utf-8")
-        assert "'ROUTE_CHANGED'::notification_kind" in writer
+    routing_writer = (SOURCE / "routing" / "repository.py").read_text(encoding="utf-8")
+    assert "'ROUTE_CHANGED'::notification_kind" in routing_writer
+    migrations = "\n".join(path.read_text(encoding="utf-8") for path in MIGRATIONS.glob("*.sql"))
+    assert "'ROUTE_CHANGED'::notification_kind" in migrations
     meaning = notification_keys.KINDS["ROUTE_CHANGED"].meaning
     assert "new route" in meaning
     assert "road closure" in meaning

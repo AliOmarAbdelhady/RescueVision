@@ -59,12 +59,22 @@ async def network(db_client: httpx.AsyncClient, owner: AsyncEngine, factory: Fac
 
 
 async def test_od30_and_hazard_closures_do_not_record_an_observation(
-    db_client: httpx.AsyncClient, network: Network, owner: AsyncEngine
+    db_client: httpx.AsyncClient, network: Network, owner: AsyncEngine, factory: Factory
 ) -> None:
+    admin = await signed_in(db_client, factory, agency_id=network.agency, role="AGENCY_ADMIN")
     clear = {"condition": "CLEAR"}
-    denied = await db_client.post(network.observations, json=clear, headers=_key(network.responder))
+    denied = await db_client.post(network.observations, json=clear, headers=_key(admin))
     assert denied.status_code == 403, denied.text
-    assert denied.json()["code"] == "road_effects_owner_required"
+    assert denied.json()["code"] == "permission_denied"
+    reported = await db_client.post(
+        network.observations,
+        json={"condition": "BLOCKED"},
+        headers=_key(network.responder),
+    )
+    assert reported.status_code == 201, reported.text
+    detail = await db_client.get(f"{network.path}/{network.edge}", headers=network.analyst.headers)
+    assert detail.json()["condition"] == "BLOCKED"
+    assert detail.json()["cost"] == -1
     async with owner.begin() as conn:
         await conn.execute(
             text("""
@@ -72,11 +82,12 @@ async def test_od30_and_hazard_closures_do_not_record_an_observation(
         """),
             {"id": network.edge},
         )
-    blocked = await db_client.post(network.observations, json=clear, headers=_key(network.analyst))
-    assert blocked.status_code == 409, blocked.text
-    assert blocked.json()["code"] == "road_hazard_closed"
+    for actor in (network.responder, network.analyst):
+        blocked = await db_client.post(network.observations, json=clear, headers=_key(actor))
+        assert blocked.status_code == 409, blocked.text
+        assert blocked.json()["code"] == "road_hazard_closed"
     history = await db_client.get(network.observations, headers=network.analyst.headers)
-    assert history.json()["items"] == []
+    assert len(history.json()["items"]) == 1
 
 
 async def test_road_viewport_nearby_and_filter_scoped_cursor(

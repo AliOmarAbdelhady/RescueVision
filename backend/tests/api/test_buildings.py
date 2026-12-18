@@ -93,11 +93,14 @@ async def test_human_review_and_immutable_estimates(
     assert history.json()["items"][1] == estimate
 
 
-async def test_footprints_prices_and_od26(db_client: httpx.AsyncClient, factory: Factory) -> None:
+async def test_footprints_prices_and_od26(
+    db_client: httpx.AsyncClient, owner: AsyncEngine, factory: Factory
+) -> None:
     agency = await factory.agency()
     incident = await factory.incident(lead_agency_id=agency)
     analyst = await signed_in(db_client, factory, agency_id=agency, role="ANALYST")
     responder = await signed_in(db_client, factory, agency_id=agency, role="FIELD_RESPONDER")
+    admin = await signed_in(db_client, factory, agency_id=agency, role="AGENCY_ADMIN")
     root = f"/api/v1/incidents/{incident}/buildings"
     db_client.headers.update(analyst.headers)
     outside = {"type": "Polygon", "coordinates": [[[0, 0], [0, 1], [1, 1], [0, 0]]]}
@@ -106,15 +109,37 @@ async def test_footprints_prices_and_od26(db_client: httpx.AsyncClient, factory:
         invalid = await db_client.post(PRICES, json={**PROFILE, "unit_rates": rates})
         assert invalid.status_code == 422, invalid.text
     result = await db_client.post(root, json={"footprint": FOOTPRINT})
-    path = root + "/" + result.json()["id"] + "/assessments"
-    answer = await db_client.post(
+    building_id = result.json()["id"]
+    path = root + "/" + building_id + "/assessments"
+    denied = await db_client.post(
         path + "/propose",
-        headers={**responder.headers, "Idempotency-Key": str(uuid4())},
+        headers={**admin.headers, "Idempotency-Key": str(uuid4())},
         json={"damage_grade": "MAJOR", "reason": "Observed"},
     )
-    assert answer.status_code == 403, answer.text
-    assert answer.json()["code"] == "assessment_proposal_owner_required"
-    assert (await db_client.get(path)).json()["items"] == []
+    assert denied.status_code == 403, denied.text
+    assert denied.json()["code"] == "permission_denied"
+    headers = {**responder.headers, "Idempotency-Key": str(uuid4())}
+    body = {"damage_grade": "MAJOR", "reason": "Observed on site"}
+    answer = await db_client.post(path + "/propose", headers=headers, json=body)
+    assert answer.status_code == 201, answer.text
+    replay = await db_client.post(path + "/propose", headers=headers, json=body)
+    assert replay.status_code == 201
+    assert replay.json() == answer.json()
+    items = (await db_client.get(path)).json()["items"]
+    assert len(items) == 1
+    assert items[0]["id"] == answer.json()["assessment_id"]
+    assert items[0]["review_status"] == "PENDING"
+    assert not items[0]["is_current"]
+    async with owner.connect() as conn:
+        event_count = await conn.scalar(
+            text("""
+            SELECT count(*) FROM platform.incident_events
+            WHERE incident_id=:id AND type='assessment.created'
+              AND payload->>'assessment_id'=:assessment
+        """),
+            {"id": incident, "assessment": answer.json()["assessment_id"]},
+        )
+        assert event_count == 1
 
 
 async def test_worker_clips_a_footprint_and_replays_once(
