@@ -260,11 +260,14 @@
   [data-cartography] [data-map-tools] { @apply flex-nowrap text-xs; }
   [data-map-tools] button { @apply shrink-0; }
   [data-cartography] [data-action] { @apply min-block-9 px-2 text-xs; }
-  [data-cartography] [aria-pressed] { @apply grow px-1 border-transparent bg-transparent text-fg-muted shadow-none; }
-  [data-cartography] [aria-pressed=true]:enabled { @apply bg-field text-fg; }
-  [data-cartography] [aria-pressed=true]:enabled::before { content:""; @apply me-1 inline-block block-2 inline-2 rounded-full bg-accent; }
-  [data-cartography] [aria-pressed=true]:enabled:nth-child(4)::before { @apply bg-severity-critical; }
-  [data-cartography] [aria-pressed=true]:enabled:last-child::before { @apply bg-gold; }
+  [data-cartography] [role=group] [aria-pressed] { @apply grow px-1 border-transparent bg-transparent text-fg-muted shadow-none; }
+  [data-cartography] [role=group] [aria-pressed=true]:enabled { @apply bg-field text-fg; }
+  [data-cartography] [role=group] [aria-pressed=true]:enabled::before { content:""; @apply me-1 inline-block block-2 inline-2 rounded-full bg-accent; }
+  [data-cartography] [role=group] [aria-pressed=true]:enabled:nth-child(4)::before { @apply bg-severity-critical; }
+  [data-cartography] [role=group] [aria-pressed=true]:enabled:last-child::before { @apply bg-gold; }
+  [data-inspection] ul { @apply max-block-52 overflow-y-auto overscroll-contain p-1; }
+  [data-inspection] li [data-action] { @apply min-block-11 wrap-anywhere text-start text-sm; }
+  [data-inspection] li [aria-pressed=false] { @apply border-none bg-field/60 shadow-none hover:bg-field; }
   [data-grade=NO_DAMAGE] { @apply bg-status-ok; }
   [data-grade=MINOR] { @apply bg-gold; }
   [data-grade=MAJOR] { @apply bg-severity-high; }

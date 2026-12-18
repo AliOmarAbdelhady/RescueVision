@@ -189,3 +189,12 @@ query cache. Reloading requires verification again.
 The browser sends requests online. Retry an uncertain delivery from the same
 form to reuse its idempotency key. Check My help requests before resubmitting
 after a reload. The field app retains its separate device queue.
+
+### Incident map inspection
+
+Choose **Inspect map features** to browse visible records in groups of ten with
+the keyboard. Map clicks and list selections share a highlight. Select a zone
+in incident detail to update the zone selection. Only recorded building heights
+can be raised, and changing between 2D and 3D keeps the selected record.
+If the combined view exceeds 5,000 features or 100,000 points, the list remains
+available. Hide layers to reduce the amount of geometry drawn.

@@ -19,7 +19,7 @@ export function ZoneMap({ client, user, locale, incident, area }: Props) {
   const navigate = useNavigate();
   const [failed, fail] = useState(false);
   const selected = selection.zone;
-  function select(zone: string) {
+  function select(zone: string | undefined) {
     fail(false);
     navigate({ to: "/", resetScroll: false, search: { ...selection, zone } }).catch(() => { fail(true); });
   }
