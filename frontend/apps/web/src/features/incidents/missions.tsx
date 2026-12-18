@@ -31,9 +31,9 @@ function History({ api, locale, id }: { api: Api; locale: Locale; id: string }) 
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("history")}>
     <h4 className="font-semibold">{t("history")}</h4>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      <ol className="grid gap-1">{rows?.map(row => <li key={row.id}>
+      <ol className="grid gap-1">{rows?.map(row => <li key={row.id} className="grid gap-1 border-s-2 border-field-edge ps-4 py-2 wrap-anywhere first:border-gold">
         {fill(t("historyEntry"), { from: row.from_status ? t(row.from_status) : t("unset"), to: t(row.to_status) })}
-        {" · "}<time dateTime={row.changed_at}>{new Date(row.changed_at).toLocaleString(locale.locale)}</time>
+        <time className="text-sm text-fg-muted tabular-nums" dateTime={row.changed_at}>{new Date(row.changed_at).toLocaleString(locale.locale)}</time>
         {row.note && <p><bdi>{row.note}</bdi></p>}
       </li>)}</ol>
     </Results>
@@ -57,9 +57,9 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail; naviga
   ].filter(state => state !== undefined);
   return <Results locale={locale} query={query}>
     {found && <>
-      <p>{t("priority")} {found.priority.toLocaleString(locale.locale)}</p>
+      <p className="justify-self-start rounded-lg bg-field px-3 py-1 text-sm font-semibold tabular-nums">{t("priority")} {found.priority.toLocaleString(locale.locale)}</p>
       {props.navigation && user.permissions.includes("incident.view") && <>
-        <Action label={t(linked ? "caseHide" : "missionCaseLinks")} variant="secondary" onPress={() => { toggleLinks(!linked); }} />
+        <Action expanded={linked && query.fetchStatus === "idle"} label={t(linked ? "caseHide" : "missionCaseLinks")} variant="secondary" onPress={() => { toggleLinks(!linked); }} />
         {linked && query.fetchStatus === "idle" && <RecoveryBoundary locale={locale}>
           <Suspense fallback={<p role="status">{t("loading")}</p>}>
             <Links navigation={props.navigation} locale={locale} client={props.client} scope={props.scope} incident={item.id} mission={id} />
@@ -125,9 +125,11 @@ export function MissionsPanel(props: Props & { item: Detail; connected?: boolean
     }} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <bdi className="font-mono">{row.code}</bdi>
-        <Action variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-        <p className="text-sm text-fg-muted">{t(row.mission_type)} · {t(row.status)}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <bdi className="font-mono text-sm text-fg-muted">{row.code}</bdi>
+          <p className="text-sm font-medium">{t(row.mission_type)} · {t(row.status)}</p>
+        </div>
+        <Action expanded={selected === row.id && query.isSuccess && query.isFetchedAfterMount} variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         {selected === row.id && query.isSuccess && query.isFetchedAfterMount && <MissionView {...props} connected={props.connected && query.fetchStatus === "idle"} api={api} id={row.id} />}
       </article>)}
     </Results>

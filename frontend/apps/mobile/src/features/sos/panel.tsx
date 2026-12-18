@@ -1,8 +1,9 @@
+import { Radio, Siren } from "lucide-react-native";
 import { FieldReports } from "./reports";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { ApiError, limits, savedProblem, sos, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
-import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
+import { FieldPanel, SectionHeading, Action, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { useFieldLive } from "../field-live";
 import { Status, report } from "../status";
@@ -34,12 +35,13 @@ function Alerts({ client, scope, locale, incident }: Pick<Props, "client" | "loc
     return () => { subscription.remove(); };
   }, [refetch]);
   return <View className="gap-3">
-    <Text accessibilityRole="header" className="font-sans text-lg font-semibold text-fg">{locale.t("sosResponse")}</Text>
+    <SectionHeading icon={Radio} label={locale.t("sosResponse")} />
     <Status locale={locale} query={query} />
     {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{locale.t("noRecords")}</Text>}
-    {query.isSuccess && rows?.map(row => <Text key={row.id} className="font-sans text-base font-semibold text-accent">
-      {new Date(row.triggered_at).toLocaleString(locale.locale)} · {locale.t(row.status)}
-    </Text>)}
+    {query.isSuccess && rows?.map(row => <View key={row.id} className="gap-1 border-s-2 border-accent ps-3">
+      <Text className="font-sans text-base font-semibold text-fg">{locale.t(row.status)}</Text>
+      <Text className="font-sans text-sm text-fg-muted">{new Date(row.triggered_at).toLocaleString(locale.locale)}</Text>
+    </View>)}
     {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
       onPress={() => { query.restart().catch(report); }} />}
     {!query.error && query.hasNextPage && <Action label={locale.t("more")} disabled={query.isFetching}
@@ -51,13 +53,13 @@ function SelectedSos({ client, scope, locale, queue, incident, receipt }: Pick<P
   { scope: Scope; incident: string; receipt?: string }) {
   const live = useFieldLive(client, scope, incident);
   if (live === "denied") return <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{locale.t("denied")}</Text>;
-  return <>
-    <Text className="font-sans text-base text-fg">{locale.t(live)}</Text>
+  return <FieldPanel tone="critical">
+    <Text className="font-sans text-sm font-semibold text-fg">{locale.t(live)}</Text>
     <SosForm client={client} scope={scope} incident={incident} queue={queue} locale={locale} />
     <RecoveryBoundary locale={locale}>
       <Alerts key={receipt ?? incident} incident={incident} scope={scope} client={client} locale={locale} />
     </RecoveryBoundary>
-  </>;
+  </FieldPanel>;
 }
 
 export function SosPanel({ client, user, locale, queue, saving }: Props) {
@@ -77,41 +79,46 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
   const lastReceipt = saved?.find(row => row.state === "confirmed" && row.incident === selected);
   const pending = saved?.filter(row => row.state !== "confirmed" && row.state !== "expired");
   const known = new Map(!denied ? rows?.map(row => [row.id, row.name]) : []);
-  return <View className="gap-4 rounded-lg border border-severity-critical/50 bg-surface-raised p-4">
-    {alerts && <>
-    <Text accessibilityRole="header" className="font-sans text-2xl font-semibold text-fg">{t("sosAlerts")}</Text>
-    {!saved && !queue.error && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
-    {pending && pending.length >= limits.sos - 1 && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("sosCapacity")}</Text>}
-    <Action label={t("sosSync")} disabled={queue.busy} variant="secondary"
-      onPress={() => { queue.run().catch(report); }} />
-    {saved?.slice(0, visible).map(row => <View key={row.id} className="gap-3 border-bs border-border pbs-4">
-      <Text className="font-sans text-sm text-fg-muted" accessibilityLiveRegion="polite">
-        {new Date(row.queued_at).toLocaleString(locale.locale)} · {t(states[row.state])}
-      </Text>
-      <Text className="font-sans text-base text-fg">{known.get(row.incident) ?? row.incident}</Text>
-      <Reason locale={locale} code={row.last_error} />
-      {row.state === "review" && (row.last_error === "retry_limit" || row.last_error === "clock_rollback") &&
-        <Action label={t("retry")} disabled={queue.busy}
-          onPress={() => { queue.run(box => box.retry(user.id, row.id)).catch(report); }} />}
-      {(row.state === "review" || row.state === "expired" || row.state === "confirmed") &&
-        (discarding === row.id ? <>
-          <Action label={t("continueAction")} disabled={queue.busy}
-            onPress={() => { confirm(undefined); queue.run(box => box.discard(user.id, row.id)).catch(report); }} />
-          <Action label={t("cancel")} variant="secondary" onPress={() => { confirm(undefined); }} />
-        </> : <Action label={t("sosDismiss")} disabled={queue.busy} variant="secondary" onPress={() => { confirm(row.id); }} />)}
-    </View>)}
-    {saved && saved.length > visible && <Action label={t("more")} variant="secondary"
-      onPress={() => { expand(count => count + 5); }} />}
-    </>}
-    <Text className="font-sans text-base text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
-    <Status query={query} locale={locale} />
-    {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noIncidents")}</Text>}
-    {!denied && rows?.map(row => <Action key={row.id} label={row.name} variant={incident && incident.id === row.id ? "primary" : "secondary"}
-      onPress={() => { select(row.id); }} />)}
-    {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
-      onPress={() => { query.restart().catch(report); }} />}
-    {!query.error && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
-      onPress={() => { query.fetchNextPage().catch(report); }} />}
+  return <View className="gap-4">
+    {alerts && <FieldPanel tone="critical">
+      <SectionHeading icon={Siren} label={t("sosAlerts")} />
+      {!saved && !queue.error && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
+      {pending && pending.length >= limits.sos - 1 && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("sosCapacity")}</Text>}
+      <Action label={t("sosSync")} disabled={queue.busy} variant="secondary"
+        onPress={() => { queue.run().catch(report); }} />
+      {saved?.slice(0, visible).map(row => <View key={row.id} className="gap-3 border-bs border-border pbs-4">
+        <View className="gap-1">
+          <Text accessibilityLiveRegion="polite" className={row.state === "confirmed"
+            ? "font-sans text-base font-semibold text-fg"
+            : "font-sans text-base font-semibold text-severity-high"}>{t(states[row.state])}</Text>
+          <Text className="font-sans text-base text-fg">{known.get(row.incident) ?? row.incident}</Text>
+          <Text className="font-sans text-sm text-fg-muted">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
+        </View>
+        <Reason locale={locale} code={row.last_error} />
+        {row.state === "review" && (row.last_error === "retry_limit" || row.last_error === "clock_rollback") &&
+          <Action label={t("retry")} disabled={queue.busy}
+            onPress={() => { queue.run(box => box.retry(user.id, row.id)).catch(report); }} />}
+        {(row.state === "review" || row.state === "expired" || row.state === "confirmed") &&
+          (discarding === row.id ? <>
+            <Action label={t("continueAction")} disabled={queue.busy}
+              onPress={() => { confirm(undefined); queue.run(box => box.discard(user.id, row.id)).catch(report); }} />
+            <Action label={t("cancel")} variant="secondary" onPress={() => { confirm(undefined); }} />
+          </> : <Action label={t("sosDismiss")} disabled={queue.busy} variant="secondary" onPress={() => { confirm(row.id); }} />)}
+      </View>)}
+      {saved && saved.length > visible && <Action label={t("more")} variant="secondary"
+        onPress={() => { expand(count => count + 5); }} />}
+    </FieldPanel>}
+    <FieldPanel>
+      <Text className="font-sans text-base font-medium text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
+      <Status query={query} locale={locale} />
+      {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noIncidents")}</Text>}
+      {!denied && rows?.map(row => <Action key={row.id} label={row.name} variant={incident && incident.id === row.id ? "primary" : "secondary"}
+        onPress={() => { select(row.id); }} />)}
+      {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
+        onPress={() => { query.restart().catch(report); }} />}
+      {!query.error && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
+        onPress={() => { query.fetchNextPage().catch(report); }} />}
+    </FieldPanel>
     {incident && positions && query.isSuccess && <RecoveryBoundary locale={locale}>
       <SharePosition key={incident.id} actor={user.id} incident={incident.id} client={client} locale={locale} saving={saving} />
     </RecoveryBoundary>}

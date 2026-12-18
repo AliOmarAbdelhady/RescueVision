@@ -20,11 +20,11 @@ function Events({ api, id, locale }: Props) {
     {page && !page.items.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {page?.items.map(event => {
       const location = event.location && coordinates(locale, event.location);
-      return <View key={event.id} className="gap-1 border-s-2 border-accent ps-4 py-2">
+      return <View key={event.id} className="gap-1 border-s-2 border-gold/50 ps-3 py-2">
         <Text className="font-sans text-sm text-fg-muted">{new Date(event.created_at).toLocaleString(locale.locale)}</Text>
         <Text className="font-sans text-lg font-semibold text-fg">{t(event.event_type)}</Text>
-        {event.from_status && <Text className="font-sans text-base text-fg">{t(event.from_status)}</Text>}
-        {event.to_status && <Text className="font-sans text-base text-fg">{t(event.to_status)}</Text>}
+        {event.from_status && <Text className="font-sans text-sm text-fg-muted">{t(event.from_status)}</Text>}
+        {event.to_status && <Text className="font-sans text-base font-semibold text-fg">{t(event.to_status)}</Text>}
         {event.triage && <Text className="font-sans text-base text-fg">{t(event.triage)}</Text>}
         {event.note && <Text className="font-sans text-base text-fg">{event.note}</Text>}
         {location && <Text className="font-mono text-sm text-fg">{location}</Text>}
@@ -41,7 +41,7 @@ function Events({ api, id, locale }: Props) {
 export function Timeline(props: Props) {
   const [open, toggle] = useState(false);
   return <>
-    <Action variant="secondary" label={props.locale.t(open ? "caseTimelineHide" : "caseTimeline")}
+    <Action expanded={open} variant="secondary" label={props.locale.t(open ? "caseTimelineHide" : "caseTimeline")}
       onPress={() => { toggle(!open); }} />
     {open && <Events {...props} />}
   </>;

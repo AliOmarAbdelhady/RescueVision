@@ -20,7 +20,7 @@
     content: "";
     @apply fixed inset-0 -z-20 pointer-events-none;
     animation: fade var(--duration-enter) ease-out;
-    background: linear-gradient(to bottom, --alpha(var(--rs-surface) / 42%), --alpha(var(--rs-surface) / 78%)),
+    background: linear-gradient(135deg, --alpha(var(--rs-surface) / 26%), --alpha(var(--rs-surface) / 88%)),
       var(--scene) center / cover;
   }
   html[data-theme="light"] [data-scenery] { opacity: .62; }
@@ -90,7 +90,10 @@
     @apply border-transparent bg-transparent text-sm font-medium text-fg-muted shadow-none hover:bg-accent/10 hover:text-accent;
   }
   [data-options] button:first-child { @apply text-accent; }
-  #profile { @apply max-inline-auth; }
+  #profile { @apply min-inline-0 md:grid-cols-2; }
+  #profile > :is(h2,p,[data-options]) { @apply col-span-full; }
+  #profile > [data-options] { @apply flex flex-wrap items-center gap-2; }
+  #profile > button[type=submit] { @apply col-span-full sm:justify-self-start; }
   [data-body] > nav { @apply max-block-dvh overflow-y-auto; }
   [data-body] > nav a { @apply flex min-block-11 items-center gap-3 rounded-md px-3 text-sm font-medium hover:bg-accent/10; }
   nav svg { @apply block-5 inline-5 shrink-0 text-accent; }
@@ -194,4 +197,41 @@
   [data-appearance] label:has(:checked) { @apply border-gold bg-gold/10; }
   [data-appearance] label:has(:checked) svg { @apply text-gold; }
   [data-body] > nav a:is(:hover,:focus-visible) svg { @apply text-gold; }
+}
+
+@layer utilities {
+  [data-choice] select {
+    @apply min-block-12 cursor-pointer appearance-none truncate rounded-xl border-field-edge bg-field ps-4 pe-12 shadow-inset hover:border-accent focus-visible:border-gold focus-visible:outline-gold/25;
+  }
+  [data-choice] svg { transition: transform var(--duration-enter) var(--ease-settle); }
+  [data-choice]:has(select:open) svg { @apply rotate-180 text-gold; }
+  [data-choice] select:open { @apply border-gold; }
+  [data-choice] option { @apply bg-surface-raised text-fg; }
+
+  /* Keep native focus, typeahead and OS pickers on engines without customizable selects. */
+  @supports (appearance: base-select) and selector(::picker(select)) {
+    [data-choice] select, [data-choice] select::picker(select) { appearance: base-select; }
+    [data-choice] select { @apply flex items-center; }
+    [data-choice] select::picker-icon { display: none; }
+    [data-choice] select::picker(select) {
+      @apply my-2 max-block-80 overflow-y-auto overscroll-contain rounded-xl border border-border bg-surface-raised/95 p-1.5 text-fg shadow-panel backdrop-blur-panel;
+      transform-origin: top;
+    }
+    [data-choice] option {
+      @apply flex min-block-11 cursor-pointer items-center gap-3 rounded-lg bg-transparent px-3 py-2 text-start text-sm font-medium whitespace-normal wrap-anywhere;
+    }
+    [data-choice] option:checked { @apply bg-field font-semibold; }
+    [data-choice] option::checkmark { @apply order-last ms-auto text-gold; }
+    [data-choice] option:is(:hover,:focus-visible) { @apply bg-accent/15 outline-none; }
+    @media (prefers-reduced-motion: no-preference) {
+      [data-choice] select:open::picker(select) { animation: unfold var(--duration-enter) var(--ease-settle); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      [data-choice] select:open::picker(select) { animation: fade var(--duration-press); }
+    }
+    @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+      [data-choice] select::picker(select) { @apply bg-surface-raised backdrop-blur-none; }
+    }
+  }
+  @keyframes unfold { from { opacity: 0; transform: translateY(-2%) scale(.985); } }
 }

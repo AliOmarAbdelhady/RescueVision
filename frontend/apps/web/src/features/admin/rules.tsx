@@ -1,7 +1,9 @@
+import { AdminRecord } from "./record";
+import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { hazardRules, hazardsForRules, matchesOperand, operands, type Gateway, type Rule } from "@rescuevision/api";
-import { Action, Command, Invalid, type Input } from "@rescuevision/ui";
+import { Command, Invalid, type Input } from "@rescuevision/ui";
 import { ascii, Results, text, useCommand, value, type AdminProps } from "../common";
 import { pick, severity } from "../incidents/manage";
 
@@ -55,24 +57,29 @@ export default function Rules({ client, user, locale }: Props) {
   const [selected, select] = useState<string>();
   return <>
     {fresh && <>
-      {kinds.map(kind => <p className="wrap-anywhere" key={kind}>{t(kind)} · {operands[kind].map(code =>
-        <span key={code}>{t(code)} <bdi>{code}</bdi> · </span>)}</p>)}
+      <dl className="grid gap-3 rounded-lg bg-field p-4 text-sm">
+        {kinds.map(kind => <div className="grid gap-2" key={kind}>
+          <dt className="font-semibold">{t(kind)}</dt>
+          <dd className="flex flex-wrap gap-2">{operands[kind].map(code =>
+            <span className="wrap-anywhere" key={code}>{t(code)} <code className="text-xs text-accent">{code}</code></span>)}</dd>
+        </div>)}
+      </dl>
       <Editor api={api} locale={locale} />
     </>}
     <Results query={query} locale={locale} empty={!rows?.length}>
-      {query.isFetchedAfterMount && rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-        <Action variant="secondary" label={row.name} onPress={() => { select(row.id === selected ? undefined : row.id); }} />
-        <p><bdi>{row.code}</bdi> · {t(row.is_active ? "ACTIVE" : "inactive")}</p>
+      {query.isFetchedAfterMount && rows?.map(row => <AdminRecord key={row.id} icon={ShieldAlert} label={row.name}
+        summary={<><bdi>{row.code}</bdi> · {t(row.is_active ? "ACTIVE" : "inactive")}</>}
+        expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {row.id === selected && <>
           <bdi>{row.description}</bdi>
           <p>{t(row.primary_hazard_type)} · {t(row.secondary_kind)} · <bdi>{row.secondary_types.join(", ")}</bdi></p>
           <p>{t("ruleDistance")} · {row.max_distance_m}</p>
           <p>{t("ruleBuffer")} · {row.danger_buffer_m}</p>
           <p>{t("severity")} · {row.resulting_severity} · {t("ruleCloses")} · {t(flag(row.closes_roads) || "no")}</p>
-          <bdi>{row.warning_template}</bdi>
+          <bdi className="rounded-lg bg-field p-3 text-sm">{row.warning_template}</bdi>
           {fresh && <Editor api={api} locale={locale} row={row} />}
         </>}
-      </article>)}
+      </AdminRecord>)}
     </Results>
   </>;
 }

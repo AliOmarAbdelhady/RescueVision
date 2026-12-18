@@ -78,7 +78,7 @@ export function Dashboard({ client, user, locale }: Props) {
   const { layout } = query.data;
   const shown = layout.widgets.filter(widget => user.permissions.includes(needs[widget.key]));
   const rows = [...new Set(shown.map(widget => widget.row))];
-  return <MapPlacement><div className="grid min-inline-0 gap-8 border-bs-2 border-agency pbs-5" data-agency={layout.accent}>
+  return <MapPlacement><div className="grid min-inline-0 gap-6" data-agency={layout.accent}>
     {user.permissions.includes("incident.view") && !shown.some(widget => widget.key === "dispatch") &&
       <RecoveryBoundary locale={locale}>
         <Incidents client={client} user={user} locale={locale} />
@@ -87,8 +87,8 @@ export function Dashboard({ client, user, locale }: Props) {
     {rows.map(row => {
       const cells = shown.filter(widget => widget.row === row);
       return <div key={row} className={columns[cells.length] ?? columns[3]}>
-        {cells.map(widget => <section key={widget.key} className="@container grid min-inline-0 content-start gap-4 wrap-anywhere" aria-label={t(titles[widget.key])}>
-          {!headed.includes(widget.key) && <h2 className="text-2xl font-semibold">{t(titles[widget.key])}</h2>}
+        {cells.map(widget => <section key={widget.key} id={widget.key} tabIndex={-1} data-widget={widget.key} className="@container grid min-inline-0 content-start gap-4 wrap-anywhere" aria-label={t(titles[widget.key])}>
+          {!headed.includes(widget.key) && <h2 className="text-xl font-semibold tracking-tight">{t(titles[widget.key])}</h2>}
           <RecoveryBoundary locale={locale}>
             <Body name={widget.key} client={client} user={user} locale={locale} layers={layout.layers} />
           </RecoveryBoundary>

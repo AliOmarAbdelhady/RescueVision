@@ -1,10 +1,11 @@
+import { History } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { missions, OutboxError, savedProblem, useIncident, useScopeChanges, type Gateway, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
+import { SectionHeading, Action } from "@rescuevision/ui/native";
 import { deviceQueue } from "../services";
 import { Status } from "../status";
 
@@ -85,12 +86,15 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
 
   return <View className="gap-3">
     <Status locale={locale} query={access} />
-    <Text accessibilityRole="header" className="font-sans text-lg font-semibold text-fg">{t("history")}</Text>
+    <SectionHeading icon={History} label={t("history")} />
     <Status locale={locale} query={history} />
     {history.isSuccess && !history.data.pages[0]?.items.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {history.isSuccess && history.data.pages.flatMap(page => page.items).map(change => {
       const label = entry(t(change.from_status ?? "unset"), t(change.to_status));
-      return <Text key={change.id} className="font-sans text-sm text-fg-muted">{label} · {new Date(change.changed_at).toLocaleString(locale.locale)}</Text>;
+      return <View key={change.id} className="gap-1 border-s-2 border-gold/50 ps-3">
+        <Text className="font-sans text-base font-semibold text-fg">{label}</Text>
+        <Text className="font-sans text-sm text-fg-muted">{new Date(change.changed_at).toLocaleString(locale.locale)}</Text>
+      </View>;
     })}
     {history.isSuccess && history.hasNextPage && <Action variant="secondary" disabled={history.isFetching} label={t("more")}
       onPress={() => { history.fetchNextPage().catch(() => { report(t("errors.unknown")); }); }} />}
@@ -121,7 +125,7 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
 export function Progress(props: Props) {
   const [shown, toggle] = useState(false);
   return <View className="gap-3">
-    <Action variant="secondary" label={props.locale.t(shown ? "hideProgress" : "missionProgress")} onPress={() => { toggle(!shown); }} />
+    <Action expanded={shown} variant="secondary" label={props.locale.t(shown ? "hideProgress" : "missionProgress")} onPress={() => { toggle(!shown); }} />
     {shown && <Controls {...props} />}
   </View>;
 }

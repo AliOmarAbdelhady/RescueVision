@@ -1,3 +1,4 @@
+import { BellRing } from "lucide-react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { ApiError, useActiveAlerts, type Gateway, type Profile } from "@rescuevision/api";
@@ -22,7 +23,8 @@ function Feed({ client, user, locale }: Props) {
     fail(false);
     navigate({ to: "/", search: { incident } }).then(() => { expand(false); }).catch(() => { fail(true); });
   }
-  if (!first) return <section aria-label={t("alertActive")}>
+  if (!first) return <section data-feed="" className="flex min-inline-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-glass px-4 py-2" aria-label={t("alertActive")}>
+    <h2 className="flex items-center gap-2 font-semibold"><BellRing aria-hidden className="block-5 inline-5 text-gold" />{t("alertActive")}</h2>
     <Results query={query} locale={locale} empty={query.isFetchedAfterMount}>
       <p role="status">{t("loading")}</p>
     </Results>

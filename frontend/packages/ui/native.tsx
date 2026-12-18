@@ -1,6 +1,7 @@
-import { Eye, EyeOff } from "lucide-react-native";
+import { PhoneForm } from "./phone";
+import { ChevronDown, Eye, EyeOff, type LucideIcon } from "lucide-react-native";
 import { useNativeVariable } from "react-native-css/native";
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Boundary, freshness, type ActionProps, type BoundaryProps, type FieldProps } from "./shared";
 
@@ -9,16 +10,29 @@ const actions = {
   secondary: "min-block-12 min-inline-12 justify-center rounded-xl border border-fg-muted/75 bg-glass px-5 py-3 motion-safe:transition-transform motion-safe:active:scale-95 active:opacity-75 disabled:opacity-60",
 };
 
-export function Action({ label, onPress, disabled, variant = "primary" }: ActionProps) {
+function DisclosureIcon({ expanded, primary }: { expanded: boolean; primary: boolean }) {
+  const tint = useNativeVariable(primary ? "--rs-surface" : expanded ? "--rs-gold" : "--rs-accent");
+  return <View accessible={false} className={expanded
+    ? "rotate-180 motion-safe:transition-transform motion-safe:duration-200"
+    : "rotate-0 motion-safe:transition-transform motion-safe:duration-200"}>
+    <ChevronDown color={typeof tint === "string" ? tint : undefined} />
+  </View>;
+}
+
+export function Action({ label, onPress, disabled, variant = "primary", expanded }: ActionProps & { expanded?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
-      accessibilityState={{ disabled }} onPress={onPress} className={actions[variant]}>
-      <Text className={variant === "primary" ? "text-center font-sans text-base font-semibold text-surface" : "text-center font-sans text-base font-medium text-fg"}>{label}</Text>
+      accessibilityState={{ disabled, expanded }} onPress={onPress} className={actions[variant]}>
+      {expanded !== undefined ? <View className="flex-row items-center gap-3">
+        <Text className={variant === "primary" ? "flex-1 font-sans text-base font-semibold text-surface" : "flex-1 font-sans text-base font-medium text-fg"}>{label}</Text>
+        <DisclosureIcon expanded={expanded} primary={variant === "primary"} />
+      </View> :
+      <Text className={variant === "primary" ? "text-center font-sans text-base font-semibold text-surface" : "text-center font-sans text-base font-medium text-fg"}>{label}</Text>}
     </Pressable>
   );
 }
 
-export function Field({ label, value, onChange, maxLength, error, secret, readOnly, passwordLocale }: FieldProps) {
+export function Field({ label, value, onChange, maxLength, error, secret, readOnly, passwordLocale, inputMode }: FieldProps) {
   const [focused, focus] = useState(false);
   const [visible, reveal] = useState(false);
   const Icon = visible ? EyeOff : Eye;
@@ -30,7 +44,7 @@ export function Field({ label, value, onChange, maxLength, error, secret, readOn
         ? "relative min-block-14 flex-row items-center rounded-xl border border-severity-critical bg-field"
         : focused ? "relative min-block-14 flex-row items-center rounded-xl border border-gold bg-field"
           : "relative min-block-14 flex-row items-center rounded-xl border border-field-edge bg-field"}>
-        <TextInput readOnly={readOnly} accessibilityLabel={label} accessibilityHint={error} maxLength={maxLength}
+        <TextInput inputMode={inputMode} readOnly={readOnly} accessibilityLabel={label} accessibilityHint={error} maxLength={maxLength}
           onFocus={() => { focus(true); }} onBlur={() => { focus(false); }}
           value={value} onChangeText={onChange} secureTextEntry={secret && !visible}
           className="min-block-14 flex-1 px-4 py-3 font-sans text-base text-fg" />
@@ -63,3 +77,34 @@ export function RecoveryBoundary(props: BoundaryProps) {
     </View>
   )} />;
 }
+
+export function SectionHeading({ label, icon: Icon }: { label: string; icon: LucideIcon }) {
+  const gold = useNativeVariable("--rs-gold");
+  return <View className="flex-row items-center gap-3">
+    <View accessible={false} className="block-9 inline-9 items-center justify-center rounded-lg border border-border bg-field">
+      <Icon color={typeof gold === "string" ? gold : undefined} />
+    </View>
+    <Text accessibilityRole="header" className="flex-1 font-sans text-xl font-semibold text-fg">{label}</Text>
+  </View>;
+}
+
+export const PanelScene = createContext<ReactNode>(null);
+
+export function FieldPanel({ children, tone = "standard" }: { children: ReactNode; tone?: "standard" | "critical" | "identity" }) {
+  const scene = useContext(PanelScene);
+  if (tone === "identity") return <View className="relative overflow-hidden rounded-xl border border-border bg-glass">
+    {scene}
+    <View className="gap-3 p-4">{children}</View>
+  </View>;
+  return <View className={tone === "critical"
+    ? "gap-4 rounded-xl border border-severity-critical bg-glass p-4"
+    : "gap-4 rounded-xl border border-border bg-glass p-4"}>
+    {children}
+  </View>;
+}
+
+export function PhoneProof(props: Omit<Parameters<typeof PhoneForm>[0], "Action" | "Field" | "wrap">) {
+  return <PhoneForm {...props} Action={Action} Field={Field} />;
+}
+
+export * from "./citizen-fields";

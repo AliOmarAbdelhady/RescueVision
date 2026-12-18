@@ -1,8 +1,9 @@
+import { Route } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { routes, useIncident, type Gateway, type Scope, type Routes } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action, RecoveryBoundary } from "@rescuevision/ui/native";
+import { SectionHeading, Action, RecoveryBoundary } from "@rescuevision/ui/native";
 import { useFieldLive } from "../field-live";
 import { Status } from "../status";
 import { routePairs } from "./route-bounds";
@@ -21,7 +22,7 @@ function Directions({ row, locale, ...context }: { row: Row; locale: Locale } & 
   const estimate = t("routeEstimate").replace("{length}", row.length_m.toLocaleString(locale.locale))
       .replace("{seconds}", row.est_travel_s.toLocaleString(locale.locale));
   return <View className="gap-3">
-    <Text className="font-sans text-lg font-semibold text-fg">{estimate}</Text>
+    <Text className="rounded-xl bg-field p-3 font-sans text-xl font-semibold text-fg">{estimate}</Text>
     <Action label={t(shown ? "fieldHideRoute" : "fieldShowRoute")} variant="secondary" onPress={() => { show(!shown); }} />
     {shown && <RecoveryBoundary locale={locale}>
       <Text className="font-sans text-sm text-fg-muted">{t("fieldRouteOnly")}</Text>
@@ -29,10 +30,27 @@ function Directions({ row, locale, ...context }: { row: Row; locale: Locale } & 
       {routePairs(row.coordinates) ? <RouteContext {...context} points={row.coordinates} locale={locale} /> :
           <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("mapUnavailable")}</Text>}
     </RecoveryBoundary>}
-    <Text accessibilityRole="header" className="font-sans text-lg font-semibold text-fg">{t("routeSegments")}</Text>
-    {row.segment_ids.slice(offset, offset + 25).map((id, index) =>
-      <Text key={index} className="font-sans text-base text-fg">{road(id)}
-        {unknown.has(id) && " · " + t("routeUnknown")}</Text>)}
+    <SectionHeading icon={Route} label={t("routeSegments")} />
+    <View>
+      {row.segment_ids.slice(offset, offset + 25).map((id, index) => {
+        const position = offset + index;
+        const unverified = unknown.has(id);
+        return <View key={position} className="flex-row gap-3">
+          <View className="items-center">
+            <View className={unverified
+              ? "min-block-9 min-inline-9 items-center justify-center rounded-full border border-severity-high bg-severity-high/10 px-1"
+              : "min-block-9 min-inline-9 items-center justify-center rounded-full border border-gold/50 bg-field px-1"}>
+              <Text className="font-mono text-sm font-medium text-fg">{(position + 1).toLocaleString(locale.locale)}</Text>
+            </View>
+            {position + 1 < row.segment_ids.length && <View className="inline-0.5 flex-1 bg-border" />}
+          </View>
+          <View className="flex-1 gap-1 pbs-1 pbe-4">
+            <Text className="font-sans text-base font-semibold text-fg">{road(id)}</Text>
+            {unverified && <Text className="font-sans text-sm font-semibold text-severity-high">{t("routeUnknown")}</Text>}
+          </View>
+        </View>;
+      })}
+    </View>
     {offset > 0 && <Action label={t("previousSegments")} onPress={() => { move(offset - 25); }} />}
     {offset + 25 < row.segment_ids.length && <Action label={t("nextSegments")} onPress={() => { move(offset + 25); }} />}
   </View>;
@@ -66,7 +84,7 @@ function LiveRoute({ client, scope, locale, incident, mission, current }: Props)
 export function AssignedRoute(props: Props) {
   const [open, toggle] = useState(false);
   return <View className="gap-3">
-    <Action variant="secondary" label={props.locale.t(open ? "hideRoute" : "routeInspect")} onPress={() => { toggle(!open); }} />
+    <Action expanded={open} variant="secondary" label={props.locale.t(open ? "hideRoute" : "routeInspect")} onPress={() => { toggle(!open); }} />
     {open && <LiveRoute {...props} />}
   </View>;
 }

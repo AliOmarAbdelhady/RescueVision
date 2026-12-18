@@ -1,8 +1,9 @@
+import { ShieldAlert } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { alerts, type Alerts, type Gateway, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
+import { SectionHeading, Action } from "@rescuevision/ui/native";
 import { useFieldLive } from "../field-live";
 import { report, Status } from "../status";
 
@@ -21,9 +22,9 @@ function Closure({ api, locale, status, id }: Panel & { id: string }) {
       <Text className="font-mono text-sm text-fg">{row.rule_code}</Text>
       {row.assets.some(asset => asset.power_state === "UNKNOWN") && <Text className="font-sans text-base font-medium text-severity-high">{t("powerUnknown")}</Text>}
       {row.assets.some(asset => asset.treated_as_energized) && <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t("alertTreatedLive")}</Text>}
-      <Text accessibilityRole="header" className="font-sans text-lg font-semibold text-fg">{t("alertSegments")}</Text>
+      <SectionHeading icon={ShieldAlert} label={t("alertSegments")} />
       {!row.closed_segments.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
-      {row.closed_segments.slice(offset, offset + 25).map(segment => <Text key={segment} className="font-sans text-base text-fg">{road(segment)}</Text>)}
+      {row.closed_segments.slice(offset, offset + 25).map(segment => <Text key={segment} className="border-s-2 border-severity-critical ps-3 font-sans text-base text-fg">{road(segment)}</Text>)}
       {offset > 0 && <Action variant="secondary" label={t("previousSegments")} onPress={() => { move(offset - 25); }} />}
       {offset + 25 < row.closed_segments.length && <Action variant="secondary" label={t("nextSegments")} onPress={() => { move(offset + 25); }} />}
     </>)}
@@ -39,14 +40,14 @@ function Warnings({ api, locale, status, live }: Panel & { live: boolean }) {
   const first = rows?.[0];
   return <View className="gap-3">
     {first && <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t(status === "ACTIVE" ? "alertActive" : "alertSeen")} · {first.title}</Text>}
-    <Action variant="secondary" label={t(expanded ? "back" : status === "ACTIVE" ? "reviewActiveAlerts" : "alertSeen")}
+    <Action expanded={expanded} variant="secondary" label={t(expanded ? "back" : status === "ACTIVE" ? "reviewActiveAlerts" : "alertSeen")}
       onPress={() => { choose(undefined); expand(!expanded); }} />
     {(expanded || query.isError || query.isPending) && <Status locale={locale} query={query} />}
     {expanded && rows && <>
       {!rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
       {query.shifted && <Action variant="secondary" label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}
       {rows.map(row => <View key={row.id} className="gap-3 border-bs border-border pbs-4">
-        <Action variant="secondary" label={row.title} disabled={!live || query.fetchStatus !== "idle"}
+        <Action expanded={selected === row.id} variant="secondary" label={row.title} disabled={!live || query.fetchStatus !== "idle"}
           onPress={() => { choose(selected === row.id ? undefined : row.id); }} />
         {live && selected === row.id && query.fetchStatus === "idle" && <Closure api={api} locale={locale} status={status} id={row.id} />}
       </View>)}

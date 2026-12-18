@@ -42,15 +42,25 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
     </div>
     {live !== "denied" && query.isSuccess && !query.isFetchedAfterMount && <p role="status">{t("loading")}</p>}
     {live !== "denied" && query.isSuccess && query.isFetchedAfterMount && item && <>
-      <div className="grid min-inline-0 gap-2 border-s-2 border-accent ps-4">
+      <div data-incident="" className="grid min-inline-0 gap-2 rounded-xl border border-border bg-field p-5">
         <bdi className="font-mono text-sm text-fg-muted">{item.code}</bdi>
         <h3 className="wrap-anywhere text-2xl font-semibold"><bdi>{item.name}</bdi></h3>
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm tabular-nums">
           <p>{t(item.disaster_type)} · {t(item.status)}</p>
-          <p className="font-semibold">{t("severity")} {item.severity.toLocaleString(locale.locale)}</p>
+          <p data-level={item.severity} className="font-semibold">{t("severity")} {item.severity.toLocaleString(locale.locale)}</p>
           <p className="text-fg-muted">{t("started")} {new Date(item.started_at).toLocaleString(locale.locale)}</p>
           {item.is_historical && <p>{t("historical")}</p>}
         </div>
+      </div>
+      <div data-jumps="" className="flex flex-wrap items-center gap-2">
+        <a href="#zones">{t("zones")}</a>
+        <a href="#missions">{t("missions")}</a>
+        <a href="#sos">{t("sosAlerts")}</a>
+        {user.permissions.includes("incident.view") && <>
+          <a href="#cases">{t("cases")}</a>
+          <a href="#hazards">{t("hazards")}</a>
+          <a href="#roads">{t("roads")}</a>
+        </>}
       </div>
       <RecoveryBoundary locale={locale}>
         <AlertBanner writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
@@ -58,7 +68,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </RecoveryBoundary>
       <h3>{t("participants")}</h3>
       {agencies?.length === 0 && <p>{t("noAgencies")}</p>}
-      <ul className="divide-y divide-border">{agencies?.map(agency => <li key={agency.agency_id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+      <ul className="grid min-inline-0 gap-x-6 @5xl:grid-cols-2">{agencies?.map(agency => <li key={agency.agency_id} className="flex min-inline-0 flex-wrap justify-between gap-2 border-bs border-border py-3 text-sm">
         <bdi className="wrap-anywhere font-mono text-fg-muted">{agency.agency_id}</bdi>
         <p>{t(agency.participation)} · {t(agency.status)}</p>
       </li>)}</ul>
@@ -70,15 +80,23 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
           <ZoneMap client={client} user={user} locale={locale} incident={id} />
         </RecoveryBoundary>
       </MapContent>
-      <RecoveryBoundary locale={locale}>
-        <Zones client={client} scope={scope} user={user} locale={locale} item={item} />
-      </RecoveryBoundary>
-      <RecoveryBoundary locale={locale}>
-        <MissionsPanel navigation={{ selection, select }} connected={live === "live" && query.fetchStatus === "idle"} client={client} scope={scope} user={user} locale={locale} item={item} />
-      </RecoveryBoundary>
-      <RecoveryBoundary locale={locale}>
-        <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />
-      </RecoveryBoundary>
+      <div data-assignment="" className="grid min-inline-0 items-start gap-5 @5xl:grid-cols-2">
+        <div id="zones" tabIndex={-1} data-destination="">
+          <RecoveryBoundary locale={locale}>
+            <Zones client={client} scope={scope} user={user} locale={locale} item={item} />
+          </RecoveryBoundary>
+        </div>
+        <div id="missions" tabIndex={-1} data-destination="">
+          <RecoveryBoundary locale={locale}>
+            <MissionsPanel navigation={{ selection, select }} connected={live === "live" && query.fetchStatus === "idle"} client={client} scope={scope} user={user} locale={locale} item={item} />
+          </RecoveryBoundary>
+        </div>
+      </div>
+      <div id="sos" tabIndex={-1} data-destination="">
+        <RecoveryBoundary locale={locale}>
+          <SosPanel client={client} scope={scope} user={user} locale={locale} item={item} />
+        </RecoveryBoundary>
+      </div>
       <RecoveryBoundary locale={locale}>
         <PositionPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
@@ -127,24 +145,30 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
             writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />
         </Suspense>}
       </RecoveryBoundary>}
-      <RecoveryBoundary locale={locale}>
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>
-        <CasePanel connected={live === "live" && query.fetchStatus === "idle"} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
-          navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
-        </Suspense>
-      </RecoveryBoundary>
-      <RecoveryBoundary locale={locale}>
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>
-        <HazardPanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
-          client={client} scope={scope} user={user} locale={locale} incident={item.id} />
-        </Suspense>
-      </RecoveryBoundary>
-      <RecoveryBoundary locale={locale}>
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>
-        <RoadPanel navigation={{ selection, select }} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
-          client={client} scope={scope} user={user} locale={locale} incident={item.id} />
-        </Suspense>
-      </RecoveryBoundary>
+      <div id="cases" tabIndex={-1} data-destination="">
+        <RecoveryBoundary locale={locale}>
+          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <CasePanel connected={live === "live" && query.fetchStatus === "idle"} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
+            navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+          </Suspense>
+        </RecoveryBoundary>
+      </div>
+      <div id="hazards" tabIndex={-1} data-destination="">
+        <RecoveryBoundary locale={locale}>
+          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <HazardPanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
+            client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+          </Suspense>
+        </RecoveryBoundary>
+      </div>
+      <div id="roads" tabIndex={-1} data-destination="">
+        <RecoveryBoundary locale={locale}>
+          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <RoadPanel navigation={{ selection, select }} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
+            client={client} scope={scope} user={user} locale={locale} incident={item.id} />
+          </Suspense>
+        </RecoveryBoundary>
+      </div>
     </>}
     <Controls query={query} locale={locale} />
   </>;

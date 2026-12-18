@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { waitFor } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { admin, locale, me, own, page, problem, setup, teamId } from "./admin-fixture";
 
@@ -37,7 +38,10 @@ test("Arabic capacity changes respect total and send only the changed field", as
   await person.clear(input);
   await person.type(input, "٠");
   await click(t("continueAction"));
-  await view.findByText(t("capacityAvailable") + " · 0");
+  await waitFor(() => {
+    const capacity = view.getByText(t("capacityAvailable"), { selector: "dt" });
+    expect(capacity.nextElementSibling?.textContent).toBe((0).toLocaleString(locale.locale));
+  });
   expect(writes[0]?.method).toBe("PATCH");
   expect(await writes[0]?.json()).toEqual({ capacity_available: 0 });
 });

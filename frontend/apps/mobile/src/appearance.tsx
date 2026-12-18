@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AccessibilityInfo, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { AccessibilityInfo, Image, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { Moon, Sun } from "lucide-react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -19,7 +19,7 @@ import drone from "../drone.jpg";
 import marine from "../marine.jpg";
 import mountains from "../mountains.jpg";
 
-const Photo = styled(Animated.Image);
+const PhotoLayer = styled(Animated.View);
 const Scrim = styled(LinearGradient);
 
 type Locale = ReturnType<typeof language>;
@@ -83,11 +83,11 @@ export function WallpaperField({ wallpaper, reduced }: { wallpaper: Wallpaper; r
   const clear = useNativeVariable("--color-transparent");
   if (opaque) return <View pointerEvents="none" className="absolute inset-0 bg-surface" />;
   return <View key={wallpaper} pointerEvents="none" className="absolute inset-0 bg-surface">
-    <View className="absolute inset-0 opacity-30"><Photo key={wallpaper} entering={reduced ? undefined : FadeIn} accessible={false} source={photographs[wallpaper]} resizeMode="cover"
-      className="absolute inset-0 block-full inline-full" /></View>
+    <PhotoLayer className="absolute inset-0" entering={reduced ? undefined : FadeIn}><Image accessible={false} source={photographs[wallpaper]} resizeMode="cover"
+      className="absolute inset-0 block-full inline-full opacity-30" /></PhotoLayer>
     <View className="absolute inset-0"><Survey /></View>
     {typeof surface === "string" && typeof clear === "string" &&
-      <Scrim colors={[clear, clear, surface]} className="flex-1 bg-transparent" />}
+      <Scrim start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} colors={[clear, clear, surface]} className="flex-1 bg-transparent" />}
   </View>;
 }
 

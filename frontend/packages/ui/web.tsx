@@ -1,5 +1,6 @@
+import { PhoneForm } from "./phone";
 import { Boundary, freshness, type BoundaryProps } from "./shared";
-import { Action } from "./controls";
+import { Action, Field } from "./controls";
 
 export { Action, Field, FileField } from "./controls";
 
@@ -14,3 +15,12 @@ export function RecoveryBoundary(props: BoundaryProps) {
   )} />;
 }
 export { Command, Invalid, type Failure, type Input } from "./command";
+
+export function PhoneProof(props: Omit<Parameters<typeof PhoneForm>[0], "Action" | "Field" | "wrap">) {
+  return <PhoneForm {...props} Action={Action} Field={Field} wrap={(content, confirm) =>
+    <form className="grid min-inline-0 gap-5" onSubmit={event => { event.preventDefault(); confirm(); }}>
+      {content}
+    </form>} />;
+}
+
+export * from "./citizen-fields";

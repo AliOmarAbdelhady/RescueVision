@@ -32,9 +32,9 @@ export function ZoneMap({ client, user, locale, incident }: Props) {
     {drawn && data ?
       <Canvas data={data} selected={selected} select={select} locale={locale} label={label} />
       : <p role="status">{t("mapUnavailable")}</p>}
-    <ul className="grid gap-2" aria-label={t("zones")}>
+    <ul className="grid min-inline-0 gap-2 @xl:grid-cols-2 @4xl:grid-cols-3" aria-label={t("zones")}>
       {rows.map(zone => <li key={zone.id} className="grid gap-1">
-        <Action variant={selected === zone.id ? "primary" : "secondary"} label={zone.name}
+        <Action pressed={selected === zone.id} variant={selected === zone.id ? "primary" : "secondary"} label={zone.name}
           onPress={() => { select(zone.id); }} />
         {selected === zone.id && <p className="text-sm text-fg-muted">{t(zone.zone_type)}</p>}
       </li>)}

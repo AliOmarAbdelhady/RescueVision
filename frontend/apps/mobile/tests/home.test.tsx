@@ -2,10 +2,10 @@ import { render } from "@testing-library/react-native";
 import { decodeAppearance } from "../src/appearance";
 import Home from "../app/index";
 
-// Jest has no native animation runtime. Render the real image without its entry animation.
+// Jest has no native animation runtime. Render the real view without its entry animation.
 jest.mock("react-native-reanimated", () => ({
   __esModule: true,
-  default: { Image: jest.requireActual<typeof import("react-native")>("react-native").Image },
+  default: { View: jest.requireActual<typeof import("react-native")>("react-native").View },
 }));
 
 let mockLanguageTag = "ar-EG";

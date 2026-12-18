@@ -19,8 +19,8 @@ export function Review({ api, locale, row }: Props) {
   if (failure) return <p role="alert">{failure}</p>;
   if (saved) return <p role="status">{t("gradeResult")}</p>;
   return <>
-    {!decision && (["CONFIRMED", "CORRECTED", "REJECTED"] as const).map(choice =>
-      <Action key={choice} variant="secondary" label={t(actions[choice])} onPress={() => { choose(choice); }} />)}
+    {!decision && <div className="flex flex-wrap gap-2">{(["CONFIRMED", "CORRECTED", "REJECTED"] as const).map(choice =>
+      <Action key={choice} variant="secondary" label={t(actions[choice])} onPress={() => { choose(choice); }} />)}</div>}
     {decision && <Action variant="secondary" disabled={busy} label={t("gradeChange")} onPress={() => { choose(undefined); }} />}
     {decision && <Command key={decision} {...command} label={t(actions[decision]) + " · " + t(row.damage_grade)} inputs={[
       ...(decision === "CORRECTED" ? [pick(t, "damage_grade", t("damageGrade"), grades)] : []),

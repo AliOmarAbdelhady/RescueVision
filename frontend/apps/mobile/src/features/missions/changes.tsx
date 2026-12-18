@@ -1,3 +1,4 @@
+import { Activity, Hospital, ListChecks } from "lucide-react-native";
 import { Photo, type CasePhoto } from "../sos/photo";
 import { CaseEntry, entry, EntrySummary } from "./entry";
 import { useEffect, useRef, useState } from "react";
@@ -6,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { OutboxError, savedProblem, useFacilities, useIncident, useScopeChanges, type AssistanceCase, type Command,
   type Gateway, type Profile, type Scope } from "@rescuevision/api";
-import { Action } from "@rescuevision/ui/native";
+import { SectionHeading, Action } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { deviceQueue } from "../services";
 import { report, Status } from "../status";
@@ -112,10 +113,10 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
     {rescued && writable && <>
       <Status query={facilities} locale={locale} />
       {facilities.isSuccess && !facilities.isFetching && !destinations.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
-      {!pending && !confirm && <Text className="font-sans text-base text-fg">{t("fieldFacility")}</Text>}
+      {!pending && !confirm && <SectionHeading icon={Hospital} label={t("fieldFacility")} />}
       {!pending && !confirm && destinations.map(facility => {
         const capacity = capacityLabel(facility.capacity_available);
-        return <View key={facility.id} className="gap-1">
+        return <View key={facility.id} className="gap-2 border-bs border-border pbs-3">
           <Text className="font-sans text-base text-fg">{t(facility.facility_type)} · {capacity}</Text>
           <Text className="font-mono text-sm text-fg">{facility.id}</Text>
           <Action variant="secondary" disabled={!ready} label={facility.name}
@@ -146,9 +147,9 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
           if (media) choose({ event_type: "PHOTO", media_id: media });
         }} /> : <Action variant="secondary" label={t("casePhotoEvent")} onPress={() => { display(true); }} />)}
       {!rescued && <CaseEntry locale={locale} row={row} choose={choose} />}
-      {!!triage.length && <Text className="font-sans text-base text-fg">{t("fieldTriage")}</Text>}
+      {!!triage.length && <SectionHeading icon={Activity} label={t("fieldTriage")} />}
       {triage.map(value => <Action key={value} label={t(value)} onPress={() => { choose({ triage: value }); }} />)}
-      {!!statuses.length && <Text className="font-sans text-base text-fg">{t("fieldStatus")}</Text>}
+      {!!statuses.length && <SectionHeading icon={ListChecks} label={t("fieldStatus")} />}
       {statuses.map(value => <Action key={value} label={t(value)} onPress={() => { choose({ status: value }); }} />)}
     </>)}
   </View>;
@@ -157,7 +158,7 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
 export function Changes(props: Props) {
   const [open, toggle] = useState(false);
   return <>
-    <Action variant="secondary" label={props.locale.t(open ? "hideFieldChanges" : "fieldChanges")} onPress={() => { toggle(!open); }} />
+    <Action expanded={open} variant="secondary" label={props.locale.t(open ? "hideFieldChanges" : "fieldChanges")} onPress={() => { toggle(!open); }} />
     {open && <Controls {...props} />}
   </>;
 }

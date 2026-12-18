@@ -1,4 +1,4 @@
-import { MapPinned } from "lucide-react";
+import { ChevronRight, MapPinned } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useIncidents, type Profile, type Scope } from "@rescuevision/api";
@@ -17,20 +17,24 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
   return <>
     <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><MapPinned aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("incidents")}</h2>
     <Declare client={client} scope={scope} user={user} locale={locale} />
-    <div className="flex flex-wrap gap-2">
+    <div data-segments="" className="flex flex-wrap gap-1">
       {[undefined, ...statuses].map(status => <Action key={status ?? "all"} label={t(status ?? "all")}
-        variant={status === selection.status ? "primary" : "secondary"}
+        pressed={status === selection.status} variant={status === selection.status ? "primary" : "secondary"}
         onPress={() => { select({ status }); }} />)}
     </div>
     {query.isSuccess && items?.length === 0 && <p className="py-6 text-center text-fg-muted" role="status">{t("noIncidents")}</p>}
-    {query.isSuccess && <ul className="divide-y divide-border">
+    {query.isSuccess && <ul data-register="" className="divide-y divide-border">
       {items?.map(item => <li key={item.id} className="grid min-inline-0 items-center gap-2 py-3 @2xl:grid-cols-6 @2xl:gap-4">
         <bdi className="wrap-anywhere font-mono text-sm text-fg-muted">{item.code}</bdi>
-        <div className="grid min-inline-0 @2xl:col-span-3">
+        <div className="flex min-inline-0 items-center gap-2 @2xl:col-span-3">
           <Action variant="secondary" label={item.name} onPress={() => { select({ status: selection.status, incident: item.id }); }} />
+          <ChevronRight aria-hidden className="block-4 inline-4 shrink-0 text-gold rtl:rotate-180" />
         </div>
         <div className="text-sm @2xl:col-span-2">
-          <p>{t(item.disaster_type)} · {t(item.status)}</p>
+          <div className="flex flex-wrap items-center gap-2"><span>{t(item.disaster_type)}</span>
+            <span data-level={item.severity} className="text-sm font-semibold">{t("severity")} {item.severity.toLocaleString(locale.locale)}</span>
+            <span className="rounded-full border border-border bg-field px-3 py-1 text-xs font-medium">{t(item.status)}</span>
+          </div>
           {item.is_historical && <p className="text-fg-muted">{t("historical")}</p>}
         </div>
       </li>)}
@@ -50,16 +54,16 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
     navigate({ to: "/", search: next, resetScroll: selection.incident !== next.incident }).catch(() => { fail(true); });
   }
   const props = { client, locale, selection, scope, select, user };
-  return <section className="@container grid min-inline-0 gap-4 wrap-anywhere">
+  return <section id="incidents" tabIndex={-1} data-panel="" className="@container grid min-inline-0 gap-4 wrap-anywhere">
     {failed && <p role="alert">{locale.t("errors.unknown")}</p>}
+    {selection.incident ? <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+      <IncidentDetail key={selection.incident} {...props} id={selection.incident} />
+    </Suspense> : <IncidentList {...props} />}
     {user.permissions.includes("incident.view") && !selection.incident && <RecoveryBoundary locale={locale}>
       <Action variant="secondary" expanded={shared} label={locale.t("reportShared")} onPress={() => { showShared(!shared); }} />
       {shared && <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
         <ReportPanel client={client} locale={locale} scope={scope} />
       </Suspense>}
     </RecoveryBoundary>}
-    {selection.incident ? <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
-      <IncidentDetail key={selection.incident} {...props} id={selection.incident} />
-    </Suspense> : <IncidentList {...props} />}
   </section>;
 }

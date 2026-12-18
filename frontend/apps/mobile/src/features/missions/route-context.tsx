@@ -49,7 +49,7 @@ function Surface({ points, locale, rows = [], query }: Input & { rows?: Item[]; 
           <Text className="font-sans text-base text-fg">{t("mapUnavailable")}</Text>}
       </Suspense>
     </RecoveryBoundary>
-    {visible.map(item => <Text key={item.id} className="font-mono text-sm text-fg">{item.label}</Text>)}
+    {visible.map(item => <Text key={item.id} className="border-bs border-border pbs-3 font-sans text-base text-fg">{item.label}</Text>)}
     {query?.shifted && <Action label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}
     {query?.hasNextPage && <Action disabled={!fresh} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
   </View>;
@@ -84,10 +84,10 @@ export function RouteContext(props: Input) {
   const [layer, choose] = useState<"zones" | "roads" | "hazards">();
   const box = viewport.safeParse(routeBounds(props.points)?.map(value => value.toFixed(7)).join(","));
   return <View className="gap-3">
-    <Action variant="secondary" label={t("zones")} onPress={() => { choose("zones"); }} />
+    <Action variant={layer === "zones" ? "primary" : "secondary"} label={t("zones")} onPress={() => { choose("zones"); }} />
     {box.success ? <>
-      <Action variant="secondary" label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
-      <Action variant="secondary" label={t("hazards")} onPress={() => { choose("hazards"); }} />
+      <Action variant={layer === "roads" ? "primary" : "secondary"} label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
+      <Action variant={layer === "hazards" ? "primary" : "secondary"} label={t("hazards")} onPress={() => { choose("hazards"); }} />
     </> : <Text className="font-sans text-base text-fg">{t("fieldContextLarge")}</Text>}
     {layer && <Action variant="secondary" label={t("fieldContextHide")} onPress={() => { choose(undefined); }} />}
     {layer === "zones" ? <Zones {...props} /> : layer === "roads" && box.success ? <Roads {...props} bbox={box.data} /> :

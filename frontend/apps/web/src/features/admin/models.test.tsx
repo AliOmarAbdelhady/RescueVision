@@ -26,7 +26,8 @@ test.each(["active", "stale", "denied"])("require reviewed version, digest and f
   }, platform);
   await click(t("aiModels"));
   await click(label);
-  await view.findByText("iou · 0.5");
+  const metric = await view.findByText("iou");
+  expect(metric.closest("dt")?.nextElementSibling?.textContent).toBe("0.5");
   await click(t("modelActivate"));
   await person.type(view.getByLabelText(t("modelVersion")), row.version);
   await person.selectOptions(view.getByLabelText(t("modelConfirm")), "yes");

@@ -78,7 +78,7 @@ export function Photo(props: Props) {
     }
   }
   const retry = () => { start().catch(() => { fail(t("errors.unknown")); }); };
-  return <View className="gap-3">
+  return <View className="gap-3 border-bs border-border pbs-4">
     <Text className="font-sans text-base text-fg">{t(staged ? "casePhotoHelp" : "sosPhotoHelp")}</Text>
     {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{error}</Text>}
     {busy ? <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text> : draft && id ?

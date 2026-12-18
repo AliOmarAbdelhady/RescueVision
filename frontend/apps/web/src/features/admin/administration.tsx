@@ -1,4 +1,5 @@
-import { SlidersHorizontal } from "lucide-react";
+import { AdminRecord } from "./record";
+import { History, Landmark, Phone, SlidersHorizontal } from "lucide-react";
 import { Jurisdiction } from "./jurisdiction";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
@@ -21,8 +22,11 @@ function Agency(props: AdminProps & { id: string; parents: { id: string; name: s
   const platform = user.permissions.includes("agency.manage");
   return <Results locale={locale} query={query}>
     {agency && <>
-      <p>{t(agency.agency_type)} · {t(agency.is_active ? "ACTIVE" : "inactive")}</p>
-      {agency.phone && <bdi>{agency.phone}</bdi>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>{t(agency.agency_type)}</strong>
+        <span className="rounded-md bg-field px-3 py-1 text-sm">{t(agency.is_active ? "ACTIVE" : "inactive")}</span>
+      </div>
+      {agency.phone && <span className="flex items-center gap-2 text-sm"><Phone aria-hidden className="block-4 inline-4 text-accent" /><bdi dir="ltr">{agency.phone}</bdi></span>}
       {agency.parent_agency_id && <p>{t("parentAgency")} · <bdi className="wrap-anywhere">
         {props.parents.find(row => row.id === agency.parent_agency_id)?.name ?? agency.parent_agency_id}</bdi></p>}
       {!query.isFetching && (platform || user.agency?.id === id) && <Command {...command} label={t("editAgency")}
@@ -74,11 +78,11 @@ export function Agencies(props: AdminProps) {
         return t("done");
       }} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <div className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
-        <Action variant="secondary" expanded={selected === row.id} label={row.name} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+      {rows?.map(row => <AdminRecord key={row.id} icon={Landmark} label={row.name}
+        expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && query.isSuccess && <Agency {...props} id={row.id} loading={query.isFetching}
           parents={rows.filter(parent => parent.id !== row.id && parent.is_active)} />}
-      </div>)}
+      </AdminRecord>)}
     </Results>
   </>;
 }
@@ -88,10 +92,13 @@ export function Audit({ locale, api }: AdminProps) {
   const rows = query.data?.pages.flatMap(page => page.items);
   return <Results locale={locale} query={query} empty={!rows?.length}>
     <div className="divide-y divide-border">
-      {rows?.map(row => <article key={row.id} className="grid items-baseline gap-2 py-3 text-sm @2xl:grid-cols-6 @2xl:gap-4">
-        <bdi className="font-medium @2xl:col-span-2">{row.action}</bdi>
-        <div className="grid gap-1 font-mono text-fg-muted @2xl:col-span-2">
-          <bdi>{row.entity_table}</bdi>
+      {rows?.map(row => <article key={row.id} className="grid items-center gap-2 rounded-lg px-2 py-4 text-sm hover:bg-field @2xl:grid-cols-6 @2xl:gap-4">
+        <div className="flex min-inline-0 items-center gap-3 font-semibold @2xl:col-span-2">
+          <History aria-hidden className="block-4 inline-4 shrink-0 text-accent" />
+          <bdi>{row.action}</bdi>
+        </div>
+        <div className="grid min-inline-0 gap-1 font-mono text-xs text-fg-muted @2xl:col-span-2">
+          <bdi className="text-sm text-fg">{row.entity_table}</bdi>
           {row.entity_id && <bdi>{row.entity_id}</bdi>}
         </div>
         <time className="tabular-nums @2xl:col-span-2 @2xl:text-end" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
@@ -123,10 +130,10 @@ export function Administration({ user, locale, client, supplemental = false }: O
   const panels = permitted.filter(name => !supplemental || name === "costProfiles" || name === "facilities" || name === "hazardRules" || name === "aiModels");
   if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
-    <section className="grid min-inline-0 gap-4 border-bs border-border pbs-6" aria-label={t("administration")}>
+    <section id="administration" tabIndex={-1} data-panel="" className="grid min-inline-0 gap-4 border-bs border-border pbs-6" aria-label={t("administration")}>
       <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><SlidersHorizontal aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("administration")}</h2>
-      <div className="flex flex-wrap gap-2">
-        {panels.map(name => <Action key={name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
+      <div data-segments="" className="flex flex-wrap gap-1">
+        {panels.map(name => <Action key={name} pressed={panel === name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
           onPress={() => { select(name); }} />)}
       </div>
       {panel === "agencies" && people && <Agencies {...props} />}

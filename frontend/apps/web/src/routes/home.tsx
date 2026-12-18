@@ -7,13 +7,16 @@ import { Action, RecoveryBoundary } from "@rescuevision/ui";
 
 import { Appearance } from "./appearance";
 import "./appearance.css";
-import { Bell, Globe2, LayoutDashboard, UserRound } from "lucide-react";
+import "./workspace.css";
+import { Bell, Building2, ClipboardList, Globe2, History, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, Siren, SlidersHorizontal, UserRound, Users, UsersRound } from "lucide-react";
 
+const Citizen = lazy(() => import("../features/citizen/citizen"));
 const Dashboard = lazy(async () => ({ default: (await import("../features/dashboard/dashboard")).Dashboard }));
 const InboxPanel = lazy(async () => ({ default: (await import("../features/inbox/inbox")).InboxPanel }));
 const ActiveAlerts = lazy(() => import("../features/incidents/active-alerts"));
 
 export function Home() {
+  const [citizen, visit] = useState(false);
   const [cache] = useState(() => new QueryClient());
   const [client] = useState(browserGateway);
   const [locale, setLocale] = useState(() => language(navigator.language));
@@ -47,12 +50,24 @@ export function Home() {
             </div>
             <div className="font-display text-6xl font-bold uppercase tracking-tight">{wordmark}</div>
           </div>
-          <div data-body="" className="grid min-inline-0 content-start gap-5">
-            <p className="flex items-center gap-2 font-mono text-sm font-medium text-fg-muted before:block before:block-0.5 before:inline-5 before:bg-gold">{locale.t("consoleName")}</p>
-            <Account client={client} locale={locale}>
+          <div data-body="" data-citizen={citizen || undefined} className="grid min-inline-0 content-start gap-5">
+            <p className="flex items-center gap-2 font-mono text-sm font-medium text-fg-muted before:block before:block-0.5 before:inline-5 before:bg-gold">{locale.t(citizen ? "appName" : "consoleName")}</p>
+            {citizen ? <Suspense fallback={<p data-loading="" role="status">{locale.t("loading")}</p>}>
+              <Citizen locale={locale} leave={() => { visit(false); }} />
+            </Suspense> : <Account citizen={() => { visit(true); }} client={client} locale={locale}>
               {user => <RecoveryBoundary key={user.id} locale={locale}>
-                <nav className="flex flex-wrap gap-2 rounded-lg border border-border bg-surface/80 p-2 backdrop-blur-panel">
+                <nav aria-label={locale.t("consoleName")} className="flex flex-wrap gap-1 rounded-xl border border-border bg-glass p-2 backdrop-blur-panel">
                   <a href="#workspace"><LayoutDashboard aria-hidden />{locale.t("consoleName")}</a>
+                  {user.permissions.includes("incident.view") && <a data-jump="" href="#incidents"><MapPinned aria-hidden />{locale.t("incidents")}</a>}
+                  <a data-jump="" href="#incident_map"><MapIcon aria-hidden />{locale.t("incidentMap")}</a>
+                  <a data-jump="" href="#missions"><ListChecks aria-hidden />{locale.t("missions")}</a>
+                  <a data-jump="" href="#cases"><ClipboardList aria-hidden />{locale.t("cases")}</a>
+                  <a data-jump="" href="#sos"><Siren aria-hidden />{locale.t("sosAlerts")}</a>
+                  <a data-jump="" href="#agencies"><Building2 aria-hidden />{locale.t("agencies")}</a>
+                  <a data-jump="" href="#users"><Users aria-hidden />{locale.t("users")}</a>
+                  <a data-jump="" href="#teams"><UsersRound aria-hidden />{locale.t("teams")}</a>
+                  <a data-jump="" href="#audit_log"><History aria-hidden />{locale.t("audit")}</a>
+                  <a data-jump="" href="#administration"><SlidersHorizontal aria-hidden />{locale.t("administration")}</a>
                   <a href="#notifications"><Bell aria-hidden />{locale.t("notifications")}</a>
                   <a href="#profile"><UserRound aria-hidden />{locale.t("edit")}</a>
                 </nav>
@@ -61,20 +76,20 @@ export function Home() {
                     <ActiveAlerts client={client} user={user} locale={locale} />
                   </Suspense>
                 </RecoveryBoundary>
+                <div id="workspace" tabIndex={-1}>
+                  <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+                    <Dashboard client={client} user={user} locale={locale} />
+                  </Suspense>
+                </div>
                 <RecoveryBoundary locale={locale}>
-                  <div id="notifications">
+                  <div id="notifications" tabIndex={-1}>
                     <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
                       <InboxPanel client={client} user={user} locale={locale} />
                     </Suspense>
                   </div>
                 </RecoveryBoundary>
-                <div id="workspace">
-                  <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
-                    <Dashboard client={client} user={user} locale={locale} />
-                  </Suspense>
-                </div>
               </RecoveryBoundary>}
-            </Account>
+            </Account>}
           </div>
         </div>
       </RecoveryBoundary>

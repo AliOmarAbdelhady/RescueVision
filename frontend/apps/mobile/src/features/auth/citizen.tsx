@@ -4,8 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, ScrollView, Text, View } from "react-native";
 import { ApiError, type citizenStore, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
-import { PhoneProof } from "./phone";
+import { Action, FieldPanel, PhoneProof } from "@rescuevision/ui/native";
 
 type Verify = Awaited<ReturnType<CitizenSession["request"]>>;
 interface Props { onLocaleChange?: (locale: ReturnType<typeof language>) => void; local?: Pick<ReturnType<typeof citizenStore>, "pending" | "proof" | "discard">; session: CitizenSession; locale: ReturnType<typeof language>; leave: () => void }
@@ -123,7 +122,7 @@ export function Citizen({ session, locale, leave, local, onLocaleChange }: Props
   }
   const fail = () => { report(new ApiError(0)); };
   return <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
-    <View className="my-10 gap-5 rounded-xl border border-border bg-glass p-5">
+    <View className="my-10"><FieldPanel tone={profile ? "identity" : "standard"}>
       <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">{t(profile ? "citizenProfile" : "citizenEntry")}</Text>
       {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
       {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(logoutFailed ? "citizenLogoutFailure" : problem.key)}</Text>}
@@ -155,6 +154,6 @@ export function Citizen({ session, locale, leave, local, onLocaleChange }: Props
         </>}
         <Action label={t("logout")} variant="secondary" onPress={signOut} />
       </>}
-    </View>
+    </FieldPanel></View>
   </ScrollView>;
 }

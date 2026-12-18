@@ -17,7 +17,7 @@ function Row({ row, locale, api, command, open }: {
   const heading = t(row.kind) + " · " + t("severity") + " " + row.severity.toLocaleString(locale.locale);
   const when = new Date(row.created_at).toLocaleString(locale.locale);
   const incident = row.incident_id;
-  return <li className="grid min-inline-0 content-start gap-2 py-4">
+  return <li data-unread={row.read_at === null || undefined} className="grid min-inline-0 content-start gap-2 py-4">
     <p className="text-sm text-fg-muted">{heading}</p>
     <bdi className="font-semibold">{notificationText(t, row, "title")}</bdi>
     <p><bdi>{notificationText(t, row, "body")}</bdi></p>
@@ -46,11 +46,13 @@ export function InboxPanel({ client, user, locale }: Props) {
     fail(false);
     navigate({ to: "/", search: { incident } }).catch(() => { fail(true); });
   }
-  return <section className="grid min-inline-0 gap-3" aria-label={t("notifications")}>
+  return <section data-panel="" className="grid min-inline-0 gap-3" aria-label={t("notifications")}>
     <div className="flex flex-wrap items-center gap-2">
       <h2 className="me-auto flex items-center gap-3 text-2xl font-semibold tracking-tight"><Bell aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("notifications")}</h2>
-      <Action label={t("unreadOnly")} variant={unread ? "primary" : "secondary"} onPress={() => { setUnread(true); }} />
-      <Action label={t("allNotifications")} variant={unread ? "secondary" : "primary"} onPress={() => { setUnread(false); }} />
+      <div data-segments="" className="flex flex-wrap gap-1">
+      <Action label={t("unreadOnly")} pressed={unread} variant={unread ? "primary" : "secondary"} onPress={() => { setUnread(true); }} />
+      <Action label={t("allNotifications")} pressed={!unread} variant={unread ? "secondary" : "primary"} onPress={() => { setUnread(false); }} />
+      </div>
     </div>
     {failed && <p role="alert">{t("errors.unknown")}</p>}
     {query.isSuccess && ids.length > 0 && ids.length <= api.maxRead && <Command key={ids.join(",")} {...command} label={t("markAllRead")} run={async () => {

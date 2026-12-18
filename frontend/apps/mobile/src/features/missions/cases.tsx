@@ -1,3 +1,4 @@
+import { Users } from "lucide-react-native";
 import type { CasePhoto } from "../sos/photo";
 import { Changes } from "./changes";
 import { Timeline } from "./timeline";
@@ -5,7 +6,7 @@ import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { useLiveIncident, assignedCases, cases, type AssistanceCase, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
+import { FieldPanel, SectionHeading, Action } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
 
 interface Props { saving?: (active: boolean) => void; client: Gateway; locale: ReturnType<typeof language>; user: Profile }
@@ -26,10 +27,12 @@ function Inspect({ client, scope, row, locale, user, saving, photo }: Props & { 
       <Text className="font-sans text-base font-semibold text-accent">{t(current.status)} · {t(current.triage)} · {t(current.source)}</Text>
       {current.inside_danger_zone && <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t("caseDanger")}</Text>}
       {current.is_outdated && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("caseOld")}</Text>}
-      <Text className="font-sans text-base text-fg">{count}</Text>
-      <Text className="font-mono text-sm text-fg">{location}</Text>
-      {accuracy && <Text className="font-sans text-sm text-fg-muted">{accuracy}</Text>}
-      {seen && <Text className="font-sans text-sm text-fg-muted">{seen}</Text>}
+      <View className="gap-1 rounded-xl bg-field p-3">
+        <Text className="font-sans text-lg font-semibold text-fg">{count}</Text>
+        <Text className="font-mono text-sm text-fg">{location}</Text>
+        {accuracy && <Text className="font-sans text-sm text-fg-muted">{accuracy}</Text>}
+        {seen && <Text className="font-sans text-sm text-fg-muted">{seen}</Text>}
+      </View>
       {(user.permissions.includes("case.update") || user.permissions.includes("case.verify")) &&
         <Changes photo={photo} row={current} locale={locale} scope={scope} client={client} user={user} saving={saving} />}
       <Timeline api={api} id={current.id} locale={locale} />
@@ -60,14 +63,15 @@ export function useCaseRows(props: Props) {
   if (!allowed) return [];
   const rows = live !== "denied" && !query.isFetching ? current : undefined;
   return [<View key="case-header" className="gap-3">
-    <Action variant="secondary" label={t(open ? "caseHide" : "myCases")} onPress={() => { select(undefined); toggle(!open); }} />
+    {open && <SectionHeading icon={Users} label={t("myCases")} />}
+    <Action expanded={open} variant="secondary" label={t(open ? "caseHide" : "myCases")} onPress={() => { select(undefined); toggle(!open); }} />
     {target && <Text className="font-sans text-base text-fg">{t(live)}</Text>}
     {open && <Status locale={locale} query={query} />}
     {rows && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {open && query.shifted && <Action variant="secondary" label={t("firstPage")} disabled={query.isFetching}
       onPress={() => { select(undefined); query.restart().catch(report); }} />}
-  </View>, ...(rows ?? []).map(row => <View key={"case-" + row.id} className="gap-3 rounded-lg border border-border bg-surface-raised p-4">
-    <Action variant="secondary" label={row.code} onPress={() => {
+  </View>, ...(rows ?? []).map(row => <FieldPanel key={"case-" + row.id}>
+    <Action expanded={selected === row.id} variant={selected === row.id ? "primary" : "secondary"} label={row.code} onPress={() => {
       if (selected === row.id) select(undefined);
       else { select(row.id); query.refetch().catch(report); }
     }} />
@@ -76,7 +80,7 @@ export function useCaseRows(props: Props) {
       stage: draft => { stage(draft ? { id: row.id, incident: row.incident_id, draft } : undefined); },
     }} /> :
       <Text className="font-sans text-base font-semibold text-accent">{t(row.status)} · {t(row.triage)}</Text>}
-  </View>), ...(open && query.hasNextPage && !query.error ? [<View key="case-footer">
+  </FieldPanel>), ...(open && query.hasNextPage && !query.error ? [<View key="case-footer">
     <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />
   </View>] : [])];

@@ -7,6 +7,11 @@ summaries and details load only for one selection. The detail cursor pages
 participating agencies. Profile, list and detail retain independent query
 keys. A denied refresh replaces the previous detail with recovery controls.
 
+Evidence review switches between detections and tracks within the same area.
+Confidence and processing progress retain numeric labels alongside their bars.
+Capture summaries and report grade counts adapt to the result width. Route
+segments retain their travel order, with explicit text for unverified roads.
+
 Run `pnpm --filter web test` from frontend for filter and scope-loss tests.
 
 A preset with the routes layer can draw the inspected active route from RT-04.

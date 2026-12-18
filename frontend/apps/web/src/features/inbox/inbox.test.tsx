@@ -67,7 +67,9 @@ test("marking one as read sends its id, and mark all covers only what is shown",
 test("all notifications drops the unread filter, and opening one selects its incident", async () => {
   const userActions = userEvent.setup();
   const { view, reads, router } = setup([{ ...sos, read_at: "2026-12-15T09:10:00Z" }]);
-  await userActions.click(await view.findByRole("button", { name: t("allNotifications") }));
+  expect(await view.findByRole("button", { name: t("unreadOnly"), pressed: true })).toBeTruthy();
+  await userActions.click(view.getByRole("button", { name: t("allNotifications"), pressed: false }));
+  expect(view.getByRole("button", { name: t("allNotifications"), pressed: true })).toBeTruthy();
   await view.findByText(t("notifications.sos.title"));
   expect(reads.at(-1)?.searchParams.get("unread_only")).toBe("false");
   expect(view.queryByRole("button", { name: t("markRead") })).toBeNull();

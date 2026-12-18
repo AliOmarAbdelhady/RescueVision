@@ -32,7 +32,7 @@ function Preview({ area, locale }: { area: Area; locale: AdminProps["locale"] })
       const start = points.findIndex(point => point.polygon === String(Number(id) + 1));
       if (start >= 0) { move(Math.floor(start / 25) * 25); list.current?.focus(); }
     }} /> : <p role="status">{t("mapUnavailable")}</p>}
-    <ol tabIndex={-1} ref={list} className="grid gap-1">{points.slice(offset, offset + 25).map((point, index) =>
+    <ol tabIndex={-1} ref={list} className="grid gap-2 rounded-lg bg-field p-3 font-mono text-xs tabular-nums @xl:grid-cols-2">{points.slice(offset, offset + 25).map((point, index) =>
       <li className="wrap-anywhere" key={offset + index}>{fill(t("jurisdictionVertex"), point)}</li>)}</ol>
     {offset > 0 && <Action variant="secondary" label={t("previousVertices")} onPress={() => { move(offset - 25); }} />}
     {offset + 25 < points.length && <Action variant="secondary" label={t("nextVertices")} onPress={() => { move(offset + 25); }} />}
@@ -85,7 +85,7 @@ export function Jurisdiction(props: Props) {
       lock(false);
     }
   }
-  return <section className="grid min-inline-0 gap-2" aria-label={t("jurisdiction")}>
+  return <section className="grid min-inline-0 gap-3 border-bs border-be border-border py-4" aria-label={t("jurisdiction")}>
     <h3>{t(draft ? "jurisdictionPreview" : "jurisdiction")}</h3>
     {busy && <p role="status">{t("loading")}</p>}
     {(invalid || (!draft && current !== null && !existing.success)) && <p role="alert">{t("errors.invalid_geometry")}</p>}

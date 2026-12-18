@@ -1,3 +1,4 @@
+import { PanelScene } from "@rescuevision/ui/native";
 import { useState, type ReactNode } from "react";
 import { I18nManager, Image, Pressable, ScrollView, StatusBar, Text, View } from "react-native";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
@@ -44,6 +45,7 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
           <SettingsButton label={locale.t("appearanceSettings")} open={() => { setVisible(true); }} />
         </View>
       </View>
+      <PanelScene.Provider value={<WallpaperField wallpaper={scene} reduced={settings.reduced} />}>
       <AgencyScene.Provider value={setAgency}>{children ?? <ScrollView className="flex-1">
         <View className="gap-6 px-6 py-16">
           <View className="block-16 inline-16 items-center justify-center rounded-full border border-severity-high bg-surface">
@@ -55,6 +57,7 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
           </Text>
         </View>
       </ScrollView>}</AgencyScene.Provider>
+      </PanelScene.Provider>
     </SafeAreaView>
   </View>;
 }

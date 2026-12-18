@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useForm } from "@tanstack/react-form";
 import type { ZodType } from "zod";
+import { ChevronDown } from "lucide-react";
 import { Action, Field, LabeledControl } from "./controls";
 import type { Locale } from "./shared";
 
@@ -35,10 +36,13 @@ function Choice({ item, value, change, prompt, error }: {
   item: Input; value: string; change: (value: string) => void; prompt: string; error?: string;
 }) {
   return <LabeledControl label={item.label} error={error}>
-    {control => <select {...control} value={value} onChange={event => { change(event.target.value); }}>
-      <option value="">{prompt}</option>
-      {item.choices?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
-    </select>}
+    {control => <div data-choice="" className="relative grid min-inline-0 items-center">
+      <select {...control} value={value} onChange={event => { change(event.target.value); }}>
+        <option value="">{prompt}</option>
+        {item.choices?.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+      <ChevronDown aria-hidden className="pointer-events-none absolute end-4 block-5 inline-5 text-accent" />
+    </div>}
   </LabeledControl>;
 }
 
@@ -85,7 +89,7 @@ export function Command({ locale, label, inputs = [], run, describe, after }: Pr
     {!open && <Action variant="secondary" label={label} onPress={() => {
       show(""); fail(""); toggle(true);
     }} />}
-    {open && <form className="grid min-inline-0 gap-4 rounded-lg border border-border bg-surface p-4 text-fg" aria-label={label}
+    {open && <form data-command="" className="grid min-inline-0 gap-5 rounded-xl border border-border bg-glass p-5 text-fg shadow-rim" aria-label={label}
       onSubmit={event => {
         event.preventDefault();
         form.handleSubmit().catch((error: unknown) => { fail(describe(error, keys).message); });

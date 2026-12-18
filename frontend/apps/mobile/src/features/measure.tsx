@@ -1,18 +1,9 @@
 import { useState } from "react";
 import { Text } from "react-native";
-import { z } from "zod";
+export { decimal, locationFields } from "@rescuevision/ui/native";
 import { Action } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { foregroundFix } from "./services";
-
-export const decimal = z.string().trim().transform(value => value.replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632))
-  .replace(/[۰-۹]/g, digit => String(digit.charCodeAt(0) - 1776)).replace("٫", "."))
-  .pipe(z.string().regex(/^-?\d+(?:\.\d+)?$/)).transform(Number);
-export const locationFields = z.object({
-  latitude: decimal.pipe(z.number().min(-90).max(90)),
-  longitude: decimal.pipe(z.number().min(-180).max(180)),
-  sosAccuracy: decimal.pipe(z.number().min(0.01).max(10000)),
-});
 
 export function Measure({ locale, stamp, apply, busy }: {
   locale: ReturnType<typeof language>; stamp?: number; busy: boolean;

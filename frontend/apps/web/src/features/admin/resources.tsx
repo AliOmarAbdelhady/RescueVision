@@ -1,3 +1,5 @@
+import { AdminRecord } from "./record";
+import { UsersRound, Truck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import type { components, Profile, Teams } from "@rescuevision/api";
@@ -65,11 +67,11 @@ function Members(props: Roster) {
       </>}
     </Writer>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <div key={row.id} className="grid gap-2 rounded-md border border-fg-muted p-2">
-        {row.full_name && <bdi className="wrap-anywhere">{row.full_name}</bdi>}
+      {rows?.map(row => <div key={row.id} className="grid min-inline-0 gap-2 rounded-lg border border-border bg-surface p-3">
+        {row.full_name && <bdi className="font-semibold wrap-anywhere">{row.full_name}</bdi>}
         {row.role_code && <p>{roleLabel(t, row.role_code)}</p>}
-        <bdi className="wrap-anywhere">{row.user_id}</bdi>
-        {row.is_leader && <p>{t("leader")}</p>}
+        <bdi className="font-mono text-xs wrap-anywhere text-fg-muted">{row.user_id}</bdi>
+        {row.is_leader && <p className="justify-self-start border-s-2 border-gold ps-2 text-sm font-semibold">{t("leader")}</p>}
         <Writer {...props}>
           <Command {...command} label={t(row.is_leader ? "removeLeader" : "makeLeader")} run={async () => {
             await api.lead(team.id, row.user_id, !row.is_leader);
@@ -101,11 +103,9 @@ export function TeamsPanel(props: Props) {
         }} />
     </Writer>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <div key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Action variant="secondary" expanded={selected === row.id} label={row.name} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-          <p className="text-sm text-fg-muted">{t(row.team_type)} · {t(row.status)}</p>
-        </div>
+      {rows?.map(row => <AdminRecord key={row.id} icon={UsersRound} label={row.name}
+        summary={<>{t(row.team_type)} · {t(row.status)}</>}
+        expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && <>
           <Writer {...props}>
             <Command {...command} label={t("editTeam")} inputs={[
@@ -117,7 +117,7 @@ export function TeamsPanel(props: Props) {
           </Writer>
           <Members {...props} team={row} />
         </>}
-      </div>)}
+      </AdminRecord>)}
     </Results>
   </>;
 }
@@ -154,9 +154,12 @@ export function VehiclesPanel(props: Props) {
       }} />
     </Writer>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <div key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <bdi className="font-semibold">{row.call_sign}</bdi>
-        <p className="text-sm text-fg-muted">{t(row.vehicle_type)} · {t(row.status)}</p>
+      {rows?.map(row => <div key={row.id} className="grid min-inline-0 gap-3 border-bs border-border pbs-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Truck aria-hidden className="block-5 inline-5 shrink-0 text-accent" />
+          <bdi className="me-auto font-semibold">{row.call_sign}</bdi>
+          <p className="rounded-md bg-field px-3 py-1 text-sm text-fg-muted">{t(row.vehicle_type)} · {t(row.status)}</p>
+        </div>
         <Writer {...props}>
           <Command {...command} label={t("editVehicle")} inputs={[
             choice(t, "status", t("status"), vehicleStates, row.status), team(row.team_id ?? ""),

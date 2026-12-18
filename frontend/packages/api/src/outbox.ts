@@ -80,6 +80,17 @@ function assignmentId(path: string) {
 
 // Replay allowlist. Each operation keeps a reader for every payload version it ever saved.
 const help = citizenHelp.and(z.object({ location: point }));
+function sendCitizenHelp(client: Gateway, body: string, key: string, signal: AbortSignal) {
+  return client.POST("/api/v1/citizen/requests", {
+    signal, params: { header: { "Idempotency-Key": uuid(key) } },
+    body: JSON.parse(body) as components["schemas"]["Help"], bodySerializer: () => body,
+  }).then(({ data }) => checked(citizenHelpReceipt, data));
+}
+
+export function submitOnline(client: Gateway, body: components["schemas"]["Help"], key: string, signal: AbortSignal) {
+  return sendCitizenHelp(client, JSON.stringify(checked(help, body)), key, signal);
+}
+
 const operations = {
   ...caseCommands,
   "case.report": createCase,
@@ -87,11 +98,7 @@ const operations = {
     lane: "citizen", version: 1, readers: { 1: (body: unknown) => checked(help, body) } as Record<number, (body: unknown) => unknown>,
     path: () => "/api/v1/citizen/requests",
     async send(client: Gateway, command: Command, signal: AbortSignal) {
-      const { data } = await client.POST("/api/v1/citizen/requests", {
-        signal, params: { header: { "Idempotency-Key": command.key } },
-        body: JSON.parse(command.body) as components["schemas"]["Help"], bodySerializer: () => command.body,
-      });
-      return checked(citizenHelpReceipt, data);
+      return sendCitizenHelp(client, command.body, command.key, signal);
     },
   },
   "assignments.respond": {

@@ -1,9 +1,10 @@
+import { History } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { FlatList, Text, View } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { CitizenSession, components } from "@rescuevision/api";
 import { requestStates, type language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
+import { FieldPanel, SectionHeading, Action } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
 
 type Locale = ReturnType<typeof language>;
@@ -11,7 +12,7 @@ type Row = components["schemas"]["HelpRequest"];
 type Api = ReturnType<CitizenSession["requests"]>;
 function Outcome({ row, locale }: { row: Row; locale: Locale }) {
   return <>
-    <Text className="font-sans text-base text-fg">{locale.t(requestStates[row.status])}</Text>
+    <Text className="border-s-2 border-accent ps-3 font-sans text-base font-semibold text-fg">{locale.t(requestStates[row.status])}</Text>
     {row.status === "REJECTED" && <Text className="font-sans text-base text-fg">{row.rejection_reason ?? locale.t("citizenNoReason")}</Text>}
   </>;
 }
@@ -31,19 +32,22 @@ function Requests({ api, locale }: { api: Api; locale: Locale }) {
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : [];
   return <FlatList className="flex-1" data={rows} keyExtractor={row => row.id}
     ListHeaderComponent={<View className="gap-3">
-      <Text accessibilityRole="header" className="font-sans text-2xl font-semibold text-fg">{t("citizenRequests")}</Text>
+      <SectionHeading icon={History} label={t("citizenRequests")} />
       <Status locale={locale} query={query} />
       {query.isSuccess && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
       {query.shifted && <Action label={t("firstPage")} disabled={query.isFetching}
         onPress={() => { select(undefined); query.restart().catch(report); }} />}
     </View>}
-    renderItem={({ item }) => <View className="gap-3 border-be border-border py-5">
-      <Text className="font-sans text-lg font-semibold text-fg">{t(item.request_type)} · {new Date(item.created_at).toLocaleString(locale.locale)}</Text>
-      <Text className="font-mono text-sm text-fg">{item.id}</Text>
-      {item.id === selected && !query.isFetching ? <Detail api={api} locale={locale} id={item.id} /> :
-        <Outcome row={item} locale={locale} />}
-      <Action label={t("citizenDetails")} variant="secondary" disabled={query.isFetching}
-        onPress={() => { select(selected === item.id ? undefined : item.id); }} />
+    renderItem={({ item }) => <View className="pbe-4">
+      <FieldPanel>
+        <Text className="font-sans text-lg font-semibold text-fg">{t(item.request_type)}</Text>
+        <Text className="font-sans text-sm text-fg-muted">{new Date(item.created_at).toLocaleString(locale.locale)}</Text>
+        <Text className="font-mono text-sm text-fg-muted">{item.id}</Text>
+        {item.id === selected && !query.isFetching ? <Detail api={api} locale={locale} id={item.id} /> :
+          <Outcome row={item} locale={locale} />}
+        <Action label={t("citizenDetails")} expanded={selected === item.id} variant={selected === item.id ? "primary" : "secondary"} disabled={query.isFetching}
+          onPress={() => { select(selected === item.id ? undefined : item.id); }} />
+      </FieldPanel>
     </View>}
     ListFooterComponent={query.hasNextPage ? <Action label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} /> : undefined} />;

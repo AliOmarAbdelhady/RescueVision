@@ -86,7 +86,7 @@ export function Planner({ client, user, locale, scope, incident, mission, caseId
       }} />}
       {query.isSuccess && query.fetchStatus === "idle" && result && <>
         {result.plan.options.length > 0 && <>
-          <Action label={t(map ? "compareClose" : "compareRoutes")} variant="secondary" onPress={() => { toggle(!map); }} />
+          <Action expanded={map} label={t(map ? "compareClose" : "compareRoutes")} variant="secondary" onPress={() => { toggle(!map); }} />
           {map && <RecoveryBoundary locale={locale}>
             <Suspense fallback={<p role="status">{t("loading")}</p>}>
               <Comparison locale={locale} client={client} incident={incident} scope={scope} options={result.plan.options} />
@@ -98,8 +98,8 @@ export function Planner({ client, user, locale, scope, incident, mission, caseId
           <h5>{t("planBlocks")}</h5>
           <ul>{result.plan.blocking_segments.map(id => <li key={id}>{fill(t("roadId"), { id: String(id) })}</li>)}</ul>
         </>}
-        {result.plan.options.map(row => <article className="grid gap-2 rounded-lg bg-surface p-3" key={row.rank}>
-          <h5>{fill(t("routeRank"), { rank: row.rank.toLocaleString(locale.locale) })}</h5>
+        {result.plan.options.map(row => <article data-selected={rank === row.rank || undefined} className="grid min-inline-0 gap-3 rounded-lg border border-border bg-surface p-4 data-selected:border-gold" key={row.rank}>
+          <h5 className="text-sm font-semibold text-fg-muted">{fill(t("routeRank"), { rank: row.rank.toLocaleString(locale.locale) })}</h5>
           <RoutePath row={row} locale={locale} />
           <Action variant={rank === row.rank ? "primary" : "secondary"} disabled={busy}
             label={fill(t("planSelect"), { rank: row.rank.toLocaleString(locale.locale) })}

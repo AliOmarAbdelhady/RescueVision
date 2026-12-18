@@ -6,6 +6,13 @@ import type { Locale } from "./manage";
 
 export const jobStates = { QUEUED: "jobQueued", RUNNING: "jobRunning", FAILED: "jobFailed", SUCCEEDED: "jobSucceeded" } as const;
 
+export function JobProgress({ locale, status, percent }: { locale: Locale; status: keyof typeof jobStates; percent: number }) {
+  return <div className="grid gap-1.5">
+    <p className="text-sm font-medium tabular-nums">{locale.t(jobStates[status])} · {(percent / 100).toLocaleString(locale.locale, { style: "percent" })}</p>
+    <progress aria-hidden className="block-1.5 inline-full accent-brand-steel" value={percent} max={100} />
+  </div>;
+}
+
 export function ImportJob({ api, locale, initial, lock, children, writable = true, kind = "IMPORT_ROADS" }: {
   children?: ReactNode; writable?: boolean; kind?: components["schemas"]["Job"]["job_type"]; api: Jobs; locale: Locale; initial: string; lock: (busy: boolean) => void;
 }) {
@@ -19,7 +26,7 @@ export function ImportJob({ api, locale, initial, lock, children, writable = tru
     <Results locale={locale} query={query}>
       {row && <>
         {row.retried_from_job_id && <p>{fill(t("jobReplaces"), { id: row.retried_from_job_id })}</p>}
-        <p role="status">{t(jobStates[row.status])} · {(row.progress_pct / 100).toLocaleString(locale.locale, { style: "percent" })}</p>
+        <div role="status"><JobProgress locale={locale} status={row.status} percent={row.progress_pct} /></div>
         {row.error_code && <bdi role="alert">{row.error_code}</bdi>}
         {row.session_id && <bdi>{row.session_id}</bdi>}
         {Boolean(row.skipped_low_resolution) && <p>{t("analysisSkipped")} · {row.skipped_low_resolution}</p>}

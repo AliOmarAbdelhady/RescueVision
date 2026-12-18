@@ -10,6 +10,7 @@ export interface ActionProps {
 }
 export interface FieldProps {
   readOnly?: boolean;
+  inputMode?: "tel" | "numeric";
   label: string;
   value: string;
   onChange: (value: string) => void;

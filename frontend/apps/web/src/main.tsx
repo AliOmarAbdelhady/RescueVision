@@ -1,9 +1,9 @@
+import "./theme.css";
 import { createRoot } from "react-dom/client";
 import { createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { language } from "@rescuevision/i18n";
 import { Home } from "./routes/home";
 import { incidentSearch } from "./features/incidents/search";
-import "./theme.css";
 
 const { locale, dir, t } = language(navigator.language);
 document.documentElement.lang = locale;
