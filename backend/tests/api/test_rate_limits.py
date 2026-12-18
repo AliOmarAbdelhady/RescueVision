@@ -447,6 +447,33 @@ ROUTE_BUCKETS = {
     "POST /api/v1/incidents/{incident_id}/import-upload-intents": "upload",
     "GET /api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}": "read",
     "POST /api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}/complete": "upload",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches": "read",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches": "write",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}": "read",
+    "PATCH /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}": "write",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files": "upload",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files": "read",
+    "PATCH /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}": "write",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/parts": "read",
+    (
+        "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/sign"
+    ): "upload",
+    (
+        "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/complete"
+    ): "upload",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/preflight": "write",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/analyze": "write",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps": "read",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/artifacts": "read",
+    (
+        "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps/{step_id}/retry"
+    ): "write",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/resume": "write",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/cancel": "write",
+    (
+        "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}"
+        "/proposals/{proposal_id}/review"
+    ): "write",
     "GET /api/v1/incidents/{incident_id}/roads": "read",
     "GET /api/v1/incidents/{incident_id}/roads/{segment_id}": "read",
     "GET /api/v1/incidents/{incident_id}/roads/{segment_id}/observations": "read",

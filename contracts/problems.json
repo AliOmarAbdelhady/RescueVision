@@ -564,6 +564,13 @@
       409
     ]
   },
+  "ingest_not_ready": {
+    "meaning": "Bulk ingest services are not yet active on this server.",
+    "message_key": "errors.ingest_not_ready",
+    "statuses": [
+      503
+    ]
+  },
   "internal_error": {
     "meaning": "Something went wrong on our side.",
     "message_key": "errors.internal_error",

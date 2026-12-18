@@ -53,6 +53,7 @@ from rescuevision_api.identity.router.admin import router as admin_router
 from rescuevision_api.identity.router.devices import router as devices_router
 from rescuevision_api.identity.router.teams import router as team_router
 from rescuevision_api.imagery.router import router as upload_router
+from rescuevision_api.imagery.router.ingest import router as ingest_router
 from rescuevision_api.incidents.router import router as incident_router
 from rescuevision_api.incidents.router.field import router as field_router
 from rescuevision_api.incidents.router.inbox import router as inbox_router
@@ -216,6 +217,7 @@ def build_routes(
     app.include_router(inbox_router, prefix=API_PREFIX)
     app.include_router(admin_router, prefix=API_PREFIX)
     app.include_router(upload_router, prefix=API_PREFIX)
+    app.include_router(ingest_router, prefix=API_PREFIX)
     app.include_router(team_router, prefix=API_PREFIX)
     app.include_router(incident_router, prefix=API_PREFIX)
     app.include_router(mission_router, prefix=API_PREFIX)

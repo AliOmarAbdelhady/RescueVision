@@ -261,6 +261,8 @@ _ENTRIES: dict[str, Problem] = {
     "user_already_suspended": Problem((409,), "The user is already suspended."),
     "user_not_suspended": Problem((409,), "Only a suspended user can be reactivated."),
     "user_not_invited": Problem((409,), "The user has already accepted the invitation."),
+    # Bulk ingest (docs/ingest-plan/06-api-and-events.md).
+    "ingest_not_ready": Problem((503,), "Bulk ingest services are not yet active on this server."),
     # Lists (step 2.4).
     "invalid_cursor": Problem(
         (422,), "The page cursor was altered, or belongs to another list or filter."
