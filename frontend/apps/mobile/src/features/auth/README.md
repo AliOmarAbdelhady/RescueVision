@@ -61,3 +61,31 @@ items for the current actor across all lanes. The local SQLite count runs
 offline, refreshes on resume and after field work, and disappears on a
 storage failure. A count of zero does not establish delivery of an SOS.
 Only its receipt confirms delivery.
+
+## Optional biometric sign-in
+
+Install dependencies from the frontend workspace. In apps/mobile, configure
+EXPO_PUBLIC_API_URL for the reachable HTTPS service and rebuild the native
+development client with `pnpm exec expo run:ios`. Expo Go cannot exercise
+this Face ID flow. In Simulator choose Features > Face ID > Enrolled. Sign
+in with staff credentials and any requested code, or verify an existing
+citizen phone number. Select the biometric option on the account panel.
+Use Features > Face ID > Matching Face when prompted, terminate the app,
+then reopen and match again. A saved staff session takes precedence at
+startup. Otherwise a protected citizen session opens citizen services.
+
+The protected SecureStore entry holds an AES-GCM key. The existing device-only
+session slot holds ciphertext and, for citizens, the queue namespace needed
+to recover pending work. Rotation uses the in-memory key until process exit
+or local logout. The native protected key read supplies the launch prompt.
+A second independent LocalAuthentication prompt cannot authorize that read.
+LocalAuthentication checks enrollment, confirms iOS setup and offers OS
+device authentication after cancellation or lockout. Device authentication
+can clear a lockout. The protected key still requires the enrolled biometric.
+
+Try Non-matching Face and cancel. Use password or SMS instead to remove
+the saved login and authenticate again. Changing enrollment invalidates the
+key. Turning biometric sign-in off keeps the current session in memory only
+until exit. Sign-out clears both entries except for the existing pending
+citizen queue warning. Neither unlock nor local fallback extends server
+expiry. Verify refresh, expiry, removal and lockout on physical devices.

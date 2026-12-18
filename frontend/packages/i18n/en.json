@@ -1,4 +1,12 @@
 {
+  "bioOn": "Use Face ID or fingerprint next time",
+  "bioOff": "Turn off biometric sign-in",
+  "bioPrompt": "Unlock with biometrics",
+  "bioFailed": "Biometric settings could not be changed. Try again.",
+  "bioLocked": "Session locked. Try again or sign in another way.",
+  "bioDevice": "Use device passcode, then retry biometrics",
+  "bioPassword": "Use password instead",
+  "bioCode": "Use SMS code instead",
   "incidentArea": "Incident area",
   "operationsGroup": "Operations",
   "activeIncidents": "Active incidents",

@@ -38,6 +38,8 @@ export function citizenStore(store: CredentialStore, open: () => Promise<Outbox>
         return raw;
       }
       proof = parsed.data.proof;
+      // Local unlock fallback can leave a namespace without a session.
+      if (parsed.data.session === null && !(await pending(proof))) await purge(proof);
       return parsed.data.session;
     },
     async write(session: string) {

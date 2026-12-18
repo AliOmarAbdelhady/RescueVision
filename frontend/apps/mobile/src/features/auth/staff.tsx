@@ -19,7 +19,11 @@ import { Device } from "../inbox/device";
 import { useCaseRows } from "../missions/cases";
 import { useMissionRows } from "../missions/mine";
 
+import { BiometricSetting } from "./biometric";
+import type { Credentials } from "../services";
+
 interface Props {
+  store?: Credentials;
   session: StaffSession;
   citizen?: () => void;
   locale: ReturnType<typeof language>;
@@ -149,7 +153,7 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
   </QueryClientProvider>;
 }
 
-export function Staff({ session, locale, citizen }: Props) {
+export function Staff({ store, session, locale, citizen }: Props) {
   const { t } = locale;
   const [user, show] = useState<Profile | null>();
   const [problem, report] = useState<ApiError>();
@@ -275,6 +279,7 @@ export function Staff({ session, locale, citizen }: Props) {
         <Setup key={user.id} actor={user.id} locale={locale} session={session} finish={complete} hidden={hidden}
           cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} />
       </> : <>
+      {user && store && !busy && !problem && <BiometricSetting store={store} locale={locale} />}
       {user && !user.mfa_enabled && !busy && <Action variant="secondary" label={t("mfaStart")}
         onPress={() => { restrict({ actor: user.id, required: false }); }} />}
       <Action variant="secondary" disabled={busy} label={t(problem ? "retry" : "refresh")}
