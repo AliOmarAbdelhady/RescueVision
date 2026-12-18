@@ -26,11 +26,13 @@ INSERT INTO permissions (code, description) VALUES
   ('imagery.upload',       'Upload drone or satellite imagery'),
   ('analysis.run',         'Run AI analysis jobs'),
   ('assessment.review',    'Confirm or correct AI damage assessments'),
+  ('assessment.propose',   'Propose a damage grade from the field'),
   ('cost.edit_profile',    'Edit cost profiles and unit rates'),
   ('route.plan',           'Plan rescue routes'),
   ('case.verify',          'Verify AI detections and citizen requests'),
   ('case.triage',          'Set START triage on assistance cases'),
   ('case.update',          'Update case status in the field'),
+  ('citizen.block',        'Block and unblock a citizen account'),
   ('hazard.report',        'Report a hazard from the field'),
   ('alert.resolve',        'Acknowledge and resolve compound alerts'),
   ('sos.raise',            'Raise an SOS'),
@@ -59,7 +61,7 @@ SELECT 'ANALYST', unnest(ARRAY[
 
 INSERT INTO role_permissions (role_code, permission_code)
 SELECT 'FIELD_RESPONDER', unnest(ARRAY[
-  'incident.view','mission.update_status','case.update','case.triage','hazard.report',
+  'incident.view','mission.update_status','assessment.propose','case.update','case.triage','hazard.report',
   'sos.raise','position.share']);
 
 -- Compound hazard rules (F5) ---------------------------------------------------
