@@ -1,5 +1,7 @@
 import "../theme.css";
+import { useState } from "react";
 import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { useLocales } from "expo-localization";
 import { useFonts } from "expo-font";
 import { Inter_400Regular } from "@expo-google-fonts/inter/400Regular";
@@ -8,6 +10,10 @@ import { JetBrainsMono_500Medium } from "@expo-google-fonts/jetbrains-mono/500Me
 import { Oswald_700Bold } from "@expo-google-fonts/oswald/700Bold";
 import { RecoveryBoundary } from "@rescuevision/ui/native";
 import { language } from "@rescuevision/i18n";
+import { LaunchIntro } from "../src/launch-intro";
+
+// Keep the native splash up until the animated intro has drawn its matching first frame.
+SplashScreen.preventAutoHideAsync().catch((cause: unknown) => { console.warn(cause); });
 
 export default function Layout() {
   const locale = language(useLocales()[0].languageTag);
@@ -17,8 +23,10 @@ export default function Layout() {
     JetBrainsMono: JetBrainsMono_500Medium,
     Oswald: Oswald_700Bold,
   });
+  const [intro, setIntro] = useState(true);
   if (!loaded && !error) return null;
   return <RecoveryBoundary locale={locale}>
     <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
+    {intro && <LaunchIntro locale={locale} done={() => { setIntro(false); }} />}
   </RecoveryBoundary>;
 }

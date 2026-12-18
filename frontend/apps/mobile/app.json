@@ -5,7 +5,8 @@
     "scheme": "rescuevision",
     "locales": { "en": "./permissions/en.json", "ar": "./permissions/ar.json" },
     "ios": {
-      "bundleIdentifier": "org.rescuevision.field"
+      "bundleIdentifier": "org.rescuevision.field",
+      "infoPlist": { "CADisableMinimumFrameDurationOnPhone": true }
     },
     "android": {
       "allowBackup": false,
@@ -25,7 +26,8 @@
         "locationAlwaysPermission": false,
         "motionUsagePermission": false,
         "locationFullAccuracyPermission": false
-      }]
+      }],
+      ["expo-splash-screen", { "image": "./iris.png", "imageWidth": 168, "resizeMode": "contain", "backgroundColor": "#080e1a" }]
     ],
     "extra": {
       "supportsRTL": true

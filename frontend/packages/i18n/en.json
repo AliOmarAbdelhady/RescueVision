@@ -25,6 +25,7 @@
   "appName": "RescueVision",
   "brandFirst": "Rescue",
   "brandSecond": "Vision",
+  "skipIntro": "Tap to skip the intro",
   "showPassword": "Show password",
   "hidePassword": "Hide password",
   "appearanceSettings": "Appearance",
