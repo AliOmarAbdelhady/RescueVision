@@ -28,9 +28,13 @@
   }
   main > header::before {
     content: "";
-    @apply pointer-events-none absolute inset-x-0 inset-bs-0 -inset-be-2 backdrop-blur-panel;
-    background: linear-gradient(to bottom, --alpha(var(--rs-surface) / 92%), --alpha(var(--rs-surface) / 78%) 60%, transparent);
-    mask-image: linear-gradient(to bottom, currentColor 60%, transparent 100%);
+    @apply pointer-events-none absolute inset-x-0 inset-bs-0 -inset-be-2 bg-surface/50 backdrop-blur-panel;
+    mask-image: linear-gradient(to bottom, currentColor, --alpha(currentColor / 78%) 40%, --alpha(currentColor / 24%) 72%, transparent);
+  }
+  main > header > h1::before {
+    content: "";
+    @apply pointer-events-none absolute -inset-x-10 -inset-y-3 -z-10 blur-md;
+    background: radial-gradient(ellipse, --alpha(var(--rs-surface) / 60%) 28%, transparent 72%);
   }
   main > header > * { @apply relative; }
   body:has([data-body] > nav) [data-scenery] { opacity: .18; }
