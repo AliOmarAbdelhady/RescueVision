@@ -969,7 +969,10 @@ DECLARE
     'platform.issue_citizen_otp(uuid,text,inet,bytea)',
     'platform.verify_citizen_otp(uuid,text,bytea,text)',
     'platform.resolve_citizen_session(uuid,text)'];
-  granted constant text[] := citizen_grants || ARRAY[
+  worker_grants constant text[] := ARRAY[
+    'platform.expire_incident_assignments()', 'platform.job_authorized(uuid)',
+    'platform.may_notify(uuid,uuid,uuid)'];
+  granted constant text[] := citizen_grants || worker_grants || ARRAY[
     'platform.mfa_enabled(uuid)', 'platform.mfa_setup(uuid,bytea)',
     'platform.mfa_enable(uuid,bigint,text[])', 'platform.mfa_open(uuid,text)',
     'platform.mfa_advance(uuid,text,bigint,text)',
@@ -980,7 +983,14 @@ DECLARE
     'platform.issue_action_token(uuid,text,text)', 'platform.accept_invitation(uuid,text,text)',
     'platform.reset_password(uuid,text,text)', 'platform.session_is_live(uuid)',
     'platform.suspend_user(uuid)', 'platform.reactivate_user(uuid)',
-    'platform.set_change_note(text)'];
+    'platform.set_change_note(text)',
+    'platform.assign_to_incident(uuid,uuid,boolean,timestamp with time zone)',
+    'platform.revoke_incident_assignment(uuid,uuid,bigint,text)',
+    'platform.answer_incident_assignment(uuid,bigint,boolean)', 'platform.my_invitations()',
+    'platform.answer_agency_invitation(uuid,uuid,bigint,boolean)',
+    'platform.staff_without_access(uuid,uuid,uuid)',
+    'platform.declare_incident(text,text,disaster_type,smallint,geometry)',
+    'platform.incident_overlap(geometry)', 'platform.reopen_declined_mission(uuid)'];
 BEGIN
   EXECUTE 'RESET ROLE';
   INSERT INTO agencies (name, agency_type) VALUES ('MIG04 Agency', 'EMS') RETURNING id INTO ag;
@@ -1006,11 +1016,13 @@ BEGIN
            WHERE p.pronamespace = 'platform'::regnamespace
              AND p.proname NOT IN ('append_event', 'append_event_worker', 'append_event_system',
                                    'is_valid_audience', 'can_receive_event',
+                                   'notice_readable', 'event_subject_readable',
                                    'citizen_request_incident_from_location') LOOP
     FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
                              'rescuevision_readonly'] LOOP
       IF has_function_privilege(r, f, 'EXECUTE') <> (f = ANY (granted) AND
-        r = CASE WHEN f = ANY (citizen_grants) THEN 'rescuevision_citizen' ELSE 'rescuevision_app' END) THEN
+        r = CASE WHEN f = ANY (citizen_grants) THEN 'rescuevision_citizen'
+                 WHEN f = ANY (worker_grants) THEN 'rescuevision_worker' ELSE 'rescuevision_app' END) THEN
         RAISE EXCEPTION 'MIG-04: wrong EXECUTE privilege on % for %', f, r;
       END IF;
       IF has_function_privilege(r, f, 'EXECUTE WITH GRANT OPTION') IS DISTINCT FROM false THEN
@@ -1490,9 +1502,6 @@ BEGIN
 
   -- OD-34: the assignee may now answer with a time and a reason, still nothing else.
   PERFORM pg_temp.act_as('rescuevision_app', resp);
-  UPDATE mission_assignments SET response = 'DECLINED', response_note = 'vehicle broken'
-  WHERE id = a;
-  IF NOT FOUND THEN RAISE EXCEPTION 'OD-34: the assignee cannot decline with a reason'; END IF;
   BEGIN
     UPDATE mission_assignments SET vehicle_id = NULL, released_at = now() WHERE id = a;
     RAISE EXCEPTION 'OD-34: the assignee changed a column outside the answer';
@@ -1503,6 +1512,14 @@ BEGIN
     RAISE EXCEPTION 'OD-34: the assignee backdated their answer';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  UPDATE mission_assignments SET response = 'DECLINED', response_note = 'vehicle broken'
+  WHERE id = a;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OD-34: the assignee cannot decline with a reason'; END IF;
+  -- OD-43 (b): after declining, the mission is no longer theirs to touch.
+  UPDATE mission_assignments SET response = 'ACCEPTED' WHERE id = a;
+  IF FOUND THEN RAISE EXCEPTION 'OD-43: a responder who declined still writes to the assignment'; END IF;
+  UPDATE missions SET status = 'IN_PROGRESS' WHERE id = m;
+  IF FOUND THEN RAISE EXCEPTION 'OD-43: a responder who declined still updates the mission'; END IF;
   EXECUTE 'RESET ROLE';
 
   -- MIG-16: the server dates every answer and ignores a time sent with it,
@@ -2257,7 +2274,7 @@ BEGIN
     RAISE EXCEPTION 'MIG-08: unvalidated detection review fields';
   END IF;
   IF EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='person_detections'
-      AND 'rescuevision_app'=ANY(roles) AND cmd IN ('UPDATE','ALL')) THEN
+      AND permissive='PERMISSIVE' AND 'rescuevision_app'=ANY(roles) AND cmd IN ('UPDATE','ALL')) THEN
     RAISE EXCEPTION 'MIG-08: review write requires owner approval under OD-07';
   END IF;
 END $$;

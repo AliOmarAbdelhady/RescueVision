@@ -253,6 +253,15 @@ async def remaining(session: AsyncSession, mission: UUID) -> bool:
     )
 
 
+async def reopen_declined(session: AsyncSession, assignment: UUID) -> bool:
+    return (
+        await session.scalar(
+            text("SELECT platform.reopen_declined_mission(:id)"), {"id": assignment}
+        )
+        is True
+    )
+
+
 async def notify(
     session: AsyncSession, assignment: UUID, correlation: UUID, *, declined: bool
 ) -> None:

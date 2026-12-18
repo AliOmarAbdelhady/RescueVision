@@ -262,9 +262,15 @@ class Missions:
                     raise ConflictError("assignment_not_pending")
                 if body.response == "DECLINED":
                     await repo.notify(session, assignment, self.ops.correlation, declined=True)
-                    if not await repo.remaining(session, item.id):
-                        await _status(session, self.ops, item, "PLANNED")
+                    # The person who declined no longer reaches the mission (OD-43).
+                    if await repo.reopen_declined(session, assignment):
                         item.status = "PLANNED"
+                        await _publish(
+                            session,
+                            self.ops,
+                            item,
+                            MissionUpdated(mission_id=item.id, status="PLANNED"),
+                        )
                 await _publish(
                     session,
                     self.ops,
