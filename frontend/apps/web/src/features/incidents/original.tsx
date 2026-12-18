@@ -59,7 +59,7 @@ function Overlay({ locale, row, image }: Omit<Props, "api"> & { image: ImageData
   return <>
     {detection && <Action variant="secondary" label={locale.t(zoom ? "detectionFull" : "detectionZoom")}
       onPress={() => { toggle(!zoom); }} />}
-    <svg role="img" aria-label={locale.t(label)} viewBox={box.join(" ")} className="max-block-96 inline-full overflow-hidden">
+    <svg role="img" aria-label={locale.t(label)} viewBox={box.join(" ")} className="max-block-96 inline-full overflow-hidden md:max-block-144 xl:max-block-176">
       <image ref={element} width={image.width} height={image.height} onError={() => { fail(true); }} />
       {detection && <rect x={detection.bbox_x} y={detection.bbox_y} width={detection.bbox_w} height={detection.bbox_h}
         vectorEffect="non-scaling-stroke" className="fill-none stroke-accent stroke-2" />}

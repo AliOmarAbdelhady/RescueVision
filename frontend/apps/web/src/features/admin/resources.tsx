@@ -102,8 +102,10 @@ export function TeamsPanel(props: Props) {
     </Writer>
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <div key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <Action variant="secondary" label={row.name} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-        <p className="text-sm text-fg-muted">{t(row.team_type)} · {t(row.status)}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Action variant="secondary" expanded={selected === row.id} label={row.name} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+          <p className="text-sm text-fg-muted">{t(row.team_type)} · {t(row.status)}</p>
+        </div>
         {selected === row.id && <>
           <Writer {...props}>
             <Command {...command} label={t("editTeam")} inputs={[

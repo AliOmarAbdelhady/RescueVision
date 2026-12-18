@@ -21,13 +21,17 @@ export function IncidentList({ client, scope, user, locale, selection, select }:
         variant={status === selection.status ? "primary" : "secondary"}
         onPress={() => { select({ status }); }} />)}
     </div>
-    {query.isSuccess && items?.length === 0 && <p role="status">{t("noIncidents")}</p>}
-    {query.isSuccess && <ul className="grid gap-3">
-      {items?.map(item => <li key={item.id} className="grid gap-2 rounded-lg bg-surface-raised p-4">
-        <bdi className="wrap-anywhere font-mono">{item.code}</bdi>
-        <Action variant="secondary" label={item.name} onPress={() => { select({ status: selection.status, incident: item.id }); }} />
-        <p>{t(item.disaster_type)} · {t(item.status)}</p>
-        {item.is_historical && <p>{t("historical")}</p>}
+    {query.isSuccess && items?.length === 0 && <p className="py-6 text-center text-fg-muted" role="status">{t("noIncidents")}</p>}
+    {query.isSuccess && <ul className="divide-y divide-border">
+      {items?.map(item => <li key={item.id} className="grid min-inline-0 items-center gap-2 py-3 @2xl:grid-cols-6 @2xl:gap-4">
+        <bdi className="wrap-anywhere font-mono text-sm text-fg-muted">{item.code}</bdi>
+        <div className="grid min-inline-0 @2xl:col-span-3">
+          <Action variant="secondary" label={item.name} onPress={() => { select({ status: selection.status, incident: item.id }); }} />
+        </div>
+        <div className="text-sm @2xl:col-span-2">
+          <p>{t(item.disaster_type)} · {t(item.status)}</p>
+          {item.is_historical && <p className="text-fg-muted">{t("historical")}</p>}
+        </div>
       </li>)}
     </ul>}
     <Controls query={query} locale={locale} />
@@ -45,10 +49,10 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
     navigate({ to: "/", search: next, resetScroll: selection.incident !== next.incident }).catch(() => { fail(true); });
   }
   const props = { client, locale, selection, scope, select, user };
-  return <section className="grid min-inline-0 gap-4">
+  return <section className="@container grid min-inline-0 gap-4 wrap-anywhere">
     {failed && <p role="alert">{locale.t("errors.unknown")}</p>}
     {user.permissions.includes("incident.view") && !selection.incident && <RecoveryBoundary locale={locale}>
-      <Action variant="secondary" label={locale.t("reportShared")} onPress={() => { showShared(!shared); }} />
+      <Action variant="secondary" expanded={shared} label={locale.t("reportShared")} onPress={() => { showShared(!shared); }} />
       {shared && <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
         <ReportPanel client={client} locale={locale} scope={scope} />
       </Suspense>}

@@ -35,25 +35,31 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
   const item = query.data?.pages[0];
   const agencies = query.data?.pages.flatMap(page => page.agencies);
   return <>
-    <Action label={t("back")} variant="secondary" onPress={() => { select({ status: selection.status }); }} />
-    <h2 className="text-2xl font-semibold">{t("incidentDetails")}</h2>
-    <p role="status">{t(live)}</p>
+    <div className="flex flex-wrap items-center gap-3">
+      <Action label={t("back")} variant="secondary" onPress={() => { select({ status: selection.status }); }} />
+      <h2 className="me-auto text-xl font-semibold">{t("incidentDetails")}</h2>
+      <p role="status" className="text-sm font-medium">{t(live)}</p>
+    </div>
     {live !== "denied" && query.isSuccess && !query.isFetchedAfterMount && <p role="status">{t("loading")}</p>}
     {live !== "denied" && query.isSuccess && query.isFetchedAfterMount && item && <>
-      <h3 className="wrap-anywhere text-xl"><bdi>{item.name}</bdi></h3>
-      <bdi>{item.code}</bdi>
-      <p>{t(item.disaster_type)} · {t(item.status)}</p>
-      <p>{t("severity")} {item.severity.toLocaleString(locale.locale)}</p>
-      <p>{t("started")} {new Date(item.started_at).toLocaleString(locale.locale)}</p>
-      {item.is_historical && <p>{t("historical")}</p>}
+      <div className="grid min-inline-0 gap-2 border-s-2 border-accent ps-4">
+        <bdi className="font-mono text-sm text-fg-muted">{item.code}</bdi>
+        <h3 className="wrap-anywhere text-2xl font-semibold"><bdi>{item.name}</bdi></h3>
+        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm tabular-nums">
+          <p>{t(item.disaster_type)} · {t(item.status)}</p>
+          <p className="font-semibold">{t("severity")} {item.severity.toLocaleString(locale.locale)}</p>
+          <p className="text-fg-muted">{t("started")} {new Date(item.started_at).toLocaleString(locale.locale)}</p>
+          {item.is_historical && <p>{t("historical")}</p>}
+        </div>
+      </div>
       <RecoveryBoundary locale={locale}>
         <AlertBanner writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
           client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
       <h3>{t("participants")}</h3>
       {agencies?.length === 0 && <p>{t("noAgencies")}</p>}
-      <ul>{agencies?.map(agency => <li key={agency.agency_id}>
-        <bdi className="wrap-anywhere">{agency.agency_id}</bdi>
+      <ul className="divide-y divide-border">{agencies?.map(agency => <li key={agency.agency_id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+        <bdi className="wrap-anywhere font-mono text-fg-muted">{agency.agency_id}</bdi>
         <p>{t(agency.participation)} · {t(agency.status)}</p>
       </li>)}</ul>
       <RecoveryBoundary locale={locale}>
@@ -83,14 +89,14 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         </Suspense>}
       </RecoveryBoundary>
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
-        <Action variant="secondary" label={t("reports")} onPress={() => { toggleReports(!reports); }} />
+        <Action variant="secondary" expanded={reports} label={t("reports")} onPress={() => { toggleReports(!reports); }} />
         {reports && <Suspense fallback={<p role="status">{t("loading")}</p>}>
           <ReportPanel actor={!item.is_historical && item.participation_status === "ACTIVE" ? user : undefined}
             client={client} locale={locale} scope={scope} key={item.id} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
-        <Action variant="secondary" label={t("buildings")} onPress={() => { toggleStructures(!structures); }} />
+        <Action variant="secondary" expanded={structures} label={t("buildings")} onPress={() => { toggleStructures(!structures); }} />
         {structures && <Suspense fallback={<p role="status">{t("loading")}</p>}>
           <Inventory reviewer={user.permissions.includes("assessment.review") && !item.is_historical &&
             item.status !== "CLOSED" && item.participation_status === "ACTIVE"} writable={user.permissions.includes("analysis.run") && !item.is_historical &&
@@ -102,20 +108,20 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
           selectReview(hint);
           toggleProof(true);
         }} />}
-        <Action variant="secondary" label={t("evidencePanel")} onPress={() => { selectReview(undefined); toggleProof(!proof); }} />
+        <Action variant="secondary" expanded={proof} label={t("evidencePanel")} onPress={() => { selectReview(undefined); toggleProof(!proof); }} />
         {proof && <Suspense fallback={<p role="status">{t("loading")}</p>}>
           <EvidencePanel review={live === "live" && review === hint ? review : undefined} writable={user.permissions.includes("case.verify") && !item.is_historical &&
             item.status !== "CLOSED" && item.participation_status === "ACTIVE"} key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
-        <Action variant="secondary" label={t("mapProducts")} onPress={() => { toggleProducts(!products); }} />
+        <Action variant="secondary" expanded={products} label={t("mapProducts")} onPress={() => { toggleProducts(!products); }} />
         {products && <Suspense fallback={<p role="status">{t("loading")}</p>}>
           <Layers key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
-        <Action variant="secondary" label={t("captureSessions")} onPress={() => { toggleInventory(!inventory); }} />
+        <Action variant="secondary" expanded={inventory} label={t("captureSessions")} onPress={() => { toggleInventory(!inventory); }} />
         {inventory && <Suspense fallback={<p role="status">{t("loading")}</p>}>
           <Captures key={item.id} client={client} scope={scope} user={user} locale={locale} incident={item.id}
             writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />

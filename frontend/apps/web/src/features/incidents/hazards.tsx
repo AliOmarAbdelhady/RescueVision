@@ -35,7 +35,7 @@ function Reports({ api, locale, writer, mapped, bbox }: Layer) {
   const [selected, select] = useState<string>();
   const { t } = locale;
   const rows = useMemo(() => query.data?.pages.flatMap(page => page.items), [query.data]);
-  return <section className="grid gap-2" aria-label={t("hazards")}>
+  return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("hazards")}>
     <h3 className="text-xl">{t("hazards")}</h3>
     <Results locale={locale} query={query} empty={!rows?.length}>
       {mapped && rows && query.isSuccess && <MapContent layer="hazards">
@@ -61,7 +61,7 @@ function Assets({ api, locale, writer, mapped, bbox }: Layer) {
   const query = api.useAssets(bbox);
   const { t } = locale;
   const rows = useMemo(() => query.data?.pages.flatMap(page => page.items), [query.data]);
-  return <section className="grid gap-2" aria-label={t("assets")}>
+  return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("assets")}>
     <h3 className="text-xl">{t("assets")}</h3>
     {allowed && query.isSuccess && <AssetShape api={api} locale={locale} />}
     <Results locale={locale} query={query} empty={!rows?.length}>

@@ -80,3 +80,5 @@ A page such as `/incidents/$incidentId` does not hard-code its panels. It loads 
 The signed-out view pairs the identity mark with a bounded form. After sign-in the console uses the viewport for the role layout. Landmark links jump to notifications, operations and profile without unmounting a live widget. The navigation rail becomes a wrapping toolbar on small screens.
 
 The web build bundles Inter, IBM Plex Sans Arabic, Oswald and JetBrains Mono through Fontsource. Artwork uses the supplied iris and a decorative contour field independent of live map data. Reduced motion removes the rotating scale, and increased contrast or reduced transparency replaces glass surfaces with solid panels.
+
+Operational widgets use container queries so incident rows and evidence controls can adapt inside multi-column presets. Keep the critical warning inside the viewport and the map mounted when resizing a panel.

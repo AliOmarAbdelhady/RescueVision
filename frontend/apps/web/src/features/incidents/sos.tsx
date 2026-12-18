@@ -18,12 +18,12 @@ function Alert({ row, locale }: { row: SosAlert; locale: Locale }) {
   const acknowledged = row.acknowledged_at && fill(t("sosAcknowledgedAt"), { time: time(row.acknowledged_at) });
   const resolved = row.resolved_at && fill(t("sosResolvedAt"), { time: time(row.resolved_at) });
   return <>
-    <p className="font-semibold">{t(row.status)}</p>
+    <p className={row.status === "TRIGGERED" ? "font-semibold text-severity-critical" : "font-semibold"}>{t(row.status)}</p>
     {row.message && <p><bdi>{row.message}</bdi></p>}
-    <p className="text-sm text-fg-muted">{place}</p>
-    <p className="text-sm text-fg-muted">{raised}</p>
-    {acknowledged && <p className="text-sm text-fg-muted">{acknowledged}</p>}
-    {resolved && <p className="text-sm text-fg-muted">{resolved}</p>}
+    <p className="font-mono text-sm">{place}</p>
+    <p className="text-sm text-fg-muted tabular-nums">{raised}</p>
+    {acknowledged && <p className="text-sm text-fg-muted tabular-nums">{acknowledged}</p>}
+    {resolved && <p className="text-sm text-fg-muted tabular-nums">{resolved}</p>}
     {row.resolution_note && <p><bdi>{row.resolution_note}</bdi></p>}
   </>;
 }
@@ -40,7 +40,7 @@ export function SosPanel(props: Props & { item: Detail }) {
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   const responder = item.participation_status === "ACTIVE" && !item.is_historical
     && item.status !== "CLOSED" && user.permissions.includes("sos.respond");
-  return <section className="grid gap-2" aria-label={t("sosAlerts")}>
+  return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("sosAlerts")}>
     <h3 className="text-xl">{t("sosAlerts")}</h3>
     <Results locale={locale} query={query} empty={rows?.length === 0}>
       {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">

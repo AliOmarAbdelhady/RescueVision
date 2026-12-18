@@ -152,8 +152,8 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
 
   return <>
     {missing && <p role="status">{locale.t("basemapMissing")}</p>}
-    {credit && <p className="wrap-anywhere text-sm"><bdi>{credit}</bdi></p>}
+    {credit && <p className="wrap-anywhere text-sm text-fg-muted"><bdi>{credit}</bdi></p>}
     {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}
-    <div ref={host} role="img" aria-label={label} className="block-96 min-inline-0 overflow-hidden rounded-lg bg-surface-raised" />
+    <div ref={host} role="img" aria-label={label} className="block-80 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144" />
   </>;
 }

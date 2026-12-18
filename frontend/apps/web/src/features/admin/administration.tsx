@@ -74,7 +74,7 @@ export function Agencies(props: AdminProps) {
       }} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <div className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
-        <Action variant="secondary" label={row.name} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+        <Action variant="secondary" expanded={selected === row.id} label={row.name} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         {selected === row.id && query.isSuccess && <Agency {...props} id={row.id} loading={query.isFetching}
           parents={rows.filter(parent => parent.id !== row.id && parent.is_active)} />}
       </div>)}
@@ -86,12 +86,16 @@ export function Audit({ locale, api }: AdminProps) {
   const query = api.useAudit();
   const rows = query.data?.pages.flatMap(page => page.items);
   return <Results locale={locale} query={query} empty={!rows?.length}>
-    {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-      <bdi>{row.action}</bdi>
-      <bdi>{row.entity_table}</bdi>
-      {row.entity_id && <bdi className="wrap-anywhere">{row.entity_id}</bdi>}
-      <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
-    </article>)}
+    <div className="divide-y divide-border">
+      {rows?.map(row => <article key={row.id} className="grid items-baseline gap-2 py-3 text-sm @2xl:grid-cols-6 @2xl:gap-4">
+        <bdi className="font-medium @2xl:col-span-2">{row.action}</bdi>
+        <div className="grid gap-1 font-mono text-fg-muted @2xl:col-span-2">
+          <bdi>{row.entity_table}</bdi>
+          {row.entity_id && <bdi>{row.entity_id}</bdi>}
+        </div>
+        <time className="tabular-nums @2xl:col-span-2 @2xl:text-end" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+      </article>)}
+    </div>
   </Results>;
 }
 
@@ -118,7 +122,7 @@ export function Administration({ user, locale, client, supplemental = false }: O
   const panels = permitted.filter(name => !supplemental || name === "costProfiles" || name === "facilities" || name === "hazardRules" || name === "aiModels");
   if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
-    <section className="grid min-inline-0 gap-3" aria-label={t("administration")}>
+    <section className="grid min-inline-0 gap-4 border-bs border-border pbs-6" aria-label={t("administration")}>
       <h2 className="text-2xl font-semibold">{t("administration")}</h2>
       <div className="flex flex-wrap gap-2">
         {panels.map(name => <Action key={name} variant={panel === name ? "primary" : "secondary"} label={t(name)}

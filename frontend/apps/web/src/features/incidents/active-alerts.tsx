@@ -29,20 +29,20 @@ function Feed({ client, user, locale }: Props) {
   </section>;
   // Inside detail the incident stream owns the sticky warning. Do not cover its keyboard controls.
   return <aside aria-label={t("alertActive")} className={selected
-    ? "grid min-inline-0 gap-2 border-bs-4 border-severity-critical bg-surface p-2"
-    : "sticky inset-bs-0 z-20 grid min-inline-0 gap-2 border-bs-4 border-severity-critical bg-surface p-2"}>
+    ? "grid min-inline-0 gap-2 border-s-4 border-severity-critical bg-surface p-3 shadow-panel"
+    : "sticky inset-bs-0 z-20 grid min-inline-0 gap-2 border-s-4 border-severity-critical bg-surface p-3 shadow-panel"}>
     <div className="flex flex-wrap items-center gap-2">
-      <p role="alert" className="min-inline-0 flex-1 truncate">
+      <p role="alert" className="line-clamp-2 min-inline-0 flex-1 wrap-anywhere font-semibold text-severity-critical">
         {t("alertActive")} · <bdi>{first.incident_name}</bdi> · <bdi>{first.title}</bdi>
       </p>
       {query.error && <strong>{t("stale")}</strong>}
       <Action expanded={expanded} label={t(expanded ? "back" : "reviewActiveAlerts")} variant="secondary" onPress={() => { expand(!expanded); }} />
     </div>
-    {expanded && <div className="max-block-64 overflow-y-auto">
+    {expanded && <div className="max-block-64 overflow-y-auto overscroll-contain p-2">
       {failed && <p role="alert">{t("errors.unknown")}</p>}
       <Results query={query} locale={locale}>
         <ul className="grid gap-3">
-          {rows.map(row => <li key={row.id} className="grid gap-1">
+          {rows.map(row => <li key={row.id} className="grid gap-2 border-bs border-border pbs-3">
             <strong className="min-inline-0 wrap-anywhere"><bdi>{row.incident_name}</bdi> · <bdi>{row.title}</bdi></strong>
             <p>{t("severity")} {row.severity.toLocaleString(locale.locale)} · <time dateTime={row.triggered_at}>{new Date(row.triggered_at).toLocaleString(locale.locale)}</time></p>
             <Action label={t("openIncident")} disabled={!query.isSuccess || query.fetchStatus !== "idle"} variant="secondary" onPress={() => { open(row.incident_id); }} />

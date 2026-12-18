@@ -129,8 +129,10 @@ export function People(props: AdminProps) {
     {props.user.role_code === "PLATFORM_ADMIN" ? <PlatformInvitation {...props} /> : <Invitation {...props} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <div key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <Action label={row.full_name} variant="secondary" onPress={() => { select(row.id === selected ? undefined : row.id); }} />
-        <p className="text-sm text-fg-muted">{t(row.status)}</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Action expanded={selected === row.id} label={row.full_name} variant="secondary" onPress={() => { select(row.id === selected ? undefined : row.id); }} />
+          <p className="text-sm text-fg-muted">{t(row.status)}</p>
+        </div>
         {selected === row.id && <Detail id={row.id} {...props} />}
       </div>)}
     </Results>

@@ -79,7 +79,7 @@ function Received({ client, scope, locale }: Source) {
   const [chosen, select] = useState<string>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={rows?.length === 0}>
-    {rows?.map(row => <article key={row.id} className="grid gap-2">
+    {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
       <Action label={row.title} variant="secondary" disabled={query.fetchStatus !== "idle"}
         onPress={() => { select(chosen === row.id ? undefined : row.id); }} />
       <p>{locale.t(row.report_type)} · <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time></p>

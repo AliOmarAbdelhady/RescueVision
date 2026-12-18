@@ -64,17 +64,19 @@ export function Results({ locale, query, empty, children }: {
     fail(false);
     action().catch(() => { fail(true); });
   }
-  return <div className="grid min-inline-0 gap-3">
-    {query.dataUpdatedAt > 0 && !denied && <p className="text-sm text-fg-muted">{stamp}</p>}
+  return <div className="@container grid min-inline-0 content-start gap-2 wrap-anywhere">
     {(error !== null || failure) && <div role="alert">
       {stale && <p>{t("stale")}</p>}
       {describe(locale, error).message}
     </div>}
-    {!denied && (!error || stale) && (empty ? <p role="status">{t("noRecords")}</p> : children)}
-    {query.hasNextPage && !error && query.fetchNextPage && <Action label={t("more")}
-      disabled={query.isFetching} onPress={() => { if (query.fetchNextPage) run(query.fetchNextPage); }} />}
-    <Action variant="secondary" label={t(error ? "retry" : "refresh")}
-      disabled={query.isFetching} onPress={() => { run(query.refetch); }} />
+    {!denied && (!error || stale) && (empty ? <p role="status" className="border-bs border-border py-4 text-center text-sm text-fg-muted">{t("noRecords")}</p> : children)}
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {query.dataUpdatedAt > 0 && !denied && <p className="me-auto text-sm text-fg-muted tabular-nums">{stamp}</p>}
+      {query.hasNextPage && !error && query.fetchNextPage && <Action label={t("more")}
+        disabled={query.isFetching} onPress={() => { if (query.fetchNextPage) run(query.fetchNextPage); }} />}
+      <Action variant="secondary" label={t(error ? "retry" : "refresh")}
+        disabled={query.isFetching} onPress={() => { run(query.refetch); }} />
+    </div>
   </div>;
 }
 

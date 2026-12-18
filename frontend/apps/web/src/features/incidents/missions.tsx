@@ -28,7 +28,7 @@ function History({ api, locale, id }: { api: Api; locale: Locale; id: string }) 
   const { t } = locale;
   const query = api.useHistory(id);
   const rows = query.data?.pages.flatMap(page => page.items);
-  return <section className="grid gap-2" aria-label={t("history")}>
+  return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("history")}>
     <h4 className="font-semibold">{t("history")}</h4>
     <Results locale={locale} query={query} empty={!rows?.length}>
       <ol className="grid gap-1">{rows?.map(row => <li key={row.id}>
@@ -112,7 +112,7 @@ export function MissionsPanel(props: Props & { item: Detail; connected?: boolean
   const rows = query.data?.pages.flatMap(page => page.items);
   const writer = !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE" &&
     user.permissions.includes("mission.create");
-  return <section className="grid gap-2" aria-label={t("missions")}>
+  return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("missions")}>
     <h3 className="text-xl">{t("missions")}</h3>
     {writer && <Command {...command} label={t("addMission")} inputs={[
       text("title", t("missionTitle"), "", 160), pick(t, "mission_type", t("missionType"), types), priority(locale),

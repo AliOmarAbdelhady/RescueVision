@@ -86,7 +86,7 @@ function Detections({ api, locale, area }: Panel & { area?: string }) {
   const [id, select] = useState<number>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={rows?.length === 0}>
-    {rows?.map(row => <article key={row.id} className="grid gap-2">
+    {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
       <Action label={String(row.id)} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
       {id === row.id ? <Detection api={api} locale={locale} id={row.id} /> :
         <p>{locale.t("AI_DETECTED")} · {locale.t(reviews[row.review_status])} · {percent(row.confidence, locale)}</p>}
@@ -99,7 +99,7 @@ function Tracks({ compare, api, locale, area }: Panel & { area?: string }) {
   const [id, select] = useState<string>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={rows?.length === 0}>
-    {rows?.map(row => <article key={row.id} className="grid gap-2">
+    {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
       <Action label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
       <time dateTime={row.last_seen_at}>{new Date(row.last_seen_at).toLocaleString(locale.locale)}</time>
       {id === row.id && <Track compare={compare} api={api} locale={locale} id={row.id} />}
