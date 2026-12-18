@@ -102,11 +102,11 @@ export function transfers<T>(send: Send<T>, { lanes = 4, retries = 2, pause = 10
   }
   return {
     snapshot,
-    subscribe(listener: () => void) {
+    subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
     },
-    add(entries: readonly { id: string; value: T; size: number; sent?: number }[]) {
+    add: (entries: readonly { id: string; value: T; size: number; sent?: number }[]) => {
       if (closed) return;
       for (const { id, value, size, sent = 0 } of entries) {
         if (!items.has(id)) items.set(id, { id, value, size, sent, state: "waiting" });
@@ -114,19 +114,19 @@ export function transfers<T>(send: Send<T>, { lanes = 4, retries = 2, pause = 10
       changed();
       pump();
     },
-    pause() {
+    pause: () => {
       paused = true;
       abort();
       for (const item of items.values()) if (item.state === "sending") update(item.id, { state: "waiting" });
       changed();
     },
-    resume() {
+    resume: () => {
       paused = false;
       halted = undefined;
       changed();
       pump();
     },
-    retry() {
+    retry: () => {
       for (const item of items.values()) {
         if (item.state !== "failed") continue;
         attempts.delete(item.id);
@@ -135,7 +135,7 @@ export function transfers<T>(send: Send<T>, { lanes = 4, retries = 2, pause = 10
       changed();
       pump();
     },
-    close() {
+    close: () => {
       closed = true;
       clearTimeout(timer);
       abort();
