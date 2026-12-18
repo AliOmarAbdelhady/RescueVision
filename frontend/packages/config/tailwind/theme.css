@@ -53,6 +53,8 @@
   --radius-lg: 0.75rem;
   --radius-full: 9999px;
 
+  --shadow-action: inset 0 1px 0 rgb(255 255 255 / .32), inset 0 -1px 0 rgb(5 8 16 / .14), 0 3px 10px rgb(5 8 16 / .14);
+  --shadow-inset: inset 0 1px 3px rgb(5 8 16 / .14);
   --shadow-panel: 0 4px 16px 0 rgb(5 8 16 / 0.35);
   --shadow-overlay: 0 12px 32px 0 rgb(5 8 16 / 0.5);
 }
