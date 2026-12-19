@@ -78,7 +78,7 @@ services:
               sys.exit(active != (True,))
       start_period: 30s
       interval: 20s
-      timeout: 5s
+      timeout: 15s
       retries: 3
   seaweedfs:
     <<: *controls
