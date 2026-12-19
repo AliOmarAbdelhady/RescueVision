@@ -6,11 +6,15 @@ from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import httpx
 import pytest
+from asgi_lifespan import LifespanManager
 from botocore.exceptions import BotoCoreError, ClientError
 from rescuevision_api.core.storage import Quarantine, create_s3_client
+from rescuevision_api.main import Replacements
 from testcontainers.core.container import DockerContainer
 
+from tests.fixtures.app import build_app, ok_probe
 from tests.fixtures.database import IsolatedDatabase, point_ryuk_at_the_vm_socket
 
 IMAGE = (
@@ -82,3 +86,22 @@ async def store(database: IsolatedDatabase, storage_config: Path) -> AsyncIterat
             client.close()
     finally:
         await asyncio.to_thread(container.stop)
+
+
+@pytest.fixture
+async def upload_api(
+    database: IsolatedDatabase, fakes: Replacements, store: Quarantine
+) -> AsyncIterator[httpx.AsyncClient]:
+    settings = database.settings(
+        s3_endpoint_url=store.client.meta.endpoint_url,
+        console_origin=store.client.meta.endpoint_url.replace("127.0.0.1", "localhost"),
+        readiness_timeout_s=5.0,
+    )
+    app = build_app(settings, {"database": ok_probe, "storage": ok_probe}, fakes=fakes)
+    async with (
+        LifespanManager(app) as manager,
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=manager.app), base_url="https://test"
+        ) as client,
+    ):
+        yield client

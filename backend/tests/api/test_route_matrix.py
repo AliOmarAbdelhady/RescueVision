@@ -1666,7 +1666,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         ok_status=200,
         role="ANALYST",
         permission="incident.view",
-        denied_role="CITIZEN",
+        denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
     (
@@ -2998,11 +2998,12 @@ async def _prepare_ingest(
                     quarantine_key,size_bytes,sha256,mime_type,media_kind,state
                 ) VALUES (
                     :id,:batch,:incident,'f0','flight/f0.jpg',
-                    'quarantine/'||CAST(:id AS text),1024,:sha,'image/jpeg','PHOTO','DECLARED'
+                    'quarantine/'||CAST(:id AS text),1024,:sha,'image/jpeg','PHOTO',:file_state
                 )
             """),
                 {
                     "id": world.image,
+                    "file_state": "VERIFIED" if operation[1].endswith("/download") else "DECLARED",
                     "batch": world.capture,
                     "incident": world.incident,
                     "sha": "a" * 64,

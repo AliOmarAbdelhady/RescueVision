@@ -16,33 +16,33 @@ def _key(actor: SignedIn) -> dict[str, str]:
 
 
 async def test_ingest_batch_lifecycle_useful_with_models_off(
-    db_client: httpx.AsyncClient, factory: Factory
+    upload_api: httpx.AsyncClient, factory: Factory
 ) -> None:
     agency = await factory.agency()
     incident = await factory.incident(lead_agency_id=agency)
-    analyst = await signed_in(db_client, factory, agency_id=agency, role="ANALYST")
-    responder = await signed_in(db_client, factory, agency_id=agency, role="FIELD_RESPONDER")
+    analyst = await signed_in(upload_api, factory, agency_id=agency, role="ANALYST")
+    responder = await signed_in(upload_api, factory, agency_id=agency, role="FIELD_RESPONDER")
     base = f"/api/v1/incidents/{incident}/ingest-batches"
 
     # Responder lacks imagery.upload.
     assert (
-        await db_client.post(base, json={"name": "Flight 1"}, headers=_key(responder))
+        await upload_api.post(base, json={"name": "Flight 1"}, headers=_key(responder))
     ).status_code == 403
 
     # Create batch + idempotent replay.
     create_headers = _key(analyst)
-    created = await db_client.post(base, json={"name": "Flight 1"}, headers=create_headers)
+    created = await upload_api.post(base, json={"name": "Flight 1"}, headers=create_headers)
     assert created.status_code == 201, created.text
     batch_id = created.json()["id"]
     assert (
-        await db_client.post(base, json={"name": "Flight 1"}, headers=create_headers)
+        await upload_api.post(base, json={"name": "Flight 1"}, headers=create_headers)
     ).json() == created.json()
 
     # Declare files (including one duplicate and one unsupported file).
     batch_url = f"{base}/{batch_id}"
     sha_ortho = "a" * 64
     sha_photo = "b" * 64
-    added = await db_client.post(
+    added = await upload_api.post(
         batch_url + "/files",
         headers=_key(analyst),
         json={
@@ -79,7 +79,7 @@ async def test_ingest_batch_lifecycle_useful_with_models_off(
     assert files[2]["skip_reason"] == "duplicate_file"
 
     # Complete without an uploaded object in S3 -> 409 upload_incomplete (B7).
-    missing = await db_client.post(
+    missing = await upload_api.post(
         f"{batch_url}/files/{files[0]['id']}/complete",
         headers=_key(analyst),
         json={
@@ -91,7 +91,7 @@ async def test_ingest_batch_lifecycle_useful_with_models_off(
     assert missing.json()["code"] == "upload_incomplete"
 
     # Preflight refuses while files are unverified (DECLARED/UPLOADED).
-    unverified_pre = await db_client.post(
+    unverified_pre = await upload_api.post(
         batch_url + "/preflight",
         headers=_key(analyst),
         json={"revision": added.json()["revision"]},
@@ -100,16 +100,18 @@ async def test_ingest_batch_lifecycle_useful_with_models_off(
     assert unverified_pre.json()["code"] == "batch_state_invalid"
 
     # GET proposals is empty while no model is approved and returns BatchSummary.generation.
-    detail = (await db_client.get(batch_url, headers=analyst.headers)).json()
+    detail = (await upload_api.get(batch_url, headers=analyst.headers)).json()
     assert detail["generation"] == 1
     assert "by_media_kind" in detail["counts"]
     assert detail["counts"]["by_skip_reason"] == {"duplicate_file": 1}
-    proposals = await db_client.get(batch_url + "/proposals", headers=analyst.headers)
+    listed = await upload_api.get(base, headers=analyst.headers)
+    assert listed.json()["items"][0]["counts"] == detail["counts"]
+    proposals = await upload_api.get(batch_url + "/proposals", headers=analyst.headers)
     assert proposals.status_code == 200, proposals.text
     assert proposals.json()["items"] == []
 
     # Cancel batch cleanly using detail["generation"].
-    cancelled = await db_client.post(
+    cancelled = await upload_api.post(
         batch_url + "/cancel",
         headers=_key(analyst),
         json={"generation": detail["generation"]},

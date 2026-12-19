@@ -73,7 +73,7 @@ _MAX_MP4_BOXES = 256
 
 _XMP_REL_ALT_RE = re.compile(
     rb'(?:RelativeAltitude|AboveGroundAltitude)\s*=\s*"([+-]?\d+(?:\.\d+)?)"'
-    rb'|<[A-Za-z0-9_.-]+:(?:RelativeAltitude|AboveGroundAltitude)>\s*([+-]?\d+(?:\.\d+)?)\s*</',
+    rb"|<[A-Za-z0-9_.-]+:(?:RelativeAltitude|AboveGroundAltitude)>\s*([+-]?\d+(?:\.\d+)?)\s*</",
     re.IGNORECASE,
 )
 
@@ -168,9 +168,7 @@ def _parse_tz_offset(raw: object) -> tzinfo | None:
         return None
 
 
-_EXIF_DT_RE = re.compile(
-    r"^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})$"
-)
+_EXIF_DT_RE = re.compile(r"^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}):(\d{2}):(\d{2})$")
 
 
 def _parse_exif_datetime(raw: object, offset_raw: object = None) -> tuple[str | None, bool]:
@@ -265,9 +263,7 @@ def _extract_photo_metadata(path: Path) -> dict[str, object]:
             raw_dt = (
                 (exif_ifd.get(_TAG_DATETIME_ORIGINAL) if isinstance(exif_ifd, Mapping) else None)
                 or (
-                    exif_ifd.get(_TAG_DATETIME_DIGITIZED)
-                    if isinstance(exif_ifd, Mapping)
-                    else None
+                    exif_ifd.get(_TAG_DATETIME_DIGITIZED) if isinstance(exif_ifd, Mapping) else None
                 )
                 or exif.get(_TAG_DATETIME_ORIGINAL)
                 or exif.get(_TAG_DATETIME)
