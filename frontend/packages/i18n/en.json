@@ -1454,5 +1454,6 @@
   "ingestMobileUnsent": "Not sent yet ({count} selected)",
   "ingestMobileSend": "Upload selected photos",
   "ingestMobileSent": "Photos uploaded and awaiting server verification.",
-  "ingestMobileLimit": "You can select up to 10 photos at a time on mobile."
+  "ingestMobileLimit": "You can select up to 10 photos at a time on mobile.",
+  "errors.batch_resume_blocked": "No waiting step is unblocked yet; required models or inputs are still missing."
 }

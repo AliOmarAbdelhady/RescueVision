@@ -1454,5 +1454,6 @@
   "ingestMobileUnsent": "لم يُرسل بعد ({count} محدد)",
   "ingestMobileSend": "رفع الصور المحددة",
   "ingestMobileSent": "تم رفع الصور وبانتظار تحقق الخادم.",
-  "ingestMobileLimit": "يمكنك اختيار حتى 10 صور في المرة على الهاتف."
+  "ingestMobileLimit": "يمكنك اختيار حتى 10 صور في المرة على الهاتف.",
+  "errors.batch_resume_blocked": "لا تزال الخطوات المنتظرة متوقفة؛ النماذج أو المدخلات المطلوبة غير متوفرة بعد."
 }

@@ -174,6 +174,12 @@ export const problems = {
       404
     ]
   },
+  "batch_resume_blocked": {
+    "key": "errors.batch_resume_blocked",
+    "statuses": [
+      409
+    ]
+  },
   "batch_revision_conflict": {
     "key": "errors.batch_revision_conflict",
     "statuses": [
