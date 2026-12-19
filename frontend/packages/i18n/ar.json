@@ -1403,5 +1403,11 @@
   "artifact_PREVIEW": "معاينة",
   "artifact_DETECTIONS": "مرصودات مقترحة",
   "artifact_BUILDINGS": "أضرار مبانٍ مقترحة",
-  "ingestMobileUpload": "رفع ملف محدد"
+  "ingestMobileUpload": "رفع ملف محدد",
+  "blocker_model_unapproved": "لا يوجد نموذج معتمد متاح",
+  "blocker_capability_disabled": "قدرة المعالجة معطّلة",
+  "blocker_missing_orthomosaic": "الخريطة المتعامدة غير متوفرة",
+  "blocker_missing_mesh": "النموذج ثلاثي الأبعاد غير متوفر",
+  "blocker_missing_gps": "بيانات GPS مفقودة",
+  "blocker_upstream_failed": "فشلت خطوة سابقة"
 }

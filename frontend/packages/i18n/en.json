@@ -1403,5 +1403,11 @@
   "artifact_PREVIEW": "Preview",
   "artifact_DETECTIONS": "Proposed detections",
   "artifact_BUILDINGS": "Proposed building damage",
-  "ingestMobileUpload": "Upload selected file"
+  "ingestMobileUpload": "Upload selected file",
+  "blocker_model_unapproved": "No approved model available",
+  "blocker_capability_disabled": "Processing capability is disabled",
+  "blocker_missing_orthomosaic": "Orthomosaic input is missing",
+  "blocker_missing_mesh": "3D mesh input is missing",
+  "blocker_missing_gps": "GPS metadata is missing",
+  "blocker_upstream_failed": "An earlier step failed"
 }

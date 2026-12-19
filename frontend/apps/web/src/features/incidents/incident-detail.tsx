@@ -21,6 +21,7 @@ const Inventory = lazy(() => import("./buildings"));
 const EvidencePanel = lazy(() => import("./evidence"));
 const Layers = lazy(() => import("./layers"));
 const Captures = lazy(() => import("./captures"));
+const Batches = lazy(() => import("../ingest/batches"));
 const Intake = lazy(() => import("./intake"));
 const RosterPanel = lazy(() => import("./roster"));
 
@@ -30,6 +31,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
   const [review, selectReview] = useState<string>();
   const hint = useReviewTrack(scope, id);
   const [inventory, toggleInventory] = useState(false);
+  const [batches, toggleBatches] = useState(false);
   const [products, toggleProducts] = useState(false);
   const [structures, toggleStructures] = useState(false);
   const [reports, toggleReports] = useState(false);
@@ -158,6 +160,15 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         <Action variant="secondary" expanded={products} label={t("mapProducts")} onPress={() => { toggleProducts(!products); }} />
         {products && <Suspense fallback={<p role="status">{t("loading")}</p>}>
           <Layers key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
+        </Suspense>}
+      </RecoveryBoundary>}
+      {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
+        <Action variant="secondary" expanded={batches} label={t("ingestBatches")} onPress={() => { toggleBatches(!batches); }} />
+        {batches && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <Batches key={item.id} client={client} scope={scope} user={user} locale={locale}
+            incident={{ id: item.id, name: item.name, code: item.code }}
+            canUpload={item.capabilities.upload && !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
+            canAnalyze={item.capabilities.analyze && !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />
         </Suspense>}
       </RecoveryBoundary>}
       {user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
