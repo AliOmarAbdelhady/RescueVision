@@ -697,12 +697,53 @@ class Batches:
                     raise ConflictError("batch_state_invalid")
                 if batch.revision != body.revision:
                     raise ConflictError("batch_revision_conflict")
+                unblocked = await repo.unblock_waiting_steps(
+                    session, batch_id, vision_enabled=self.vision_enabled
+                )
+                if not unblocked:
+                    raise ConflictError("batch_resume_blocked")
+                rev = await repo.set_batch_state(session, batch_id, "RUNNING")
+                for step in unblocked:
+                    await append(
+                        session,
+                        NewEvent(
+                            incident_id=self.incident,
+                            payload=IngestStepChanged(
+                                batch_id=batch_id,
+                                step_id=step.id,
+                                attempt=step.attempt,
+                                units_done=step.units_done,
+                                units_total=step.units_total,
+                                state=step.state,
+                                reason_code=step.reason_code,
+                            ),
+                            audience=(ToEveryone(),),
+                            correlation_id=self.correlation,
+                        ),
+                    )
+                updated = await repo.get_batch(session, self.incident, batch_id)
+                if updated is None:
+                    raise NotFoundError("batch_not_found")
                 counts = await repo.batch_counts(session, batch_id)
-                return 202, _to_summary(batch, counts, self.actor)
+                await append(
+                    session,
+                    NewEvent(
+                        incident_id=self.incident,
+                        payload=IngestBatchChanged(
+                            batch_id=batch_id,
+                            revision=rev,
+                            state="RUNNING",
+                            counts={"total_files": counts.total_files},
+                        ),
+                        audience=(ToEveryone(),),
+                        correlation_id=self.correlation,
+                    ),
+                )
+                return 202, _to_summary(updated, counts, self.actor)
 
             await run_once(session, request, effect)
         return m.BatchActionReceipt(
-            batch_id=batch_id, state="WAITING", status_url=self._batch_url(batch_id)
+            batch_id=batch_id, state="RUNNING", status_url=self._batch_url(batch_id)
         )
 
     async def cancel(

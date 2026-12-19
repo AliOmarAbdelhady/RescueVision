@@ -279,6 +279,9 @@ _ENTRIES: dict[str, Problem] = {
     "step_not_retryable": Problem(
         (409,), "Only a failed step at its current attempt may be retried."
     ),
+    "batch_resume_blocked": Problem(
+        (409,), "No waiting step is unblocked yet; required models or inputs are still missing."
+    ),
     "proposal_not_found": Problem((404,), "No proposal with this ID in this batch."),
     "proposal_version_conflict": Problem(
         (409,), "The proposal was reviewed meanwhile; reload and retry."

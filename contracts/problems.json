@@ -203,6 +203,13 @@
       404
     ]
   },
+  "batch_resume_blocked": {
+    "meaning": "No waiting step is unblocked yet; required models or inputs are still missing.",
+    "message_key": "errors.batch_resume_blocked",
+    "statuses": [
+      409
+    ]
+  },
   "batch_revision_conflict": {
     "meaning": "The ingest batch changed meanwhile; reload and retry.",
     "message_key": "errors.batch_revision_conflict",

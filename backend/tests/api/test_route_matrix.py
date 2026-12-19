@@ -3002,6 +3002,29 @@ async def _prepare_ingest(
             """),
                 {"id": world.job, "batch": world.capture, "incident": world.incident},
             )
+        if operation[1].endswith("/resume"):
+            await conn.execute(
+                text("""
+                INSERT INTO ai_models(
+                    id,name,version,task,architecture,weights_uri,weights_sha256,
+                    metrics,is_active
+                ) VALUES (
+                    uuidv7(),'MatrixDamage','1','DAMAGE_CLASSIFICATION','Test',
+                    'models/test.onnx',repeat('a',64),jsonb_build_object('f1',0.8),true
+                )
+            """)
+            )
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_steps(
+                    id,batch_id,incident_id,logical_key,stage,state,blocker_codes
+                ) VALUES (
+                    :id,:batch,:incident,'damage_step','BUILDING_DAMAGE',
+                    'WAITING_MODEL',ARRAY['model_unapproved']
+                )
+            """),
+                {"id": world.job, "batch": world.capture, "incident": world.incident},
+            )
         if "{proposal_id}" in operation[1]:
             await conn.execute(
                 text("""

@@ -27,6 +27,7 @@ from rescuevision_api.jobs import (
     delivery,
     embedding,
     footprints,
+    ingest_worker,
     pdf,
     products,
     roads,
@@ -376,7 +377,10 @@ def _raster_handler(pool: Pool, storage: Quarantine) -> Handler:
     async def register_raster(job: Job) -> None:
         async with pool.connection() as conn:
             try:
-                await products.register(conn, storage, job)
+                if "ingest_step_id" in job.payload:
+                    await ingest_worker.execute_step(conn, storage, job)
+                else:
+                    await products.register(conn, storage, job)
             except products.InvalidProductError:
                 await finish(conn, job, "invalid_raster")
             except products.StorageError as exc:
@@ -385,20 +389,30 @@ def _raster_handler(pool: Pool, storage: Quarantine) -> Handler:
     return register_raster
 
 
+def _analyze_handler(
+    pool: Pool, client: ai.Client, settings: Settings, storage: Quarantine
+) -> Handler:
+    async def analyze(job: Job) -> None:
+        if "ingest_step_id" in job.payload:
+            async with pool.connection() as conn:
+                await ingest_worker.execute_step(conn, storage, job)
+            return
+        if job.payload.get("tasks") == ["PERSON_DETECTION"]:
+            if not VISION.enabled(settings.vision_enabled, datetime.now(UTC).date()):
+                raise damage.InvalidAnalysisError
+            await vision.detect(pool, client, job, policy=settings.stationary_policy)
+        else:
+            await damage.analyze(pool, storage, client, job)
+
+    return analyze
+
+
 async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Quarantine) -> None:
     async with (
         worker_pool(settings.database_url_worker.get_secret_value()) as pool,
         httpx.AsyncClient(trust_env=False, follow_redirects=False) as http,
     ):
         client = ai.Client(http)
-
-        async def analyze(job: Job) -> None:
-            if job.payload.get("tasks") == ["PERSON_DETECTION"]:
-                if not VISION.enabled(settings.vision_enabled, datetime.now(UTC).date()):
-                    raise damage.InvalidAnalysisError
-                await vision.detect(pool, client, job, policy=settings.stationary_policy)
-            else:
-                await damage.analyze(pool, storage, client, job)
 
         async def import_roads(job: Job) -> None:
             async with pool.connection() as conn:
@@ -426,7 +440,7 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
                 "REGISTER_RASTER": _raster_handler(pool, storage),
                 "IMPORT_BUILDINGS": import_buildings,
                 "IMPORT_ROADS": import_roads,
-                "ANALYZE": analyze,
+                "ANALYZE": _analyze_handler(pool, client, settings, storage),
                 **handlers,
             },
         )
@@ -436,6 +450,7 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
                 maintain(app, pool, stop, retention_enabled=settings.retention_purge_enabled)
             )
             group.create_task(uploads.process(pool, storage, stop))
+            group.create_task(ingest_worker.process(pool, storage, stop))
             sender = (
                 delivery.UnconfiguredSender()
                 if settings.environment == "production"

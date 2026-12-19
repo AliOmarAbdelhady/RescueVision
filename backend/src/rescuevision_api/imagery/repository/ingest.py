@@ -811,6 +811,59 @@ async def retry_step(
     return (cast("UUID", row.id), int(row.attempt)) if row else None
 
 
+async def unblock_waiting_steps(
+    session: AsyncSession, batch_id: UUID, *, vision_enabled: bool
+) -> list[m.BatchStep]:
+    """Re-check approved active models and release only unblocked WAITING_MODEL steps."""
+    active_tasks = set(
+        (
+            await session.scalars(
+                text("SELECT task::text FROM public.ai_models WHERE is_active = true")
+            )
+        ).all()
+    )
+    allowed_stages: list[str] = []
+    if vision_enabled and "PERSON_DETECTION" in active_tasks:
+        allowed_stages.append("PERSON_DETECTION")
+    if "DAMAGE_CLASSIFICATION" in active_tasks:
+        allowed_stages.append("BUILDING_DAMAGE")
+    if "HAZARD_DETECTION" in active_tasks:
+        allowed_stages.append("HAZARD_DETECTION")
+    if not allowed_stages:
+        return []
+    rows = (
+        await session.execute(
+            text("""
+            UPDATE platform.ingest_steps
+               SET state = 'PENDING',
+                   blocker_codes = '{}',
+                   reason_code = NULL,
+                   updated_at = now()
+             WHERE batch_id = :batch
+               AND state = 'WAITING_MODEL'
+               AND stage = ANY(:stages)
+            RETURNING id, stage, state, attempt, units_done, units_total,
+                      blocker_codes, reason_code, updated_at
+        """),
+            {"batch": batch_id, "stages": allowed_stages},
+        )
+    ).all()
+    return [
+        m.BatchStep(
+            id=r.id,
+            stage=r.stage,
+            state=r.state,
+            attempt=int(r.attempt),
+            units_done=int(r.units_done),
+            units_total=int(r.units_total),
+            blocker_codes=list(r.blocker_codes),
+            reason_code=r.reason_code,
+            updated_at=r.updated_at,
+        )
+        for r in rows
+    ]
+
+
 async def cancel_steps(session: AsyncSession, batch_id: UUID) -> None:
     await session.execute(
         text("""
