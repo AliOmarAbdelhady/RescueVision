@@ -1337,7 +1337,6 @@
   "citizenBlockedStatus": "Citizen account blocked.",
   "citizenUnblockedStatus": "Citizen account unblocked.",
   "buildingId": "Building ID",
-  "errors.ingest_not_ready": "Bulk ingest services are not yet active on this server.",
   "ingestBatches": "Bulk imagery batches",
   "ingestNewBatch": "New upload batch",
   "ingestBatchName": "Batch name",
@@ -1409,5 +1408,14 @@
   "blocker_missing_orthomosaic": "Orthomosaic input is missing",
   "blocker_missing_mesh": "3D mesh input is missing",
   "blocker_missing_gps": "GPS metadata is missing",
-  "blocker_upstream_failed": "An earlier step failed"
+  "blocker_upstream_failed": "An earlier step failed",
+  "errors.batch_limit_exceeded": "This request exceeds the batch file or size limit.",
+  "errors.batch_not_found": "The upload batch was not found.",
+  "errors.batch_revision_conflict": "This batch changed in the meantime. Refresh and try again.",
+  "errors.batch_state_invalid": "This action is not allowed in the current batch state.",
+  "errors.file_generation_mismatch": "This upload session is outdated. Refresh the file state.",
+  "errors.file_not_found": "The file was not found in this batch.",
+  "errors.proposal_not_found": "The proposal was not found in this batch.",
+  "errors.proposal_version_conflict": "This proposal was reviewed in the meantime. Refresh and try again.",
+  "errors.step_not_retryable": "Only a failed step at its current attempt can be retried."
 }

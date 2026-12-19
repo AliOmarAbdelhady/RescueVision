@@ -162,6 +162,30 @@ export const problems = {
       400
     ]
   },
+  "batch_limit_exceeded": {
+    "key": "errors.batch_limit_exceeded",
+    "statuses": [
+      422
+    ]
+  },
+  "batch_not_found": {
+    "key": "errors.batch_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "batch_revision_conflict": {
+    "key": "errors.batch_revision_conflict",
+    "statuses": [
+      409
+    ]
+  },
+  "batch_state_invalid": {
+    "key": "errors.batch_state_invalid",
+    "statuses": [
+      409
+    ]
+  },
   "building_missing": {
     "key": "errors.building_missing",
     "statuses": [
@@ -342,6 +366,18 @@ export const problems = {
       404
     ]
   },
+  "file_generation_mismatch": {
+    "key": "errors.file_generation_mismatch",
+    "statuses": [
+      409
+    ]
+  },
+  "file_not_found": {
+    "key": "errors.file_not_found",
+    "statuses": [
+      404
+    ]
+  },
   "forbidden": {
     "key": "errors.forbidden",
     "statuses": [
@@ -482,12 +518,6 @@ export const problems = {
     "key": "errors.incident_status_unchanged",
     "statuses": [
       409
-    ]
-  },
-  "ingest_not_ready": {
-    "key": "errors.ingest_not_ready",
-    "statuses": [
-      503
     ]
   },
   "internal_error": {
@@ -736,6 +766,18 @@ export const problems = {
       404
     ]
   },
+  "proposal_not_found": {
+    "key": "errors.proposal_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "proposal_version_conflict": {
+    "key": "errors.proposal_version_conflict",
+    "statuses": [
+      409
+    ]
+  },
   "queue_full": {
     "key": "errors.queue_full",
     "statuses": [
@@ -864,6 +906,12 @@ export const problems = {
   },
   "staff_not_assignable": {
     "key": "errors.staff_not_assignable",
+    "statuses": [
+      409
+    ]
+  },
+  "step_not_retryable": {
+    "key": "errors.step_not_retryable",
     "statuses": [
       409
     ]
