@@ -135,8 +135,7 @@ class Batches:
             rows = await repo.list_batches(
                 session, self.incident, query, position(query, scope, self.codec)
             )
-            counts = await repo.batch_counts_many(session, [r.id for r in rows[: query.limit]])
-        items = [_to_summary(r, counts[r.id], self.actor) for r in rows[: query.limit]]
+        items = [_to_summary(r, counts, self.actor) for r, counts in rows[: query.limit]]
         return page_of(
             items + ([items[-1]] if len(rows) > query.limit else []),
             query=query,

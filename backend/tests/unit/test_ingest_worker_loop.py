@@ -152,20 +152,22 @@ class _FakeConn:
             if not ready:
                 return _Cursor([])
             f = ready[0]
-            return _Cursor([
-                (
-                    f["id"],
-                    f["batch_id"],
-                    f["incident_id"],
-                    f["quarantine_key"],
-                    f["size_bytes"],
-                    f["sha256"],
-                    f["mime_type"],
-                    f["media_kind"],
-                    f["product_target"],
-                    f["verify_attempts"],
-                )
-            ])
+            return _Cursor(
+                [
+                    (
+                        f["id"],
+                        f["batch_id"],
+                        f["incident_id"],
+                        f["quarantine_key"],
+                        f["size_bytes"],
+                        f["sha256"],
+                        f["mime_type"],
+                        f["media_kind"],
+                        f["product_target"],
+                        f["verify_attempts"],
+                    )
+                ]
+            )
         if "SELECT b.state, f.state FROM platform.ingest_batches b" in q:
             b = s.batches.get(params[0])
             f_opt = s.files.get(params[1])
@@ -231,8 +233,7 @@ class _FakeConn:
                 if b["state"] == "UPLOADING"
                 and any(f["batch_id"] == b["id"] for f in s.files.values())
                 and not any(
-                    f["batch_id"] == b["id"]
-                    and f["state"] in ("DECLARED", "UPLOADING", "UPLOADED")
+                    f["batch_id"] == b["id"] and f["state"] in ("DECLARED", "UPLOADING", "UPLOADED")
                     for f in s.files.values()
                 )
             ]
@@ -247,21 +248,23 @@ class _FakeConn:
             res = _Cursor(rows)
         elif q.startswith("SELECT id, sha256, media_kind, product_target, state, skip_reason"):
             bfiles = [f for f in s.files.values() if f["batch_id"] == params[0]]
-            res = _Cursor([
-                (
-                    f["id"],
-                    f["sha256"],
-                    f["media_kind"],
-                    f["product_target"],
-                    f["state"],
-                    f["skip_reason"],
-                    f["altitude_m"],
-                    f["metadata"],
-                    f["lat"],
-                    f["lon"],
-                )
-                for f in bfiles
-            ])
+            res = _Cursor(
+                [
+                    (
+                        f["id"],
+                        f["sha256"],
+                        f["media_kind"],
+                        f["product_target"],
+                        f["state"],
+                        f["skip_reason"],
+                        f["altitude_m"],
+                        f["metadata"],
+                        f["lat"],
+                        f["lon"],
+                    )
+                    for f in bfiles
+                ]
+            )
         elif "SET state = 'READY', plan_digest = %s, groups = %s::jsonb" in q:
             b = s.batches[params[3]]
             b["state"] = "READY"
@@ -304,15 +307,17 @@ class _FakeConn:
                 and b["state"] == "RUNNING"
                 and all(s.steps[d]["state"] == "SUCCEEDED" for d in st["depends_on"])
             ):
-                out.append((
-                    st["id"],
-                    st["batch_id"],
-                    st["incident_id"],
-                    st["stage"],
-                    st["attempt"],
-                    st["units_total"],
-                    b["owner_user_id"],
-                ))
+                out.append(
+                    (
+                        st["id"],
+                        st["batch_id"],
+                        st["incident_id"],
+                        st["stage"],
+                        st["attempt"],
+                        st["units_total"],
+                        b["owner_user_id"],
+                    )
+                )
         return out[:limit]
 
     def _exec_scheduling(self, q: str, params: tuple[Any, ...]) -> _Cursor | None:
@@ -426,14 +431,16 @@ class _FakeConn:
         if q.startswith("SELECT b.state, s.attempt, s.input_file_ids, b.owner_user_id"):
             hit = self._fence_ok(params, check_cancel=False)
             res = (
-                _Cursor([
-                    (
-                        hit["batch"]["state"],
-                        hit["step"]["attempt"],
-                        hit["step"]["input_file_ids"],
-                        hit["batch"]["owner_user_id"],
-                    )
-                ])
+                _Cursor(
+                    [
+                        (
+                            hit["batch"]["state"],
+                            hit["step"]["attempt"],
+                            hit["step"]["input_file_ids"],
+                            hit["batch"]["owner_user_id"],
+                        )
+                    ]
+                )
                 if hit
                 else _Cursor([])
             )
@@ -848,7 +855,8 @@ async def test_cancel_after_one_step_succeeded_preserves_succeeded_artifact_outp
                 ]
                 return _FakeResult(rows)
             if "INSERT INTO platform.deleted_objects" in sql:
-                state.deleted_objects[str(params["key"])] = str(params["reason"])
+                for key in params["keys"]:
+                    state.deleted_objects[str(key)] = str(params["reason"])
             return _FakeResult([])
 
     open_mp = await repo.queue_batch_cleanup(

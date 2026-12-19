@@ -322,3 +322,12 @@ RP-01 records coverage_map in stats_snapshot for nonempty building inventories. 
 Leave RV_STATIONARY_POLICY unset until the detector supplies persistent track IDs within each run and the observation policy has been validated. With vision enabled the worker accepts a JSON object containing duration_s (1–86400), max_gap_s (1–300) and radius_m (positive, at most 1000). A candidate needs at least three distinct observation times with no duplicate timestamps, a sufficient span, no excessive gap and a last sighting within the previous five minutes. Every distance to the final fix plus both location uncertainties must fit the radius. Otherwise movement stays UNKNOWN.
 
 The worker records STATIONARY and track.stationary@1 with only track_id in the same transaction. Fetch CS-05 under current membership, check freshness again and review the imagery. This flag is a prompt to review a possible sighting. Detection review stays pending and case creation remains a separate human decision.
+
+### Bulk ingest queues
+
+The worker registers each batch step attempt and its job in the same transaction
+as the outbox entry. A reclaimed job keeps its step until it fails permanently.
+Migration 20261219001000 grants the worker insert access to the outbox kind and
+payload. An uploader can queue cleanup only for their own active incident batch
+and only for keys outside its artifacts. Batch list queries aggregate file and
+step counts separately for the requested page to avoid multiplying counts.

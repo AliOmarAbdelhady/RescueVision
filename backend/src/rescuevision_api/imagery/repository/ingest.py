@@ -116,10 +116,11 @@ async def get_batch(
 
 async def list_batches(
     session: AsyncSession, incident: UUID, query: m.BatchQuery, after: Position | None
-) -> list[BatchRow]:
+) -> list[tuple[BatchRow, m.BatchCounts]]:
     rows = (
         await session.execute(
             text("""
+            WITH page AS (
             SELECT id, incident_id, parent_id, owner_user_id, name, revision, generation,
                    state, plan_digest, declared_bytes, uploaded_bytes, groups,
                    created_at, updated_at, expires_at
@@ -132,6 +133,29 @@ async def list_batches(
               )
              ORDER BY created_at DESC, id DESC
              LIMIT :limit
+            ), files AS (
+              SELECT batch_id, media_kind, skip_reason, count(*) AS n,
+                     count(*) FILTER (WHERE f.state IN ('UPLOADED','VERIFIED')) AS uploaded,
+                     count(*) FILTER (WHERE f.state = 'VERIFIED') AS verified,
+                     count(*) FILTER (WHERE f.state IN ('SKIPPED','REJECTED')) AS skipped,
+                     sum(size_bytes) AS declared_bytes,
+                     sum(size_bytes) FILTER (
+                       WHERE f.state IN ('UPLOADED','VERIFIED')
+                     ) AS uploaded_bytes
+                FROM platform.ingest_files f JOIN page ON page.id = batch_id
+               GROUP BY batch_id, media_kind, skip_reason
+            ), steps AS (
+              SELECT batch_id, stage, s.state, count(*) AS n
+                FROM platform.ingest_steps s JOIN page ON page.id = batch_id
+               GROUP BY batch_id, stage, s.state
+            )
+            SELECT page.*, f.totals, t.totals
+              FROM page
+              LEFT JOIN (SELECT batch_id, jsonb_agg(files) AS totals FROM files GROUP BY batch_id) f
+                ON f.batch_id = page.id
+              LEFT JOIN (SELECT batch_id, jsonb_agg(steps) AS totals FROM steps GROUP BY batch_id) t
+                ON t.batch_id = page.id
+             ORDER BY page.created_at DESC, page.id DESC
         """),
             {
                 "incident": incident,
@@ -142,7 +166,30 @@ async def list_batches(
             },
         )
     ).all()
-    return [BatchRow(*r) for r in rows]
+    return [(BatchRow(*r[:-2]), _page_counts(r[-2] or [], r[-1] or [])) for r in rows]
+
+
+def _page_counts(files: list[dict[str, int]], steps: list[dict[str, int]]) -> m.BatchCounts:
+    def grouped(rows: list[dict[str, int]], key: str) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for row in rows:
+            if row[key] is not None:
+                name = str(row[key])
+                counts[name] = counts.get(name, 0) + row["n"]
+        return counts
+
+    return m.BatchCounts(
+        total_files=sum(f["n"] for f in files),
+        uploaded_files=sum(f["uploaded"] for f in files),
+        verified_files=sum(f["verified"] for f in files),
+        skipped_files=sum(f["skipped"] for f in files),
+        declared_bytes=sum(f["declared_bytes"] for f in files),
+        uploaded_bytes=sum(f["uploaded_bytes"] or 0 for f in files),
+        by_stage=grouped(steps, "stage"),
+        by_state=grouped(steps, "state"),
+        by_media_kind=grouped(files, "media_kind"),
+        by_skip_reason=grouped(files, "skip_reason"),
+    )
 
 
 async def update_batch_name(
@@ -227,92 +274,6 @@ async def batch_counts(session: AsyncSession, batch_id: UUID) -> m.BatchCounts:
         by_media_kind=by_media_kind,
         by_skip_reason=by_skip_reason,
     )
-
-
-async def batch_counts_many(
-    session: AsyncSession, batch_ids: list[UUID]
-) -> dict[UUID, m.BatchCounts]:
-    if not batch_ids:
-        return {}
-    file_rows = (
-        await session.execute(
-            text("""
-            SELECT batch_id,
-                   count(*)::bigint AS total_files,
-                   count(*) FILTER (WHERE state IN ('UPLOADED', 'VERIFIED'))::bigint AS uploaded,
-                   count(*) FILTER (WHERE state = 'VERIFIED')::bigint AS verified,
-                   count(*) FILTER (WHERE state IN ('SKIPPED', 'REJECTED'))::bigint AS skipped,
-                   coalesce(sum(size_bytes), 0)::bigint AS declared_bytes,
-                   coalesce(sum(size_bytes) FILTER (
-                       WHERE state IN ('UPLOADED', 'VERIFIED')
-                   ), 0)::bigint AS uploaded_bytes
-              FROM platform.ingest_files
-             WHERE batch_id = ANY(:ids)
-             GROUP BY batch_id
-        """),
-            {"ids": batch_ids},
-        )
-    ).all()
-    step_rows = (
-        await session.execute(
-            text("""
-            SELECT batch_id, stage, state, count(*)::bigint
-              FROM platform.ingest_steps
-             WHERE batch_id = ANY(:ids)
-             GROUP BY batch_id, stage, state
-        """),
-            {"ids": batch_ids},
-        )
-    ).all()
-    files_by_id = {cast("UUID", r.batch_id): r for r in file_rows}
-    stages_by_id: dict[UUID, dict[str, int]] = {}
-    states_by_id: dict[UUID, dict[str, int]] = {}
-    for bid, stage, state, count in step_rows:
-        bid_u = cast("UUID", bid)
-        stages_by_id.setdefault(bid_u, {})[str(stage)] = stages_by_id.get(bid_u, {}).get(
-            str(stage), 0
-        ) + int(count)
-        states_by_id.setdefault(bid_u, {})[str(state)] = states_by_id.get(bid_u, {}).get(
-            str(state), 0
-        ) + int(count)
-    media_rows = (
-        await session.execute(
-            text("""
-            SELECT batch_id, media_kind, skip_reason, count(*)::bigint
-              FROM platform.ingest_files
-             WHERE batch_id = ANY(:ids)
-             GROUP BY batch_id, media_kind, skip_reason
-        """),
-            {"ids": batch_ids},
-        )
-    ).all()
-    media_by_id: dict[UUID, dict[str, int]] = {}
-    skip_by_id: dict[UUID, dict[str, int]] = {}
-    for bid, mk, sr, count in media_rows:
-        bid_u = cast("UUID", bid)
-        media_by_id.setdefault(bid_u, {})[str(mk)] = media_by_id.get(bid_u, {}).get(
-            str(mk), 0
-        ) + int(count)
-        if sr is not None:
-            skip_by_id.setdefault(bid_u, {})[str(sr)] = skip_by_id.get(bid_u, {}).get(
-                str(sr), 0
-            ) + int(count)
-    result: dict[UUID, m.BatchCounts] = {}
-    for bid in batch_ids:
-        fr = files_by_id.get(bid)
-        result[bid] = m.BatchCounts(
-            total_files=int(fr.total_files) if fr else 0,
-            uploaded_files=int(fr.uploaded) if fr else 0,
-            verified_files=int(fr.verified) if fr else 0,
-            skipped_files=int(fr.skipped) if fr else 0,
-            declared_bytes=int(fr.declared_bytes) if fr else 0,
-            uploaded_bytes=int(fr.uploaded_bytes) if fr else 0,
-            by_stage=stages_by_id.get(bid, {}),
-            by_state=states_by_id.get(bid, {}),
-            by_media_kind=media_by_id.get(bid, {}),
-            by_skip_reason=skip_by_id.get(bid, {}),
-        )
-    return result
 
 
 async def existing_sha256s(session: AsyncSession, batch_id: UUID) -> set[str]:
@@ -608,18 +569,17 @@ async def queue_batch_cleanup(
             {"batch": batch_id},
         )
     ).all()
-    open_multiparts: list[tuple[str, str]] = []
-    for key, upload_id in rows:
+    if rows:
         await session.execute(
             text("""
             INSERT INTO platform.deleted_objects (key, reason, s3_upload_id)
-            VALUES (:key, :reason, :uid)
-            ON CONFLICT (key) DO NOTHING
+            SELECT k, :reason, upload_id
+              FROM unnest(CAST(:keys AS text[]), CAST(:uploads AS text[])) AS q(k, upload_id)
+            ON CONFLICT DO NOTHING
         """),
-            {"key": str(key), "reason": reason, "uid": upload_id},
+            {"keys": [r[0] for r in rows], "uploads": [r[1] for r in rows], "reason": reason},
         )
-        if upload_id:
-            open_multiparts.append((str(key), str(upload_id)))
+    open_multiparts = [(str(key), str(uid)) for key, uid in rows if uid]
     await session.execute(
         text("""
         UPDATE platform.ingest_batches
