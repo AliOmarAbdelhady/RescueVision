@@ -28,16 +28,16 @@ Roles: `rescuevision_app` (API, RLS applies), `rescuevision_worker` (jobs), `res
 
 Naming: tables plural `snake_case`; primary keys `id uuid` (UUIDv7, so offline clients can create IDs); timestamps `timestamptz` named `*_at`; enums in `01_types.sql`.
 
-## Known defects to fix first
+## Known defects (resolved by forward migrations)
 
-Found by the architecture review; each fix needs a regression test in `checks.sql`.
+All six defects found in the architecture review have been resolved by forward migrations and verified in `checks.sql`:
 
-1. A field responder's flood report cannot run the hazard engine under RLS (UC-07): the responder holds neither `analysis.run` nor `alert.resolve`. Decide the privilege model (likely a narrow `SECURITY DEFINER` function) with the owner.
-2. Closing and reopening overlapping road closures in some orders leaves a road closed permanently.
-3. `seed/01_reference_data.sql` marks models active that have no weights or evaluation.
-4. `person_detections` has no review state, so a person cannot confirm or reject a detection (A6).
-5. New tables needed: `view_presets` (DEC-12), outbox and event log with per-incident cursor (C2), idempotency keys (B5), job leases (B11).
-6. 23 actor columns (`created_by`, `reviewed_by`, `acknowledged_by` and similar) are foreign keys without an index; `checks.sql` lists them as a notice. Index the ones used in joins or user deletion, and record why the rest are left (D4).
+1. Responder flood reports evaluate hazards via `app.evaluate_hazards_for` (OD-01, `20261219000400`).
+2. Overlapping road closures are handled safely by MIG-11.
+3. Unbacked models are no longer marked active (MIG-10).
+4. `person_detections` has review columns and policies (MIG-08 + OD-07, `20261219000400`).
+5. `view_presets`, outbox, event log, idempotency keys, job leases, incident assignments, utility feed tables, and OD-35 retention (`platform.purge_expired_data`, `20261219000700`) are installed in schema `platform`.
+6. Actor foreign-key indexes added in MIG-13.
 
 ## Gate
 

@@ -98,6 +98,25 @@ Use one public HTTPS origin for the console and all browser-facing object URLs. 
 |---|---|---|
 | Caddy | RV_EDGE_ADDRESS | console.example.org |
 | API signer | RV_CONSOLE_ORIGIN | https://console.example.org |
+
+## Utility power-state feed (OD-37)
+
+The signed power-state endpoint (`POST /api/v1/integrations/utility/power-states`) refuses every request by default until an operator secret is provisioned.
+
+1. Create the secret file `rv_utility_feed_keys` (mounted in the API secrets directory or set via `RV_UTILITY_FEED_KEYS`) containing a JSON object mapping each operator `key_id` (`^[a-z0-9][a-z0-9_-]{0,63}$`) to an HMAC-SHA256 secret of at least 32 characters. Never store operator secrets in the database.
+2. As the database owner, register the operator and the specific `infrastructure_assets` rows it is authorized to update:
+   ```sql
+   INSERT INTO platform.utility_operators (key_id, name) VALUES ('cairo-grid-1', 'Cairo Grid');
+   INSERT INTO platform.utility_operator_assets (key_id, asset_id) VALUES ('cairo-grid-1', '<asset-uuid>');
+   ```
+3. Operators sign each request with `RV-Signature: keyId=<id>,t=<unix>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`. Signatures expire after 300 seconds and replays are rejected via `platform.utility_feed_replays` (cleaned up by the worker after 10 minutes). To revoke an operator, set `is_active = false` in `platform.utility_operators` and remove its key from `rv_utility_feed_keys`.
+
+## Incident scope rollout (I1–I3)
+
+Individual incident access starts in compatibility mode until the owner switches it on:
+1. Run `SELECT * FROM platform.preview_incident_scope_gaps();` as the database owner to list any active responders who still lack an explicit grant.
+2. Import initial grants with `SELECT platform.import_incident_roster('<json-array>', '<actor-uuid>');`.
+3. Activate enforcement once gaps are zero: `SELECT platform.activate_incident_scope('<owner-name>');`. Activation is one-way and never runs automatically.
 | Web build | VITE_STORAGE_ORIGIN | https://console.example.org |
 | Mobile build | EXPO_PUBLIC_STORAGE_ORIGIN | https://console.example.org |
 | Caddy | RV_STORAGE_UPSTREAM | seaweedfs:8333 |
