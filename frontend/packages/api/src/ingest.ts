@@ -3,13 +3,13 @@ import type { Gateway } from "./client";
 import {
   analyzeAccepted, analyzeRequest, batchActionReceipt, batchArtifact, batchCancelRequest,
   batchCreate, batchEdit, batchFile, batchFileCorrection, batchFilesAdd, batchFilesReceipt,
-  batchResumeRequest, batchStep, batchSummary, completeFileRequest, fileAccepted, fileParts,
+  batchProposal, batchResumeRequest, batchStep, batchSummary, completeFileRequest, fileAccepted, fileParts,
   preflightAccepted, preflightRequest, proposalReviewed, proposalReviewRequest, signedParts,
   signPartsRequest, stepAccepted, stepRetryRequest,
 } from "./generated/imagery.gen";
 import type { components } from "./generated/openapi";
 import { useScopeChanges } from "./lifecycle";
-import { destination, storageOrigin, type ObjectFetch } from "./objects";
+import { destination, signedFile, signedRanges, storageOrigin, type ObjectFetch } from "./objects";
 import type { Scope } from "./pages";
 import { ApiError } from "./problem";
 import { checked, scoped, uuid } from "./rows";
@@ -19,6 +19,7 @@ export type BatchSummary = Model["BatchSummary"];
 export type BatchFile = Model["BatchFile"];
 export type BatchStep = Model["BatchStep"];
 export type BatchArtifact = Model["BatchArtifact"];
+export type BatchProposal = Model["BatchProposal"];
 
 const keyHeader = (key: string) => ({ "Idempotency-Key": uuid(key) });
 
@@ -76,6 +77,44 @@ export function ingest(client: Gateway, scope: Scope, incident: string) {
         client.GET("/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/artifacts", {
           params: { path: { ...path, batch_id: uuid(batchId) }, query }, signal,
         })),
+    useProposals: (batchId: string) =>
+      scoped([...base, "proposals", uuid(batchId)], 0).useRows("list", batchProposal, (query, signal) =>
+        client.GET("/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals", {
+          params: { path: { ...path, batch_id: uuid(batchId) }, query }, signal,
+        })),
+    getBatch: async (batchId: string, signal?: AbortSignal) => {
+      const { data } = await client.GET("/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}", {
+        params: { path: { ...path, batch_id: uuid(batchId) } }, signal, cache: "no-store",
+      });
+      return checked(summary.and(z.object({ id: z.literal(batchId) })), data);
+    },
+    listAllFiles: async (batchId: string, signal?: AbortSignal, maxPages = 200) => {
+      const all: BatchFile[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < maxPages; page++) {
+        signal?.throwIfAborted();
+        const { data } = await client.GET("/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files", {
+          params: { path: { ...path, batch_id: uuid(batchId) }, query: { limit: 100, ...(cursor ? { cursor } : {}) } },
+          signal,
+        });
+        const parsed = checked(z.object({ items: z.array(batchFile), next_cursor: z.string().nullable() }), data);
+        all.push(...parsed.items);
+        if (!parsed.next_cursor) break;
+        cursor = parsed.next_cursor;
+      }
+      return all;
+    },
+    downloadArtifact: async (origin: string, artifact: BatchArtifact, signal: AbortSignal, send: ObjectFetch = fetch) => {
+      if (!artifact.download_url || !storageOrigin(origin)) throw new ApiError(0);
+      const url = destination(origin, artifact.download_url);
+      const blob = await signedFile(url, Date.now(), 2048, signal, send);
+      return blob.slice(0, blob.size, "application/octet-stream");
+    },
+    previewArtifact: (origin: string, artifact: BatchArtifact, signal: AbortSignal, send: ObjectFetch = fetch) => {
+      if (!artifact.download_url || !storageOrigin(origin)) return Promise.reject(new ApiError(0));
+      const url = destination(origin, artifact.download_url);
+      return signedRanges(url, Date.now(), signal, send);
+    },
     create: async (name: string, key: string) => {
       const body = checked(batchCreate, { name: name.trim() });
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/ingest-batches", {

@@ -198,6 +198,7 @@ async function generate() {
     stepRetryRequest: schemas.StepRetryRequest,
     stepAccepted: schemas.StepAccepted,
     batchArtifact: schemas.BatchArtifact,
+    batchProposal: schemas.BatchProposal,
     proposalReviewRequest: schemas.ProposalReviewRequest,
     proposalReviewed: schemas.ProposalReviewed,
   };

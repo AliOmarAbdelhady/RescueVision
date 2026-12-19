@@ -14,11 +14,12 @@ const now = "2026-12-19T00:00:00Z";
 
 const summary = {
   id: batchId, incident_id: incident, parent_id: null, name: "Drone flight 1", state: "READY",
-  revision: 2, plan_digest: sha, allowed_actions: ["ANALYZE", "CANCEL"],
+  revision: 5, generation: 2, plan_digest: sha, allowed_actions: ["ANALYZE", "CANCEL"],
   part_size: 8 * 1024 * 1024, max_concurrent_files: 4, max_files_per_request: 100, max_page_size: 100,
   counts: {
     total_files: 2, uploaded_files: 2, verified_files: 2, skipped_files: 0,
     declared_bytes: 16, uploaded_bytes: 16, by_stage: {}, by_state: { VERIFIED: 2 },
+    by_media_kind: { PHOTO: 2 }, by_skip_reason: {},
   },
   created_at: now, updated_at: now, expires_at: null,
 };
@@ -93,4 +94,25 @@ test("batch lifecycle commands send Idempotency-Key and validate responses", asy
   expect((await api.retryStep(batchId, stepId, 1, key)).attempt).toBe(2);
   expect((await api.reviewProposal(batchId, proposalId, { decision: "CONFIRMED", version: 1 }, key)).review_state).toBe("CONFIRMED");
   expect(calls.every(req => req.headers.get("Idempotency-Key") === key)).toBe(true);
+});
+
+test("listAllFiles pages through next_cursor until complete", async () => {
+  const file1 = {
+    id: fileId, client_id: "c1", relative_path: "a.jpg", size_bytes: 10, sha256: sha,
+    mime_type: "image/jpeg", media_kind: "PHOTO", state: "VERIFIED", skip_reason: null,
+    upload_generation: 1, product_target: null, created_at: now,
+  };
+  const file2 = { ...file1, id: proposalId, client_id: "c2", relative_path: "b.jpg", sha256: "b".repeat(64) };
+  const client = gateway({
+    baseUrl: "https://api.example",
+    send: request => {
+      const cursor = new URL(request.url).searchParams.get("cursor");
+      return Promise.resolve(Response.json(cursor === "p2"
+        ? { items: [file2], next_cursor: null }
+        : { items: [file1], next_cursor: "p2" }));
+    },
+  });
+  const api = ingest(client, { channel: "web", actor: key }, incident);
+  const all = await api.listAllFiles(batchId);
+  expect(all.map(f => f.relative_path)).toEqual(["a.jpg", "b.jpg"]);
 });

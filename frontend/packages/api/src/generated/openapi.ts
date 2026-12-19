@@ -1,4 +1,4 @@
-// Contract SHA256 4a1ddfdbe4a16ccd1b6d76df4657a9b03756636275165c50425fbfe514c6a5d3
+// Contract SHA256 cf9af72bf88f2953a4f8d2edf84ee446fd7970b193df1756d6af35c7f0d07ef6
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -1767,6 +1767,23 @@ export interface paths {
         put?: never;
         /** Preflight Batch */
         post: operations["preflight_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__preflight_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Batch Proposals */
+        get: operations["list_batch_proposals_api_v1_incidents__incident_id__ingest_batches__batch_id__proposals_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3697,6 +3714,14 @@ export interface components {
         };
         /** BatchCounts */
         BatchCounts: {
+            /** By Media Kind */
+            by_media_kind: {
+                [key: string]: number;
+            };
+            /** By Skip Reason */
+            by_skip_reason: {
+                [key: string]: number;
+            };
             /** By Stage */
             by_stage: {
                 [key: string]: number;
@@ -3818,6 +3843,39 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** BatchProposal */
+        BatchProposal: {
+            /** Confidence */
+            confidence: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Frame Index */
+            frame_index: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            location: components["schemas"]["ProposalLocation"] | null;
+            /** Model Name */
+            model_name: string | null;
+            /** Model Version */
+            model_version: string | null;
+            /**
+             * Review State
+             * @enum {string}
+             */
+            review_state: "PENDING" | "CONFIRMED" | "CORRECTED" | "REJECTED";
+            /** Source File Id */
+            source_file_id: string | null;
+            /** Version */
+            version: number;
+        };
         /** BatchResumeRequest */
         BatchResumeRequest: {
             /** Revision */
@@ -3868,6 +3926,8 @@ export interface components {
             created_at: string;
             /** Expires At */
             expires_at: string | null;
+            /** Generation */
+            generation: number;
             /**
              * Id
              * Format: uuid
@@ -6017,6 +6077,16 @@ export interface components {
              */
             next_cursor: string | null;
         };
+        /** Page[BatchProposal] */
+        Page_BatchProposal_: {
+            /** Items */
+            items: components["schemas"]["BatchProposal"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
         /** Page[BatchStep] */
         Page_BatchStep_: {
             /** Items */
@@ -6644,6 +6714,13 @@ export interface components {
             damage_grade: "NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED";
             /** Reason */
             reason: string;
+        };
+        /** ProposalLocation */
+        ProposalLocation: {
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
         };
         /** ProposalReviewRequest */
         ProposalReviewRequest: {
@@ -14053,6 +14130,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PreflightAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_batch_proposals_api_v1_incidents__incident_id__ingest_batches__batch_id__proposals_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                review_state?: ("PENDING" | "CONFIRMED" | "CORRECTED" | "REJECTED") | null;
+                kind?: string | null;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BatchProposal_"];
                 };
             };
             /** @description Problem details (RFC 9457). */
