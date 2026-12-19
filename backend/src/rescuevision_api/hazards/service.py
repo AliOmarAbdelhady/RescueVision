@@ -57,7 +57,8 @@ class UtilityFeed:
     keys: Mapping[str, SecretStr]
     clock: Clock
 
-    def _verified(self, header: str | None, raw: bytes) -> tuple[str, str]:
+    def verify(self, header: str | None, raw: bytes) -> tuple[str, str]:
+        """``raw`` is the request exactly as sent: the signature covers those bytes."""
         parts = SIGNATURE.fullmatch(header or "")
         if parts is None:
             raise UnauthenticatedError("utility_signature_invalid")
@@ -74,10 +75,9 @@ class UtilityFeed:
         return key_id, given
 
     async def apply(
-        self, header: str | None, raw: bytes, body: m.PowerStates, correlation: UUID
+        self, signed: tuple[str, str], body: m.PowerStates, correlation: UUID
     ) -> m.PowerStatesApplied:
-        """``raw`` is the request exactly as sent: the signature covers those bytes."""
-        key_id, signature = self._verified(header, raw)
+        key_id, signature = signed
         now = self.clock.now()
         if any(u.observed_at > now + timedelta(seconds=SIGNATURE_WINDOW_S) for u in body.updates):
             raise InvalidInputError

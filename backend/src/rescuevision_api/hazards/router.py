@@ -88,13 +88,8 @@ async def set_power(incident_id: UUID, asset_id: UUID, body: m.SetPower, ops: Op
     return await ops.update(incident_id, asset_id, body)
 
 
-@router.post(
-    "/integrations/utility/power-states",
-    dependencies=limited("utility_feed"),
-)
-async def apply_power_states(
+async def _signed_feed(
     request: Request,
-    body: m.PowerStates,
     signature: Annotated[
         str | None,
         Header(
@@ -104,11 +99,24 @@ async def apply_power_states(
             " Valid for five minutes, once.",
         ),
     ] = None,
-) -> m.PowerStatesApplied:
+) -> tuple[UtilityFeed, tuple[str, str]]:
+    """A dependency, so an unsigned caller is refused before the body is validated."""
     state = request.app.state
     feed = UtilityFeed(auth_services(request).db, state.utility_feed_keys, state.clock)
-    correlation = UUID(getattr(request.state, CORRELATION_STATE_KEY))
-    return await feed.apply(signature, await request.body(), body, correlation)
+    return feed, feed.verify(signature, await request.body())
+
+
+@router.post(
+    "/integrations/utility/power-states",
+    dependencies=limited("utility_feed"),
+)
+async def apply_power_states(
+    request: Request,
+    body: m.PowerStates,
+    feed: Annotated[tuple[UtilityFeed, tuple[str, str]], Depends(_signed_feed)],
+) -> m.PowerStatesApplied:
+    operator, signed = feed
+    return await operator.apply(signed, body, UUID(getattr(request.state, CORRELATION_STATE_KEY)))
 
 
 ALERT = "/incidents/{incident_id}/alerts"
