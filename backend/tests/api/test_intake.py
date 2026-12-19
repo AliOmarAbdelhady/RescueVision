@@ -139,7 +139,7 @@ async def test_od04_unmatched_queue_and_triage(
         first, second = (
             await conn.scalars(
                 text("""
-                INSERT INTO citizen_requests(citizen_id,category,location,description)
+                INSERT INTO citizen_requests(citizen_id,request_type,location,description)
                 VALUES (:c,'TRAPPED',ST_SetSRID(ST_Point(31.5,30.5),4326),'First'),
                        (:c,'TRAPPED',ST_SetSRID(ST_Point(31.6,30.6),4326),'Second')
                 RETURNING id

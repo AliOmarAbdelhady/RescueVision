@@ -2936,7 +2936,7 @@ async def _reports(
             )
             unmatched = await conn.scalar(
                 text("""
-                INSERT INTO citizen_requests(citizen_id,category,location,description)
+                INSERT INTO citizen_requests(citizen_id,request_type,location,description)
                 VALUES (:c,'TRAPPED',ST_SetSRID(ST_Point(31.5,30.5),4326),'Unmatched')
                 RETURNING id
             """),
@@ -3176,14 +3176,16 @@ async def _credentials(
         await _prepare_ingest(matrix_data.owner, operation, world, participant.user_id)
     elif denial is None and operation[1].endswith("/me/invitations/{invitation_id}/response"):
         responder = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
+        issuer = await factory.user(agency_id=home, role="COMMANDER")
         headers = responder.headers
         async with matrix_data.owner.begin() as conn:
             await conn.execute(
                 text("""
                 INSERT INTO platform.incident_assignments(
-                    id,incident_id,agency_id,user_id,role_code,issued_by,state
+                    id,incident_id,agency_id,user_id,role_code,issued_by,state,expires_at
                 ) VALUES (
-                    :id,:incident,:agency,:user,'FIELD_RESPONDER',:by,'PENDING'
+                    :id,:incident,:agency,:user,'FIELD_RESPONDER',:by,'PENDING',
+                    now() + interval '1 day'
                 )
             """),
                 {
@@ -3191,7 +3193,7 @@ async def _credentials(
                     "incident": incident,
                     "agency": home,
                     "user": responder.user_id,
-                    "by": world.member,
+                    "by": issuer,
                 },
             )
     elif denial is None and operation[1].endswith(
@@ -3424,7 +3426,7 @@ async def _run(
         )
     ):
         headers["Idempotency-Key"] = str(uuid4())
-    if "{assignment_id}" in operation[1]:
+    if "/missions/{mission_id}/assignments/{assignment_id}" in operation[1]:
         await _prepare_assignment(matrix_data.owner, world)
     if "{mission_id}" in operation[1] and operation[1].endswith(("/status", "/respond")):
         headers["Idempotency-Key"] = str(uuid4())

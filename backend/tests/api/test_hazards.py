@@ -84,8 +84,8 @@ async def test_od01_od12_responder_hazard_and_photo_attachment(
                 declared_mime,status,result_id
             ) VALUES (
                 uuidv7(),:actor,:incident,'HAZARD_PHOTO',
-                'quarantine/'||CAST(:media AS text),
-                100,'image/jpeg','ACCEPTED',:media
+                'quarantine/'||CAST(CAST(:media AS uuid) AS text),
+                100,'image/jpeg','ACCEPTED',CAST(:media AS uuid)
             )
         """),
             {"actor": scene.responder.user_id, "incident": scene.id, "media": own_media},

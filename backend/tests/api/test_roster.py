@@ -190,8 +190,11 @@ async def test_roster_and_invitation_pages_have_constant_cost(
             await conn.execute(
                 text("""
                 INSERT INTO platform.incident_assignments(
-                    incident_id,agency_id,user_id,role_code,issued_by,state
-                ) VALUES (:incident,:agency,:user,'FIELD_RESPONDER',:by,'PENDING')
+                    incident_id,agency_id,user_id,role_code,issued_by,state,expires_at
+                ) VALUES (
+                    :incident,:agency,:user,'FIELD_RESPONDER',:by,'PENDING',
+                    now() + interval '1 day'
+                )
             """),
                 {
                     "incident": extra,

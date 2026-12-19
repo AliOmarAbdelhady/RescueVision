@@ -60,9 +60,12 @@ async def test_utility_feed_verifies_signature_replay_and_asset_ownership(
             )
         ).scalar_one()
         await conn.execute(
+            text("INSERT INTO platform.utility_operators(key_id,name) VALUES (:key,'Cairo Grid')"),
+            {"key": KEY_ID},
+        )
+        await conn.execute(
             text("""
-            INSERT INTO platform.utility_operators(key_id,name) VALUES (:key,'Cairo Grid');
-            INSERT INTO platform.utility_operator_assets(key_id,asset_id) VALUES (:key,:asset);
+            INSERT INTO platform.utility_operator_assets(key_id,asset_id) VALUES (:key,:asset)
         """),
             {"key": KEY_ID, "asset": owned_asset},
         )

@@ -28,7 +28,7 @@ async def test_analyst_edits_commentary_and_submits_own_draft(
     assert draft_edit.json()["commentary"] == "Initial analyst notes."
     submitted = await db_client.post(path + "/submit", headers=analyst.headers)
     assert submitted.status_code == 200, submitted.text
-    assert submitted.json()["status"] == "PENDING_REVIEW"
+    assert submitted.json()["status"] == "PENDING_APPROVAL"
     assert (
         await db_client.post(path + "/approve", headers=analyst.headers, json={})
     ).status_code == 403
