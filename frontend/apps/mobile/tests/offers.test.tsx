@@ -9,7 +9,9 @@ const incident = "01939a00-0000-7000-8000-0000000000f1";
 const user: Profile = { id, email: "r@example.org", full_name: "Responder", phone: null, role_code: "FIELD_RESPONDER",
   agency: null, mfa_enabled: false, permissions: ["incident.view"] };
 const offer = { id, kind: "STAFF", version: 2, invited_at: "2026-12-19T09:00:00Z", expires_at: "2099-12-20T09:00:00Z" };
-afterEach(cleanup);
+let cache: QueryClient;
+beforeEach(() => { cache = new QueryClient(); });
+afterEach(async () => { await cleanup(); cache.clear(); });
 
 async function setup(code: string, answer: () => Response) {
   const writes: Request[] = [];
@@ -22,7 +24,7 @@ async function setup(code: string, answer: () => Response) {
     return Promise.resolve(response);
   } });
   const locale = language(code);
-  const view = await render(<QueryClientProvider client={new QueryClient()}><OffersPanel client={client} user={user} locale={locale} /></QueryClientProvider>);
+  const view = await render(<QueryClientProvider client={cache}><OffersPanel client={client} user={user} locale={locale} /></QueryClientProvider>);
   return { view, writes, t: locale.t };
 }
 

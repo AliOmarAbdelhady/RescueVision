@@ -584,7 +584,7 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
   const existingFiles = useMemo(() => filesQuery.data?.pages.flatMap(p => p.items) ?? [], [filesQuery.data]);
   const fileNames = useMemo(() => new Map(existingFiles.map(file => [file.id, file.relative_path])), [existingFiles]);
   const preflightFailed = useMemo(
-    () => stepsQuery.isSuccess && Boolean(stepsQuery.data?.pages.flatMap(p => p.items).some(step => step.stage === "PREFLIGHT" && step.state === "FAILED")),
+    () => stepsQuery.isSuccess && stepsQuery.data.pages.some(page => page.items.some(step => step.stage === "PREFLIGHT" && step.state === "FAILED")),
     [stepsQuery.data, stepsQuery.isSuccess],
   );
   const actions = new Set(row?.allowed_actions ?? []);
