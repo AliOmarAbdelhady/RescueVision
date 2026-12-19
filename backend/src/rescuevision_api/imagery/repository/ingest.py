@@ -194,6 +194,23 @@ async def batch_counts(session: AsyncSession, batch_id: UUID) -> m.BatchCounts:
     for stage, state, count in step_rows:
         by_stage[str(stage)] = by_stage.get(str(stage), 0) + int(count)
         by_state[str(state)] = by_state.get(str(state), 0) + int(count)
+    media_rows = (
+        await session.execute(
+            text("""
+            SELECT media_kind, skip_reason, count(*)::bigint
+              FROM platform.ingest_files
+             WHERE batch_id = :batch
+             GROUP BY media_kind, skip_reason
+        """),
+            {"batch": batch_id},
+        )
+    ).all()
+    by_media_kind: dict[str, int] = {}
+    by_skip_reason: dict[str, int] = {}
+    for mk, sr, count in media_rows:
+        by_media_kind[str(mk)] = by_media_kind.get(str(mk), 0) + int(count)
+        if sr is not None:
+            by_skip_reason[str(sr)] = by_skip_reason.get(str(sr), 0) + int(count)
     return m.BatchCounts(
         total_files=int(file_row.total_files),
         uploaded_files=int(file_row.uploaded),
@@ -203,6 +220,8 @@ async def batch_counts(session: AsyncSession, batch_id: UUID) -> m.BatchCounts:
         uploaded_bytes=int(file_row.uploaded_bytes),
         by_stage=by_stage,
         by_state=by_state,
+        by_media_kind=by_media_kind,
+        by_skip_reason=by_skip_reason,
     )
 
 
@@ -252,6 +271,28 @@ async def batch_counts_many(
         states_by_id.setdefault(bid_u, {})[str(state)] = states_by_id.get(bid_u, {}).get(
             str(state), 0
         ) + int(count)
+    media_rows = (
+        await session.execute(
+            text("""
+            SELECT batch_id, media_kind, skip_reason, count(*)::bigint
+              FROM platform.ingest_files
+             WHERE batch_id = ANY(:ids)
+             GROUP BY batch_id, media_kind, skip_reason
+        """),
+            {"ids": batch_ids},
+        )
+    ).all()
+    media_by_id: dict[UUID, dict[str, int]] = {}
+    skip_by_id: dict[UUID, dict[str, int]] = {}
+    for bid, mk, sr, count in media_rows:
+        bid_u = cast("UUID", bid)
+        media_by_id.setdefault(bid_u, {})[str(mk)] = media_by_id.get(bid_u, {}).get(
+            str(mk), 0
+        ) + int(count)
+        if sr is not None:
+            skip_by_id.setdefault(bid_u, {})[str(sr)] = skip_by_id.get(bid_u, {}).get(
+                str(sr), 0
+            ) + int(count)
     result: dict[UUID, m.BatchCounts] = {}
     for bid in batch_ids:
         fr = files_by_id.get(bid)
@@ -264,6 +305,8 @@ async def batch_counts_many(
             uploaded_bytes=int(fr.uploaded_bytes) if fr else 0,
             by_stage=stages_by_id.get(bid, {}),
             by_state=states_by_id.get(bid, {}),
+            by_media_kind=media_by_id.get(bid, {}),
+            by_skip_reason=skip_by_id.get(bid, {}),
         )
     return result
 
@@ -489,13 +532,41 @@ async def set_file_multipart(session: AsyncSession, file_id: UUID, upload_id: st
     )
 
 
+async def sync_parts(
+    session: AsyncSession,
+    file_id: UUID,
+    upload_generation: int,
+    parts: list[tuple[int, int, str]],
+) -> None:
+    for number, size_bytes, etag in parts:
+        await session.execute(
+            text("""
+            INSERT INTO platform.ingest_file_parts (
+                file_id, upload_generation, part_number, size_bytes, etag
+            ) VALUES (:file, :gen, :num, :size, :etag)
+            ON CONFLICT (file_id, upload_generation, part_number) DO UPDATE
+               SET size_bytes = EXCLUDED.size_bytes,
+                   etag = EXCLUDED.etag,
+                   confirmed_at = now()
+        """),
+            {
+                "file": file_id,
+                "gen": upload_generation,
+                "num": number,
+                "size": size_bytes,
+                "etag": etag,
+            },
+        )
+
+
 async def mark_file_uploaded(
     session: AsyncSession, file_id: UUID, batch_id: UUID, size_bytes: int
 ) -> None:
+    """Move file to UPLOADED; only the worker may set VERIFIED after inspecting real bytes (B7)."""
     await session.execute(
         text("""
         UPDATE platform.ingest_files
-           SET state = 'VERIFIED', updated_at = now()
+           SET state = 'UPLOADED', updated_at = now()
          WHERE id = :file
     """),
         {"file": file_id},
@@ -508,6 +579,43 @@ async def mark_file_uploaded(
     """),
         {"batch": batch_id, "size": size_bytes},
     )
+
+
+async def queue_batch_cleanup(
+    session: AsyncSession, batch_id: UUID, reason: str
+) -> list[tuple[str, str]]:
+    """Queue quarantine objects for deletion, release reserved bytes, and return open multiparts."""
+    rows = (
+        await session.execute(
+            text("""
+            SELECT quarantine_key, s3_upload_id
+              FROM platform.ingest_files
+             WHERE batch_id = :batch
+        """),
+            {"batch": batch_id},
+        )
+    ).all()
+    open_multiparts: list[tuple[str, str]] = []
+    for key, upload_id in rows:
+        await session.execute(
+            text("""
+            INSERT INTO platform.deleted_objects (key, reason, s3_upload_id)
+            VALUES (:key, :reason, :uid)
+            ON CONFLICT (key) DO NOTHING
+        """),
+            {"key": str(key), "reason": reason, "uid": upload_id},
+        )
+        if upload_id:
+            open_multiparts.append((str(key), str(upload_id)))
+    await session.execute(
+        text("""
+        UPDATE platform.ingest_batches
+           SET declared_bytes = 0, uploaded_bytes = 0, updated_at = now()
+         WHERE id = :batch
+    """),
+        {"batch": batch_id},
+    )
+    return open_multiparts
 
 
 async def set_preflight_ready(
@@ -715,6 +823,76 @@ async def cancel_steps(session: AsyncSession, batch_id: UUID) -> None:
     """),
         {"batch": batch_id},
     )
+
+
+async def list_proposals(
+    session: AsyncSession,
+    batch_id: UUID,
+    query: m.BatchProposalQuery,
+    after: Position | None,
+) -> list[m.BatchProposal]:
+    rows = (
+        await session.execute(
+            text("""
+            SELECT id, version, proposal_kind, review_state, payload, created_at
+              FROM platform.ingest_proposals
+             WHERE batch_id = :batch
+               AND (CAST(:review_state AS text) IS NULL
+                    OR review_state = CAST(:review_state AS text))
+               AND (CAST(:kind AS text) IS NULL OR proposal_kind = CAST(:kind AS text))
+               AND (
+                   CAST(:ts AS timestamptz) IS NULL
+                   OR (created_at, id) < (CAST(:ts AS timestamptz), CAST(:after_id AS uuid))
+               )
+             ORDER BY created_at DESC, id DESC
+             LIMIT :limit
+        """),
+            {
+                "batch": batch_id,
+                "review_state": query.review_state,
+                "kind": query.kind,
+                "ts": after.sort_value if after else None,
+                "after_id": after.last_id if after else None,
+                "limit": query.limit + 1,
+            },
+        )
+    ).all()
+    items: list[m.BatchProposal] = []
+    for r in rows:
+        payload = r.payload if isinstance(r.payload, dict) else {}
+        src_raw = payload.get("source_file_id")
+        loc_raw = payload.get("location")
+        loc = (
+            m.ProposalLocation(lat=float(loc_raw["lat"]), lon=float(loc_raw["lon"]))
+            if isinstance(loc_raw, dict) and "lat" in loc_raw and "lon" in loc_raw
+            else None
+        )
+        items.append(
+            m.BatchProposal(
+                id=r.id,
+                version=int(r.version),
+                kind=str(r.proposal_kind),
+                review_state=r.review_state,
+                source_file_id=UUID(str(src_raw)) if src_raw else None,
+                frame_index=(
+                    int(payload["frame_index"]) if payload.get("frame_index") is not None else None
+                ),
+                model_name=(
+                    str(payload["model_name"]) if payload.get("model_name") is not None else None
+                ),
+                model_version=(
+                    str(payload["model_version"])
+                    if payload.get("model_version") is not None
+                    else None
+                ),
+                confidence=(
+                    float(payload["confidence"]) if payload.get("confidence") is not None else None
+                ),
+                location=loc,
+                created_at=r.created_at,
+            )
+        )
+    return items
 
 
 async def review_proposal(

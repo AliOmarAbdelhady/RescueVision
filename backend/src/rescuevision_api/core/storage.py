@@ -18,7 +18,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 
 from rescuevision_api.core.errors import ConflictError, InvalidInputError
 from rescuevision_api.core.settings import Settings
-from rescuevision_api.core.upload_models import PART_SIZE, CitizenIntent, Complete, Upload
+from rescuevision_api.core.upload_models import PART_SIZE, CitizenIntent, Complete, Part, Upload
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -174,3 +174,101 @@ class Quarantine:
             raise
         if head["ContentLength"] != row.declared_size:
             raise ConflictError("upload_incomplete")
+
+    async def complete_object(
+        self,
+        key: str,
+        *,
+        declared_size: int,
+        upload_id: str | None,
+        multipart_etags: list[Part] | None,
+    ) -> None:
+        """Finish any multipart upload and confirm the object exists with exact size (B7)."""
+        if upload_id:
+            parts = multipart_etags or []
+            if [p.part_number for p in parts] != list(
+                range(1, math.ceil(declared_size / PART_SIZE) + 1)
+            ):
+                raise InvalidInputError("upload_parts_invalid")
+            try:
+                await asyncio.to_thread(
+                    self.client.complete_multipart_upload,
+                    Bucket=self.bucket,
+                    Key=key,
+                    UploadId=upload_id,
+                    MultipartUpload={
+                        "Parts": [{"PartNumber": p.part_number, "ETag": p.etag} for p in parts]
+                    },
+                )
+            except ClientError as exc:
+                if exc.response.get("Error", {}).get("Code") != "NoSuchUpload":
+                    raise ConflictError("upload_incomplete") from exc
+        elif multipart_etags is not None:
+            raise InvalidInputError("upload_parts_invalid")
+        try:
+            head = await asyncio.to_thread(self.client.head_object, Bucket=self.bucket, Key=key)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                raise ConflictError("upload_incomplete") from exc
+            raise
+        if head["ContentLength"] != declared_size:
+            raise ConflictError("upload_incomplete")
+
+    async def _head_part(self, key: str, declared_size: int) -> list[tuple[int, int, str]]:
+        try:
+            head = await asyncio.to_thread(self.client.head_object, Bucket=self.bucket, Key=key)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+                return []
+            raise
+        if head.get("ContentLength") == declared_size and head.get("ETag"):
+            return [(1, int(head["ContentLength"]), str(head["ETag"]))]
+        return []
+
+    async def list_uploaded_parts(
+        self, key: str, upload_id: str | None, declared_size: int
+    ) -> list[tuple[int, int, str]]:
+        """Query storage for parts actually received so resume sends only missing parts."""
+        if upload_id is None:
+            return await self._head_part(key, declared_size)
+        found: list[tuple[int, int, str]] = []
+        marker: int | None = None
+        while True:
+            try:
+                if marker is not None:
+                    resp = await asyncio.to_thread(
+                        self.client.list_parts,
+                        Bucket=self.bucket,
+                        Key=key,
+                        UploadId=upload_id,
+                        PartNumberMarker=marker,
+                    )
+                else:
+                    resp = await asyncio.to_thread(
+                        self.client.list_parts,
+                        Bucket=self.bucket,
+                        Key=key,
+                        UploadId=upload_id,
+                    )
+            except ClientError as exc:
+                if exc.response.get("Error", {}).get("Code") == "NoSuchUpload":
+                    return []
+                raise
+            for part in resp.get("Parts", []):
+                found.append((int(part["PartNumber"]), int(part["Size"]), str(part["ETag"])))
+            if not resp.get("IsTruncated"):
+                break
+            marker = int(resp["NextPartNumberMarker"])
+        return sorted(found, key=lambda item: item[0])
+
+    async def abort_multipart(self, key: str, upload_id: str) -> None:
+        try:
+            await asyncio.to_thread(
+                self.client.abort_multipart_upload,
+                Bucket=self.bucket,
+                Key=key,
+                UploadId=upload_id,
+            )
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") != "NoSuchUpload":
+                raise

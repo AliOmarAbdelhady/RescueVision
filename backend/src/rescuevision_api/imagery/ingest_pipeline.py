@@ -186,7 +186,8 @@ def build_execution_plan(
     hazard_model_approved: bool = False,
 ) -> list[PlannedStep]:
     """Build an acyclic execution plan that stays useful with every model off (steps 14, 16–18)."""
-    active = [f for f in files if f.state in ("UPLOADED", "VERIFIED") and f.skip_reason is None]
+    # Only worker-verified files may ever enter an execution plan (B7, step 11).
+    active = [f for f in files if f.state == "VERIFIED" and f.skip_reason is None]
     ordered = sorted(active, key=lambda f: (f.captured_at or "", f.sha256, f.file_id))
     all_ids = tuple(f.file_id for f in ordered)
     steps: list[PlannedStep] = [

@@ -1789,6 +1789,16 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals"): RouteCases(
+        allowed=("incident member lists batch proposals",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/proposals"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
     (
         "POST",
         "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals/{proposal_id}/review",
@@ -2970,10 +2980,10 @@ async def _prepare_ingest(
                 text("""
                 INSERT INTO platform.ingest_files(
                     id,batch_id,incident_id,client_id,relative_path,
-                    quarantine_key,size_bytes,sha256,mime_type,media_kind
+                    quarantine_key,size_bytes,sha256,mime_type,media_kind,state
                 ) VALUES (
                     :id,:batch,:incident,'f0','flight/f0.jpg',
-                    'quarantine/'||CAST(:id AS text),1024,:sha,'image/jpeg','PHOTO'
+                    'quarantine/'||CAST(:id AS text),1024,:sha,'image/jpeg','PHOTO','DECLARED'
                 )
             """),
                 {
@@ -3380,6 +3390,14 @@ def _object_head(_client: object, operation: str, _params: object) -> dict[str, 
     return {"ContentLength": 4}
 
 
+def _s3_stub(_client: object, operation: str, _params: object) -> dict[str, object]:
+    if operation == "HeadObject":
+        return {"ContentLength": 1024, "ETag": '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'}
+    if operation == "ListParts":
+        return {"Parts": [], "IsTruncated": False}
+    return {}
+
+
 @pytest.mark.parametrize(("operation", "denial"), _cases())
 async def test_matrix_case(
     operation: tuple[str, str],
@@ -3388,9 +3406,14 @@ async def test_matrix_case(
     matrix_data: MatrixData,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    if "upload-intents" in operation[1] and operation[1].endswith("/complete"):
+    if ("upload-intents" in operation[1] and operation[1].endswith("/complete")) or (
+        "ingest-batches" in operation[1] and operation[1].endswith(("/complete", "/parts"))
+    ):
         # Only stub the object-store boundary. Real SeaweedFS is covered separately.
-        monkeypatch.setattr("botocore.client.BaseClient._make_api_call", _object_head)
+        monkeypatch.setattr(
+            "botocore.client.BaseClient._make_api_call",
+            _object_head if "upload-intents" in operation[1] else _s3_stub,
+        )
     cases = MATRIX[operation]
     response = await _run(operation, cases, denial, db_client, matrix_data)
     expected = cases.ok_status if denial is None else EXPECTED[denial]

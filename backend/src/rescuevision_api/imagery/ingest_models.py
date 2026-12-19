@@ -80,6 +80,7 @@ BlockerCode = Literal[
 ]
 ArtifactKind = Literal["ORTHOMOSAIC", "MESH_3D_TILES", "PREVIEW", "DETECTIONS", "BUILDINGS"]
 ProposalDecision = Literal["CONFIRMED", "CORRECTED", "REJECTED"]
+ProposalReviewState = Literal["PENDING", "CONFIRMED", "CORRECTED", "REJECTED"]
 Revision = Annotated[int, Field(strict=True, ge=1, le=2**63 - 1)]
 Sha256Hex = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 
@@ -103,6 +104,11 @@ class BatchArtifactQuery(PageQuery):
     kind: ArtifactKind | None = None
 
 
+class BatchProposalQuery(PageQuery):
+    review_state: ProposalReviewState | None = None
+    kind: Annotated[ShortText | None, Field(max_length=64)] = None
+
+
 class BatchCreate(StrictInput):
     name: Name
 
@@ -121,6 +127,8 @@ class BatchCounts(BaseModel):
     uploaded_bytes: int = Field(ge=0)
     by_stage: dict[str, int]
     by_state: dict[str, int]
+    by_media_kind: dict[str, int]
+    by_skip_reason: dict[str, int]
 
 
 class BatchSummary(StorableAnswer):
@@ -129,6 +137,7 @@ class BatchSummary(StorableAnswer):
     parent_id: UUID | None
     name: str
     revision: int
+    generation: int
     state: BatchState
     plan_digest: str | None
     part_size: int = DEFAULT_PART_SIZE
@@ -300,6 +309,25 @@ class BatchActionReceipt(BaseModel):
     batch_id: UUID
     state: BatchState
     status_url: str
+
+
+class ProposalLocation(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class BatchProposal(BaseModel):
+    id: UUID
+    version: int
+    kind: str
+    review_state: ProposalReviewState
+    source_file_id: UUID | None
+    frame_index: int | None
+    model_name: str | None
+    model_version: str | None
+    confidence: float | None
+    location: ProposalLocation | None
+    created_at: datetime
 
 
 class ProposalReviewRequest(StrictInput):

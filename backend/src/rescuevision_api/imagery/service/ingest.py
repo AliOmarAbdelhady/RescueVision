@@ -19,6 +19,7 @@ from rescuevision_api.core.errors import (
     UnavailableError,
 )
 from rescuevision_api.core.idempotency import Answer, claim, run_once
+from rescuevision_api.core.logging import get_logger
 from rescuevision_api.core.pagination import CursorCodec, Page, Position, page_of, position
 from rescuevision_api.core.upload_models import PART_SIZE
 from rescuevision_api.events.schemas import (
@@ -43,6 +44,7 @@ PROVISIONAL_MAX_LEAVES = 10_000
 PROVISIONAL_MAX_INCOMING_BYTES = 50 * 1024 * 1024 * 1024
 SIGN_EXPIRY_S = 600
 DOWNLOAD_EXPIRY_S = 60
+log = get_logger(__name__)
 
 
 def _classify_disposition(
@@ -80,6 +82,7 @@ def _to_summary(row: repo.BatchRow, counts: m.BatchCounts, actor: Principal) -> 
         parent_id=row.parent_id,
         name=row.name,
         revision=row.revision,
+        generation=row.generation,
         state=row.state,
         plan_digest=row.plan_digest,
         allowed_actions=pipe.allowed_actions(
@@ -315,8 +318,19 @@ class Batches:
             file_row = await repo.get_file(session, batch_id, file_id)
             if file_row is None:
                 raise NotFoundError("file_not_found")
-            confirmed = await repo.list_parts(session, file_id, file_row.upload_generation)
+            try:
+                storage_parts = await self.storage.list_uploaded_parts(
+                    file_row.quarantine_key, file_row.s3_upload_id, file_row.size_bytes
+                )
+            except (ClientError, BotoCoreError, OSError) as exc:
+                raise UnavailableError("unavailable") from exc
+            if storage_parts:
+                await repo.sync_parts(session, file_id, file_row.upload_generation, storage_parts)
             total_parts = max(1, math.ceil(file_row.size_bytes / PART_SIZE))
+            confirmed = [
+                m.ConfirmedPart(part_number=num, size_bytes=size, etag=etag)
+                for num, size, etag in storage_parts
+            ]
             return m.FileParts(
                 file_id=file_id,
                 upload_generation=file_row.upload_generation,
@@ -394,6 +408,15 @@ class Batches:
                     raise ConflictError("file_generation_mismatch")
                 if file_row.sha256 != body.manifest_sha256:
                     raise ConflictError("file_generation_mismatch")
+                try:
+                    await self.storage.complete_object(
+                        file_row.quarantine_key,
+                        declared_size=file_row.size_bytes,
+                        upload_id=file_row.s3_upload_id,
+                        multipart_etags=body.multipart_etags,
+                    )
+                except (ClientError, BotoCoreError, OSError) as exc:
+                    raise UnavailableError("unavailable") from exc
                 await repo.mark_file_uploaded(session, file_id, batch_id, file_row.size_bytes)
                 updated = await repo.get_file(session, batch_id, file_id)
                 if updated is None:
@@ -403,7 +426,7 @@ class Batches:
             await run_once(session, request, effect)
         return m.FileAccepted(
             file_id=file_id,
-            state="VERIFIED",
+            state="UPLOADED",
             status_url=f"{self._batch_url(batch_id)}/files",
         )
 
@@ -428,6 +451,8 @@ class Batches:
                 if batch.state not in ("DRAFT", "UPLOADING"):
                     raise ConflictError("batch_state_invalid")
                 files = await repo.all_batch_files(session, batch_id)
+                if any(f.state in ("DECLARED", "UPLOADING", "UPLOADED") for f in files):
+                    raise ConflictError("batch_state_invalid")
                 digest = pipe.compute_plan_digest(
                     [
                         pipe.PlanInput(
@@ -703,6 +728,14 @@ class Batches:
                 if batch.generation != body.generation:
                     raise ConflictError("batch_revision_conflict")
                 await repo.cancel_steps(session, batch_id)
+                open_multiparts = await repo.queue_batch_cleanup(
+                    session, batch_id, "batch_cancelled"
+                )
+                for obj_key, upload_id in open_multiparts:
+                    try:
+                        await self.storage.abort_multipart(obj_key, upload_id)
+                    except (ClientError, BotoCoreError, OSError):
+                        log.warning("ingest_multipart_abort_deferred", batch_id=str(batch_id))
                 rev = await repo.set_batch_state(
                     session, batch_id, "CANCELLED", bump_generation=True
                 )
@@ -729,6 +762,29 @@ class Batches:
             await run_once(session, request, effect)
         return m.BatchActionReceipt(
             batch_id=batch_id, state="CANCELLED", status_url=self._batch_url(batch_id)
+        )
+
+    async def list_proposals(
+        self, batch_id: UUID, query: m.BatchProposalQuery
+    ) -> Page[m.BatchProposal]:
+        scope = query.scope(
+            "ingest.proposals.list",
+            actor=self.actor.user_id,
+            path={"incident": self.incident, "batch": batch_id},
+        )
+        async with self.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, self.incident)
+            if await repo.get_batch(session, self.incident, batch_id) is None:
+                raise NotFoundError("batch_not_found")
+            rows = await repo.list_proposals(
+                session, batch_id, query, position(query, scope, self.codec)
+            )
+        return page_of(
+            rows,
+            query=query,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda item: Position(item.created_at, item.id),
         )
 
     async def review_proposal(

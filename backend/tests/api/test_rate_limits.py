@@ -470,6 +470,7 @@ ROUTE_BUCKETS = {
     ): "write",
     "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/resume": "write",
     "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/cancel": "write",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals": "read",
     (
         "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}"
         "/proposals/{proposal_id}/review"

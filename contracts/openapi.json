@@ -1673,6 +1673,20 @@
       },
       "BatchCounts": {
         "properties": {
+          "by_media_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Media Kind",
+            "type": "object"
+          },
+          "by_skip_reason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Skip Reason",
+            "type": "object"
+          },
           "by_stage": {
             "additionalProperties": {
               "type": "integer"
@@ -1726,7 +1740,9 @@
           "declared_bytes",
           "uploaded_bytes",
           "by_stage",
-          "by_state"
+          "by_state",
+          "by_media_kind",
+          "by_skip_reason"
         ],
         "title": "BatchCounts",
         "type": "object"
@@ -2082,6 +2098,119 @@
         "title": "BatchFilesReceipt",
         "type": "object"
       },
+      "BatchProposal": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "frame_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Index"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "review_state": {
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "CORRECTED",
+              "REJECTED"
+            ],
+            "title": "Review State",
+            "type": "string"
+          },
+          "source_file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source File Id"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "kind",
+          "review_state",
+          "source_file_id",
+          "frame_index",
+          "model_name",
+          "model_version",
+          "confidence",
+          "location",
+          "created_at"
+        ],
+        "title": "BatchProposal",
+        "type": "object"
+      },
       "BatchResumeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -2228,6 +2357,10 @@
             ],
             "title": "Expires At"
           },
+          "generation": {
+            "title": "Generation",
+            "type": "integer"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2316,6 +2449,7 @@
           "parent_id",
           "name",
           "revision",
+          "generation",
           "state",
           "plan_digest",
           "allowed_actions",
@@ -8645,6 +8779,35 @@
         "title": "Page[BatchFile]",
         "type": "object"
       },
+      "Page_BatchProposal_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchProposal"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[BatchProposal]",
+        "type": "object"
+      },
       "Page_BatchStep_": {
         "properties": {
           "items": {
@@ -10418,6 +10581,28 @@
           "reason"
         ],
         "title": "Proposal",
+        "type": "object"
+      },
+      "ProposalLocation": {
+        "properties": {
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "ProposalLocation",
         "type": "object"
       },
       "ProposalReviewRequest": {
@@ -26826,6 +27011,139 @@
           }
         },
         "summary": "Preflight Batch",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals": {
+      "get": {
+        "operationId": "list_batch_proposals_api_v1_incidents__incident_id__ingest_batches__batch_id__proposals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "review_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDING",
+                    "CONFIRMED",
+                    "CORRECTED",
+                    "REJECTED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Review State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BatchProposal_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Batch Proposals",
         "tags": [
           "bulk ingest"
         ]

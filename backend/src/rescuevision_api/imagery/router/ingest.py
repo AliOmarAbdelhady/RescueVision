@@ -178,6 +178,13 @@ async def cancel_batch(
     return await service.cancel(batch_id, body, key)
 
 
+@router.get(BATCH + "/proposals", dependencies=READ)
+async def list_batch_proposals(
+    batch_id: UUID, query: Annotated[m.BatchProposalQuery, Query()], service: Service
+) -> Page[m.BatchProposal]:
+    return await service.list_proposals(batch_id, query)
+
+
 @router.post(
     BATCH + "/proposals/{proposal_id}/review",
     dependencies=REVIEW,
