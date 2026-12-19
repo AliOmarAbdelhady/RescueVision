@@ -2721,6 +2721,13 @@ DECLARE
   ag uuid; inc uuid; cmd uuid; resp uuid; m uuid; gaps bigint; imported bigint; activated timestamptz;
 BEGIN
   EXECUTE 'RESET ROLE';
+  -- Activation checks every incident. Resolve any demo gaps before introducing
+  -- the one missing grant under test. This transaction rolls all grants back.
+  PERFORM platform.import_incident_roster(jsonb_agg(to_jsonb(g)))
+    FROM platform.preview_incident_scope_gaps() g;
+  IF EXISTS (SELECT FROM platform.preview_incident_scope_gaps()) THEN
+    RAISE EXCEPTION 'Rollout: seeded roster gaps remain after import';
+  END IF;
   INSERT INTO agencies (name, agency_type) VALUES ('Rollout Agency', 'EMS') RETURNING id INTO ag;
   INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
   VALUES (ag, 'COMMANDER', 'Rollout Cmd', 'cmd@rollout.test', 'x', 'ACTIVE') RETURNING id INTO cmd;
