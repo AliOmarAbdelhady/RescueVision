@@ -7,7 +7,7 @@ import { staffMedia, storageOrigin, type CitizenSession, type Gateway, type Scop
 const types = ["image/jpeg", "image/png", "image/webp"];
 const origin = storageOrigin(process.env.EXPO_PUBLIC_STORAGE_ORIGIN);
 
-export function photoService(client: Gateway, scope: Scope, incident: string, purpose: "SOS_PHOTO" | "CASE_PHOTO" = "SOS_PHOTO") {
+export function photoService(client: Gateway, scope: Scope, incident: string, purpose: "SOS_PHOTO" | "CASE_PHOTO" | "HAZARD_PHOTO" = "SOS_PHOTO") {
   if (!origin) return;
   const api = staffMedia(client, scope, incident, origin, (url, options) => transfer(url, options));
   return { api, pick: () => pick((file, create, complete) => api.draft(purpose, file, create, complete)) };

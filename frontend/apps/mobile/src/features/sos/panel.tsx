@@ -64,7 +64,9 @@ function SelectedSos({ client, scope, locale, queue, incident, receipt }: Pick<P
 
 export function SosPanel({ client, user, locale, queue, saving }: Props) {
   const { t } = locale;
-  const reports = user.permissions.includes("incident.view") && user.permissions.includes("hazard.report");
+  const canReportHazard = user.permissions.includes("hazard.report");
+  const canPropose = user.permissions.includes("assessment.propose");
+  const reports = user.permissions.includes("incident.view") && (canReportHazard || canPropose);
   const alerts = user.permissions.includes("sos.raise");
   const positions = user.permissions.includes("position.share");
   const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
@@ -128,7 +130,8 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
       client={client} locale={locale} queue={queue} receipt={lastReceipt?.id} />}
     {reports && query.isSuccess && query.isFetchedAfterMount && incident && incident.participation_status === "ACTIVE" &&
       <RecoveryBoundary locale={locale}>
-        <FieldReports key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving} />
+        <FieldReports key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving}
+          canReportHazard={canReportHazard} canPropose={canPropose} />
       </RecoveryBoundary>}
   </View>;
 }
