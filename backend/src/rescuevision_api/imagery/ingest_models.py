@@ -131,6 +131,14 @@ class BatchCounts(BaseModel):
     by_skip_reason: dict[str, int]
 
 
+class BatchGroup(BaseModel):
+    group_key: str
+    media_kind: IngestMediaKind
+    camera_model: str | None = None
+    file_ids: list[UUID]
+    needs_review_reasons: list[str]
+
+
 class BatchSummary(StorableAnswer):
     id: UUID
     incident_id: UUID
@@ -146,6 +154,7 @@ class BatchSummary(StorableAnswer):
     max_page_size: int = 100
     allowed_actions: list[BatchAction]
     counts: BatchCounts
+    groups: list[BatchGroup] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
     expires_at: datetime | None
@@ -246,6 +255,14 @@ class FileAccepted(BaseModel):
     file_id: UUID
     state: FileState
     status_url: str
+
+
+class FileDownload(BaseModel):
+    file_id: UUID
+    relative_path: str
+    mime_type: str | None
+    download_url: str
+    expires_at: datetime
 
 
 class PreflightRequest(StrictInput):

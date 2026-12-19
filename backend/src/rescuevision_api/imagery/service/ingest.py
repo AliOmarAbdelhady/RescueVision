@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -75,6 +76,16 @@ def _to_file(row: repo.FileRow) -> m.BatchFile:
     )
 
 
+def _parse_groups(raw: object) -> list[m.BatchGroup]:
+    if not isinstance(raw, list):
+        return []
+    groups: list[m.BatchGroup] = []
+    for item in raw:
+        if isinstance(item, dict):
+            groups.append(m.BatchGroup.model_validate(item))
+    return groups
+
+
 def _to_summary(row: repo.BatchRow, counts: m.BatchCounts, actor: Principal) -> m.BatchSummary:
     return m.BatchSummary(
         id=row.id,
@@ -93,6 +104,7 @@ def _to_summary(row: repo.BatchRow, counts: m.BatchCounts, actor: Principal) -> 
             has_files=counts.total_files > 0,
         ),
         counts=counts,
+        groups=_parse_groups(row.groups),
         created_at=row.created_at,
         updated_at=row.updated_at,
         expires_at=row.expires_at,
@@ -432,6 +444,25 @@ class Batches:
             status_url=f"{self._batch_url(batch_id)}/files",
         )
 
+    async def download_file(self, batch_id: UUID, file_id: UUID) -> m.FileDownload:
+        """Issue a short-lived presigned download URL for a verified batch file."""
+        async with self.db.as_user(self.actor.user_id) as session:
+            await access.incident_member(session, self.actor, self.incident)
+            if await repo.get_batch(session, self.incident, batch_id) is None:
+                raise NotFoundError("batch_not_found")
+            file_row = await repo.get_file(session, batch_id, file_id)
+            if file_row is None or file_row.state != "VERIFIED":
+                raise NotFoundError("file_not_found")
+        expires = datetime.now(UTC) + timedelta(seconds=DOWNLOAD_EXPIRY_S)
+        url = self.storage.download(file_row.quarantine_key, DOWNLOAD_EXPIRY_S)
+        return m.FileDownload(
+            file_id=file_row.id,
+            relative_path=file_row.relative_path,
+            mime_type=file_row.mime_type,
+            download_url=url,
+            expires_at=expires,
+        )
+
     async def preflight(
         self, batch_id: UUID, body: m.PreflightRequest, key: str
     ) -> m.PreflightAccepted:
@@ -450,7 +481,7 @@ class Batches:
                     raise NotFoundError("batch_not_found")
                 if batch.owner_user_id != self.actor.user_id:
                     raise ForbiddenError("permission_denied")
-                if batch.state not in ("DRAFT", "UPLOADING"):
+                if batch.state not in ("DRAFT", "UPLOADING", "FAILED"):
                     raise ConflictError("batch_state_invalid")
                 files = await repo.all_batch_files(session, batch_id)
                 if any(f.state in ("DECLARED", "UPLOADING", "UPLOADED") for f in files):
@@ -465,11 +496,50 @@ class Batches:
                             state=f.state,
                             skip_reason=f.skip_reason,
                             altitude_m=f.altitude_m,
+                            captured_at=(
+                                str(f.metadata["captured_at"])
+                                if isinstance(f.metadata, dict) and f.metadata.get("captured_at")
+                                else None
+                            ),
                         )
                         for f in files
                     ]
                 )
-                rev = await repo.set_preflight_ready(session, batch_id, body.revision, digest)
+                groupables = [
+                    pipe.GroupableFile(
+                        file_id=str(f.id),
+                        sha256=f.sha256,
+                        media_kind=f.media_kind,
+                        camera_model=(
+                            str(f.metadata["camera_model"])
+                            if isinstance(f.metadata, dict) and f.metadata.get("camera_model")
+                            else None
+                        ),
+                        captured_at=(
+                            str(f.metadata["captured_at"])
+                            if isinstance(f.metadata, dict) and f.metadata.get("captured_at")
+                            else None
+                        ),
+                        missing_gps=(
+                            (f.lat is None or f.lon is None)
+                            if f.media_kind == "PHOTO"
+                            else bool(
+                                isinstance(f.metadata, dict) and f.metadata.get("missing_gps")
+                            )
+                        ),
+                        conflicting_thermal=bool(
+                            isinstance(f.metadata, dict) and f.metadata.get("conflicting_thermal")
+                        ),
+                    )
+                    for f in files
+                    if f.state == "VERIFIED"
+                ]
+                groups_json = json.dumps(
+                    pipe.serialize_groups(pipe.group_verified_files(groupables))
+                )
+                rev = await repo.set_preflight_ready(
+                    session, batch_id, body.revision, digest, groups_json
+                )
                 if rev is None:
                     raise ConflictError("batch_revision_conflict")
                 updated = await repo.get_batch(session, self.incident, batch_id)

@@ -3,7 +3,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from rescuevision_api.core.auth import Principal, current_principal, require
@@ -97,6 +97,14 @@ async def correct_batch_file(
     service: Service,
 ) -> JSONResponse:
     return (await service.correct_file(batch_id, file_id, body, key)).response()
+
+
+@router.get(BATCH + "/files/{file_id}/download", dependencies=READ)
+async def download_batch_file(
+    batch_id: UUID, file_id: UUID, response: Response, service: Service
+) -> m.FileDownload:
+    response.headers["Cache-Control"] = "private, no-store"
+    return await service.download_file(batch_id, file_id)
 
 
 @router.get(BATCH + "/files/{file_id}/parts", dependencies=UPLOAD_READ)

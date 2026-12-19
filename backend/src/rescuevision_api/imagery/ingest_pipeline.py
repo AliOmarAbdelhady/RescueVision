@@ -308,6 +308,21 @@ def validate_dag(steps: Sequence[PlannedStep]) -> None:
         visit(key)
 
 
+_OWNER_ACTIONS: dict[m.BatchState, tuple[m.BatchAction, ...]] = {
+    "DRAFT": ("EDIT", "ADD_FILES", "CANCEL"),
+    "UPLOADING": ("EDIT", "ADD_FILES", "CANCEL"),
+    "READY": ("EDIT", "CANCEL"),
+    "WAITING": ("ADD_SUPPLEMENTAL", "CANCEL"),
+    "PREFLIGHT": ("CANCEL",),
+    "RUNNING": ("CANCEL",),
+    "FAILED": ("CANCEL",),
+}
+_ANALYZE_ACTION: dict[m.BatchState, m.BatchAction] = {
+    "READY": "ANALYZE",
+    "WAITING": "RESUME",
+}
+
+
 def allowed_actions(
     state: m.BatchState,
     *,
@@ -318,20 +333,71 @@ def allowed_actions(
 ) -> list[m.BatchAction]:
     """Compute the actions the current caller may take on this batch."""
     actions: list[m.BatchAction] = []
-    if state in ("DRAFT", "UPLOADING") and is_owner and can_upload:
-        actions.extend(["EDIT", "ADD_FILES", "CANCEL"])
-        if has_files:
+    if is_owner and can_upload:
+        actions.extend(_OWNER_ACTIONS.get(state, ()))
+        if has_files and state in ("DRAFT", "UPLOADING", "FAILED"):
             actions.append("PREFLIGHT")
-    elif state == "READY":
-        if is_owner and can_upload:
-            actions.extend(["EDIT", "CANCEL"])
-        if can_analyze:
-            actions.append("ANALYZE")
-    elif state == "WAITING":
-        if is_owner and can_upload:
-            actions.extend(["ADD_SUPPLEMENTAL", "CANCEL"])
-        if can_analyze:
-            actions.append("RESUME")
-    elif state in ("PREFLIGHT", "RUNNING") and is_owner and can_upload:
-        actions.append("CANCEL")
+    if can_analyze and state in _ANALYZE_ACTION:
+        actions.append(_ANALYZE_ACTION[state])
     return actions
+
+
+@dataclass(frozen=True, slots=True)
+class GroupableFile:
+    file_id: str
+    sha256: str
+    media_kind: m.IngestMediaKind
+    camera_model: str | None
+    captured_at: str | None
+    missing_gps: bool = False
+    conflicting_thermal: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class FlightGroup:
+    group_key: str
+    media_kind: m.IngestMediaKind
+    camera_model: str | None
+    file_ids: tuple[str, ...]
+    needs_review_reasons: tuple[str, ...]
+
+
+def group_verified_files(files: Sequence[GroupableFile]) -> list[FlightGroup]:
+    """Deterministic flight/session grouping by media kind, camera and date (step 13)."""
+    buckets: dict[tuple[m.IngestMediaKind, str | None, str], list[GroupableFile]] = {}
+    for item in sorted(files, key=lambda f: (f.captured_at or "", f.sha256, f.file_id)):
+        day = (item.captured_at or "unknown")[:10]
+        key = (item.media_kind, item.camera_model, day)
+        buckets.setdefault(key, []).append(item)
+    groups: list[FlightGroup] = []
+    for (kind, camera, day), members in sorted(
+        buckets.items(), key=lambda kv: (kv[0][0], kv[0][1] or "", kv[0][2])
+    ):
+        reasons: list[str] = []
+        if any(m_item.missing_gps for m_item in members):
+            reasons.append("missing_gps")
+        if any(m_item.conflicting_thermal for m_item in members):
+            reasons.append("conflicting_thermal_tags")
+        groups.append(
+            FlightGroup(
+                group_key=f"{kind}:{camera or 'unknown'}:{day}",
+                media_kind=kind,
+                camera_model=camera,
+                file_ids=tuple(m_item.file_id for m_item in members),
+                needs_review_reasons=tuple(reasons),
+            )
+        )
+    return groups
+
+
+def serialize_groups(groups: Sequence[FlightGroup]) -> list[dict[str, object]]:
+    return [
+        {
+            "group_key": g.group_key,
+            "media_kind": g.media_kind,
+            "camera_model": g.camera_model,
+            "file_ids": list(g.file_ids),
+            "needs_review_reasons": list(g.needs_review_reasons),
+        }
+        for g in groups
+    ]

@@ -1656,6 +1656,21 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     (
         "GET",
+        "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/download",
+    ): RouteCases(
+        allowed=("incident member downloads verified proposal source file",),
+        denied=("non-member or missing permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}/download"
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="CITIZEN",
+        incident_scoped=True,
+    ),
+    (
+        "GET",
         "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/parts",
     ): RouteCases(
         allowed=("uploader checks confirmed parts",),

@@ -1,11 +1,13 @@
-"""Unit tests for real file verification, hostile ZIPs, EXIF/GeoTIFF metadata and S3 guards.
+"""Unit tests for real file verification, hostile ZIPs, EXIF/GeoTIFF/MP4 metadata and S3 guards.
 
-Every test here runs locally without Docker and fails against commit 769f222.
+Every test here runs locally without Docker.
 """
 
 from __future__ import annotations
 
 import hashlib
+import struct
+import subprocess
 import zipfile
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
@@ -31,10 +33,22 @@ if TYPE_CHECKING:
 @dataclass(frozen=True, slots=True)
 class _JpegOpts:
     with_gps: bool = False
-    altitude_m: float | None = None
+    gps_altitude_msl_m: float | None = None
+    relative_altitude_m: float | None = None
     camera: str | None = None
     captured: str | None = None
+    offset_time: str | None = None
     description: str | None = None
+
+
+def _inject_xmp_relative_altitude(jpeg_bytes: bytes, rel_alt_m: float) -> bytes:
+    xmp = (
+        b"http://ns.adobe.com/xap/1.0/\x00"
+        + f'<x:xmpmeta><rdf:RDF><rdf:Description drone-dji:RelativeAltitude="{rel_alt_m:+.2f}"/>'
+        "</rdf:RDF></x:xmpmeta>".encode()
+    )
+    app1 = b"\xff\xe1" + struct.pack(">H", len(xmp) + 2) + xmp
+    return jpeg_bytes[:2] + app1 + jpeg_bytes[2:]
 
 
 def _make_jpeg(path: Path, opts: _JpegOpts | None = None) -> tuple[int, str]:
@@ -43,10 +57,15 @@ def _make_jpeg(path: Path, opts: _JpegOpts | None = None) -> tuple[int, str]:
     exif = img.getexif()
     if cfg.camera:
         exif[272] = cfg.camera
-    if cfg.captured:
-        exif[36867] = cfg.captured
     if cfg.description:
         exif[270] = cfg.description
+    if cfg.captured or cfg.offset_time:
+        sub_ifd: dict[int, Any] = {}
+        if cfg.captured:
+            sub_ifd[36867] = cfg.captured
+        if cfg.offset_time:
+            sub_ifd[36881] = cfg.offset_time
+        exif[0x8769] = sub_ifd
     if cfg.with_gps:
         gps: dict[int, Any] = {
             1: "N",
@@ -54,12 +73,15 @@ def _make_jpeg(path: Path, opts: _JpegOpts | None = None) -> tuple[int, str]:
             3: "E",
             4: (31.0, 14.0, 6.0),
         }
-        if cfg.altitude_m is not None:
+        if cfg.gps_altitude_msl_m is not None:
             gps[5] = 0
-            gps[6] = cfg.altitude_m
+            gps[6] = cfg.gps_altitude_msl_m
         exif[0x8825] = gps
     img.save(path, format="JPEG", exif=exif.tobytes() if len(exif) else b"")
     raw = path.read_bytes()
+    if cfg.relative_altitude_m is not None:
+        raw = _inject_xmp_relative_altitude(raw, cfg.relative_altitude_m)
+        path.write_bytes(raw)
     return len(raw), hashlib.sha256(raw).hexdigest()
 
 
@@ -79,6 +101,32 @@ def _make_geotiff(path: Path, *, with_crs: bool = True) -> tuple[int, str]:
     ) as dst:
         dst.write(data)
     raw = path.read_bytes()
+    return len(raw), hashlib.sha256(raw).hexdigest()
+
+
+def _mp4_box(box_type: bytes, payload: bytes) -> bytes:
+    return struct.pack(">I4s", len(payload) + 8, box_type) + payload
+
+
+def _make_mp4(path: Path, *, duration_s: float | None, version: int = 0) -> tuple[int, str]:
+    ftyp = _mp4_box(b"ftyp", b"isom" + struct.pack(">I", 512) + b"isomiso2mp41")
+    mdat = _mp4_box(b"mdat", b"\x00" * 32)
+    if duration_s is None:
+        raw = ftyp + mdat
+    else:
+        timescale = 1000
+        dur = int(duration_s * timescale)
+        if version == 0:
+            mvhd_body = (
+                struct.pack(">B3sIIII", 0, b"\x00\x00\x00", 0, 0, timescale, dur) + b"\x00" * 80
+            )
+        else:
+            mvhd_body = (
+                struct.pack(">B3sQQIQ", 1, b"\x00\x00\x00", 0, 0, timescale, dur) + b"\x00" * 80
+            )
+        moov = _mp4_box(b"moov", _mp4_box(b"mvhd", mvhd_body))
+        raw = ftyp + mdat + moov
+    path.write_bytes(raw)
     return len(raw), hashlib.sha256(raw).hexdigest()
 
 
@@ -165,6 +213,52 @@ def test_verify_rejects_wrong_size_wrong_hash_and_disguised_mime(tmp_path: Path)
         )
 
 
+def test_archive_container_checks_and_damaged_deflate_zip(tmp_path: Path) -> None:
+    archive = tmp_path / "good.zip"
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("notes.txt", b"hello world " * 50)
+    raw = archive.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+
+    inspect.verify_archive_container(archive, len(raw), digest)
+    with pytest.raises(RejectedFileError, match="size_mismatch"):
+        inspect.verify_archive_container(archive, len(raw) + 1, digest)
+    with pytest.raises(RejectedFileError, match="hash_mismatch"):
+        inspect.verify_archive_container(archive, len(raw), "0" * 64)
+
+    not_zip = tmp_path / "fake.zip"
+    not_zip.write_bytes(b"definitely not a zip file")
+    nr = not_zip.read_bytes()
+    with pytest.raises(RejectedFileError, match="mime_mismatch"):
+        inspect.verify_archive_container(not_zip, len(nr), hashlib.sha256(nr).hexdigest())
+
+    # Corrupt compressed deflate payload inside a real ZIP -> RejectedFileError, never zlib.error.
+    damaged = tmp_path / "damaged.zip"
+    mutated = bytearray(raw)
+    # Local file header ends after 30 + filename len (9) = 39 bytes; flip compressed stream bytes.
+    for i in range(42, min(len(mutated) - 30, 58)):
+        mutated[i] ^= 0xFF
+    damaged.write_bytes(bytes(mutated))
+    out_dir = tmp_path / "damaged_out"
+    out_dir.mkdir()
+    with pytest.raises(RejectedFileError, match="archive_invalid"):
+        inspect.extract_zip_safely(damaged, out_dir, max_expanded_bytes=10_000_000)
+
+
+def test_mime_tool_timeout_becomes_catalogued_rejection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    jpg = tmp_path / "timeout.jpg"
+    size, digest = _make_jpeg(jpg)
+
+    def _boom(*_args: object, **_kwargs: object) -> object:
+        raise subprocess.TimeoutExpired(cmd=["/usr/bin/file"], timeout=5)
+
+    monkeypatch.setattr(subprocess, "run", _boom)
+    with pytest.raises(RejectedFileError, match="unsupported_type"):
+        inspect.verify_ingest_file(jpg, inspect.VerifySpec(size, digest, "image/jpeg", "PHOTO"))
+
+
 def test_real_hostile_zip_fails_closed_and_clean_siblings_survive_corrupt_leaf(
     tmp_path: Path,
 ) -> None:
@@ -181,7 +275,7 @@ def test_real_hostile_zip_fails_closed_and_clean_siblings_survive_corrupt_leaf(
         inspect.extract_zip_safely(bomb_zip, tmp_path / "out2", max_expanded_bytes=10_000_000)
 
     good_jpg = tmp_path / "good.jpg"
-    _make_jpeg(good_jpg, _JpegOpts(with_gps=True, altitude_m=45.0))
+    _make_jpeg(good_jpg, _JpegOpts(with_gps=True, relative_altitude_m=45.0))
     mixed_zip = tmp_path / "mixed.zip"
     with zipfile.ZipFile(mixed_zip, "w") as zf:
         zf.write(good_jpg, arcname="flight/good.jpg")
@@ -196,26 +290,65 @@ def test_real_hostile_zip_fails_closed_and_clean_siblings_survive_corrupt_leaf(
     assert by_name["flight/corrupt.jpg"].skip_reason in ("corrupt_media", "unsupported_type")
 
 
-def test_exif_metadata_high_altitude_rule_and_grouping(tmp_path: Path) -> None:
+def test_relative_altitude_exif_subifd_time_and_grouping(tmp_path: Path) -> None:
+    # High MSL (1500m) with NO relative altitude must stay altitude_m=None (NOT skipped!).
+    mountain_jpg = tmp_path / "mountain.jpg"
+    size_m, digest_m = _make_jpeg(
+        mountain_jpg,
+        _JpegOpts(
+            with_gps=True,
+            gps_altitude_msl_m=1500.0,
+            relative_altitude_m=None,
+            camera="Mavic 3",
+            captured="2026:12:19 10:00:00",
+            offset_time="+02:00",
+        ),
+    )
+    inspected_m = inspect.verify_ingest_file(
+        mountain_jpg, inspect.VerifySpec(size_m, digest_m, "image/jpeg", "PHOTO")
+    )
+    assert inspected_m.altitude_m is None
+    assert inspected_m.metadata["gps_altitude_msl_m"] == 1500.0
+    assert inspected_m.captured_at == "2026-12-19T10:00:00+02:00"
+    assert inspected_m.metadata["captured_at_tz_known"] is True
+
+    steps_m = pipe.build_execution_plan(
+        [
+            pipe.PlanInput(
+                file_id="f-mountain",
+                sha256=inspected_m.sha256,
+                media_kind="PHOTO",
+                product_target=None,
+                state="VERIFIED",
+                skip_reason=None,
+                altitude_m=inspected_m.altitude_m,
+                captured_at=inspected_m.captured_at,
+            )
+        ]
+    )
+    assert any(s.stage == "PERSON_DETECTION" for s in steps_m)
+
+    # Drone relative altitude > 120m AGL skips person detection.
     high_jpg = tmp_path / "high.jpg"
     size_h, digest_h = _make_jpeg(
         high_jpg,
         _JpegOpts(
             with_gps=True,
-            altitude_m=240.0,
+            gps_altitude_msl_m=1500.0,
+            relative_altitude_m=240.0,
             camera="Mavic 3",
-            captured="2026:12:19 10:00:00",
+            captured="2026:12:19 10:05:00",
         ),
     )
     inspected_h = inspect.verify_ingest_file(
         high_jpg, inspect.VerifySpec(size_h, digest_h, "image/jpeg", "PHOTO")
     )
     assert inspected_h.altitude_m == 240.0
-    assert inspected_h.lat is not None
-    assert inspected_h.captured_at == "2026-12-19T10:00:00+00:00"
-    assert not inspected_h.missing_gps
+    # Without OffsetTimeOriginal, never fabricate UTC (+00:00 / Z).
+    assert inspected_h.captured_at == "2026-12-19T10:05:00"
+    assert inspected_h.metadata["captured_at_tz_known"] is False
 
-    steps = pipe.build_execution_plan(
+    steps_h = pipe.build_execution_plan(
         [
             pipe.PlanInput(
                 file_id="f-high",
@@ -229,7 +362,7 @@ def test_exif_metadata_high_altitude_rule_and_grouping(tmp_path: Path) -> None:
             )
         ]
     )
-    assert all(s.stage != "PERSON_DETECTION" for s in steps)
+    assert all(s.stage != "PERSON_DETECTION" for s in steps_h)
 
     conflict_jpg = tmp_path / "conflict.jpg"
     size_c, digest_c = _make_jpeg(
@@ -237,7 +370,7 @@ def test_exif_metadata_high_altitude_rule_and_grouping(tmp_path: Path) -> None:
         _JpegOpts(
             with_gps=False,
             camera="FLIR Duo",
-            captured="2026:12:19 10:05:00",
+            captured="2026:12:19 10:10:00",
             description="Thermal RGB capture",
         ),
     )
@@ -260,6 +393,32 @@ def test_exif_metadata_high_altitude_rule_and_grouping(tmp_path: Path) -> None:
         ]
     )
     assert groups[0].needs_review_reasons == ("missing_gps", "conflicting_thermal_tags")
+
+
+def test_mp4_real_duration_parser_and_unreadable_duration_never_invents_10s(
+    tmp_path: Path,
+) -> None:
+    vid_v0 = tmp_path / "clip_v0.mp4"
+    s0, d0 = _make_mp4(vid_v0, duration_s=5.0, version=0)
+    insp0 = inspect.verify_ingest_file(vid_v0, inspect.VerifySpec(s0, d0, "video/mp4", "VIDEO"))
+    assert insp0.metadata["duration_known"] is True
+    assert insp0.metadata["duration_s"] == 5.0
+    assert insp0.video_timestamps == (0.0, 1.0, 2.0, 3.0, 4.0, 5.0)
+
+    vid_v1 = tmp_path / "clip_v1.mp4"
+    s1, d1 = _make_mp4(vid_v1, duration_s=3.0, version=1)
+    insp1 = inspect.verify_ingest_file(vid_v1, inspect.VerifySpec(s1, d1, "video/mp4", "VIDEO"))
+    assert insp1.metadata["duration_known"] is True
+    assert insp1.metadata["duration_s"] == 3.0
+    assert insp1.video_timestamps == (0.0, 1.0, 2.0, 3.0)
+
+    vid_none = tmp_path / "no_mvhd.mp4"
+    sn, dn = _make_mp4(vid_none, duration_s=None)
+    inspn = inspect.verify_ingest_file(vid_none, inspect.VerifySpec(sn, dn, "video/mp4", "VIDEO"))
+    assert inspn.metadata["duration_known"] is False
+    assert inspn.metadata["duration_s"] is None
+    assert inspn.metadata["duration_error"] == "duration_unreadable"
+    assert inspn.video_timestamps == ()
 
 
 def test_real_geotiff_verification_and_parent_state_precedence(tmp_path: Path) -> None:

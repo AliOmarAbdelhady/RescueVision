@@ -5,9 +5,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+from dataclasses import dataclass
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 import rasterio
 from botocore.exceptions import BotoCoreError, ClientError
@@ -127,3 +129,110 @@ async def register(conn: Connection, storage: Quarantine, job: Job) -> None:
         """,
             (job.incident, job.id, current[1]),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class IngestProductSpec:
+    product_id: UUID
+    session_id: UUID
+    product_type: str
+    storage_key: str
+    bounds: tuple[float, float, float, float] | None
+    resolution_m: float | None = None
+
+
+async def register_ingest_product(
+    conn: Connection,
+    job: Job,
+    spec: IngestProductSpec,
+) -> UUID:
+    """Register a verified bulk-ingest orthomosaic or 3D tileset into raster_products.
+
+    Must be called inside an open transaction after ``check()`` verified the bytes.
+    Enforces the same authorization, lease, bounds, and layer.available path as ``register()``.
+    """
+    mesh = spec.product_type == "MESH_3D_TILES"
+    if not spec.storage_key.startswith(f"incidents/{job.incident}/media/"):
+        raise InvalidProductError
+    if not mesh and spec.bounds is None:
+        raise InvalidProductError
+    if await (
+        await conn.execute(
+            "SELECT id FROM public.raster_products WHERE id = %s", (spec.product_id,)
+        )
+    ).fetchone():
+        return spec.product_id
+    current = await (
+        await conn.execute(
+            """
+          SELECT j.correlation_id FROM public.processing_jobs j
+          JOIN public.incidents i ON i.id = j.incident_id
+          JOIN public.users u ON u.id = j.requested_by
+          JOIN public.incident_agencies a ON a.incident_id = i.id AND a.agency_id = u.agency_id
+          JOIN public.role_permissions p
+            ON p.role_code = u.role_code AND p.permission_code = 'analysis.run'
+          JOIN public.capture_sessions s ON s.incident_id = i.id AND s.id = %s
+          WHERE j.id = %s AND j.incident_id = %s AND j.lease_token = %s
+            AND j.status = 'RUNNING' AND j.lease_expires_at > now()
+            AND j.job_type = 'REGISTER_RASTER' AND u.status = 'ACTIVE'
+            AND a.status = 'ACTIVE' AND NOT i.is_historical AND i.status <> 'CLOSED'
+          FOR UPDATE OF j
+        """,
+            (spec.session_id, job.id, job.incident, job.token),
+        )
+    ).fetchone()
+    if not current:
+        raise InvalidProductError
+    if mesh:
+        result = await conn.execute(
+            """
+          INSERT INTO public.raster_products (
+              id, session_id, product_type, storage_key, resolution_m, bounds
+          )
+          SELECT %s, %s, %s::raster_type, %s, %s, ST_Envelope(i.area)
+            FROM public.incidents i
+           WHERE i.id = %s
+          ON CONFLICT (id) DO NOTHING
+        """,
+            (
+                spec.product_id,
+                spec.session_id,
+                spec.product_type,
+                spec.storage_key,
+                spec.resolution_m,
+                job.incident,
+            ),
+        )
+    elif spec.bounds is not None:
+        west, south, east, north = spec.bounds
+        result = await conn.execute(
+            """
+          INSERT INTO public.raster_products (
+              id, session_id, product_type, storage_key, resolution_m, bounds
+          ) VALUES (
+              %s, %s, %s::raster_type, %s, %s, ST_MakeEnvelope(%s, %s, %s, %s, 4326)
+          )
+          ON CONFLICT (id) DO NOTHING
+        """,
+            (
+                spec.product_id,
+                spec.session_id,
+                spec.product_type,
+                spec.storage_key,
+                spec.resolution_m,
+                west,
+                south,
+                east,
+                north,
+            ),
+        )
+    if result.rowcount != 1:
+        raise InvalidProductError
+    await conn.execute(
+        """
+      SELECT platform.append_event_worker(%s, 'layer.available', 1, '[{"all":true}]',
+              jsonb_build_object('job_id', %s::uuid, 'layer', 'rasters'), %s, NULL)
+    """,
+        (job.incident, job.id, current[0]),
+    )
+    return spec.product_id

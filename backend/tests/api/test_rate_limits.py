@@ -454,6 +454,9 @@ ROUTE_BUCKETS = {
     "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files": "upload",
     "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files": "read",
     "PATCH /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}": "write",
+    (
+        "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/download"
+    ): "read",
     "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/parts": "read",
     (
         "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/sign"

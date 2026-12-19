@@ -32,6 +32,7 @@ class BatchRow:
     plan_digest: str | None
     declared_bytes: int
     uploaded_bytes: int
+    groups: list[dict[str, object]]
     created_at: datetime
     updated_at: datetime
     expires_at: datetime | None
@@ -54,6 +55,9 @@ class FileRow:
     upload_generation: int
     s3_upload_id: str | None
     altitude_m: float | None
+    metadata: dict[str, object]
+    lat: float | None
+    lon: float | None
     created_at: datetime
 
 
@@ -76,7 +80,7 @@ async def create_batch(session: AsyncSession, incident: UUID, owner: UUID, name:
             INSERT INTO platform.ingest_batches (incident_id, owner_user_id, name)
             VALUES (:incident, :owner, :name)
             RETURNING id, incident_id, parent_id, owner_user_id, name, revision, generation,
-                      state, plan_digest, declared_bytes, uploaded_bytes,
+                      state, plan_digest, declared_bytes, uploaded_bytes, groups,
                       created_at, updated_at, expires_at
         """),
             {"incident": incident, "owner": owner, "name": name},
@@ -87,14 +91,14 @@ async def create_batch(session: AsyncSession, incident: UUID, owner: UUID, name:
 
 _BATCH_SELECT = text("""
     SELECT id, incident_id, parent_id, owner_user_id, name, revision, generation,
-           state, plan_digest, declared_bytes, uploaded_bytes,
+           state, plan_digest, declared_bytes, uploaded_bytes, groups,
            created_at, updated_at, expires_at
       FROM platform.ingest_batches
      WHERE incident_id = :incident AND id = :batch
 """)
 _BATCH_LOCK = text("""
     SELECT id, incident_id, parent_id, owner_user_id, name, revision, generation,
-           state, plan_digest, declared_bytes, uploaded_bytes,
+           state, plan_digest, declared_bytes, uploaded_bytes, groups,
            created_at, updated_at, expires_at
       FROM platform.ingest_batches
      WHERE incident_id = :incident AND id = :batch
@@ -117,7 +121,7 @@ async def list_batches(
         await session.execute(
             text("""
             SELECT id, incident_id, parent_id, owner_user_id, name, revision, generation,
-                   state, plan_digest, declared_bytes, uploaded_bytes,
+                   state, plan_digest, declared_bytes, uploaded_bytes, groups,
                    created_at, updated_at, expires_at
               FROM platform.ingest_batches
             WHERE incident_id = :incident
@@ -151,7 +155,7 @@ async def update_batch_name(
                SET name = :name, revision = revision + 1, updated_at = now()
              WHERE id = :batch AND revision = :rev
             RETURNING id, incident_id, parent_id, owner_user_id, name, revision, generation,
-                      state, plan_digest, declared_bytes, uploaded_bytes,
+                      state, plan_digest, declared_bytes, uploaded_bytes, groups,
                       created_at, updated_at, expires_at
         """),
             {"batch": batch_id, "name": name, "rev": revision},
@@ -348,7 +352,7 @@ async def insert_file(session: AsyncSession, item: NewFile) -> FileRow:
             RETURNING id, batch_id, client_id, relative_path, quarantine_key,
                       size_bytes, sha256, mime_type, media_kind, product_target,
                       state, skip_reason, upload_generation, s3_upload_id,
-                      altitude_m, created_at
+                      altitude_m, metadata, lat, lon, created_at
         """),
             {
                 "batch": item.batch_id,
@@ -396,7 +400,7 @@ async def list_files(
             SELECT id, batch_id, client_id, relative_path, quarantine_key,
                    size_bytes, sha256, mime_type, media_kind, product_target,
                    state, skip_reason, upload_generation, s3_upload_id,
-                   altitude_m, created_at
+                   altitude_m, metadata, lat, lon, created_at
               FROM platform.ingest_files
             WHERE batch_id = :batch
               AND (CAST(:state AS text) IS NULL OR state = CAST(:state AS text))
@@ -430,7 +434,7 @@ async def all_batch_files(session: AsyncSession, batch_id: UUID) -> list[FileRow
             SELECT id, batch_id, client_id, relative_path, quarantine_key,
                    size_bytes, sha256, mime_type, media_kind, product_target,
                    state, skip_reason, upload_generation, s3_upload_id,
-                   altitude_m, created_at
+                   altitude_m, metadata, lat, lon, created_at
               FROM platform.ingest_files
              WHERE batch_id = :batch
              ORDER BY created_at, id
@@ -445,7 +449,7 @@ _FILE_SELECT = text("""
     SELECT id, batch_id, client_id, relative_path, quarantine_key,
            size_bytes, sha256, mime_type, media_kind, product_target,
            state, skip_reason, upload_generation, s3_upload_id,
-           altitude_m, created_at
+           altitude_m, metadata, lat, lon, created_at
       FROM platform.ingest_files
      WHERE batch_id = :batch AND id = :file
 """)
@@ -453,7 +457,7 @@ _FILE_LOCK = text("""
     SELECT id, batch_id, client_id, relative_path, quarantine_key,
            size_bytes, sha256, mime_type, media_kind, product_target,
            state, skip_reason, upload_generation, s3_upload_id,
-           altitude_m, created_at
+           altitude_m, metadata, lat, lon, created_at
       FROM platform.ingest_files
      WHERE batch_id = :batch AND id = :file
        FOR UPDATE
@@ -487,7 +491,7 @@ async def correct_file(
             RETURNING id, batch_id, client_id, relative_path, quarantine_key,
                       size_bytes, sha256, mime_type, media_kind, product_target,
                       state, skip_reason, upload_generation, s3_upload_id,
-                      altitude_m, created_at
+                      altitude_m, metadata, lat, lon, created_at
         """),
             {
                 "batch": batch_id,
@@ -585,13 +589,21 @@ async def mark_file_uploaded(
 async def queue_batch_cleanup(
     session: AsyncSession, batch_id: UUID, reason: str
 ) -> list[tuple[str, str]]:
-    """Queue quarantine objects for deletion, release reserved bytes, and return open multiparts."""
+    """Queue non-output quarantine objects for deletion, keeping SUCCEEDED step outputs."""
     rows = (
         await session.execute(
             text("""
-            SELECT quarantine_key, s3_upload_id
-              FROM platform.ingest_files
-             WHERE batch_id = :batch
+            SELECT f.quarantine_key, f.s3_upload_id
+              FROM platform.ingest_files f
+             WHERE f.batch_id = :batch
+               AND NOT EXISTS (
+                   SELECT 1
+                     FROM platform.ingest_artifacts a
+                     JOIN platform.ingest_steps s ON s.id = a.step_id
+                    WHERE a.batch_id = :batch
+                      AND s.state = 'SUCCEEDED'
+                      AND a.storage_key = f.quarantine_key
+               )
         """),
             {"batch": batch_id},
         )
@@ -620,20 +632,34 @@ async def queue_batch_cleanup(
 
 
 async def set_preflight_ready(
-    session: AsyncSession, batch_id: UUID, revision: int, plan_digest: str
+    session: AsyncSession,
+    batch_id: UUID,
+    revision: int,
+    plan_digest: str,
+    groups_json: str,
 ) -> int | None:
     rev = await session.scalar(
         text("""
         UPDATE platform.ingest_batches
            SET state = 'READY',
                plan_digest = :digest,
+               groups = CAST(:groups AS jsonb),
                revision = revision + 1,
                updated_at = now()
          WHERE id = :batch AND revision = :rev
         RETURNING revision
     """),
-        {"batch": batch_id, "rev": revision, "digest": plan_digest},
+        {"batch": batch_id, "rev": revision, "digest": plan_digest, "groups": groups_json},
     )
+    if rev is not None:
+        await session.execute(
+            text("""
+            UPDATE platform.ingest_steps
+               SET state = 'SUCCEEDED', reason_code = NULL, updated_at = now()
+             WHERE batch_id = :batch AND stage = 'PREFLIGHT' AND state = 'FAILED'
+        """),
+            {"batch": batch_id},
+        )
     return int(rev) if rev is not None else None
 
 
@@ -804,7 +830,11 @@ async def retry_step(
         await session.execute(
             text("""
             UPDATE platform.ingest_steps
-               SET state = 'PENDING', attempt = attempt + 1, reason_code = NULL, updated_at = now()
+               SET state = 'PENDING',
+                   attempt = attempt + 1,
+                   current_job_id = NULL,
+                   reason_code = NULL,
+                   updated_at = now()
              WHERE batch_id = :batch AND id = :step AND attempt = :attempt AND state = 'FAILED'
             RETURNING id, attempt
         """),
@@ -830,7 +860,7 @@ async def unblock_waiting_steps(
         allowed_stages.append("PERSON_DETECTION")
     if "DAMAGE_CLASSIFICATION" in active_tasks:
         allowed_stages.append("BUILDING_DAMAGE")
-    if "HAZARD_DETECTION" in active_tasks:
+    if "HAZARD_SEGMENTATION" in active_tasks:
         allowed_stages.append("HAZARD_DETECTION")
     if not allowed_stages:
         return []
@@ -872,7 +902,7 @@ async def cancel_steps(session: AsyncSession, batch_id: UUID) -> None:
     await session.execute(
         text("""
         UPDATE platform.ingest_steps
-           SET state = 'CANCELLED', updated_at = now()
+           SET state = 'CANCELLED', current_job_id = NULL, updated_at = now()
          WHERE batch_id = :batch
            AND state IN (
                'PENDING', 'RUNNING', 'WAITING_MODEL', 'WAITING_CAPABILITY', 'WAITING_INPUT'
