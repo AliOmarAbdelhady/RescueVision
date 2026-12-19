@@ -177,6 +177,7 @@ async function generate() {
     batchCreate: schemas.BatchCreate,
     batchEdit: schemas.BatchEdit,
     batchSummary: schemas.BatchSummary,
+    fileDownload: schemas.FileDownload,
     batchCounts: schemas.BatchCounts,
     batchFilesAdd: schemas.BatchFilesAdd,
     batchFilesReceipt: schemas.BatchFilesReceipt,

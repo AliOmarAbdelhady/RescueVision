@@ -4,7 +4,7 @@ import {
   analyzeAccepted, analyzeRequest, batchActionReceipt, batchArtifact, batchCancelRequest,
   batchCreate, batchEdit, batchFile, batchFileCorrected, batchFileCorrection, batchFilesAdd, batchFilesReceipt,
   batchProposal, batchResumeRequest, batchStep, batchSummary, completeFileRequest, fileAccepted, fileParts,
-  imageDetail, preflightAccepted, preflightRequest, proposalReviewed, proposalReviewRequest, signedParts,
+  fileDownload, preflightAccepted, preflightRequest, proposalReviewed, proposalReviewRequest, signedParts,
   signPartsRequest, stepAccepted, stepRetryRequest,
 } from "./generated/imagery.gen";
 import type { components } from "./generated/openapi";
@@ -115,14 +115,14 @@ export function ingest(client: Gateway, scope: Scope, incident: string) {
       const url = destination(origin, artifact.download_url);
       return signedRanges(url, Date.now(), signal, send);
     },
-    sourceImage: async (origin: string, imageId: string, signal: AbortSignal, send: ObjectFetch = fetch) => {
+    sourceImage: async (origin: string, batchId: string, fileId: string, signal: AbortSignal, send: ObjectFetch = fetch) => {
       if (!storageOrigin(origin)) throw new ApiError(0);
       const start = Date.now();
-      const { data } = await client.GET("/api/v1/incidents/{incident_id}/images/{image_id}", {
-        params: { path: { ...path, image_id: uuid(imageId) }, query: { include_download_url: true } },
+      const { data } = await client.GET("/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/download", {
+        params: { path: { ...path, batch_id: uuid(batchId), file_id: uuid(fileId) } },
         signal, cache: "no-store",
       });
-      const image = checked(imageDetail.and(z.object({ id: z.literal(imageId) })), data);
+      const image = checked(fileDownload.and(z.object({ file_id: z.literal(fileId) })), data);
       if (!image.download_url) throw new ApiError(0);
       const url = destination(origin, image.download_url);
       return signedFile(url, start, 500, signal, send);
@@ -161,12 +161,13 @@ export function ingest(client: Gateway, scope: Scope, incident: string) {
     uploadFile: async (
       batchId: string,
       fileId: string,
-      blob: Blob,
+      blob: Blob | ArrayBuffer,
       sha256: string,
       origin: string,
       signal: AbortSignal,
       onProgress?: (sentBytes: number) => void,
       send: ObjectFetch = fetch,
+      random: () => string = () => crypto.randomUUID(),
     ) => {
       if (!storageOrigin(origin)) throw new ApiError(0);
       signal.throwIfAborted();
@@ -190,13 +191,13 @@ export function ingest(client: Gateway, scope: Scope, incident: string) {
         const chunk = missing.slice(i, i + 64);
         const signed = await signParts(batchId, fileId, {
           part_numbers: chunk, upload_generation: state.upload_generation,
-        }, crypto.randomUUID(), signal);
+        }, random(), signal);
         if (Date.parse(signed.expires_at) <= Date.now()) throw new ApiError(409, "upload_closed");
         for (const item of signed.parts) {
           signal.throwIfAborted();
           const url = destination(origin, item.put_url);
           const start = (item.part_number - 1) * state.part_size;
-          const slice = blob.slice(start, Math.min(blob.size, start + state.part_size));
+          const slice = blob.slice(start, start + state.part_size);
           const response = await send(url, {
             method: "PUT", body: slice, signal,
             credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
@@ -204,7 +205,7 @@ export function ingest(client: Gateway, scope: Scope, incident: string) {
           if (!response.ok) throw new ApiError(response.status);
           const etag = response.headers.get("ETag") ?? response.headers.get("etag") ?? "";
           etags.push({ part_number: item.part_number, etag: etag.replaceAll('"', "") });
-          sent += slice.size;
+          sent += "size" in slice ? slice.size : slice.byteLength;
           onProgress?.(sent);
         }
       }
@@ -214,7 +215,7 @@ export function ingest(client: Gateway, scope: Scope, incident: string) {
         manifest_sha256: sha256,
         upload_generation: state.upload_generation,
         multipart_etags: etags,
-      }, crypto.randomUUID(), signal);
+      }, random(), signal);
     },
     preflight: async (batchId: string, revision: number, key: string) => {
       const body = checked(preflightRequest, { revision });

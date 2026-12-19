@@ -1,4 +1,4 @@
-// Contract SHA256 49bbfaa79f60907a015d2ebe7010b8f7d8e1622521b621a7b2320c598160bf14
+// Contract SHA256 ba0f8a5a58d90bfb0f57ca8074168c840367ccc3a3748c9e75abf02043f14412
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -1716,6 +1716,23 @@ export interface paths {
         put?: never;
         /** Complete Batch File */
         post: operations["complete_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Batch File */
+        get: operations["download_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__download_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3887,6 +3904,22 @@ export interface components {
             /** Revision */
             revision: number;
         };
+        /** BatchGroup */
+        BatchGroup: {
+            /** Camera Model */
+            camera_model?: string | null;
+            /** File Ids */
+            file_ids: string[];
+            /** Group Key */
+            group_key: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "PHOTO" | "VIDEO" | "GEOTIFF" | "ARCHIVE" | "TILE_ARCHIVE" | "UNKNOWN";
+            /** Needs Review Reasons */
+            needs_review_reasons: string[];
+        };
         /** BatchProposal */
         BatchProposal: {
             /** Confidence */
@@ -3977,6 +4010,8 @@ export interface components {
             expires_at: string | null;
             /** Generation */
             generation: number;
+            /** Groups */
+            groups?: components["schemas"]["BatchGroup"][];
             /**
              * Id
              * Format: uuid
@@ -5017,6 +5052,25 @@ export interface components {
             state: "DECLARED" | "UPLOADING" | "UPLOADED" | "VERIFIED" | "SKIPPED" | "REJECTED";
             /** Status Url */
             status_url: string;
+        };
+        /** FileDownload */
+        FileDownload: {
+            /** Download Url */
+            download_url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Mime Type */
+            mime_type: string | null;
+            /** Relative Path */
+            relative_path: string;
         };
         /** FileParts */
         FileParts: {
@@ -14040,6 +14094,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    download_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__download_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+                file_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDownload"];
                 };
             };
             /** @description Problem details (RFC 9457). */

@@ -116,3 +116,21 @@ test("listAllFiles pages through next_cursor until complete", async () => {
   const all = await api.listAllFiles(batchId);
   expect(all.map(f => f.relative_path)).toEqual(["a.jpg", "b.jpg"]);
 });
+
+test("proposal preview uses the batch file grant and omits credentials", async () => {
+  const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, "");
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    expect(new URL(request.url).pathname).toBe(`/api/v1/incidents/${incident}/ingest-batches/${batchId}/files/${fileId}/download`);
+    return Promise.resolve(Response.json({
+      file_id: fileId, relative_path: "photo.jpg", mime_type: "image/jpeg",
+      expires_at: "2099-01-01T00:00:00Z",
+      download_url: `${origin}/photo?X-Amz-Signature=test&X-Amz-Date=${stamp}&X-Amz-Expires=60`,
+    }));
+  } });
+  const api = ingest(client, { channel: "web", actor: key }, incident);
+  const blob = await api.sourceImage(origin, batchId, fileId, new AbortController().signal, (_, init) => {
+    expect(init.credentials).toBe("omit");
+    return Promise.resolve(new Response("img", { headers: { "content-length": "3" } }));
+  });
+  expect(blob.size).toBe(3);
+});
