@@ -23,6 +23,7 @@ export function Device({ session, actor, locale, lock }: Props) {
     return () => { active.current = false; };
   }, []);
   const [registered, show] = useState(session.registered);
+  if (!registered && process.env.EXPO_PUBLIC_PUSH_ENABLED === "false") return null;
   async function change() {
     if (busy) return;
     wait(true);

@@ -56,3 +56,15 @@ test("the catalogued device conflict stays visible without claiming registration
   expect(await view.findByText(t("errors.device_unavailable"))).toBeTruthy();
   expect(view.queryByText(t("deviceSaved"))).toBeNull();
 });
+
+test("a release without push credentials has no registration prompt", async () => {
+  const previous: unknown = process.env.EXPO_PUBLIC_PUSH_ENABLED;
+  process.env.EXPO_PUBLIC_PUSH_ENABLED = "false";
+  try {
+    const { view } = await setup();
+    expect(view.queryByText(t("deviceAdd"))).toBeNull();
+  } finally {
+    if (typeof previous !== "string") delete process.env.EXPO_PUBLIC_PUSH_ENABLED;
+    else process.env.EXPO_PUBLIC_PUSH_ENABLED = previous;
+  }
+});

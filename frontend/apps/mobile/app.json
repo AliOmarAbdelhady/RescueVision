@@ -2,25 +2,28 @@
   "expo": {
     "name": "RescueVision",
     "slug": "rescuevision",
+    "version": "0.1.0",
+    "icon": "./icon.png",
     "scheme": "rescuevision",
     "locales": { "en": "./permissions/en.json", "ar": "./permissions/ar.json" },
     "ios": {
+      "buildNumber": "1",
       "bundleIdentifier": "org.rescuevision.field",
       "infoPlist": { "CADisableMinimumFrameDurationOnPhone": true }
     },
     "android": {
+      "versionCode": 1,
+      "adaptiveIcon": { "foregroundImage": "./adaptive.png" },
       "allowBackup": false,
       "package": "org.rescuevision.field"
     },
     "plugins": [
       "expo-router",
       "@maplibre/maplibre-react-native",
-      "expo-dev-client",
       "expo-localization",
       "expo-secure-store",
       ["expo-local-authentication", { "faceIDPermission": "Allow RescueVision to use Face ID to unlock your saved session." }],
       ["expo-sqlite", { "useSQLCipher": true }],
-      "expo-notifications",
       ["expo-location", {
         "locationAlwaysAndWhenInUsePermission": false,
         "locationAlwaysPermission": false,
