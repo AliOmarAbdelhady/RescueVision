@@ -14,7 +14,7 @@ const etag = "1".repeat(32);
 const now = "2026-12-19T00:00:00Z";
 
 const mockPick = jest.fn();
-const mockPut = jest.fn();
+const mockPut = jest.fn<Promise<Response>, [URL, RequestInit]>();
 jest.mock("expo-crypto", () => ({
   randomUUID: () => jest.requireActual<typeof import("node:crypto")>("node:crypto").randomUUID(),
 }));
@@ -188,6 +188,10 @@ test("review defect 4: mobile retry after PUT failure matches existing server fi
   await fireEvent.press(view.getByText(t("ingestMobilePick")));
   await view.findByText("retry.jpg");
 
+  await fireEvent.press(view.getByRole("button", { name: t("ingestBatches") }));
+  await fireEvent.press(view.getByText(t("ingestBatches")));
+  expect(view.getByText("retry.jpg")).toBeTruthy();
+
   // First send: POST /files succeeds, PUT fails -> stays unsent, does NOT show sent
   await fireEvent.press(view.getByText(t("ingestMobileSend")));
   await view.findByText(t("errors.unknown"));
@@ -200,4 +204,36 @@ test("review defect 4: mobile retry after PUT failure matches existing server fi
   await view.findByText(t("ingestMobileSent"));
   expect(addCalls).toBe(1);
   expect(mockPut).toHaveBeenCalledTimes(2);
+  expect(mockPut.mock.calls[1]?.[1].body).toBeInstanceOf(ArrayBuffer);
+});
+
+test.each([true, false])("Arabic preflight failure and group respect retry authority (%s)", async allowed => {
+  const locale = language("ar");
+  const { t } = locale;
+  const failed = { ...batch, state: "FAILED", allowed_actions: allowed ? ["PREFLIGHT"] : [],
+    groups: [{ group_key: "photo", media_kind: "PHOTO", file_ids: [fileId], needs_review_reasons: ["missing_gps"] }] };
+  const posts: Request[] = [];
+  const client = gateway({ baseUrl: "https://api.example", send: request => {
+    if (request.method === "POST") {
+      posts.push(request);
+      return Promise.resolve(Response.json({ batch_id: batchId, revision: 2, status_url: "/s" }, { status: 202 }));
+    }
+    const items = new URL(request.url).pathname.endsWith("/steps")
+      ? [{ ...step, stage: "PREFLIGHT", state: "FAILED", reason_code: "preflight_failed", blocker_codes: [] }] : [failed];
+    return Promise.resolve(Response.json({ items, next_cursor: null }));
+  } });
+  const view = await render(<QueryClientProvider client={cache}>
+    <IngestStatus client={client} scope={{ channel: "mobile", actor }} incident={incident} locale={locale} canUpload saving={jest.fn()} />
+  </QueryClientProvider>);
+  await fireEvent.press(view.getByText(t("ingestBatches")));
+  await fireEvent.press(await view.findByText(batch.name));
+  await view.findByText(t("stepReason_preflight_failed"));
+  expect(view.getByText(t("skip_missing_gps"))).toBeTruthy();
+  if (allowed) {
+    await fireEvent.press(view.getByText(t("ingestPreflightRetry")));
+    expect(posts).toHaveLength(1);
+    expect(posts[0]?.url).toContain("/preflight");
+  } else {
+    expect(view.queryByText(t("ingestPreflightRetry"))).toBeNull();
+  }
 });

@@ -30,6 +30,7 @@ const analyst: Profile = {
 };
 
 const batch = {
+  groups: [{ group_key: "camera", media_kind: "PHOTO", file_ids: [fileId], needs_review_reasons: [] }],
   id: batchId, incident_id: incidentId, parent_id: null, name: "Flight 1", state: "READY",
   revision: 2, generation: 7, plan_digest: sha, allowed_actions: ["EDIT", "ADD_FILES", "ANALYZE", "CANCEL"],
   part_size: 4, max_concurrent_files: 4, max_files_per_request: 100, max_page_size: 100,
@@ -117,6 +118,9 @@ test.each(["ar", "en"] as const)("translates file/step codes, shows artifact dow
   expect(view.getAllByText(new RegExp(t("fileState_SKIPPED"))).length).toBeGreaterThan(0);
   expect(view.getByText(t("stepReason_worker_timeout"))).toBeTruthy();
   expect(view.queryByText(/worker_timeout/)).toBeNull();
+  await user.click(view.getByRole("button", { name: t("ingestSelectGroup").replace("{number}", (1).toLocaleString(tag)) }));
+  expect(view.getAllByRole("checkbox", { checked: true })).toHaveLength(1);
+  await user.click(view.getByRole("button", { name: t("ingestClearSelected") }));
   // Item 6: proposal list renders translated kind, file name (not raw ID), source image open & inline Confirm
   expect(view.queryByLabelText(t("ingestProposalId"))).toBeNull();
   expect(await view.findByText(/Detector · v1/)).toBeTruthy();
@@ -353,7 +357,9 @@ test("review defect 3: failed preflight step shows an alert and explicit retry w
   const { t } = locale;
   const preflightCalls: Request[] = [];
   const failedBatch = {
-    ...batch, state: "PREFLIGHT", plan_digest: null, allowed_actions: ["PREFLIGHT", "CANCEL"],
+    ...batch,
+    groups: [{ group_key: "photo", media_kind: "PHOTO", file_ids: [fileId], needs_review_reasons: ["conflicting_thermal_tags"] }],
+    state: "FAILED", plan_digest: null, allowed_actions: ["PREFLIGHT", "CANCEL"],
     counts: { ...batch.counts, total_files: 2, uploaded_files: 2, verified_files: 2, skipped_files: 0 },
   };
   const failedStep = {
@@ -386,6 +392,8 @@ test("review defect 3: failed preflight step shows an alert and explicit retry w
 
   await user.click(await view.findByRole("button", { name: "Flight 1" }));
   await view.findByText(t("ingestPreflightFailed"));
+  expect(view.queryByRole("button", { name: t("ingestStepRetry") })).toBeNull();
+  expect(view.getByText(t("ingestThermalConflict"))).toBeTruthy();
   expect(preflightCalls).toHaveLength(0);
   await user.click(view.getByRole("button", { name: t("ingestPreflightRetry") }));
   await user.click(view.getByRole("button", { name: t("continueAction") }));

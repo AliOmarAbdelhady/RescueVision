@@ -50,3 +50,20 @@ const failures = {
 export function jobFailure(t: Locale["t"], code: string) {
   return t(Object.hasOwn(failures, code) ? failures[code as keyof typeof failures] : "failureOther");
 }
+
+const knownStepReasons = new Set(["preflight_failed", "worker_timeout", "model_unapproved", "capability_disabled", "missing_input"]);
+export function stepReason(t: Locale["t"], code: string) {
+  if (knownStepReasons.has(code)) {
+    return t(`stepReason_${code as "preflight_failed" | "worker_timeout" | "model_unapproved" | "capability_disabled" | "missing_input"}`);
+  }
+  return t("stepReason_unknown");
+}
+
+export function groupLabel(locale: Locale, index: number, kind: string, count: number) {
+  return locale.t("ingestGroup").replace("{number}", (index + 1).toLocaleString(locale.locale))
+    .replace("{kind}", kind).replace("{count}", count.toLocaleString(locale.locale));
+}
+
+export function groupReason(t: Locale["t"], reason: string) {
+  return t(reason === "missing_gps" ? "skip_missing_gps" : reason === "conflicting_thermal_tags" ? "ingestThermalConflict" : "ingestGroupReview");
+}

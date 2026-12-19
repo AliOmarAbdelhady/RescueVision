@@ -5,7 +5,7 @@ import { Text, View } from "react-native";
 import { z } from "zod";
 import { ingest, intent, type BatchSummary, type Gateway, type Ingest, type Scope } from "@rescuevision/api";
 import { sha256 } from "@rescuevision/api/src/sha256";
-import type { language } from "@rescuevision/i18n";
+import { groupLabel, groupReason, stepReason, type language } from "@rescuevision/i18n";
 import { Action, Field, FieldPanel, SectionHeading } from "@rescuevision/ui/native";
 import { ingestPhotoService } from "../services";
 import { message, report, Status } from "../status";
@@ -32,13 +32,13 @@ function formatUnsent(template: string, count: number, tag: string) {
   return template.replace("{count}", count.toLocaleString(tag));
 }
 
-function MobileUpload({ api, batch, locale, saving, onUploaded }: {
+function MobileUpload({ api, batch, locale, saving, onUploaded, queued, setQueued }: {
   api: Ingest; batch: BatchSummary; locale: ReturnType<typeof language>;
+  queued: PickedPhoto[]; setQueued: React.Dispatch<React.SetStateAction<PickedPhoto[]>>;
   saving: (busy: boolean) => void; onUploaded: () => void;
 }) {
   const { t } = locale;
   const [service] = useState(() => ingestPhotoService());
-  const [queued, setQueued] = useState<PickedPhoto[]>([]);
   const [busy, lock] = useState(false);
   const [error, fail] = useState<string>();
   const [sentNotice, setSentNotice] = useState(false);
@@ -55,12 +55,17 @@ function MobileUpload({ api, batch, locale, saving, onUploaded }: {
       fail(t("ingestMobileLimit"));
       return;
     }
+    lock(true);
     try {
+      saving(true);
       const picked = await service.pick();
       if (!picked) return;
       setQueued(prev => [...prev, { id: randomUUID(), ...picked }]);
     } catch (cause) {
       fail(cause instanceof RangeError ? t("sosPhotoInvalid") : message(locale, cause));
+    } finally {
+      lock(false);
+      saving(false);
     }
   }
 
@@ -113,8 +118,7 @@ function MobileUpload({ api, batch, locale, saving, onUploaded }: {
           remaining.push(item);
           continue;
         }
-        const blob = new Blob([record.item.bytes], { type: record.item.type });
-        await api.uploadFile(batch.id, record.fileId, blob, record.digest, service.origin, controller.signal, undefined, service.send);
+        await api.uploadFile(batch.id, record.fileId, record.item.bytes, record.digest, service.origin, controller.signal, undefined, service.send, randomUUID);
         uploaded += 1;
       }
       setQueued(remaining);
@@ -158,23 +162,53 @@ function formatCounts(template: string, counts: BatchSummary["counts"], tag: str
   return template.replace(/\{(\w+)\}/g, (_, key: string) => values[key] ?? "");
 }
 
-function Steps({ api, batchId, batchState, locale }: {
-  api: Ingest; batchId: string; batchState: string; locale: ReturnType<typeof language>;
+function Steps({ api, batch, canUpload, locale }: {
+  api: Ingest; batch: BatchSummary; canUpload: boolean; locale: ReturnType<typeof language>;
 }) {
   const { t } = locale;
-  const query = api.useSteps(batchId);
+  const query = api.useSteps(batch.id);
+  const refresh = api.useChanges();
+  const [attempt] = useState(() => intent(randomUUID));
+  const [busy, lock] = useState(false);
+  const [error, fail] = useState<string>();
+  async function retry() {
+    lock(true);
+    fail(undefined);
+    try {
+      await attempt.send({ id: batch.id, revision: batch.revision }, key => api.preflight(batch.id, batch.revision, key));
+      await refresh();
+    } catch (cause) {
+      fail(message(locale, cause));
+    } finally {
+      lock(false);
+    }
+  }
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
-  const hasWaiting = batchState === "WAITING" || Boolean(rows?.some(step => waitingStates.has(step.state)));
+  const hasWaiting = batch.state === "WAITING" || Boolean(rows?.some(step => waitingStates.has(step.state)));
   return <View className="gap-2 border-bs border-border pbs-3">
     <Status query={query} locale={locale} />
+    {!!batch.groups?.length && <Text className="font-sans text-base font-semibold text-fg">{t("ingestGroups")}</Text>}
+    {batch.groups?.map((group, index) => <View key={group.group_key}>
+      <Text className="font-sans text-sm text-fg">{groupLabel(locale, index, t(`fileKind_${group.media_kind}`), group.file_ids.length)}</Text>
+      {group.camera_model && <Text className="font-mono text-sm text-fg-muted">{group.camera_model}</Text>}
+      {group.needs_review_reasons.map(reason => <Text key={reason} className="font-sans text-sm text-severity-moderate">{groupReason(t, reason)}</Text>)}
+    </View>)}
+    {error && <Text accessibilityRole="alert" className="font-sans text-sm text-severity-high">{error}</Text>}
     {hasWaiting && <Text accessibilityLiveRegion="polite" className="font-sans text-sm font-semibold text-severity-moderate">
       {t("ingestWaitingNotice")}
     </Text>}
+    {query.hasNextPage && <Action disabled={query.isFetching} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
     {rows?.map(step => <View key={step.id} className="gap-1 rounded-lg bg-surface-raised p-3">
       <Text className="font-sans text-base font-semibold text-fg">{t(`stage_${step.stage}`)}</Text>
       <Text className={waitingStates.has(step.state) ? "font-sans text-sm font-semibold text-severity-moderate" : "font-sans text-sm text-fg-muted"}>
         {t(`step_${step.state}`)}
       </Text>
+      {step.reason_code && <Text className="font-sans text-sm text-fg-muted">{stepReason(t, step.reason_code)}</Text>}
+      {step.stage === "PREFLIGHT" && step.state === "FAILED" && <>
+        <Text accessibilityRole="alert" className="font-sans text-sm text-severity-high">{t("ingestPreflightFailed")}</Text>
+        {canUpload && batch.allowed_actions.includes("PREFLIGHT") && <Action disabled={busy} label={t("ingestPreflightRetry")}
+          onPress={() => { retry().catch(report); }} />}
+      </>}
       {step.blocker_codes.length > 0 && <Text className="font-sans text-sm text-severity-moderate">
         {step.blocker_codes.map(code => t(`blocker_${code}`)).join(" · ")}
       </Text>}
@@ -185,13 +219,15 @@ function Steps({ api, batchId, batchState, locale }: {
 export function IngestStatus({ client, scope, incident, locale, canUpload, saving }: Props) {
   const { t } = locale;
   const [api] = useState(() => ingest(client, scope, incident));
+  const [queued, setQueued] = useState<PickedPhoto[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [open, toggle] = useState(false);
   const [selected, select] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [busy, lock] = useState(false);
   const [error, fail] = useState<string>();
-  const [attempt] = useState(() => intent());
+  const [attempt] = useState(() => intent(randomUUID));
 
   const query = api.useBatches();
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
@@ -220,30 +256,33 @@ export function IngestStatus({ client, scope, incident, locale, canUpload, savin
   }
 
   return <FieldPanel>
-    <Action expanded={open} variant={open ? "primary" : "secondary"} label={t("ingestBatches")} onPress={() => { toggle(!open); }} />
+    <Action disabled={uploading} expanded={open} variant={open ? "primary" : "secondary"} label={t("ingestBatches")} onPress={() => { toggle(!open); }} />
     {open && <View className="gap-3 border-bs border-border pbs-4">
       <SectionHeading icon={Layers} label={t("ingestBatches")} />
       {canUpload && <>
-        <Action variant="secondary" label={t(creating ? "cancel" : "ingestNewBatch")} onPress={() => { setCreating(!creating); fail(undefined); }} />
+        <Action disabled={busy || uploading || queued.length > 0} variant="secondary" label={t(creating ? "cancel" : "ingestNewBatch")} onPress={() => { setCreating(!creating); fail(undefined); }} />
         {creating && <View className="gap-2">
           {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{error}</Text>}
           <Field label={t("ingestBatchName")} value={name} maxLength={480} onChange={setName} />
-          <Action disabled={busy} label={t("continueAction")} onPress={() => { createBatch().catch(report); }} />
+          <Action disabled={busy || uploading || queued.length > 0} label={t("continueAction")} onPress={() => { createBatch().catch(report); }} />
         </View>}
       </>}
       <Status query={query} locale={locale} />
+      {queued.length > 0 && (!canUpload || !rows?.some(row => row.id === selected && row.allowed_actions.includes("ADD_FILES"))) &&
+        <Action disabled={uploading} label={t("ingestClear")} onPress={() => { setQueued([]); }} />}
       {query.isSuccess && !rows?.length && <Text className="py-2 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
+      {query.hasNextPage && <Action disabled={query.isFetching} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
       {rows?.map(row => {
         const counts = formatCounts(t("ingestCounts"), row.counts, locale.locale);
         return <View key={row.id} className="gap-2 border-bs border-border pbs-3">
-          <Action expanded={selected === row.id} variant="secondary" label={row.name}
+          <Action disabled={busy || uploading || queued.length > 0} expanded={selected === row.id} variant="secondary" label={row.name}
             onPress={() => { select(selected === row.id ? undefined : row.id); }} />
           <Text className="font-sans text-sm font-medium text-fg">{t(`batch_${row.state}`)}</Text>
           <Text className="font-sans text-sm text-fg-muted">{counts}</Text>
           {selected === row.id && <>
             {canUpload && row.allowed_actions.includes("ADD_FILES") &&
-              <MobileUpload api={api} batch={row} locale={locale} saving={saving} onUploaded={() => { query.refetch().catch(report); }} />}
-            <Steps api={api} batchId={row.id} batchState={row.state} locale={locale} />
+              <MobileUpload api={api} batch={row} locale={locale} queued={queued} setQueued={setQueued} saving={value => { saving(value); setUploading(value); }} onUploaded={() => { query.refetch().catch(report); }} />}
+            <Steps api={api} batch={row} canUpload={canUpload} locale={locale} />
           </>}
         </View>;
       })}

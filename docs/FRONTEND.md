@@ -9,7 +9,7 @@ frontend/
   apps/web/            Vite + React + TanStack Router (static build served by Caddy)
     src/routes/        file-based routes; pages compose widgets and shared components
     src/features/<f>/  feature widgets, hooks and view logic (no raw API calls)
-  apps/mobile/         Expo Router app, development builds only
+  apps/mobile/         Expo Router app, development and store builds
     src/features/<f>/  same idea as web
     src/services/      native adapters: location, storage, camera, background tasks
   packages/api/        generated OpenAPI client + TanStack Query hooks + SSE client (the only way to call the backend)
@@ -62,7 +62,7 @@ A page such as `/incidents/$incidentId` does not hard-code its panels. It loads 
 
 | ID | Rule | Gate |
 |---|---|---|
-| M1 | Development builds only (never Expo Go). Same tokens and translations through NativeWind and React Native Reusables; native accessibility labels on every control; test in Arabic with large text. | `react-native/no-color-literals`, `no-inline-styles`, `no-raw-text`, `no-unused-styles` |
+| M1 | Use a native development build for testing (never Expo Go). Same tokens and translations through NativeWind and React Native Reusables; native accessibility labels on every control; test in Arabic with large text. | `react-native/no-color-literals`, `no-inline-styles`, `no-raw-text`, `no-unused-styles` |
 | M2 | Commands made offline are saved in SQLite with user, incident, idempotency key, payload version, expiry and retry state. **A queued SOS stays visibly "not sent" until the server confirms it.** | Kill-and-restart tests between save, send and confirm |
 | M3 | Ask for location permission in context; track in the background only during a visible, authorized shift; stop on logout or revoke; show the age and accuracy of the last fix. | Permission and revoke tests |
 | M4 | Session secrets in SecureStore; offline data separated per user and deleted on sign-out. | Account-switch tests |
@@ -90,3 +90,9 @@ Use the sliders in the header to choose light or dark mode. The eight bundled sc
 On a cold start the native splash (`expo-splash-screen`, configured in `app.json`) shows the iris on the dark surface. The animated intro in `apps/mobile/src/launch-intro.tsx` then takes over from a matching first frame: the dial draws in around the iris, the mark rises, the wordmark rises letter by letter (word by word in Arabic, so the letters stay joined), and the intro fades into the app after about two seconds. The app mounts underneath from the start, so the intro never delays sign-in or SOS, and a tap skips it. With reduced motion it is a short crossfade. Motion uses Reanimated `Keyframe` entering and exiting animations, because the lint rules ban inline styles.
 
 The mobile app needs a fresh development build for its native glass, SVG and gradient modules. The header uses Liquid Glass on supported iOS devices. The field app uses a tinted surface elsewhere. The operating system's reduced transparency setting hides the photograph and survey marks on supported devices.
+
+## Bulk imagery review
+
+The web console and field app show the server’s capture groups, review reasons and failed automatic checks. Only an uploader with the batch’s PREFLIGHT action can retry that check. The console selects up to 25 loaded files from a group for one correction or exclusion. Each successful correction advances the revision used for the next file.
+
+Proposal previews resolve a verified batch file through ING-20. The web client checks the returned file ID, storage origin and signature lifetime, fetches without credentials, and revokes the local preview when closed. The field app sends photo parts as byte buffers. The unsent selection survives collapsing the batch panel within an incident, but leaves memory when the incident screen unmounts.

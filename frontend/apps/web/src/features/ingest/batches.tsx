@@ -1,3 +1,4 @@
+import { groupLabel, groupReason, stepReason } from "@rescuevision/i18n";
 import { Layers } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
@@ -31,14 +32,6 @@ const waitingStates = new Set(["WAITING_MODEL", "WAITING_CAPABILITY", "WAITING_I
 const needsUploadStates = new Set<BatchFile["state"]>(["DECLARED", "UPLOADING"]);
 const productTargets = ["", "ORTHOMOSAIC", "MESH_3D_TILES"] as const;
 type ProductTarget = typeof productTargets[number];
-
-const knownStepReasons = new Set(["worker_timeout", "model_unapproved", "capability_disabled", "missing_input"]);
-function stepReason(t: Locale["t"], code: string) {
-  if (knownStepReasons.has(code)) {
-    return t(`stepReason_${code as "worker_timeout" | "model_unapproved" | "capability_disabled" | "missing_input"}`);
-  }
-  return t("stepReason_unknown");
-}
 
 const knownMediaKinds = new Set(["PHOTO", "VIDEO", "GEOTIFF", "ARCHIVE", "TILE_ARCHIVE", "UNKNOWN"]);
 function mediaKindLabel(t: Locale["t"], code: string) {
@@ -79,7 +72,7 @@ function useBatchUploading(id: string) {
     trayRow ? trayRow.queue.subscribe : noopSubscribe,
     trayRow ? trayRow.queue.snapshot : emptySnapshot,
   );
-  return Boolean(snapshot && (snapshot.counts.waiting > 0 || snapshot.counts.sending > 0));
+  return Boolean(snapshot && (snapshot.counts.failed > 0 || snapshot.counts.waiting > 0 || snapshot.counts.sending > 0));
 }
 
 const workerHash = hasher();
@@ -96,7 +89,14 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
   const command = useCommand({ api, locale });
   const query = api.useFiles(batch.id, exceptionsOnly);
   const rows = useMemo(() => query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined, [query.isSuccess, query.data]);
-  const editableIds = useMemo(() => (rows ?? []).filter(f => f.state !== "VERIFIED").map(f => f.id), [rows]);
+  const editableIds = useMemo(() => (rows ?? []).map(f => f.id), [rows]);
+  const membership = useMemo(() => {
+    const groups = new Map<string, number>();
+    batch.groups?.forEach((group, index) => {
+      for (const id of group.file_ids) groups.set(id, index + 1);
+    });
+    return groups;
+  }, [batch.groups]);
   const activeSelected = useMemo(() => selectedIds.filter(id => editableIds.includes(id)), [selectedIds, editableIds]);
 
   function toggleOne(id: string) {
@@ -137,6 +137,9 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
     {bulkNotice && <p role="status" className="text-sm font-medium text-severity-moderate">{bulkNotice}</p>}
     {canEdit && editableIds.length > 0 && <div className="flex flex-wrap items-center gap-2">
       <Action variant="secondary" label={t("ingestSelectAll")} onPress={() => { setSelectedIds(editableIds.slice(0, 25)); }} />
+      {Array.from(new Set(editableIds.map(id => membership.get(id)))).map(number => number && <Action key={number}
+        variant="secondary" label={fill(t("ingestSelectGroup"), { number: number.toLocaleString(locale.locale) })}
+        onPress={() => { setSelectedIds(editableIds.filter(id => membership.get(id) === number).slice(0, 25)); }} />)}
       {activeSelected.length > 0 && <>
         <Action variant="secondary" label={t("ingestClearSelected")} onPress={() => { setSelectedIds([]); }} />
         <p className="text-sm font-medium tabular-nums">{fill(t("ingestSelectedCount"), { count: activeSelected.length.toLocaleString(locale.locale) })}</p>
@@ -166,14 +169,15 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
       {rows?.map(file => <article key={file.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 text-sm wrap-anywhere">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            {canEdit && file.state !== "VERIFIED" && <input type="checkbox" aria-label={`${t("ingestSelectFile")} ${file.relative_path}`}
-              checked={activeSelected.includes(file.id)} onChange={() => { toggleOne(file.id); }} />}
+            {canEdit && <input type="checkbox" aria-label={`${t("ingestSelectFile")} ${file.relative_path}`}
+              disabled={activeSelected.length >= 25 && !activeSelected.includes(file.id)} checked={activeSelected.includes(file.id)} onChange={() => { toggleOne(file.id); }} />}
             <bdi className="font-mono">{file.relative_path}</bdi>
           </div>
           <span className="tabular-nums text-fg-muted">{size(locale, file.size_bytes)}</span>
         </div>
+        {membership.has(file.id) && <p>{fill(t("ingestFileGroup"), { number: (membership.get(file.id) ?? 0).toLocaleString(locale.locale) })}</p>}
         <p>{t(`fileKind_${file.media_kind}`)} · {t(`fileState_${file.state}`)}{file.skip_reason ? ` · ${t(`skip_${file.skip_reason}`)}` : ""}</p>
-        {canEdit && file.state !== "VERIFIED" && <div className="flex flex-wrap gap-2">
+        {canEdit && <div className="flex flex-wrap gap-2">
           <Command {...command} label={t("ingestFixFile")} inputs={[
             ...pointFields(t),
             { key: "altitude_m", label: t("imageAltitude"), limit: 12, schema: altitude },
@@ -229,7 +233,7 @@ function BatchPipeline({ api, locale, batch, canAnalyze }: { api: Ingest; locale
           {step.blocker_codes.map(code => t(`blocker_${code}`)).join(" · ")}
         </p>}
         {step.reason_code && <p className="text-fg-muted">{stepReason(t, step.reason_code)}</p>}
-        {canAnalyze && step.state === "FAILED" && <Command {...command} label={t("ingestStepRetry")} run={async () => {
+        {canAnalyze && step.stage !== "PREFLIGHT" && step.state === "FAILED" && <Command {...command} label={t("ingestStepRetry")} run={async () => {
           await attempt.send({ step: step.id, attempt: step.attempt }, key => api.retryStep(batch.id, step.id, step.attempt, key));
           return t("done");
         }} />}
@@ -280,7 +284,7 @@ function ArtifactActions({ api, locale, item }: { api: Ingest; locale: Locale; i
   </div>;
 }
 
-function SourcePreview({ api, locale, imageId, label }: { api: Ingest; locale: Locale; imageId: string; label: string }) {
+function SourcePreview({ api, locale, batchId, fileId, label }: { api: Ingest; locale: Locale; batchId: string; fileId: string; label: string }) {
   const { t } = locale;
   const origin = storageOrigin(import.meta.env.VITE_STORAGE_ORIGIN as unknown);
   const [open, toggle] = useState(false);
@@ -290,7 +294,7 @@ function SourcePreview({ api, locale, imageId, label }: { api: Ingest; locale: L
     if (!open || !origin) return;
     const controller = new AbortController();
     let local: string | undefined;
-    api.sourceImage(origin, imageId, controller.signal).then(blob => {
+    api.sourceImage(origin, batchId, fileId, controller.signal).then(blob => {
       if (controller.signal.aborted) return;
       local = URL.createObjectURL(blob);
       setUrl(local);
@@ -301,8 +305,8 @@ function SourcePreview({ api, locale, imageId, label }: { api: Ingest; locale: L
       controller.abort();
       if (local) URL.revokeObjectURL(local);
     };
-  }, [api, imageId, locale, open, origin]);
-  if (!origin) return null;
+  }, [api, batchId, fileId, locale, open, origin]);
+  if (!origin) return <p>{t("uploadOrigin")}</p>;
   return <div className="grid gap-2">
     <Action variant="secondary" label={t(open ? "ingestCloseSource" : "ingestOpenSource")} onPress={() => {
       fail(undefined);
@@ -338,7 +342,7 @@ function BatchProposals({ api, locale, batch, canReview, fileNames }: {
             <bdi className="font-mono">{sourceName}</bdi>
             {item.frame_index !== null ? ` · ${fill(t("ingestSourceFrame"), { frame: item.frame_index.toLocaleString(locale.locale) })}` : ""}
           </p>}
-          {item.source_file_id && <SourcePreview api={api} locale={locale} imageId={item.source_file_id} label={sourceName ?? t("ingestSourceUnknown")} />}
+          {item.source_file_id && <SourcePreview api={api} locale={locale} batchId={batch.id} fileId={item.source_file_id} label={sourceName ?? t("ingestSourceUnknown")} />}
           {item.location && <p><bdi>{item.location.lat} · {item.location.lon}</bdi></p>}
           {canReview && item.review_state === "PENDING" && <div className="flex flex-wrap gap-2">
             <Command {...command} label={t("gradeConfirm")} run={async () => {
@@ -399,6 +403,7 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
 }) {
   const { t } = locale;
   const uploads = useUploads();
+  const refresh = api.useChanges();
   const [selection, setSelection] = useState<Selection>();
   const [targets, setTargets] = useState<Record<string, ProductTarget>>({});
   const [filter, setFilter] = useState("");
@@ -417,7 +422,7 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
   }, [filter, selection, targets]);
 
   async function start() {
-    if (!selection?.files.length || !origin || active.current) return;
+    if (activeInTray || !selection?.files.length || !origin || active.current) return;
     const controller = new AbortController();
     active.current = controller;
     wait(true);
@@ -455,6 +460,7 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
           })),
         }, crypto.randomUUID());
         revision = receipt.revision;
+        controller.signal.throwIfAborted();
         for (const registered of receipt.items) {
           if (!needsUploadStates.has(registered.state)) continue;
           const match = slice.find(item => item.clientId === registered.client_id);
@@ -464,6 +470,7 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
 
       const work = [...serverFiles.values()];
       if (!work.length) {
+        await refresh();
         setSelection(undefined);
         setTargets({});
         return;
@@ -475,17 +482,28 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
         await api.uploadFile(batch.id, meta.id, picked.file, meta.sha256, origin, signal, acknowledged);
       }, { lanes: batch.max_concurrent_files || 4 });
       queue.add(work.map(item => ({ id: item.file.id, value: item.picked, size: item.picked.file.size })));
+      const unsubscribe = queue.subscribe(() => {
+        const { counts } = queue.snapshot();
+        if (!counts.waiting && !counts.sending) {
+          if (!counts.failed) unsubscribe();
+          refresh().catch((error: unknown) => { fail(describe(locale, error).message); });
+        }
+      });
       uploads.add({
         id: batch.id, name: batch.name, incident: { name: incident.name, code: incident.code },
         queue, cancel: async () => {
           const latest = await api.getBatch(batch.id);
           await api.cancel(batch.id, latest.generation, crypto.randomUUID());
+          await refresh();
         },
       });
       setSelection(undefined);
       setTargets({});
     } catch (error) {
-      if (!controller.signal.aborted) fail(describe(locale, error).message);
+      if (!controller.signal.aborted) {
+        fail(describe(locale, error).message);
+        await refresh();
+      }
     } finally {
       active.current = null;
       wait(false);
@@ -495,7 +513,7 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
   return <div className="grid gap-3">
     {needsReselect && <p role="status" className="text-sm text-fg-muted">{t("ingestReselectHelp")}</p>}
     {!origin ? <p className="text-sm text-fg-muted">{t("uploadOrigin")}</p> : <>
-      <Picker locale={locale} disabled={busy} choose={next => { setSelection(next); setTargets({}); setFilter(""); }} />
+      <Picker locale={locale} disabled={busy || activeInTray} choose={next => { setSelection(next); setTargets({}); setFilter(""); }} />
       {selection && <>
         <p className="text-sm tabular-nums">{fill(t("ingestChosen"), {
           count: selection.files.length.toLocaleString(locale.locale),
@@ -532,9 +550,9 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
         </div>}
         <LeftOut skipped={selection.skipped} locale={locale} />
         <div className="flex flex-wrap gap-2">
-          {selection.files.length > 0 && <Action disabled={busy}
+          {selection.files.length > 0 && <Action disabled={busy || activeInTray}
             label={t(busy ? "loading" : needsReselect ? "ingestReselect" : "ingestStartUpload")}
-            onPress={() => { void start(); }} />}
+            onPress={() => { start().catch((error: unknown) => { fail(describe(locale, error).message); }); }} />}
           <Action variant="secondary" disabled={busy} label={t("ingestClear")} onPress={() => { setSelection(undefined); setTargets({}); setFilter(""); }} />
         </div>
       </>}
@@ -566,8 +584,8 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
   const existingFiles = useMemo(() => filesQuery.data?.pages.flatMap(p => p.items) ?? [], [filesQuery.data]);
   const fileNames = useMemo(() => new Map(existingFiles.map(file => [file.id, file.relative_path])), [existingFiles]);
   const preflightFailed = useMemo(
-    () => Boolean(stepsQuery.data?.pages.flatMap(p => p.items).some(step => step.stage === "PREFLIGHT" && step.state === "FAILED")),
-    [stepsQuery.data],
+    () => stepsQuery.isSuccess && Boolean(stepsQuery.data?.pages.flatMap(p => p.items).some(step => step.stage === "PREFLIGHT" && step.state === "FAILED")),
+    [stepsQuery.data, stepsQuery.isSuccess],
   );
   const actions = new Set(row?.allowed_actions ?? []);
   const terminal = row ? ["RUNNING", "COMPLETED", "CANCELLED", "FAILED"].includes(row.state) : false;
@@ -595,6 +613,13 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
             `${skipReasonLabel(t, reason)}: ${count.toLocaleString(locale.locale)}`).join(" · ")}
         </p>}
       </div>
+      {!!row.groups?.length && <section className="grid gap-2" aria-label={t("ingestGroups")}>
+        <h4 className="font-semibold">{t("ingestGroups")}</h4>
+        {row.groups.map((group, index) => <div key={group.group_key} className="grid gap-1 text-sm">
+          <p>{groupLabel(locale, index, t(`fileKind_${group.media_kind}`), group.file_ids.length)} <bdi>{group.camera_model}</bdi></p>
+          {group.needs_review_reasons.map(reason => <p key={reason} className="text-severity-moderate">{groupReason(t, reason)}</p>)}
+        </div>)}
+      </section>}
       {preflightFailed && <div className="grid gap-2">
         <p role="alert" className="text-sm font-medium text-severity-high">{t("ingestPreflightFailed")}</p>
         {canUpload && actions.has("PREFLIGHT") && <Command {...command} label={t("ingestPreflightRetry")} run={async () => {
@@ -633,7 +658,7 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
           return t("done");
         }} />}
       </div>
-      {canUpload && (actions.has("ADD_FILES") || row.state === "UPLOADING" || row.state === "DRAFT") &&
+      {canUpload && actions.has("ADD_FILES") &&
         <UploadSection api={api} locale={locale} batch={row} incident={incident} existing={existingFiles}
           activeInTray={activeInTray} hashFile={hashFile} />}
       <RecoveryBoundary locale={locale}>
