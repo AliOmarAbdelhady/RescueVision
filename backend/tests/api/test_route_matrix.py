@@ -2998,7 +2998,7 @@ async def _prepare_ingest(
                     quarantine_key,size_bytes,sha256,mime_type,media_kind,state
                 ) VALUES (
                     :id,:batch,:incident,'f0','flight/f0.jpg',
-                    'quarantine/'||CAST(:id AS text),1024,:sha,'image/jpeg','PHOTO',:file_state
+                    'quarantine/'||CAST(CAST(:id AS uuid) AS text),1024,:sha,'image/jpeg','PHOTO',:file_state
                 )
             """),
                 {
@@ -3008,6 +3008,15 @@ async def _prepare_ingest(
                     "incident": world.incident,
                     "sha": "a" * 64,
                 },
+            )
+        if operation[1].endswith("/parts"):
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_file_parts
+                    (file_id,upload_generation,part_number,size_bytes,etag)
+                VALUES (:id,1,1,1024,repeat('b',32))
+                """),
+                {"id": world.image},
             )
         if "{step_id}" in operation[1] or "{proposal_id}" in operation[1]:
             await conn.execute(
@@ -3457,6 +3466,9 @@ async def test_matrix_case(
     response = await _run(operation, cases, denial, db_client, matrix_data)
     expected = cases.ok_status if denial is None else EXPECTED[denial]
     assert response.status_code == expected, response.text
+    if denial is None and "ingest-batches" in operation[1] and operation[1].endswith("/parts"):
+        # Resume rechecks the same storage-confirmed part after a page reload.
+        assert len(response.json()["confirmed"]) == 1
 
 
 # --- The runner itself: every denial branch, against guarded and unguarded routes ----

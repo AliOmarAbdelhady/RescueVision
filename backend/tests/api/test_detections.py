@@ -48,7 +48,7 @@ async def test_od07_review_is_explicit_and_preserves_inference(
         events = await conn.scalars(
             text("""
             SELECT payload->>'status' FROM platform.incident_events
-            WHERE incident_id=:id AND type='detection.reviewed' ORDER BY id
+            WHERE incident_id=:id AND type='detection.reviewed' ORDER BY seq
         """),
             {"id": incident},
         )
