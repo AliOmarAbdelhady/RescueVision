@@ -796,6 +796,7 @@ async def retry_step(
                    reason_code = NULL,
                    updated_at = now()
              WHERE batch_id = :batch AND id = :step AND attempt = :attempt AND state = 'FAILED'
+               AND stage NOT IN ('PREFLIGHT', 'VERIFY')
             RETURNING id, attempt
         """),
             {"batch": batch_id, "step": step_id, "attempt": attempt},

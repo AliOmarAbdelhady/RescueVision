@@ -331,3 +331,10 @@ Migration 20261219001000 grants the worker insert access to the outbox kind and
 payload. An uploader can queue cleanup only for their own active incident batch
 and only for keys outside its artifacts. Batch list queries aggregate file and
 step counts separately for the requested page to avoid multiplying counts.
+
+Bulk scheduling shares the queue capacity trigger's transaction lock, then
+counts queued jobs before allocating at most three slots in total. Raster
+publication locks the current batch, step and job together after storage reads.
+If an archive upload fails partway through, the worker queues the promoted
+members for cleanup before retrying. Retry a failed preflight through the
+batch preflight endpoint. Only processing steps can be retried as jobs.

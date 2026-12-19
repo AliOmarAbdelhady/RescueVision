@@ -412,10 +412,13 @@ async def _record_verify_retry(
 
 
 def _inspect_and_upload_off_db(
-    storage: Quarantine, claimed: _ClaimedFile, local_path: Path, work_dir: Path
+    storage: Quarantine,
+    claimed: _ClaimedFile,
+    local_path: Path,
+    work_dir: Path,
+    uploaded_keys: list[str],
 ) -> _VerifyOutcome:
     """Run byte verification, ZIP extraction and S3 promotion with no DB transaction open."""
-    uploaded_keys: list[str] = []
     if claimed.media_kind == "ARCHIVE":
         inspect.verify_archive_container(local_path, claimed.size_bytes, claimed.sha256)
         members = inspect.extract_zip_safely(
@@ -497,6 +500,10 @@ async def _commit_verify_outcome(
             )
         ).fetchone()
         if state_row is None or state_row[0] == "CANCELLED" or state_row[1] != "UPLOADED":
+            # A second verifier may have completed after our five-minute lease.
+            # Both attempts use the same destination for a single file.
+            if state_row is not None and state_row[1] == "VERIFIED" and outcome.promoted_key:
+                return
             if outcome.uploaded_keys:
                 await _queue_deleted_keys(conn, outcome.uploaded_keys, "batch_cancelled")
             return
@@ -616,24 +623,30 @@ async def verify_one_file(conn: Connection, storage: Quarantine) -> bool:
     with TemporaryDirectory() as tmp:
         work_dir = Path(tmp)
         local_path = work_dir / "payload"
+        uploaded_keys: list[str] = []
         try:
             await asyncio.to_thread(_download_object, storage, claimed.quarantine_key, local_path)
             outcome = await asyncio.to_thread(
-                _inspect_and_upload_off_db, storage, claimed, local_path, work_dir
+                _inspect_and_upload_off_db, storage, claimed, local_path, work_dir, uploaded_keys
             )
         except RejectedFileError as exc:
-            outcome = _VerifyOutcome(rejected_reason=inspect.map_skip_reason(str(exc)))
+            outcome = _VerifyOutcome(
+                rejected_reason=inspect.map_skip_reason(str(exc)),
+                uploaded_keys=tuple(uploaded_keys),
+            )
         except (ClientError, BotoCoreError, OSError):
             log.warning(
                 "ingest_storage_retry",
                 file_id=str(claimed.file_id),
                 attempt=claimed.verify_attempts + 1,
             )
-            await _record_verify_retry(conn, claimed, ())
+            await _record_verify_retry(conn, claimed, uploaded_keys)
             return True
         except Exception:
             log.exception("ingest_file_verify_unexpected_error", file_id=str(claimed.file_id))
-            outcome = _VerifyOutcome(rejected_reason="corrupt_media")
+            outcome = _VerifyOutcome(
+                rejected_reason="corrupt_media", uploaded_keys=tuple(uploaded_keys)
+            )
 
     await _commit_verify_outcome(conn, claimed, outcome)
     return True
@@ -641,6 +654,14 @@ async def verify_one_file(conn: Connection, storage: Quarantine) -> bool:
 
 async def schedule_pending_steps(conn: Connection) -> int:
     """Create processing_jobs + ingest_step_jobs + outbox atomically within queue headroom."""
+    async with conn.transaction():
+        # Serialize the count with guard_job_capacity, including interactive inserts.
+        # Each subsequent statement sees committed work after the lock wait.
+        await conn.execute("SELECT pg_advisory_xact_lock(1247457911, 41)")
+        return await _schedule_locked(conn)
+
+
+async def _schedule_locked(conn: Connection) -> int:
     queued_row = await (
         await conn.execute(
             "SELECT count(*)::int FROM public.processing_jobs WHERE status = 'QUEUED'"
@@ -691,9 +712,9 @@ async def schedule_pending_steps(conn: Connection) -> int:
                     SELECT s.state, s.current_job_id, b.state
                       FROM platform.ingest_steps s
                       JOIN platform.ingest_batches b ON b.id = s.batch_id
-                     WHERE s.id = %s FOR UPDATE OF s SKIP LOCKED
+                     WHERE s.id = %s AND s.attempt = %s FOR UPDATE OF s, b SKIP LOCKED
                 """,
-                        (step_id,),
+                        (step_id, attempt),
                     )
                 ).fetchone()
                 if (
@@ -842,9 +863,35 @@ class _ModelStepCtx:
     unit_count: int
 
 
+async def _lock_current_step(
+    conn: Connection, job: Job, batch_id: UUID, step_id: UUID, attempt: int
+) -> bool:
+    """Serialize publication with cancel and lease replacement after off-DB work."""
+    row = await (
+        await conn.execute(
+            """
+            SELECT 1
+              FROM platform.ingest_batches b
+              JOIN platform.ingest_steps s ON s.batch_id = b.id
+              JOIN public.processing_jobs j ON j.id = %s
+             WHERE b.id = %s AND b.state <> 'CANCELLED'
+               AND s.id = %s AND s.state = 'RUNNING'
+               AND s.current_job_id = j.id AND s.attempt = %s
+               AND j.lease_token = %s AND j.status = 'RUNNING'
+               AND j.lease_expires_at > clock_timestamp()
+             FOR UPDATE OF b, s, j
+            """,
+            (job.id, batch_id, step_id, attempt, job.token),
+        )
+    ).fetchone()
+    return row is not None
+
+
 async def _handle_model_stage(conn: Connection, job: Job, ctx: _ModelStepCtx) -> None:
     task_name = _TASK_FOR_STAGE[ctx.stage]
     async with conn.transaction():
+        if not await _lock_current_step(conn, job, ctx.batch_id, ctx.step_id, ctx.attempt):
+            return
         approved = await (
             await conn.execute(
                 """
@@ -955,22 +1002,7 @@ async def execute_step(conn: Connection, storage: Quarantine, job: Job) -> None:
             verified_artifacts.append((UUID(str(fid)), str(key), str(digest), int(size), bounds))
 
         async with conn.transaction():
-            still_valid = await (
-                await conn.execute(
-                    """
-                SELECT 1
-                  FROM platform.ingest_batches b
-                  JOIN platform.ingest_steps s ON s.batch_id = b.id
-                  JOIN public.processing_jobs j ON j.id = %s
-                 WHERE b.id = %s AND b.state <> 'CANCELLED'
-                   AND s.id = %s AND s.state = 'RUNNING'
-                   AND s.current_job_id = j.id AND s.attempt = %s
-                   AND j.lease_token = %s AND j.status = 'RUNNING' AND j.lease_expires_at > now()
-            """,
-                    (job.id, batch_id, step_id, attempt, job.token),
-                )
-            ).fetchone()
-            if still_valid is None:
+            if not await _lock_current_step(conn, job, batch_id, step_id, attempt):
                 return
             session_id = await _ensure_batch_session(conn, batch_id, job.incident, owner_user_id)
             for fid, key, digest, size, bounds in verified_artifacts:

@@ -317,3 +317,42 @@ async def test_step_pagination_and_cross_batch_file_correction_denied(
             break
     assert len(seen_ids) == 5
     assert len(set(seen_ids)) == 5
+
+
+async def test_failed_preflight_retries_inline_and_never_enters_the_job_queue(
+    db_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    agency = await factory.agency()
+    incident = await factory.incident(lead_agency_id=agency)
+    analyst = await signed_in(db_client, factory, agency_id=agency, role="ANALYST")
+    base = f"/api/v1/incidents/{incident}/ingest-batches"
+    created = await db_client.post(base, json={"name": "Retry"}, headers=_key(analyst))
+    batch = UUID(created.json()["id"])
+    async with owner.begin() as conn:
+        step = await conn.scalar(
+            text("""
+            WITH failed AS (
+                UPDATE platform.ingest_batches SET state='FAILED'
+                 WHERE id=:id RETURNING id, incident_id
+            )
+            INSERT INTO platform.ingest_steps(
+                batch_id,incident_id,logical_key,stage,state,reason_code
+            )
+            SELECT id,incident_id,'preflight','PREFLIGHT','FAILED','preflight_failed' FROM failed
+            RETURNING id
+            """),
+            {"id": batch},
+        )
+    url = f"{base}/{batch}"
+    rejected = await db_client.post(
+        f"{url}/steps/{step}/retry", json={"attempt": 1}, headers=_key(analyst)
+    )
+    assert rejected.status_code == 409, rejected.text
+    assert rejected.json()["code"] == "step_not_retryable"
+    retry = await db_client.post(f"{url}/preflight", json={"revision": 1}, headers=_key(analyst))
+    assert retry.status_code == 202, retry.text
+    assert (await db_client.get(url, headers=analyst.headers)).json()["state"] == "READY"
+    steps = (await db_client.get(f"{url}/steps", headers=analyst.headers)).json()["items"]
+    assert len(steps) == 1
+    assert steps[0]["state"] == "SUCCEEDED"
+    assert steps[0]["reason_code"] is None

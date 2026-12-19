@@ -525,6 +525,8 @@ class _FakeConn:
 
     async def execute(self, sql: str, params: tuple[Any, ...] = ()) -> _Cursor:
         q = " ".join(sql.split())
+        if q == "SELECT pg_advisory_xact_lock(1247457911, 41)":
+            return _Cursor([(None,)])
         for handler in (
             self._exec_events_and_deletes,
             self._exec_file_verify_selects,
@@ -1027,3 +1029,46 @@ async def test_failed_auto_preflight_records_visible_failed_step_and_allows_retr
     assert "PREFLIGHT" in pipe.allowed_actions(
         "FAILED", is_owner=True, can_upload=True, can_analyze=False, has_files=True
     )
+
+
+async def test_partial_zip_promotion_queues_uploaded_members_on_retry(tmp_path: Path) -> None:
+    jpg = tmp_path / "photo.jpg"
+    _make_jpeg(jpg)
+    archive = tmp_path / "photos.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.write(jpg, "a.jpg")
+        zf.write(jpg, "b.jpg")
+
+    class _FailSecondUpload(_LoopS3):
+        def put_object(self, **kwargs: object) -> None:
+            if len(self.objects) > 1:
+                raise OSError
+            super().put_object(**kwargs)
+
+    key = "quarantine/photos.zip"
+    raw = archive.read_bytes()
+    s3 = _FailSecondUpload({key: raw})
+    state = _State()
+    batch, file_id = uuid4(), uuid4()
+    state.batches[batch] = {"state": "UPLOADING"}
+    state.files[file_id] = {
+        "id": file_id,
+        "batch_id": batch,
+        "incident_id": uuid4(),
+        "quarantine_key": key,
+        "size_bytes": len(raw),
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "mime_type": "application/zip",
+        "media_kind": "ARCHIVE",
+        "product_target": None,
+        "state": "UPLOADED",
+        "verify_attempts": 0,
+        "verify_after": state.now,
+        "updated_at": state.now,
+    }
+    storage = Quarantine(cast("Any", s3), "rv-bucket")
+    assert await ingest_worker.verify_one_file(cast("Any", _FakeConn(state)), storage)
+    assert state.files[file_id]["verify_attempts"] == 1
+    (promoted,) = set(s3.objects) - {key}
+    assert state.deleted_objects[promoted] == "ingest_retry_cleanup"
+    assert key not in state.deleted_objects
