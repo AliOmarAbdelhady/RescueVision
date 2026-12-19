@@ -1,5 +1,6 @@
 import { Radio, Siren } from "lucide-react-native";
 import { FieldReports } from "./reports";
+import { IngestStatus } from "../ingest/batches";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { ApiError, limits, savedProblem, sos, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
@@ -132,6 +133,11 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
       <RecoveryBoundary locale={locale}>
         <FieldReports key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving}
           canReportHazard={canReportHazard} canPropose={canPropose} />
+      </RecoveryBoundary>}
+    {user.permissions.includes("incident.view") && query.isSuccess && query.isFetchedAfterMount && incident &&
+      <RecoveryBoundary locale={locale}>
+        <IngestStatus key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving}
+          canUpload={incident.capabilities.upload && incident.participation_status === "ACTIVE" && user.permissions.includes("imagery.upload")} />
       </RecoveryBoundary>}
   </View>;
 }
