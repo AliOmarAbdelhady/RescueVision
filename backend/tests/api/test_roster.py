@@ -156,7 +156,7 @@ async def test_invitation_inbox_decline_accept_and_enforced_scope(
 
     async with owner.begin() as conn:
         await conn.execute(
-            text("UPDATE platform.incident_scope SET enforced = true, activated_at = now()")
+            text("UPDATE platform.incident_scope SET enforced_at = now(), activated_by = 'test'")
         )
     assert (await db_client.get(f"{ROOT}/{incident}", headers=analyst.headers)).status_code == 404
     assert (await db_client.get(f"{ROOT}/{incident}", headers=responder.headers)).status_code == 200

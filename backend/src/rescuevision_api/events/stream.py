@@ -29,7 +29,12 @@ from starlette.responses import StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
 
 from rescuevision_api.core.auth import Principal
-from rescuevision_api.core.errors import NotFoundError, RateLimitedError, UnavailableError
+from rescuevision_api.core.errors import (
+    ForbiddenError,
+    NotFoundError,
+    RateLimitedError,
+    UnavailableError,
+)
 from rescuevision_api.core.logging import get_logger
 from rescuevision_api.core.uow import Database
 from rescuevision_api.events import repository as repo
@@ -182,7 +187,7 @@ async def frames(
                     return
                 try:
                     page = await read_page(session, principal, incident_id, cursor, STREAM_PAGE)
-                except NotFoundError:
+                except (NotFoundError, ForbiddenError):
                     log.info("event_stream_closed", reason="membership")
                     return
             if page.resync_required:

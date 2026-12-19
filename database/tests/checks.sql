@@ -2713,3 +2713,53 @@ BEGIN
   RAISE NOTICE 'Approved decisions hold both ways: OD-01 to 07, 09 to 12, 25, 26, 30, 31, 33, 36, 37';
 END $$;
 ROLLBACK;
+
+BEGIN;
+DO $$
+DECLARE
+  ag uuid; inc uuid; cmd uuid; resp uuid; m uuid; gaps bigint; imported bigint; activated timestamptz;
+BEGIN
+  EXECUTE 'RESET ROLE';
+  INSERT INTO agencies (name, agency_type) VALUES ('Rollout Agency', 'EMS') RETURNING id INTO ag;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'COMMANDER', 'Rollout Cmd', 'cmd@rollout.test', 'x', 'ACTIVE') RETURNING id INTO cmd;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Rollout Resp', 'resp@rollout.test', 'x', 'ACTIVE') RETURNING id INTO resp;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area)
+  VALUES ('ROLLOUT-1', 'Rollout Incident', 'FLOOD', 3, ag, ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.22, 30.02, 4326)))
+  RETURNING id INTO inc;
+  INSERT INTO incident_agencies (incident_id, agency_id, participation, status, joined_at)
+  VALUES (inc, ag, 'LEAD', 'ACTIVE', now()) ON CONFLICT (incident_id, agency_id) DO UPDATE SET status = 'ACTIVE';
+  INSERT INTO missions (incident_id, agency_id, code, title, mission_type, status)
+  VALUES (inc, ag, 'ROLLOUT-M1', 'Active mission', 'SEARCH_RESCUE', 'IN_PROGRESS') RETURNING id INTO m;
+  INSERT INTO mission_assignments (mission_id, user_id, assigned_by, response)
+  VALUES (m, resp, cmd, 'ACCEPTED');
+
+  SELECT count(*) INTO gaps FROM platform.preview_incident_scope_gaps() WHERE incident_id = inc AND user_id = resp;
+  IF gaps <> 1 THEN
+    RAISE EXCEPTION 'Rollout: preview_incident_scope_gaps missed active responder without grant';
+  END IF;
+  BEGIN
+    PERFORM platform.activate_incident_scope('owner');
+    RAISE EXCEPTION 'Rollout: activate_incident_scope succeeded while active responder lacked a grant';
+  EXCEPTION WHEN raise_exception THEN
+    IF position('active_mission_without_grant' IN SQLERRM) = 0 THEN RAISE; END IF;
+  END;
+
+  SELECT platform.import_incident_roster(
+    jsonb_build_array(jsonb_build_object('incident_id', inc, 'user_id', resp)), cmd
+  ) INTO imported;
+  IF imported <> 1 THEN
+    RAISE EXCEPTION 'Rollout: import_incident_roster inserted % rows, expected 1', imported;
+  END IF;
+  SELECT count(*) INTO gaps FROM platform.preview_incident_scope_gaps() WHERE incident_id = inc;
+  IF gaps <> 0 THEN
+    RAISE EXCEPTION 'Rollout: preview_incident_scope_gaps still reported % gaps after import', gaps;
+  END IF;
+  SELECT platform.activate_incident_scope('owner') INTO activated;
+  IF activated IS NULL OR NOT app.scope_enforced() THEN
+    RAISE EXCEPTION 'Rollout: activate_incident_scope did not enable scope enforcement';
+  END IF;
+  RAISE NOTICE 'Incident scope rollout helpers verified both ways';
+END $$;
+ROLLBACK;

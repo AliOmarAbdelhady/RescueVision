@@ -95,12 +95,24 @@ async def claim(conn: Connection, identifier: UUID) -> Job | None:
                 started_at=now(),heartbeat_at=now(),lease_token=%s,error_code=NULL,
                 lease_expires_at=now()+interval '60 seconds'
             WHERE id=%s AND status='QUEUED' AND attempts<max_attempts
+              AND platform.job_authorized(id)
             RETURNING job_type,payload,incident_id
         """,
                 (token, identifier),
             )
         ).fetchone()
-        return Job(identifier, token, *row) if row else None
+        if row is not None:
+            return Job(identifier, token, *row)
+        # If the requester lost incident access while queued, fail without running.
+        await conn.execute(
+            """
+            UPDATE public.processing_jobs
+               SET status='FAILED',error_code='access_revoked',finished_at=now()
+             WHERE id=%s AND status='QUEUED' AND NOT platform.job_authorized(id)
+        """,
+            (identifier,),
+        )
+        return None
 
 
 async def heartbeat(conn: Connection, job: Job) -> bool:
@@ -263,12 +275,33 @@ async def expire_receipts(conn: Connection) -> int:
         return result.rowcount
 
 
+async def expire_assignments(conn: Connection) -> int:
+    async with conn.transaction():
+        row = await (await conn.execute("SELECT platform.expire_incident_assignments()")).fetchone()
+        return int(row[0]) if row else 0
+
+
+async def purge_utility_replays(conn: Connection) -> int:
+    async with conn.transaction():
+        result = await conn.execute("""
+            DELETE FROM platform.utility_feed_replays
+            WHERE (key_id, signature) IN (
+              SELECT key_id, signature FROM platform.utility_feed_replays
+              WHERE seen_at < now() - interval '10 minutes'
+              ORDER BY seen_at LIMIT 100
+            )
+        """)
+        return result.rowcount
+
+
 async def maintain(app: procrastinate.App, pool: Pool, stop: asyncio.Event) -> None:
     while not stop.is_set():
         async with pool.connection() as conn:
             await relay(app, conn)
             await reclaim(app, conn)
             await expire_receipts(conn)
+            await expire_assignments(conn)
+            await purge_utility_replays(conn)
         try:
             await asyncio.wait_for(stop.wait(), 1)
         except TimeoutError:
