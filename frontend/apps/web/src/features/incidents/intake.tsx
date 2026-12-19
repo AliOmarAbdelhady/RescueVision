@@ -59,6 +59,7 @@ function Detail({ client, api, locale, id, primary, records, writable, review }:
   return <Results query={query} locale={locale}>
     {row && <article className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
       <h4><bdi>{row.id}</bdi></h4>
+      <p className="text-sm text-fg-muted">{t("citizenId")} · <bdi className="font-mono">{row.citizen_id}</bdi></p>
       <Summary row={row} locale={locale} />
       {row.description && <bdi>{row.description}</bdi>}
       <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
@@ -89,10 +90,6 @@ export default function IntakePanel({ client, scope, incident, user, locale, nav
       <Detail writable={writable} client={client} primary records={user.permissions.includes("incident.view") ? records : undefined} key={selection.intakeId} api={api} locale={locale} id={selection.intakeId} />
     </> : <>
       <Action variant="secondary" label={t(open ? "intakeHide" : "intakeQueue")} onPress={() => { toggle(!open); }} />
-      {open && user.role_code === "PLATFORM_ADMIN" && <>
-        <p>{t("errors.unmatched_owner_required")}</p>
-        <p>{t("errors.citizen_moderation_owner_required")}</p>
-      </>}
       {open && <Queue api={api} locale={locale} choose={intakeId => { select({ ...selection, intakeId }); }} />}
     </>}
   </section>;

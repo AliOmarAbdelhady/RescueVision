@@ -31,12 +31,15 @@ const candidate = { ...admin, id: "01939a00-0000-7000-8000-0000000000b7", agency
   full_name: "سارة", job_title: null, badge_number: null, status: "ACTIVE", created_at: member.joined_at, contact_hidden: false,
   last_login_at: null };
 
+const agencyRow = { id: own, name: "Own", agency_type: "EMS", phone: null, is_active: true, created_at: "2026-12-15T09:00:00Z", parent_agency_id: null };
+
 function setup(user: Profile, write: (request: Request) => Response = () => problem("forbidden", 403), agency = own) {
   const seen: Request[] = [];
   const send = (request: Request) => {
     seen.push(request);
     const path = new URL(request.url).pathname.replace("/api/v1", "");
     if (request.method !== "GET") return Promise.resolve(write(request));
+    if (path === "/agencies") return Promise.resolve(page([agencyRow]));
     if (path === "/users") return Promise.resolve(new URL(request.url).searchParams.has("cursor")
       ? page([{ ...candidate, agency_id: agency }]) : Response.json({ items: [], next_cursor: "next.page" }));
     if (path === "/teams") return Promise.resolve(page([team]));
@@ -54,18 +57,33 @@ async function confirm(user: ReturnType<typeof userEvent.setup>, view: ReturnTyp
 }
 afterEach(cleanup);
 
-test("a platform admin without an agency sees the OD-10 refusal and sends no team writes", async () => {
+test("a platform admin can filter by agency and create teams and vehicles with a required agency_id", async () => {
   const user = userEvent.setup();
-  const { view, writes } = setup({ ...admin, role_code: "PLATFORM_ADMIN", agency: null,
-    permissions: ["user.manage", "agency.manage", "team.manage"] });
+  const { view, seen, writes } = setup({ ...admin, role_code: "PLATFORM_ADMIN", agency: null,
+    permissions: ["user.manage", "agency.manage", "team.manage"] }, request =>
+    Response.json(request.url.includes("/vehicles") ? vehicle : team, { status: 201 }));
   await user.click(view.getByRole("button", { name: t("teams") }));
   expect(await view.findByText(t("RESCUE_SQUAD") + " · " + t("AVAILABLE"))).toBeTruthy();
-  expect(view.getAllByText(t("errors.agency_team_manager_required")).length).toBeGreaterThan(0);
-  expect(view.queryByRole("button", { name: t("addTeam") })).toBeNull();
-  await user.click(view.getByRole("button", { name: team.name }));
-  expect(await view.findByText(responder)).toBeTruthy();
-  expect(view.queryByRole("button", { name: t("removeMember") })).toBeNull();
-  expect(writes()).toHaveLength(0);
+  const filter = await view.findByRole("combobox", { name: t("agencyChoice") });
+  await user.selectOptions(filter, own);
+  expect(seen.some(req => new URL(req.url).pathname === "/api/v1/teams" && new URL(req.url).searchParams.get("agency_id") === own)).toBe(true);
+  await user.click(view.getByRole("button", { name: t("addTeam") }));
+  await user.type(view.getByRole("textbox", { name: t("name") }), "فرقة ٢");
+  await user.selectOptions(view.getByRole("combobox", { name: t("teamType") }), "RESCUE_SQUAD");
+  await confirm(user, view);
+  expect(await view.findByText(t("done"))).toBeTruthy();
+  expect(await writes()[0]?.json()).toEqual({ agency_id: own, name: "فرقة ٢", team_type: "RESCUE_SQUAD" });
+  await user.click(view.getByRole("button", { name: t("vehicles") }));
+  await user.click(await view.findByRole("button", { name: t("addVehicle") }));
+  const vehicleAgency = view.getAllByRole("combobox", { name: t("agencyChoice") }).at(-1);
+  if (!vehicleAgency) throw new Error("Missing agency selector");
+  await user.selectOptions(vehicleAgency, own);
+  await user.type(view.getByRole("textbox", { name: t("callSign") }), "B-9");
+  await user.selectOptions(view.getByRole("combobox", { name: t("vehicleType") }), "BOAT");
+  await confirm(user, view);
+  expect(await writes()[1]?.json()).toEqual({
+    agency_id: own, call_sign: "B-9", vehicle_type: "BOAT", plate_number: null, max_water_depth_cm: null, team_id: null,
+  });
 });
 
 test("people without team.manage get no team panels", () => {

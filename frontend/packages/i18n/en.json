@@ -1332,5 +1332,22 @@
   "imageAltitudeAgl": "Height above ground (m, optional)",
   "imageGpsAccuracy": "GPS accuracy (m)",
   "imageExclude": "Exclude image",
-  "imageExcluded": "Image excluded from analysis."
+  "imageExcluded": "Image excluded from analysis.",
+  "allAgencies": "All agencies",
+  "intakeHazard": "Convert to a hazard",
+  "intakeRoad": "Convert to a road observation",
+  "roadSegmentId": "Road segment ID",
+  "citizenModeration": "Citizen moderation",
+  "unmatchedQueue": "Unmatched citizen requests",
+  "unmatchedAssign": "Assign to incident",
+  "unmatchedReject": "Reject unmatched request",
+  "citizenHistory": "Citizen request history",
+  "citizenId": "Citizen ID",
+  "citizenLookup": "View citizen requests",
+  "citizenBlock": "Block citizen",
+  "citizenUnblock": "Unblock citizen",
+  "citizenBlockReason": "Reason (3–500 characters)",
+  "citizenUnblockReason": "Reason (optional, 3–500 characters)",
+  "citizenBlockedStatus": "Citizen account blocked.",
+  "citizenUnblockedStatus": "Citizen account unblocked."
 }

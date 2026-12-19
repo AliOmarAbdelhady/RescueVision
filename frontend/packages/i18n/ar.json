@@ -1332,5 +1332,22 @@
   "imageAltitudeAgl": "الارتفاع عن الأرض (م، اختياري)",
   "imageGpsAccuracy": "دقة نظام تحديد المواقع (م)",
   "imageExclude": "استبعاد الصورة",
-  "imageExcluded": "تم استبعاد الصورة من التحليل."
+  "imageExcluded": "تم استبعاد الصورة من التحليل.",
+  "allAgencies": "جميع الجهات",
+  "intakeHazard": "تحويل إلى خطر",
+  "intakeRoad": "تحويل إلى ملاحظة طريق",
+  "roadSegmentId": "معرّف مقطع الطريق",
+  "citizenModeration": "إشراف المواطنين",
+  "unmatchedQueue": "طلبات المواطنين غير المرتبطة بحادث",
+  "unmatchedAssign": "ربط بحادث",
+  "unmatchedReject": "رفض الطلب غير المرتبط",
+  "citizenHistory": "سجل طلبات المواطن",
+  "citizenId": "معرّف المواطن",
+  "citizenLookup": "عرض طلبات المواطن",
+  "citizenBlock": "حظر المواطن",
+  "citizenUnblock": "إلغاء حظر المواطن",
+  "citizenBlockReason": "السبب (3–500 حرف)",
+  "citizenUnblockReason": "السبب (اختياري، 3–500 حرف)",
+  "citizenBlockedStatus": "تم حظر حساب المواطن.",
+  "citizenUnblockedStatus": "تم إلغاء حظر حساب المواطن."
 }
