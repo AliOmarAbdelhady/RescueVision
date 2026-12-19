@@ -971,7 +971,8 @@ DECLARE
     'platform.resolve_citizen_session(uuid,text)'];
   worker_grants constant text[] := ARRAY[
     'platform.expire_incident_assignments()', 'platform.job_authorized(uuid)',
-    'platform.may_notify(uuid,uuid,uuid)'];
+    'platform.may_notify(uuid,uuid,uuid)',
+    'platform.purge_expired_data(timestamp with time zone)'];
   granted constant text[] := citizen_grants || worker_grants || ARRAY[
     'platform.mfa_enabled(uuid)', 'platform.mfa_setup(uuid,bytea)',
     'platform.mfa_enable(uuid,bigint,text[])', 'platform.mfa_open(uuid,text)',
@@ -2761,5 +2762,70 @@ BEGIN
     RAISE EXCEPTION 'Rollout: activate_incident_scope did not enable scope enforcement';
   END IF;
   RAISE NOTICE 'Incident scope rollout helpers verified both ways';
+END $$;
+ROLLBACK;
+
+BEGIN;
+DO $$
+DECLARE
+  ag uuid; inc uuid; resp uuid; cit uuid; req uuid; mf uuid;
+  res jsonb; audit_before bigint; audit_after bigint;
+BEGIN
+  EXECUTE 'RESET ROLE';
+  INSERT INTO agencies (name, agency_type) VALUES ('Retention Agency', 'EMS') RETURNING id INTO ag;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Ret Resp', 'resp@ret.test', 'x', 'ACTIVE') RETURNING id INTO resp;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area, status, started_at, closed_at)
+  VALUES ('RET-1', 'Retention Closed', 'FLOOD', 2, ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.22, 30.02, 4326)),
+          'CLOSED', now() - interval '10 days', now() - interval '1 day')
+  RETURNING id INTO inc;
+  INSERT INTO responder_positions (user_id, incident_id, recorded_at, geom, accuracy_m)
+  VALUES (resp, inc, now() - interval '2 days', ST_SetSRID(ST_MakePoint(31.21, 30.01), 4326), 5);
+  INSERT INTO citizens (phone) VALUES ('+201000009988') RETURNING id INTO cit;
+  INSERT INTO citizen_requests (citizen_id, incident_id, request_type, location)
+  VALUES (cit, inc, 'TRAPPED', ST_SetSRID(ST_MakePoint(31.21, 30.01), 4326)) RETURNING id INTO req;
+  INSERT INTO media_files (storage_key, mime_type, sha256, uploaded_by_citizen)
+  VALUES ('incidents/' || inc::text || '/media/ret-photo.jpg', 'image/jpeg', repeat('d', 64), cit)
+  RETURNING id INTO mf;
+  INSERT INTO citizen_request_media (request_id, media_id) VALUES (req, mf);
+  INSERT INTO platform.citizen_otp_challenges (id, phone, code_hmac, requester_ip, expires_at)
+  VALUES (uuidv7(), '+201000009988', decode(repeat('e', 64), 'hex'), '127.0.0.1'::inet, now() + interval '5 minutes');
+
+  SELECT count(*) INTO audit_before FROM audit_log;
+
+  -- Before boundaries: nothing deleted.
+  EXECUTE 'SET LOCAL ROLE rescuevision_worker';
+  SELECT platform.purge_expired_data(now() + interval '5 days') INTO res;
+  IF (res->>'positions')::bigint <> 0 OR (res->>'citizen_requests')::bigint <> 0 OR (res->>'otp_challenges')::bigint <> 0 THEN
+    RAISE EXCEPTION 'OD-35: deleted data before retention period elapsed: %', res;
+  END IF;
+
+  -- At +8 days: OTP deleted, positions and citizen requests kept.
+  SELECT platform.purge_expired_data(now() + interval '8 days') INTO res;
+  IF (res->>'otp_challenges')::bigint < 1 OR (res->>'positions')::bigint <> 0 THEN
+    RAISE EXCEPTION 'OD-35: unexpected 8-day purge result: %', res;
+  END IF;
+
+  -- At +35 days: positions deleted, citizen requests kept.
+  SELECT platform.purge_expired_data(now() + interval '35 days') INTO res;
+  IF (res->>'positions')::bigint < 1 OR (res->>'citizen_requests')::bigint <> 0 THEN
+    RAISE EXCEPTION 'OD-35: unexpected 35-day purge result: %', res;
+  END IF;
+
+  -- At +95 days: citizen requests deleted and media queued in platform.deleted_objects.
+  SELECT platform.purge_expired_data(now() + interval '95 days') INTO res;
+  IF (res->>'citizen_requests')::bigint < 1 OR (res->>'media_queued')::bigint < 1 THEN
+    RAISE EXCEPTION 'OD-35: unexpected 95-day purge result: %', res;
+  END IF;
+  EXECUTE 'RESET ROLE';
+  IF NOT EXISTS (SELECT 1 FROM platform.deleted_objects WHERE key = 'incidents/' || inc::text || '/media/ret-photo.jpg' AND reason = 'retention_od35') THEN
+    RAISE EXCEPTION 'OD-35: expired citizen media was not queued in platform.deleted_objects';
+  END IF;
+  SELECT count(*) INTO audit_after FROM audit_log;
+  IF audit_after < audit_before THEN
+    RAISE EXCEPTION 'OD-35: audit_log rows were deleted';
+  END IF;
+  RAISE NOTICE 'OD-35 retention verified by moving the clock';
 END $$;
 ROLLBACK;

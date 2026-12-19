@@ -294,6 +294,12 @@ async def purge_utility_replays(conn: Connection) -> int:
         return result.rowcount
 
 
+async def purge_expired_data(conn: Connection) -> dict[str, int]:
+    async with conn.transaction():
+        row = await (await conn.execute("SELECT platform.purge_expired_data()")).fetchone()
+        return dict(row[0]) if row and isinstance(row[0], dict) else {}
+
+
 async def maintain(app: procrastinate.App, pool: Pool, stop: asyncio.Event) -> None:
     while not stop.is_set():
         async with pool.connection() as conn:
@@ -302,6 +308,7 @@ async def maintain(app: procrastinate.App, pool: Pool, stop: asyncio.Event) -> N
             await expire_receipts(conn)
             await expire_assignments(conn)
             await purge_utility_replays(conn)
+            await purge_expired_data(conn)
         try:
             await asyncio.wait_for(stop.wait(), 1)
         except TimeoutError:
