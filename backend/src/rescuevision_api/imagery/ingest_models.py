@@ -158,7 +158,7 @@ class BatchFilesAdd(StrictInput):
     ]
 
 
-class BatchFile(BaseModel):
+class BatchFile(StorableAnswer):
     id: UUID
     client_id: str
     relative_path: str

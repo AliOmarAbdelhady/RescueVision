@@ -189,6 +189,34 @@
       400
     ]
   },
+  "batch_limit_exceeded": {
+    "meaning": "The request exceeds the batch file or byte admission limit.",
+    "message_key": "errors.batch_limit_exceeded",
+    "statuses": [
+      422
+    ]
+  },
+  "batch_not_found": {
+    "meaning": "No visible ingest batch with this ID.",
+    "message_key": "errors.batch_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "batch_revision_conflict": {
+    "meaning": "The ingest batch changed meanwhile; reload and retry.",
+    "message_key": "errors.batch_revision_conflict",
+    "statuses": [
+      409
+    ]
+  },
+  "batch_state_invalid": {
+    "meaning": "This action is not allowed in the batch's current state.",
+    "message_key": "errors.batch_state_invalid",
+    "statuses": [
+      409
+    ]
+  },
   "building_missing": {
     "meaning": "Building not found.",
     "message_key": "errors.building_missing",
@@ -399,6 +427,20 @@
       404
     ]
   },
+  "file_generation_mismatch": {
+    "meaning": "The upload generation is stale; refresh the file state.",
+    "message_key": "errors.file_generation_mismatch",
+    "statuses": [
+      409
+    ]
+  },
+  "file_not_found": {
+    "meaning": "No file with this ID in this batch.",
+    "message_key": "errors.file_not_found",
+    "statuses": [
+      404
+    ]
+  },
   "forbidden": {
     "meaning": "The request is not allowed.",
     "message_key": "errors.forbidden",
@@ -562,13 +604,6 @@
     "message_key": "errors.incident_status_unchanged",
     "statuses": [
       409
-    ]
-  },
-  "ingest_not_ready": {
-    "meaning": "Bulk ingest services are not yet active on this server.",
-    "message_key": "errors.ingest_not_ready",
-    "statuses": [
-      503
     ]
   },
   "internal_error": {
@@ -858,6 +893,20 @@
       404
     ]
   },
+  "proposal_not_found": {
+    "meaning": "No proposal with this ID in this batch.",
+    "message_key": "errors.proposal_not_found",
+    "statuses": [
+      404
+    ]
+  },
+  "proposal_version_conflict": {
+    "meaning": "The proposal was reviewed meanwhile; reload and retry.",
+    "message_key": "errors.proposal_version_conflict",
+    "statuses": [
+      409
+    ]
+  },
   "queue_full": {
     "meaning": "The heavy job queue is full.",
     "message_key": "errors.queue_full",
@@ -1008,6 +1057,13 @@
   "staff_not_assignable": {
     "meaning": "Only an active analyst or responder of your own agency can be assigned.",
     "message_key": "errors.staff_not_assignable",
+    "statuses": [
+      409
+    ]
+  },
+  "step_not_retryable": {
+    "meaning": "Only a failed step at its current attempt may be retried.",
+    "message_key": "errors.step_not_retryable",
     "statuses": [
       409
     ]

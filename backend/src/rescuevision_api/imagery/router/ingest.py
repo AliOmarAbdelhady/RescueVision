@@ -1,13 +1,15 @@
-"""Bulk imagery ingest routes (docs/ingest-plan/06-api-and-events.md, step 09)."""
+"""Bulk imagery ingest routes (docs/ingest-plan/06-api-and-events.md, steps 09–18)."""
 
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse
 
 from rescuevision_api.core.auth import Principal, current_principal, require
+from rescuevision_api.core.errors import CORRELATION_STATE_KEY
 from rescuevision_api.core.idempotency import idempotency_key
-from rescuevision_api.core.pagination import Page
+from rescuevision_api.core.pagination import CursorCodec, Page, cursor_codec
 from rescuevision_api.core.ratelimit import LimitedRoute, limited
 from rescuevision_api.imagery import ingest_models as m
 from rescuevision_api.imagery.service.ingest import Batches
@@ -28,8 +30,17 @@ def _batches(
     incident_id: UUID,
     request: Request,
     actor: Annotated[Principal, Depends(current_principal)],
+    codec: Annotated[CursorCodec, Depends(cursor_codec)],
 ) -> Batches:
-    return Batches(request.app.state.db, actor, incident_id)
+    return Batches(
+        db=request.app.state.db,
+        actor=actor,
+        incident=incident_id,
+        correlation=UUID(getattr(request.state, CORRELATION_STATE_KEY)),
+        codec=codec,
+        storage=request.app.state.quarantine,
+        vision_enabled=bool(getattr(request.app.state, "vision_enabled", False)),
+    )
 
 
 Service = Annotated[Batches, Depends(_batches)]
@@ -39,62 +50,56 @@ Service = Annotated[Batches, Depends(_batches)]
 async def list_ingest_batches(
     query: Annotated[m.BatchQuery, Query()], service: Service
 ) -> Page[m.BatchSummary]:
-    del query
-    await service.refuse_read()
+    return await service.list_batches(query)
 
 
-@router.post(BASE, status_code=201, dependencies=UPLOAD_WRITE)
-async def create_ingest_batch(body: m.BatchCreate, key: Key, service: Service) -> m.BatchSummary:
-    del body, key
-    await service.refuse_write()
+@router.post(BASE, status_code=201, dependencies=UPLOAD_WRITE, response_model=m.BatchSummary)
+async def create_ingest_batch(body: m.BatchCreate, key: Key, service: Service) -> JSONResponse:
+    return (await service.create_batch(body, key)).response()
 
 
 @router.get(BATCH, dependencies=READ)
 async def get_ingest_batch(batch_id: UUID, service: Service) -> m.BatchSummary:
-    del batch_id
-    await service.refuse_read()
+    return await service.get_batch(batch_id)
 
 
-@router.patch(BATCH, dependencies=UPLOAD_WRITE)
+@router.patch(BATCH, dependencies=UPLOAD_WRITE, response_model=m.BatchSummary)
 async def update_ingest_batch(
     batch_id: UUID, body: m.BatchEdit, key: Key, service: Service
-) -> m.BatchSummary:
-    del batch_id, body, key
-    await service.refuse_write()
+) -> JSONResponse:
+    return (await service.edit_batch(batch_id, body, key)).response()
 
 
-@router.post(BATCH + "/files", status_code=201, dependencies=UPLOAD_SIGN)
+@router.post(
+    BATCH + "/files", status_code=201, dependencies=UPLOAD_SIGN, response_model=m.BatchFilesReceipt
+)
 async def add_batch_files(
     batch_id: UUID, body: m.BatchFilesAdd, key: Key, service: Service
-) -> m.BatchFilesReceipt:
-    del batch_id, body, key
-    await service.refuse_write()
+) -> JSONResponse:
+    return (await service.add_files(batch_id, body, key)).response()
 
 
 @router.get(BATCH + "/files", dependencies=READ)
 async def list_batch_files(
     batch_id: UUID, query: Annotated[m.BatchFileQuery, Query()], service: Service
 ) -> Page[m.BatchFile]:
-    del batch_id, query
-    await service.refuse_read()
+    return await service.list_files(batch_id, query)
 
 
-@router.patch(BATCH + "/files/{file_id}", dependencies=UPLOAD_WRITE)
+@router.patch(BATCH + "/files/{file_id}", dependencies=UPLOAD_WRITE, response_model=m.BatchFile)
 async def correct_batch_file(
     batch_id: UUID,
     file_id: UUID,
     body: m.BatchFileCorrection,
     key: Key,
     service: Service,
-) -> m.BatchFile:
-    del batch_id, file_id, body, key
-    await service.refuse_write()
+) -> JSONResponse:
+    return (await service.correct_file(batch_id, file_id, body, key)).response()
 
 
 @router.get(BATCH + "/files/{file_id}/parts", dependencies=UPLOAD_READ)
 async def list_file_parts(batch_id: UUID, file_id: UUID, service: Service) -> m.FileParts:
-    del batch_id, file_id
-    await service.refuse_read()
+    return await service.list_parts(batch_id, file_id)
 
 
 @router.post(BATCH + "/files/{file_id}/sign", dependencies=UPLOAD_SIGN)
@@ -105,8 +110,8 @@ async def sign_file_parts(
     key: Key,
     service: Service,
 ) -> m.SignedParts:
-    del batch_id, file_id, body, key
-    await service.refuse_write()
+    del key
+    return await service.sign_parts(batch_id, file_id, body)
 
 
 @router.post(BATCH + "/files/{file_id}/complete", status_code=202, dependencies=UPLOAD_SIGN)
@@ -117,40 +122,35 @@ async def complete_batch_file(
     key: Key,
     service: Service,
 ) -> m.FileAccepted:
-    del batch_id, file_id, body, key
-    await service.refuse_write()
+    return await service.complete_file(batch_id, file_id, body, key)
 
 
 @router.post(BATCH + "/preflight", status_code=202, dependencies=UPLOAD_WRITE)
 async def preflight_batch(
     batch_id: UUID, body: m.PreflightRequest, key: Key, service: Service
 ) -> m.PreflightAccepted:
-    del batch_id, body, key
-    await service.refuse_write()
+    return await service.preflight(batch_id, body, key)
 
 
 @router.post(BATCH + "/analyze", status_code=202, dependencies=ANALYZE)
 async def analyze_batch(
     batch_id: UUID, body: m.AnalyzeRequest, key: Key, service: Service
 ) -> m.AnalyzeAccepted:
-    del batch_id, body, key
-    await service.refuse_write()
+    return await service.analyze(batch_id, body, key)
 
 
 @router.get(BATCH + "/steps", dependencies=READ)
 async def list_batch_steps(
     batch_id: UUID, query: Annotated[m.BatchStepQuery, Query()], service: Service
 ) -> Page[m.BatchStep]:
-    del batch_id, query
-    await service.refuse_read()
+    return await service.list_steps(batch_id, query)
 
 
 @router.get(BATCH + "/artifacts", dependencies=READ)
 async def list_batch_artifacts(
     batch_id: UUID, query: Annotated[m.BatchArtifactQuery, Query()], service: Service
 ) -> Page[m.BatchArtifact]:
-    del batch_id, query
-    await service.refuse_read()
+    return await service.list_artifacts(batch_id, query)
 
 
 @router.post(BATCH + "/steps/{step_id}/retry", status_code=202, dependencies=ANALYZE)
@@ -161,33 +161,33 @@ async def retry_batch_step(
     key: Key,
     service: Service,
 ) -> m.StepAccepted:
-    del batch_id, step_id, body, key
-    await service.refuse_write()
+    return await service.retry_step(batch_id, step_id, body, key)
 
 
 @router.post(BATCH + "/resume", status_code=202, dependencies=ANALYZE)
 async def resume_batch(
     batch_id: UUID, body: m.BatchResumeRequest, key: Key, service: Service
 ) -> m.BatchActionReceipt:
-    del batch_id, body, key
-    await service.refuse_write()
+    return await service.resume(batch_id, body, key)
 
 
 @router.post(BATCH + "/cancel", status_code=202, dependencies=UPLOAD_WRITE)
 async def cancel_batch(
     batch_id: UUID, body: m.BatchCancelRequest, key: Key, service: Service
 ) -> m.BatchActionReceipt:
-    del batch_id, body, key
-    await service.refuse_write()
+    return await service.cancel(batch_id, body, key)
 
 
-@router.post(BATCH + "/proposals/{proposal_id}/review", dependencies=REVIEW)
+@router.post(
+    BATCH + "/proposals/{proposal_id}/review",
+    dependencies=REVIEW,
+    response_model=m.ProposalReviewed,
+)
 async def review_batch_proposal(
     batch_id: UUID,
     proposal_id: UUID,
     body: m.ProposalReviewRequest,
     key: Key,
     service: Service,
-) -> m.ProposalReviewed:
-    del batch_id, proposal_id, body, key
-    await service.refuse_write()
+) -> JSONResponse:
+    return (await service.review_proposal(batch_id, proposal_id, body, key)).response()

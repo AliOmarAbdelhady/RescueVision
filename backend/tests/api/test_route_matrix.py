@@ -1565,7 +1565,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         allowed=("incident member reads ingest batches",),
         denied=("wrong role or agency",),
         call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches"),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="incident.view",
         denied_role="FIELD_RESPONDER",
@@ -1575,7 +1575,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         allowed=("uploader creates ingest batch",),
         denied=("wrong role or agency",),
         call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches", {"name": "Flight 1"}),
-        ok_status=503,
+        ok_status=201,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1585,7 +1585,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         allowed=("incident member reads ingest batch",),
         denied=("wrong role or agency",),
         call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}"),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="incident.view",
         denied_role="FIELD_RESPONDER",
@@ -1598,7 +1598,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}",
             {"name": "Flight 1B", "revision": 1},
         ),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1622,7 +1622,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
                 ],
             },
         ),
-        ok_status=503,
+        ok_status=201,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1632,7 +1632,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         allowed=("incident member lists batch files",),
         denied=("wrong role or agency",),
         call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files"),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="incident.view",
         denied_role="FIELD_RESPONDER",
@@ -1648,7 +1648,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}",
             {"revision": 1, "exclude": True, "reason": "Blurry frame"},
         ),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1663,7 +1663,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         call=lambda w: Call(
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}/parts"
         ),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1679,7 +1679,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}/sign",
             {"upload_generation": 1, "part_numbers": [1]},
         ),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1695,7 +1695,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}/complete",
             {"upload_generation": 1, "manifest_sha256": "a" * 64},
         ),
-        ok_status=503,
+        ok_status=202,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1708,7 +1708,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/preflight",
             {"revision": 1},
         ),
-        ok_status=503,
+        ok_status=202,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1721,7 +1721,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/analyze",
             {"revision": 1, "plan_digest": "a" * 64},
         ),
-        ok_status=503,
+        ok_status=202,
         role="ANALYST",
         permission="analysis.run",
         denied_role="FIELD_RESPONDER",
@@ -1731,7 +1731,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         allowed=("incident member lists batch steps",),
         denied=("wrong role or agency",),
         call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/steps"),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="incident.view",
         denied_role="FIELD_RESPONDER",
@@ -1741,7 +1741,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         allowed=("incident member lists batch artifacts",),
         denied=("wrong role or agency",),
         call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/artifacts"),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="incident.view",
         denied_role="FIELD_RESPONDER",
@@ -1757,7 +1757,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/steps/{w.job}/retry",
             {"attempt": 1},
         ),
-        ok_status=503,
+        ok_status=202,
         role="ANALYST",
         permission="analysis.run",
         denied_role="FIELD_RESPONDER",
@@ -1770,7 +1770,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/resume",
             {"revision": 1},
         ),
-        ok_status=503,
+        ok_status=202,
         role="ANALYST",
         permission="analysis.run",
         denied_role="FIELD_RESPONDER",
@@ -1783,7 +1783,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/cancel",
             {"generation": 1},
         ),
-        ok_status=503,
+        ok_status=202,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
@@ -1800,7 +1800,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
             f"/proposals/{w.assessment}/review",
             {"version": 1, "decision": "CONFIRMED"},
         ),
-        ok_status=503,
+        ok_status=200,
         role="ANALYST",
         permission="assessment.review",
         denied_role="FIELD_RESPONDER",
@@ -2939,6 +2939,75 @@ async def _prepare_citizens(operation: tuple[str, str], world: World, owner: Asy
         )
 
 
+async def _prepare_ingest(
+    owner: AsyncEngine, operation: tuple[str, str], world: World, actor: UUID
+) -> None:
+    state = (
+        "READY"
+        if operation[1].endswith("/analyze")
+        else "WAITING"
+        if operation[1].endswith("/resume")
+        else "UPLOADING"
+    )
+    digest = "a" * 64 if state == "READY" else None
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+            INSERT INTO platform.ingest_batches(
+                id,incident_id,owner_user_id,name,state,plan_digest
+            ) VALUES (:id,:incident,:owner,'Matrix Batch',:state,:digest)
+        """),
+            {
+                "id": world.capture,
+                "incident": world.incident,
+                "owner": actor,
+                "state": state,
+                "digest": digest,
+            },
+        )
+        if "{file_id}" in operation[1]:
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_files(
+                    id,batch_id,incident_id,client_id,relative_path,
+                    quarantine_key,size_bytes,sha256,mime_type,media_kind
+                ) VALUES (
+                    :id,:batch,:incident,'f0','flight/f0.jpg',
+                    'quarantine/'||CAST(:id AS text),1024,:sha,'image/jpeg','PHOTO'
+                )
+            """),
+                {
+                    "id": world.image,
+                    "batch": world.capture,
+                    "incident": world.incident,
+                    "sha": "a" * 64,
+                },
+            )
+        if "{step_id}" in operation[1] or "{proposal_id}" in operation[1]:
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_steps(
+                    id,batch_id,incident_id,logical_key,stage,state
+                ) VALUES (:id,:batch,:incident,'matrix_step','ORTHOMOSAIC','FAILED')
+            """),
+                {"id": world.job, "batch": world.capture, "incident": world.incident},
+            )
+        if "{proposal_id}" in operation[1]:
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_proposals(
+                    id,batch_id,incident_id,step_id,proposal_kind
+                ) VALUES (:id,:batch,:incident,:step,'DAMAGE')
+            """),
+                {
+                    "id": world.assessment,
+                    "batch": world.capture,
+                    "incident": world.incident,
+                    "step": world.job,
+                },
+            )
+
+
 async def _prepare_roster(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
     if not operation[1].endswith("/assignments/{assignment_id}/revoke"):
         return
@@ -3043,6 +3112,10 @@ async def _credentials(
             """),
                 {"id": world.device, "actor": actor.user_id},
             )
+    elif denial is None and "{batch_id}" in operation[1]:
+        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
+        headers = participant.headers
+        await _prepare_ingest(matrix_data.owner, operation, world, participant.user_id)
     elif denial is None and operation[1].endswith("/me/invitations/{invitation_id}/response"):
         responder = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
         headers = responder.headers

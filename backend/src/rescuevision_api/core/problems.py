@@ -262,7 +262,27 @@ _ENTRIES: dict[str, Problem] = {
     "user_not_suspended": Problem((409,), "Only a suspended user can be reactivated."),
     "user_not_invited": Problem((409,), "The user has already accepted the invitation."),
     # Bulk ingest (docs/ingest-plan/06-api-and-events.md).
-    "ingest_not_ready": Problem((503,), "Bulk ingest services are not yet active on this server."),
+    "batch_not_found": Problem((404,), "No visible ingest batch with this ID."),
+    "batch_revision_conflict": Problem(
+        (409,), "The ingest batch changed meanwhile; reload and retry."
+    ),
+    "batch_state_invalid": Problem(
+        (409,), "This action is not allowed in the batch's current state."
+    ),
+    "batch_limit_exceeded": Problem(
+        (422,), "The request exceeds the batch file or byte admission limit."
+    ),
+    "file_not_found": Problem((404,), "No file with this ID in this batch."),
+    "file_generation_mismatch": Problem(
+        (409,), "The upload generation is stale; refresh the file state."
+    ),
+    "step_not_retryable": Problem(
+        (409,), "Only a failed step at its current attempt may be retried."
+    ),
+    "proposal_not_found": Problem((404,), "No proposal with this ID in this batch."),
+    "proposal_version_conflict": Problem(
+        (409,), "The proposal was reviewed meanwhile; reload and retry."
+    ),
     # Lists (step 2.4).
     "invalid_cursor": Problem(
         (422,), "The page cursor was altered, or belongs to another list or filter."

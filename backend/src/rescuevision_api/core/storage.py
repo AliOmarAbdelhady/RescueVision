@@ -80,6 +80,34 @@ class Quarantine:
             HttpMethod="GET",
         )
 
+    def sign_put_part(
+        self,
+        key: str,
+        *,
+        size_bytes: int,
+        upload_id: str | None,
+        part_number: int,
+        lifetime: int = 600,
+    ) -> str:
+        if upload_id is not None:
+            return self._signer.generate_presigned_url(
+                "upload_part",
+                Params={
+                    "Bucket": self.bucket,
+                    "Key": key,
+                    "UploadId": upload_id,
+                    "PartNumber": part_number,
+                },
+                ExpiresIn=lifetime,
+                HttpMethod="PUT",
+            )
+        return self._signer.generate_presigned_url(
+            "put_object",
+            Params={"Bucket": self.bucket, "Key": key, "ContentLength": size_bytes},
+            ExpiresIn=lifetime,
+            HttpMethod="PUT",
+        )
+
     async def begin(self, key: str, mime: str) -> str:
         response = await asyncio.to_thread(
             self.client.create_multipart_upload, Bucket=self.bucket, Key=key, ContentType=mime
