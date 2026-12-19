@@ -6,7 +6,7 @@ Start with [evidence](01-current-state.md) and [incident access](02-incident-acc
 
 ## Owner decisions
 
-On **19 December 2026**, the owner approved all six recommendations (I1–I6) below as recommended. Only the owner changes locked files; the matching `database/schema/15_security.sql` delta is kept in `/Users/ali/orca/.rv-tools/handoff/15_security.patch` for the owner to apply.
+On **19 December 2026**, the owner approved all six recommendations (I1–I6) below as recommended. Only the owner changes locked files; the matching `database/schema/15_security.sql` delta is kept in the owner-held patch for the owner to apply.
 
 | ID | Status (19 Dec 2026) | Decision |
 |---|---|---|

@@ -206,6 +206,10 @@ class Settings(BaseSettings):
     # cancelling them; clients then resume with Last-Event-ID.
     shutdown_grace_s: float = Field(default=10.0, gt=0, le=120)
 
+    # OD-35 data retention purge. Default off so starting this branch against
+    # existing local data deletes nothing; enable explicitly in production.
+    retention_purge_enabled: bool = False
+
     # Bulk ingest admission limits (docs/ingest-plan/08-security-and-limits.md).
     # Provisional I5 defaults; tune after capacity trials on the target host.
     ingest_max_entries_per_request: int = Field(default=100, ge=1, le=1000)

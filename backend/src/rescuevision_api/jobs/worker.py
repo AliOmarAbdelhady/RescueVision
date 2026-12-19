@@ -300,7 +300,13 @@ async def purge_expired_data(conn: Connection) -> dict[str, int]:
         return dict(row[0]) if row and isinstance(row[0], dict) else {}
 
 
-async def maintain(app: procrastinate.App, pool: Pool, stop: asyncio.Event) -> None:
+async def maintain(
+    app: procrastinate.App,
+    pool: Pool,
+    stop: asyncio.Event,
+    *,
+    retention_enabled: bool = False,
+) -> None:
     while not stop.is_set():
         async with pool.connection() as conn:
             await relay(app, conn)
@@ -308,7 +314,8 @@ async def maintain(app: procrastinate.App, pool: Pool, stop: asyncio.Event) -> N
             await expire_receipts(conn)
             await expire_assignments(conn)
             await purge_utility_replays(conn)
-            await purge_expired_data(conn)
+            if retention_enabled:
+                await purge_expired_data(conn)
         try:
             await asyncio.wait_for(stop.wait(), 1)
         except TimeoutError:
@@ -425,7 +432,9 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
         )
         async with app.open_async(pool=pool), asyncio.TaskGroup() as group:
             stop = asyncio.Event()
-            group.create_task(maintain(app, pool, stop))
+            group.create_task(
+                maintain(app, pool, stop, retention_enabled=settings.retention_purge_enabled)
+            )
             group.create_task(uploads.process(pool, storage, stop))
             sender = (
                 delivery.UnconfiguredSender()

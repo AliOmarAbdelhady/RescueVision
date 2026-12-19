@@ -117,6 +117,10 @@ Individual incident access starts in compatibility mode until the owner switches
 1. Run `SELECT * FROM platform.preview_incident_scope_gaps();` as the database owner to list any active responders who still lack an explicit grant.
 2. Import initial grants with `SELECT platform.import_incident_roster('<json-array>', '<actor-uuid>');`.
 3. Activate enforcement once gaps are zero: `SELECT platform.activate_incident_scope('<owner-name>');`. Activation is one-way and never runs automatically.
+
+## Data retention purge (OD-35)
+
+`RV_RETENTION_PURGE_ENABLED` defaults to `false`, so starting the worker against existing local or staging data deletes nothing. Set `RV_RETENTION_PURGE_ENABLED=true` on the worker only when scheduled OD-35 deletion is intentionally enabled (positions/position events 31 days after incident close, citizen requests and queued media 90 days after close, one-time codes and expired sessions 7 days; `audit_log` retained).
 | Web build | VITE_STORAGE_ORIGIN | https://console.example.org |
 | Mobile build | EXPO_PUBLIC_STORAGE_ORIGIN | https://console.example.org |
 | Caddy | RV_STORAGE_UPSTREAM | seaweedfs:8333 |

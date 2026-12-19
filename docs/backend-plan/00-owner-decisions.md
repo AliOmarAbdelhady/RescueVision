@@ -22,7 +22,7 @@ The owner accepted these recommendations on 2026-12-14 (roadmap steps 0.1 and 0.
 | OD-41 | Decided while building step 2.2. ID-02 (MFA verify) needs an enrolled TOTP secret, which only ID-10 and ID-11 create, so all three move to step 10.1 together. Until then sign-in never issues an MFA challenge. | Step 10.1 |
 | OD-42 | Decided while building step 2.2 under the owner's standing instruction. The demo seed's users have placeholder password hashes, so nobody can sign in to the demo, and the API has no way to create the first platform admin. Step 3.1 adds an owner-run command (`rescuevision-admin invite-platform-admin`, not an HTTP route) that issues an INVITE token for a seeded or new platform admin and prints the link once to the terminal; every other account is invited through the API from there. | Step 3.1 |
 
-The owner approved the following twenty recommendations on 2026-12-19 as recommended (where an OD overlaps ingest-plan I1–I3, the narrower access wins; OD-18 and A6 still hold; locked `15_security.sql` changes are held in `/Users/ali/orca/.rv-tools/handoff/15_security.patch` for the owner to apply):
+The owner approved the following twenty recommendations on 2026-12-19 as recommended (where an OD overlaps ingest-plan I1–I3, the narrower access wins; OD-18 and A6 still hold; locked `15_security.sql` changes are held in the owner-held patch for the owner to apply):
 
 | ID | Answer | Where it is done |
 |---|---|---|
