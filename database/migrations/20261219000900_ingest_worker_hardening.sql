@@ -5,27 +5,19 @@ SET LOCAL lock_timeout = '2s';
 SET LOCAL statement_timeout = '30s';
 
 ALTER TABLE platform.ingest_batches
-  ADD COLUMN session_id uuid REFERENCES public.capture_sessions (id) ON DELETE SET NULL,
+  ADD COLUMN session_id uuid,
+  ADD CONSTRAINT ingest_batches_session_id_fkey FOREIGN KEY (session_id)
+    REFERENCES public.capture_sessions (id) ON DELETE SET NULL NOT VALID,
   ADD COLUMN groups jsonb NOT NULL DEFAULT '[]';
 
-CREATE INDEX ingest_batches_session_idx
-  ON platform.ingest_batches (session_id)
-  WHERE session_id IS NOT NULL;
-
 ALTER TABLE platform.ingest_files
-  ADD COLUMN verify_attempts smallint NOT NULL DEFAULT 0 CHECK (verify_attempts >= 0),
+  ADD COLUMN verify_attempts bigint NOT NULL DEFAULT 0 CHECK (verify_attempts >= 0),
   ADD COLUMN verify_after timestamptz NOT NULL DEFAULT now();
 
-CREATE INDEX ingest_files_verify_queue_idx
-  ON platform.ingest_files (verify_after, updated_at, id)
-  WHERE state = 'UPLOADED';
-
 ALTER TABLE platform.ingest_steps
-  ADD COLUMN current_job_id uuid REFERENCES public.processing_jobs (id) ON DELETE SET NULL;
-
-CREATE UNIQUE INDEX ingest_steps_current_job_uq
-  ON platform.ingest_steps (current_job_id)
-  WHERE current_job_id IS NOT NULL;
+  ADD COLUMN current_job_id uuid,
+  ADD CONSTRAINT ingest_steps_current_job_id_fkey FOREIGN KEY (current_job_id)
+    REFERENCES public.processing_jobs (id) ON DELETE SET NULL NOT VALID;
 
 CREATE TABLE platform.ingest_step_jobs (
   step_id    uuid        NOT NULL REFERENCES platform.ingest_steps (id) ON DELETE CASCADE,
@@ -52,14 +44,9 @@ CREATE POLICY ingest_step_jobs_read ON platform.ingest_step_jobs
   ));
 
 ALTER TABLE platform.ingest_artifacts
-  ADD COLUMN raster_product_id uuid REFERENCES public.raster_products (id) ON DELETE SET NULL;
-
-CREATE UNIQUE INDEX ingest_artifacts_step_output_uq
-  ON platform.ingest_artifacts (step_id, kind, storage_key);
-
-CREATE INDEX ingest_artifacts_raster_idx
-  ON platform.ingest_artifacts (raster_product_id)
-  WHERE raster_product_id IS NOT NULL;
+  ADD COLUMN raster_product_id uuid,
+  ADD CONSTRAINT ingest_artifacts_raster_product_id_fkey FOREIGN KEY (raster_product_id)
+    REFERENCES public.raster_products (id) ON DELETE SET NULL NOT VALID;
 
 -- migrate:down
 -- Forward only.

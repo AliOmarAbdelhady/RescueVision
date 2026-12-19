@@ -42,3 +42,13 @@ All six defects found in the architecture review have been resolved by forward m
 ## Gate
 
 `make check-db` builds the schema and seeds in a throwaway PostGIS 18 container (with pgRouting and pgvector) and runs `checks.sql`. `checks.sql` expects exactly 56 tables in `public`; dbmate's table lives in schema `dbmate` and the backend's machinery tables in schema `platform`. How migrations are written and applied: [database/README.md](../database/README.md#migrations).
+
+### Bulk ingest rollout
+
+Apply the worker columns and step-to-job ledger in 20261219000900. The five
+following migrations each create one concurrent index outside a transaction.
+20261219000906 validates the three new foreign keys after the initial locks
+have been released. Apply 20261219001000 and 20261219001100 before starting
+the new worker and API. The latter permits the batch owner to refresh a
+storage-confirmed part only for the current upload generation in an active
+incident.
