@@ -182,6 +182,7 @@ async function generate() {
     batchFilesReceipt: schemas.BatchFilesReceipt,
     batchFile: schemas.BatchFile,
     batchFileCorrection: schemas.BatchFileCorrection,
+    batchFileCorrected: schemas.BatchFileCorrected,
     fileParts: schemas.FileParts,
     signPartsRequest: schemas.SignPartsRequest,
     signedParts: schemas.SignedParts,

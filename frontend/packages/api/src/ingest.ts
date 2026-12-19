@@ -2,9 +2,9 @@ import { z } from "zod";
 import type { Gateway } from "./client";
 import {
   analyzeAccepted, analyzeRequest, batchActionReceipt, batchArtifact, batchCancelRequest,
-  batchCreate, batchEdit, batchFile, batchFileCorrection, batchFilesAdd, batchFilesReceipt,
+  batchCreate, batchEdit, batchFile, batchFileCorrected, batchFileCorrection, batchFilesAdd, batchFilesReceipt,
   batchProposal, batchResumeRequest, batchStep, batchSummary, completeFileRequest, fileAccepted, fileParts,
-  preflightAccepted, preflightRequest, proposalReviewed, proposalReviewRequest, signedParts,
+  imageDetail, preflightAccepted, preflightRequest, proposalReviewed, proposalReviewRequest, signedParts,
   signPartsRequest, stepAccepted, stepRetryRequest,
 } from "./generated/imagery.gen";
 import type { components } from "./generated/openapi";
@@ -115,6 +115,18 @@ export function ingest(client: Gateway, scope: Scope, incident: string) {
       const url = destination(origin, artifact.download_url);
       return signedRanges(url, Date.now(), signal, send);
     },
+    sourceImage: async (origin: string, imageId: string, signal: AbortSignal, send: ObjectFetch = fetch) => {
+      if (!storageOrigin(origin)) throw new ApiError(0);
+      const start = Date.now();
+      const { data } = await client.GET("/api/v1/incidents/{incident_id}/images/{image_id}", {
+        params: { path: { ...path, image_id: uuid(imageId) }, query: { include_download_url: true } },
+        signal, cache: "no-store",
+      });
+      const image = checked(imageDetail.and(z.object({ id: z.literal(imageId) })), data);
+      if (!image.download_url) throw new ApiError(0);
+      const url = destination(origin, image.download_url);
+      return signedFile(url, start, 500, signal, send);
+    },
     create: async (name: string, key: string) => {
       const body = checked(batchCreate, { name: name.trim() });
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/ingest-batches", {
@@ -141,7 +153,7 @@ export function ingest(client: Gateway, scope: Scope, incident: string) {
       const { data } = await client.PATCH("/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}", {
         params: { path: { ...path, batch_id: uuid(batchId), file_id: uuid(fileId) }, header: keyHeader(key) }, body,
       });
-      return checked(batchFile.and(z.object({ id: z.literal(fileId) })), data);
+      return checked(batchFileCorrected.and(z.object({ id: z.literal(fileId) })), data);
     },
     parts,
     signParts,

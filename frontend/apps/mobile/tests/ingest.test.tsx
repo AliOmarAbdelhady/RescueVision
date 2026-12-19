@@ -36,7 +36,7 @@ const batch = {
 
 const step = {
   id: stepId, stage: "BUILDING_DAMAGE", state: "WAITING_MODEL", attempt: 1,
-  units_done: 0, units_total: 5, blocker_codes: ["model_unapproved"], reason_code: null, updated_at: now,
+  units_done: 0, units_total: 5, blocker_codes: ["model_unapproved"], reason_code: null, created_at: now, updated_at: now,
 };
 
 const cache = new QueryClient();
@@ -79,6 +79,8 @@ test.each(["en", "ar"] as const)("mobile ingest shows honest waiting status, all
         }
         return Response.json(batch, { status: 201 });
       }
+      if (url.pathname.endsWith(`/ingest-batches/${batchId}`)) return Response.json(batch);
+      if (url.pathname.endsWith("/files")) return Response.json({ items: [], next_cursor: null });
       if (url.pathname.endsWith("/parts")) {
         return Response.json({ file_id: fileId, upload_generation: 1, part_size: 8, total_parts: 1, confirmed: [] });
       }
@@ -130,4 +132,72 @@ test("read-only responder sees batch status without upload creation controls", a
   await fireEvent.press(view.getByText(t("ingestBatches")));
   await view.findByText("Drone set A");
   expect(view.queryByText(t("ingestNewBatch"))).toBeNull();
+});
+
+test("review defect 4: mobile retry after PUT failure matches existing server file and uploads it instead of falsely reporting sent", async () => {
+  const locale = language("en");
+  const { t } = locale;
+  const sampleBytes = new Uint8Array([1, 2, 3, 4]).buffer;
+  mockPick.mockResolvedValue({ name: "retry.jpg", type: "image/jpeg", bytes: sampleBytes });
+  mockPut
+    .mockRejectedValueOnce(new Error("network lost"))
+    .mockResolvedValueOnce(new Response(null, { status: 200, headers: { ETag: `"${etag}"` } }));
+
+  let registeredFile: Record<string, unknown> | undefined;
+  let addCalls = 0;
+  let revision = 1;
+  const client = gateway({
+    baseUrl: "https://api.example",
+    send: async request => {
+      const url = new URL(request.url);
+      if (request.method === "POST" && url.pathname.endsWith("/files")) {
+        addCalls += 1;
+        const body = await request.json() as { entries: { client_id: string; sha256: string }[] };
+        const entry = body.entries[0];
+        revision += 1;
+        registeredFile = {
+          id: fileId, client_id: entry?.client_id ?? "c", relative_path: "retry.jpg", size_bytes: 4,
+          sha256: entry?.sha256 ?? "a".repeat(64), mime_type: "image/jpeg", media_kind: "PHOTO",
+          state: "DECLARED", skip_reason: null, upload_generation: 1, product_target: null, created_at: now,
+        };
+        return Response.json({ batch_id: batchId, revision, items: [registeredFile] }, { status: 201 });
+      }
+      if (request.method === "POST" && url.pathname.endsWith("/sign")) {
+        return Response.json({
+          file_id: fileId, upload_generation: 1, expires_at: "2099-01-01T00:00:00Z",
+          parts: [{ part_number: 1, put_url: `${origin}/bucket/part-1?X-Amz-Signature=test` }],
+        });
+      }
+      if (request.method === "POST" && url.pathname.endsWith("/complete")) {
+        return Response.json({ file_id: fileId, state: "UPLOADED", status_url: "/s" }, { status: 202 });
+      }
+      if (url.pathname.endsWith(`/ingest-batches/${batchId}`)) return Response.json({ ...batch, revision });
+      if (url.pathname.endsWith("/files")) return Response.json({ items: registeredFile ? [registeredFile] : [], next_cursor: null });
+      if (url.pathname.endsWith("/parts")) return Response.json({ file_id: fileId, upload_generation: 1, part_size: 8, total_parts: 1, confirmed: [] });
+      if (url.pathname.endsWith("/steps")) return Response.json({ items: [], next_cursor: null });
+      return Response.json({ items: [{ ...batch, revision }], next_cursor: null });
+    },
+  });
+
+  const view = await render(<QueryClientProvider client={cache}>
+    <IngestStatus client={client} scope={{ channel: "mobile", actor }} incident={incident} locale={locale} canUpload saving={jest.fn()} />
+  </QueryClientProvider>);
+
+  await fireEvent.press(view.getByText(t("ingestBatches")));
+  await fireEvent.press(await view.findByText("Drone set A"));
+  await fireEvent.press(view.getByText(t("ingestMobilePick")));
+  await view.findByText("retry.jpg");
+
+  // First send: POST /files succeeds, PUT fails -> stays unsent, does NOT show sent
+  await fireEvent.press(view.getByText(t("ingestMobileSend")));
+  await view.findByText(t("errors.unknown"));
+  expect(view.queryByText(t("ingestMobileSent"))).toBeNull();
+  expect(view.getByText("retry.jpg")).toBeTruthy();
+  expect(addCalls).toBe(1);
+
+  // Second send (retry): matches existing server file, does NOT re-register, PUTs and succeeds!
+  await fireEvent.press(view.getByText(t("ingestMobileSend")));
+  await view.findByText(t("ingestMobileSent"));
+  expect(addCalls).toBe(1);
+  expect(mockPut).toHaveBeenCalledTimes(2);
 });

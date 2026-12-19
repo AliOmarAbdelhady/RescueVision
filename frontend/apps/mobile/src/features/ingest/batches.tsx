@@ -73,26 +73,57 @@ function MobileUpload({ api, batch, locale, saving, onUploaded }: {
     fail(undefined);
     setSentNotice(false);
     try {
-      const entries = queued.map(item => ({
-        item, digest: hashBytes(item.bytes),
-      }));
-      const receipt = await api.addFiles(batch.id, {
-        revision: batch.revision,
-        entries: entries.map(({ item, digest }) => ({
-          client_id: item.id, relative_path: item.name,
-          size_bytes: item.bytes.byteLength, sha256: digest, mime_type: item.type,
-        })),
-      }, randomUUID());
-      for (const registered of receipt.items) {
-        if (!needsUploadStates.has(registered.state)) continue;
-        const match = entries.find(entry => entry.item.id === registered.client_id);
-        if (!match) continue;
-        const blob = new Blob([match.item.bytes], { type: match.item.type });
-        await api.uploadFile(batch.id, registered.id, blob, match.digest, service.origin, controller.signal, undefined, service.send);
+      const latest = await api.getBatch(batch.id, controller.signal);
+      const existing = await api.listAllFiles(batch.id, controller.signal);
+      const bySha = new Map(existing.map(f => [f.sha256, f]));
+      const entries = queued.map(item => ({ item, digest: hashBytes(item.bytes) }));
+      const toRegister = entries.filter(entry => !bySha.has(entry.digest));
+      const matched = new Map<string, { fileId: string; state: string; item: PickedPhoto; digest: string }>();
+      for (const entry of entries) {
+        const found = bySha.get(entry.digest);
+        if (found) matched.set(entry.item.id, { fileId: found.id, state: found.state, item: entry.item, digest: entry.digest });
       }
-      setQueued([]);
-      setSentNotice(true);
-      onUploaded();
+      if (toRegister.length > 0) {
+        const receipt = await api.addFiles(batch.id, {
+          revision: latest.revision,
+          entries: toRegister.map(({ item, digest }) => ({
+            client_id: item.id, relative_path: item.name,
+            size_bytes: item.bytes.byteLength, sha256: digest, mime_type: item.type,
+          })),
+        }, randomUUID());
+        for (const registered of receipt.items) {
+          const entry = toRegister.find(e => e.item.id === registered.client_id);
+          if (entry) matched.set(entry.item.id, { fileId: registered.id, state: registered.state, item: entry.item, digest: entry.digest });
+        }
+      }
+
+      const remaining: PickedPhoto[] = [];
+      let uploaded = 0;
+      for (const { item } of entries) {
+        const record = matched.get(item.id);
+        if (!record) {
+          remaining.push(item);
+          continue;
+        }
+        if (record.state === "UPLOADED" || record.state === "VERIFIED") {
+          uploaded += 1;
+          continue;
+        }
+        if (!needsUploadStates.has(record.state)) {
+          remaining.push(item);
+          continue;
+        }
+        const blob = new Blob([record.item.bytes], { type: record.item.type });
+        await api.uploadFile(batch.id, record.fileId, blob, record.digest, service.origin, controller.signal, undefined, service.send);
+        uploaded += 1;
+      }
+      setQueued(remaining);
+      if (remaining.length === 0 && uploaded === entries.length) {
+        setSentNotice(true);
+        onUploaded();
+      } else {
+        fail(t("ingestMobilePartial"));
+      }
     } catch (cause) {
       if (!controller.signal.aborted) fail(message(locale, cause));
     } finally {

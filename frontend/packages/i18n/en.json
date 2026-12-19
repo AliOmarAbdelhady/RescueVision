@@ -1455,5 +1455,19 @@
   "ingestMobileSend": "Upload selected photos",
   "ingestMobileSent": "Photos uploaded and awaiting server verification.",
   "ingestMobileLimit": "You can select up to 10 photos at a time on mobile.",
-  "errors.batch_resume_blocked": "No waiting step is unblocked yet; required models or inputs are still missing."
+  "errors.batch_resume_blocked": "No waiting step is unblocked yet; required models or inputs are still missing.",
+  "ingestBulkPartial": "{done} of {total} selected files were updated before an error occurred.",
+  "ingestPreflightFailed": "Preflight check failed. Review the error and try again.",
+  "ingestPreflightRetry": "Retry preflight check",
+  "ingestFilterFiles": "Filter chosen files",
+  "ingestFilterShowing": "Showing {shown} of {total} matching files",
+  "ingestOpenSource": "Open source image",
+  "ingestCloseSource": "Close source image",
+  "ingestSourceFrame": "Frame {frame}",
+  "ingestSourceUnknown": "Batch source file",
+  "proposalKind_PERSON_DETECTION": "Person detection",
+  "proposalKind_BUILDING_DAMAGE": "Building damage",
+  "proposalKind_HAZARD_DETECTION": "Hazard detection",
+  "proposalKind_UNKNOWN": "Proposed finding",
+  "ingestMobilePartial": "Some selected photos were not uploaded. Retry to send the remaining photos."
 }

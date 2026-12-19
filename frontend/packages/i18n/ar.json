@@ -1455,5 +1455,19 @@
   "ingestMobileSend": "رفع الصور المحددة",
   "ingestMobileSent": "تم رفع الصور وبانتظار تحقق الخادم.",
   "ingestMobileLimit": "يمكنك اختيار حتى 10 صور في المرة على الهاتف.",
-  "errors.batch_resume_blocked": "لا تزال الخطوات المنتظرة متوقفة؛ النماذج أو المدخلات المطلوبة غير متوفرة بعد."
+  "errors.batch_resume_blocked": "لا تزال الخطوات المنتظرة متوقفة؛ النماذج أو المدخلات المطلوبة غير متوفرة بعد.",
+  "ingestBulkPartial": "تم تحديث {done} من أصل {total} ملفات محددة قبل حدوث خطأ.",
+  "ingestPreflightFailed": "فشل الفحص المسبق. راجع الخطأ وحاول مجدداً.",
+  "ingestPreflightRetry": "إعادة الفحص المسبق",
+  "ingestFilterFiles": "تصفية الملفات المختارة",
+  "ingestFilterShowing": "عرض {shown} من {total} ملف مطابق",
+  "ingestOpenSource": "فتح الصورة المصدر",
+  "ingestCloseSource": "إغلاق الصورة المصدر",
+  "ingestSourceFrame": "الإطار {frame}",
+  "ingestSourceUnknown": "ملف مصدر من الدفعة",
+  "proposalKind_PERSON_DETECTION": "رصد شخص",
+  "proposalKind_BUILDING_DAMAGE": "ضرر مبنى",
+  "proposalKind_HAZARD_DETECTION": "رصد خطر",
+  "proposalKind_UNKNOWN": "نتيجة مقترحة",
+  "ingestMobilePartial": "لم يتم رفع بعض الصور المحددة. أعد المحاولة لإرسال الصور المتبقية."
 }

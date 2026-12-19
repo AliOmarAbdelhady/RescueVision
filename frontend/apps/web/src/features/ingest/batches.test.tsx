@@ -58,9 +58,9 @@ const fileRow2 = {
 
 const steps = [
   { id: stepWaitId, stage: "PERSON_DETECTION", state: "WAITING_MODEL", attempt: 1, units_done: 0, units_total: 10,
-    blocker_codes: ["model_unapproved"], reason_code: null, updated_at: now },
+    blocker_codes: ["model_unapproved"], reason_code: null, created_at: now, updated_at: now },
   { id: stepId, stage: "ORTHOMOSAIC", state: "FAILED", attempt: 1, units_done: 2, units_total: 10,
-    blocker_codes: [], reason_code: "worker_timeout", updated_at: now },
+    blocker_codes: [], reason_code: "worker_timeout", created_at: now, updated_at: now },
 ];
 
 const artifact = {
@@ -88,7 +88,7 @@ test.each(["ar", "en"] as const)("translates file/step codes, shows artifact dow
         if (url.pathname.endsWith("/review")) return Promise.resolve(Response.json({ proposal_id: proposalId, review_state: "CONFIRMED", version: 4 }));
         if (url.pathname.includes("/files/")) {
           const id = url.pathname.split("/").at(-1) ?? fileId;
-          return Promise.resolve(Response.json({ ...fileRow, id, skip_reason: "excluded_by_user" }));
+          return Promise.resolve(Response.json({ ...fileRow, id, skip_reason: "excluded_by_user", batch_revision: 3 }));
         }
       }
       if (url.pathname.endsWith("/ingest-batches")) return Promise.resolve(page([batch]));
@@ -117,15 +117,18 @@ test.each(["ar", "en"] as const)("translates file/step codes, shows artifact dow
   expect(view.getAllByText(new RegExp(t("fileState_SKIPPED"))).length).toBeGreaterThan(0);
   expect(view.getByText(t("stepReason_worker_timeout"))).toBeTruthy();
   expect(view.queryByText(/worker_timeout/)).toBeNull();
-  // Item 6: proposal list renders evidence & inline Confirm/Correct/Reject (no typed ID input)
+  // Item 6: proposal list renders translated kind, file name (not raw ID), source image open & inline Confirm
   expect(view.queryByLabelText(t("ingestProposalId"))).toBeNull();
   expect(await view.findByText(/Detector · v1/)).toBeTruthy();
+  expect(view.getAllByText(new RegExp(t("proposalKind_PERSON_DETECTION"))).length).toBeGreaterThan(0);
+  expect(view.queryByText(new RegExp(fileId))).toBeNull();
+  expect(view.getByRole("button", { name: t("ingestOpenSource") })).toBeTruthy();
   await user.click(view.getByRole("button", { name: t("gradeConfirm") }));
   await user.click(view.getByRole("button", { name: t("continueAction") }));
   const reviewPost = writes.find(req => req.url.endsWith("/review"));
   expect(await reviewPost?.json()).toEqual({ decision: "CONFIRMED", version: 3 });
 
-  // Item 1: Cancel reads current generation (7), NOT revision (2)
+  // Item 1 (generation): Cancel reads current generation (7), NOT revision (2)
   await user.click(view.getByRole("button", { name: t("ingestCancelBatch") }));
   await user.click(view.getByRole("button", { name: t("continueAction") }));
   const cancelPost = writes.find(req => req.url.endsWith("/cancel"));
@@ -134,7 +137,7 @@ test.each(["ar", "en"] as const)("translates file/step codes, shows artifact dow
   // Item 9: artifact download action available
   expect(view.getByRole("button", { name: t("rasterDownload") })).toBeTruthy();
 
-  // Item 11: bulk select & exclude two files in one action
+  // Item 2: bulk select & exclude two files with server enforcing incrementing revision
   await user.click(view.getByRole("button", { name: t("ingestSelectAll") }));
   await user.click(view.getByRole("button", { name: t("ingestExcludeSelected") }));
   await user.type(view.getByLabelText(t("ingestFileReason")), "Blurry frames");
@@ -238,24 +241,28 @@ test("item 2, 3, 5, 8: skips server-SKIPPED files, checks page 2 on reload, hide
   expect(putCalls).toHaveLength(1);
 });
 
-test("item 7: auto-starts preflight when all uploads are verified and keeps Analyze disabled until plan is ready", async () => {
+test("review defect 1: Analyze is enabled once upload finishes even while the finished row remains in the tray", async () => {
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(null, { status: 200, headers: { ETag: `"${etag}"` } }))));
   const locale = language("en");
   const { t } = locale;
-  const preflightCalls: Request[] = [];
-  const waitingPreflight = {
-    ...batch, state: "DRAFT", plan_digest: null, allowed_actions: ["PREFLIGHT", "CANCEL"],
-    counts: { ...batch.counts, total_files: 2, uploaded_files: 2, verified_files: 2, skipped_files: 0 },
-  };
+  let uploaded = false;
+  const uploading = { ...batch, state: "UPLOADING", plan_digest: null, allowed_actions: ["ADD_FILES", "CANCEL"] };
+  const ready = { ...batch, state: "READY", plan_digest: sha, allowed_actions: ["ANALYZE", "CANCEL"] };
+
   const client = gateway({
     baseUrl: "https://console.example",
     send: request => {
       const url = new URL(request.url);
-      if (url.pathname.endsWith("/preflight")) {
-        preflightCalls.push(request);
-        return Promise.resolve(Response.json({ batch_id: batchId, revision: 2, status_url: "/s" }, { status: 202 }));
+      if (url.pathname.endsWith("/ingest-batches")) return Promise.resolve(page([uploaded ? ready : uploading]));
+      if (url.pathname.endsWith(`/ingest-batches/${batchId}`)) return Promise.resolve(Response.json(uploaded ? ready : uploading));
+      if (url.pathname.endsWith("/files")) return Promise.resolve(page([{ ...fileRow, state: "UPLOADING", skip_reason: null }]));
+      if (url.pathname.endsWith("/parts")) return Promise.resolve(Response.json({ file_id: fileId, upload_generation: 1, part_size: 8, total_parts: 1, confirmed: [] }));
+      if (url.pathname.endsWith("/sign")) return Promise.resolve(Response.json({ file_id: fileId, upload_generation: 1, expires_at: "2099-01-01T00:00:00Z", parts: [{ part_number: 1, put_url: `${origin}/bucket/p1?X-Amz-Signature=test` }] }));
+      if (url.pathname.endsWith("/complete")) {
+        uploaded = true;
+        return Promise.resolve(Response.json({ file_id: fileId, state: "UPLOADED", status_url: "/s" }, { status: 202 }));
       }
-      if (url.pathname.endsWith("/ingest-batches")) return Promise.resolve(page([waitingPreflight]));
-      if (url.pathname.endsWith(`/ingest-batches/${batchId}`)) return Promise.resolve(Response.json(waitingPreflight));
       return Promise.resolve(page([]));
     },
   });
@@ -270,8 +277,153 @@ test("item 7: auto-starts preflight when all uploads are verified and keeps Anal
   const user = userEvent.setup();
 
   await user.click(await view.findByRole("button", { name: "Flight 1" }));
+  const file = new File([new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])], "img1.jpg", { type: "image/jpeg" });
+  await user.upload(view.getByLabelText(t("ingestFiles")), file);
+  await user.click(await view.findByRole("button", { name: t("ingestReselect") }));
+  await view.findByText(t("trayDone"));
+  // Nobody dismisses the tray row; refresh batch so READY plan arrives
+  for (const btn of view.getAllByRole("button", { name: t("refresh") })) {
+    await user.click(btn);
+  }
+  await vi.waitFor(() => {
+    expect(view.getByRole("button", { name: t("ingestAnalyze") })).toHaveProperty("disabled", false);
+  });
+});
+
+test("review defect 2: group correction reads bumped revision between files and reports partial count on mid-loop failure", async () => {
+  const locale = language("en");
+  const { t } = locale;
+  let serverRev = 2;
+  const seenRevs: number[] = [];
+  let failSecond = false;
+  const client = gateway({
+    baseUrl: "https://console.example",
+    send: async request => {
+      const url = new URL(request.url);
+      if (request.method === "PATCH" && url.pathname.includes("/files/")) {
+        const body = await request.json() as { revision: number };
+        seenRevs.push(body.revision);
+        if (body.revision !== serverRev) {
+          return Response.json({ status: 409, code: "batch_revision_conflict", message_key: "errors.batch_revision_conflict" },
+            { status: 409, headers: { "content-type": "application/problem+json" } });
+        }
+        if (failSecond && seenRevs.length === 2) {
+          return Response.json({ status: 500, code: "internal_error", message_key: "errors.internal_error" },
+            { status: 500, headers: { "content-type": "application/problem+json" } });
+        }
+        serverRev += 1;
+        const id = url.pathname.split("/").at(-1) ?? fileId;
+        return Response.json({ ...fileRow, id, skip_reason: "excluded_by_user", batch_revision: serverRev });
+      }
+      if (url.pathname.endsWith("/ingest-batches")) return page([{ ...batch, revision: serverRev }]);
+      if (url.pathname.endsWith(`/ingest-batches/${batchId}`)) return Response.json({ ...batch, revision: serverRev });
+      if (url.pathname.endsWith("/files")) return page([fileRow, fileRow2]);
+      return page([]);
+    },
+  });
+
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <UploadsProvider locale={locale}>
+      <BatchesPanel client={client} scope={{ channel: "web", actor }} user={analyst} locale={locale}
+        incident={{ id: incidentId, name: "Giza Flood", code: "INC-2026-01" }} canUpload canAnalyze
+        hashFile={() => Promise.resolve(sha)} />
+    </UploadsProvider>
+  </QueryClientProvider>);
+  const user = userEvent.setup();
+
+  await user.click(await view.findByRole("button", { name: "Flight 1" }));
+  await user.click(await view.findByRole("button", { name: t("ingestSelectAll") }));
+  await user.click(view.getByRole("button", { name: t("ingestExcludeSelected") }));
+  await user.type(view.getByLabelText(t("ingestFileReason")), "Blurry");
+  await user.click(view.getByRole("button", { name: t("continueAction") }));
+  await vi.waitFor(() => { expect(seenRevs).toEqual([2, 3]); });
+
+  // Now fail on second file and verify partial count notice appears
+  failSecond = true;
+  seenRevs.length = 0;
+  await user.click(await view.findByRole("button", { name: t("ingestSelectAll") }));
+  await user.click(view.getByRole("button", { name: t("ingestExcludeSelected") }));
+  await user.type(view.getByLabelText(t("ingestFileReason")), "Retry blurry");
+  await user.click(view.getByRole("button", { name: t("continueAction") }));
+  await view.findByText(/1 of 2/);
+});
+
+test("review defect 3: failed preflight step shows an alert and explicit retry without silent auto-preflight", async () => {
+  const locale = language("en");
+  const { t } = locale;
+  const preflightCalls: Request[] = [];
+  const failedBatch = {
+    ...batch, state: "PREFLIGHT", plan_digest: null, allowed_actions: ["PREFLIGHT", "CANCEL"],
+    counts: { ...batch.counts, total_files: 2, uploaded_files: 2, verified_files: 2, skipped_files: 0 },
+  };
+  const failedStep = {
+    id: stepId, stage: "PREFLIGHT", state: "FAILED", attempt: 1, units_done: 0, units_total: 2,
+    blocker_codes: [], reason_code: "worker_timeout", created_at: now, updated_at: now,
+  };
+  const client = gateway({
+    baseUrl: "https://console.example",
+    send: request => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/preflight")) {
+        preflightCalls.push(request);
+        return Promise.resolve(Response.json({ batch_id: batchId, revision: 2, status_url: "/s" }, { status: 202 }));
+      }
+      if (url.pathname.endsWith("/ingest-batches")) return Promise.resolve(page([failedBatch]));
+      if (url.pathname.endsWith(`/ingest-batches/${batchId}`)) return Promise.resolve(Response.json(failedBatch));
+      if (url.pathname.endsWith("/steps")) return Promise.resolve(page([failedStep]));
+      return Promise.resolve(page([]));
+    },
+  });
+
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <UploadsProvider locale={locale}>
+      <BatchesPanel client={client} scope={{ channel: "web", actor }} user={analyst} locale={locale}
+        incident={{ id: incidentId, name: "Giza Flood", code: "INC-2026-01" }} canUpload canAnalyze
+        hashFile={() => Promise.resolve(sha)} />
+    </UploadsProvider>
+  </QueryClientProvider>);
+  const user = userEvent.setup();
+
+  await user.click(await view.findByRole("button", { name: "Flight 1" }));
+  await view.findByText(t("ingestPreflightFailed"));
+  expect(preflightCalls).toHaveLength(0);
+  await user.click(view.getByRole("button", { name: t("ingestPreflightRetry") }));
+  await user.click(view.getByRole("button", { name: t("continueAction") }));
   await vi.waitFor(() => { expect(preflightCalls).toHaveLength(1); });
-  expect(view.queryByRole("button", { name: t("ingestPreflight") })).toBeNull();
-  expect(view.getByRole("button", { name: t("ingestAnalyze") })).toHaveProperty("disabled", true);
-  expect(view.getByText(t("ingestAnalyzeDisabledPreflight"))).toBeTruthy();
+});
+
+test("review defect 5: filter finds and marks a prepared map beyond the first 25 chosen files without rendering all of them", async () => {
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  const locale = language("en");
+  const { t } = locale;
+  const client = gateway({
+    baseUrl: "https://console.example",
+    send: request => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/ingest-batches")) return Promise.resolve(page([batch]));
+      if (url.pathname.endsWith(`/ingest-batches/${batchId}`)) return Promise.resolve(Response.json(batch));
+      return Promise.resolve(page([]));
+    },
+  });
+
+  const view = render(<QueryClientProvider client={new QueryClient()}>
+    <UploadsProvider locale={locale}>
+      <BatchesPanel client={client} scope={{ channel: "web", actor }} user={analyst} locale={locale}
+        incident={{ id: incidentId, name: "Giza Flood", code: "INC-2026-01" }} canUpload canAnalyze={false}
+        hashFile={() => Promise.resolve(sha)} />
+    </UploadsProvider>
+  </QueryClientProvider>);
+  const user = userEvent.setup();
+
+  await user.click(await view.findByRole("button", { name: "Flight 1" }));
+  const files = Array.from({ length: 30 }, (_, i) =>
+    new File([new Uint8Array([1, 2, 3, 4])], i === 29 ? "ortho_target.tif" : `img_${String(i).padStart(2, "0")}.jpg`, { type: "image/jpeg" }));
+  await user.upload(view.getByLabelText(t("ingestFiles")), files);
+  // Bounded DOM: ortho_target.tif at index 29 is not rendered initially
+  expect(view.queryByText("ortho_target.tif")).toBeNull();
+  // Filter reveals it and allows marking as ORTHOMOSAIC
+  await user.type(view.getByLabelText(t("ingestFilterFiles")), "ortho_target");
+  await view.findByText("ortho_target.tif");
+  await user.selectOptions(view.getByLabelText(`${t("ingestProductTarget")} ortho_target.tif`), "ORTHOMOSAIC");
+  expect((view.getByLabelText(`${t("ingestProductTarget")} ortho_target.tif`) as HTMLSelectElement).value).toBe("ORTHOMOSAIC");
 });

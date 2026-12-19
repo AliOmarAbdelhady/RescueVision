@@ -1,4 +1,4 @@
-// Contract SHA256 cf9af72bf88f2953a4f8d2edf84ee446fd7970b193df1756d6af35c7f0d07ef6
+// Contract SHA256 49bbfaa79f60907a015d2ebe7010b8f7d8e1622521b621a7b2320c598160bf14
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -3794,6 +3794,50 @@ export interface components {
             /** Upload Generation */
             upload_generation: number;
         };
+        /** BatchFileCorrected */
+        BatchFileCorrected: {
+            /**
+             * Batch Revision
+             * @description New batch revision after this correction; pass to the next edit.
+             */
+            batch_revision: number;
+            /** Client Id */
+            client_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "PHOTO" | "VIDEO" | "GEOTIFF" | "ARCHIVE" | "TILE_ARCHIVE" | "UNKNOWN";
+            /** Mime Type */
+            mime_type: string | null;
+            /** Product Target */
+            product_target: ("ORTHOMOSAIC" | "MESH_3D_TILES") | null;
+            /** Relative Path */
+            relative_path: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Skip Reason */
+            skip_reason: ("duplicate_file" | "unsupported_type" | "corrupt_media" | "missing_gps" | "outside_incident_area" | "size_limit_exceeded" | "pixel_limit_exceeded" | "archive_invalid" | "excluded_by_user") | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "DECLARED" | "UPLOADING" | "UPLOADED" | "VERIFIED" | "SKIPPED" | "REJECTED";
+            /** Upload Generation */
+            upload_generation: number;
+        };
         /** BatchFileCorrection */
         BatchFileCorrection: {
             /** Altitude M */
@@ -3887,6 +3931,11 @@ export interface components {
             attempt: number;
             /** Blocker Codes */
             blocker_codes: ("model_unapproved" | "capability_disabled" | "missing_orthomosaic" | "missing_mesh" | "missing_gps" | "upstream_failed")[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
             /**
              * Id
              * Format: uuid
@@ -13941,7 +13990,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BatchFile"];
+                    "application/json": components["schemas"]["BatchFileCorrected"];
                 };
             };
             /** @description Problem details (RFC 9457). */

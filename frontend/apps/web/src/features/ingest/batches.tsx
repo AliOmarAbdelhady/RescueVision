@@ -60,7 +60,27 @@ function skipReasonLabel(t: Locale["t"], code: string) {
 }
 
 const proposalStates = { PENDING: "gradePending", CONFIRMED: "CONFIRMED", CORRECTED: "CORRECTED", REJECTED: "REJECTED" } as const;
+const knownProposalKinds = new Set(["PERSON_DETECTION", "BUILDING_DAMAGE", "HAZARD_DETECTION"]);
+function proposalKindLabel(t: Locale["t"], kind: string) {
+  if (knownProposalKinds.has(kind)) {
+    return t(`proposalKind_${kind as "PERSON_DETECTION" | "BUILDING_DAMAGE" | "HAZARD_DETECTION"}`);
+  }
+  return t("proposalKind_UNKNOWN");
+}
 const percent = (n: number, locale: Locale) => n.toLocaleString(locale.locale, { style: "percent", maximumFractionDigits: 1 });
+const noopSubscribe = () => () => undefined;
+const emptySnapshot = () => undefined;
+
+function useBatchUploading(id: string) {
+  const uploads = useUploads();
+  const trayRows = useSyncExternalStore(uploads.subscribe, uploads.rows);
+  const trayRow = trayRows.find(u => u.id === id);
+  const snapshot = useSyncExternalStore(
+    trayRow ? trayRow.queue.subscribe : noopSubscribe,
+    trayRow ? trayRow.queue.snapshot : emptySnapshot,
+  );
+  return Boolean(snapshot && (snapshot.counts.waiting > 0 || snapshot.counts.sending > 0));
+}
 
 const workerHash = hasher();
 function defaultHash(file: File, signal: AbortSignal) {
@@ -71,6 +91,7 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
   const { t } = locale;
   const [exceptionsOnly, toggleExceptions] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkNotice, setBulkNotice] = useState<string>();
   const [attempt] = useState(() => intent());
   const command = useCommand({ api, locale });
   const query = api.useFiles(batch.id, exceptionsOnly);
@@ -82,12 +103,38 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
     setSelectedIds(prev => prev.includes(id) ? prev.filter(item => item !== id) : [...prev, id]);
   }
 
+  async function runBulk(apply: (fileId: string, revision: number) => Promise<{ batch_revision: number }>) {
+    const targets = activeSelected.slice(0, 25);
+    setBulkNotice(undefined);
+    let done = 0;
+    try {
+      let revision = (await api.getBatch(batch.id)).revision;
+      for (const fileId of targets) {
+        const result = await apply(fileId, revision);
+        revision = result.batch_revision;
+        done += 1;
+      }
+      setSelectedIds([]);
+      return t("done");
+    } catch (error) {
+      setSelectedIds(targets.slice(done));
+      if (done > 0) {
+        setBulkNotice(fill(t("ingestBulkPartial"), {
+          done: done.toLocaleString(locale.locale),
+          total: targets.length.toLocaleString(locale.locale),
+        }));
+      }
+      throw error;
+    }
+  }
+
   return <section className="grid gap-3 border-bs border-border pbs-4" aria-label={t("ingestFilesList")}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h4 className="font-semibold">{t("ingestFilesList")}</h4>
       <Action variant="secondary" label={t(exceptionsOnly ? "ingestAllFiles" : "ingestExceptionsOnly")}
-        onPress={() => { setSelectedIds([]); toggleExceptions(!exceptionsOnly); }} />
+        onPress={() => { setSelectedIds([]); setBulkNotice(undefined); toggleExceptions(!exceptionsOnly); }} />
     </div>
+    {bulkNotice && <p role="status" className="text-sm font-medium text-severity-moderate">{bulkNotice}</p>}
     {canEdit && editableIds.length > 0 && <div className="flex flex-wrap items-center gap-2">
       <Action variant="secondary" label={t("ingestSelectAll")} onPress={() => { setSelectedIds(editableIds.slice(0, 25)); }} />
       {activeSelected.length > 0 && <>
@@ -104,22 +151,15 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
         const [lon, lat] = point(t, values);
         const alt = altitude.parse(values.altitude_m);
         const reason = value(values, "reason");
-        for (const fileId of activeSelected.slice(0, 25)) {
-          const body = { lat, lon, ...(alt !== "" ? { altitude_m: Number(alt) } : {}), reason, revision: batch.revision };
-          await api.correctFile(batch.id, fileId, body, crypto.randomUUID());
-        }
-        setSelectedIds([]);
-        return t("done");
+        return runBulk((fileId, revision) => api.correctFile(batch.id, fileId, {
+          lat, lon, ...(alt !== "" ? { altitude_m: Number(alt) } : {}), reason, revision,
+        }, crypto.randomUUID()));
       }} />
       <Command {...command} label={t("ingestExcludeSelected")} inputs={[
         { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
       ]} run={async values => {
         const reason = value(values, "reason");
-        for (const fileId of activeSelected.slice(0, 25)) {
-          await api.correctFile(batch.id, fileId, { exclude: true, reason, revision: batch.revision }, crypto.randomUUID());
-        }
-        setSelectedIds([]);
-        return t("done");
+        return runBulk((fileId, revision) => api.correctFile(batch.id, fileId, { exclude: true, reason, revision }, crypto.randomUUID()));
       }} />
     </div>}
     <Results query={query} locale={locale} empty={!rows?.length}>
@@ -240,7 +280,44 @@ function ArtifactActions({ api, locale, item }: { api: Ingest; locale: Locale; i
   </div>;
 }
 
-function BatchProposals({ api, locale, batch, canReview }: { api: Ingest; locale: Locale; batch: BatchSummary; canReview: boolean }) {
+function SourcePreview({ api, locale, imageId, label }: { api: Ingest; locale: Locale; imageId: string; label: string }) {
+  const { t } = locale;
+  const origin = storageOrigin(import.meta.env.VITE_STORAGE_ORIGIN as unknown);
+  const [open, toggle] = useState(false);
+  const [url, setUrl] = useState<string>();
+  const [failure, fail] = useState<string>();
+  useEffect(() => {
+    if (!open || !origin) return;
+    const controller = new AbortController();
+    let local: string | undefined;
+    api.sourceImage(origin, imageId, controller.signal).then(blob => {
+      if (controller.signal.aborted) return;
+      local = URL.createObjectURL(blob);
+      setUrl(local);
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) fail(describe(locale, error).message);
+    });
+    return () => {
+      controller.abort();
+      if (local) URL.revokeObjectURL(local);
+    };
+  }, [api, imageId, locale, open, origin]);
+  if (!origin) return null;
+  return <div className="grid gap-2">
+    <Action variant="secondary" label={t(open ? "ingestCloseSource" : "ingestOpenSource")} onPress={() => {
+      fail(undefined);
+      setUrl(undefined);
+      toggle(!open);
+    }} />
+    {open && failure && <p role="alert">{failure}</p>}
+    {open && !failure && !url && <p role="status">{t("loading")}</p>}
+    {open && url && <img src={url} alt={label} onError={() => { fail(t("errors.unknown")); }} />}
+  </div>;
+}
+
+function BatchProposals({ api, locale, batch, canReview, fileNames }: {
+  api: Ingest; locale: Locale; batch: BatchSummary; canReview: boolean; fileNames: ReadonlyMap<string, string>;
+}) {
   const { t } = locale;
   const [attempt] = useState(() => intent());
   const command = useCommand({ api, locale });
@@ -249,41 +326,50 @@ function BatchProposals({ api, locale, batch, canReview }: { api: Ingest; locale
   return <section className="grid gap-3 border-bs border-border pbs-4" aria-label={t("ingestProposals")}>
     <h4 className="font-semibold">{t("ingestProposals")}</h4>
     <Results query={query} locale={locale} empty={!rows?.length}>
-      {rows?.map(item => <article key={item.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 text-sm wrap-anywhere">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <strong><bdi>{item.kind}</bdi> · {t(proposalStates[item.review_state])}</strong>
-          {item.confidence !== null && <span className="tabular-nums font-medium">{percent(item.confidence, locale)}</span>}
-        </div>
-        {item.model_name && <p className="font-mono text-fg-muted"><bdi>{item.model_name}{item.model_version ? ` · ${item.model_version}` : ""}</bdi></p>}
-        {item.source_file_id && <p className="font-mono text-fg-muted"><bdi>{item.source_file_id}{item.frame_index !== null ? ` #${String(item.frame_index)}` : ""}</bdi></p>}
-        {item.location && <p><bdi>{item.location.lat} · {item.location.lon}</bdi></p>}
-        {canReview && item.review_state === "PENDING" && <div className="flex flex-wrap gap-2">
-          <Command {...command} label={t("gradeConfirm")} run={async () => {
-            await attempt.send({ id: item.id, decision: "CONFIRMED", version: item.version },
-              key => api.reviewProposal(batch.id, item.id, { decision: "CONFIRMED", version: item.version }, key));
-            return t("done");
-          }} />
-          <Command {...command} label={t("gradeCorrect")} inputs={[
-            { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
-          ]} run={async values => {
-            const body = { decision: "CORRECTED" as const, version: item.version, reason: value(values, "reason") };
-            await attempt.send({ id: item.id, body }, key => api.reviewProposal(batch.id, item.id, body, key));
-            return t("done");
-          }} />
-          <Command {...command} label={t("gradeReject")} inputs={[
-            { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
-          ]} run={async values => {
-            const body = { decision: "REJECTED" as const, version: item.version, reason: value(values, "reason") };
-            await attempt.send({ id: item.id, body }, key => api.reviewProposal(batch.id, item.id, body, key));
-            return t("done");
-          }} />
-        </div>}
-      </article>)}
+      {rows?.map(item => {
+        const sourceName = item.source_file_id ? (fileNames.get(item.source_file_id) ?? t("ingestSourceUnknown")) : undefined;
+        return <article key={item.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 text-sm wrap-anywhere">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <strong>{proposalKindLabel(t, item.kind)} · {t(proposalStates[item.review_state])}</strong>
+            {item.confidence !== null && <span className="tabular-nums font-medium">{percent(item.confidence, locale)}</span>}
+          </div>
+          {item.model_name && <p className="font-mono text-fg-muted"><bdi>{item.model_name}{item.model_version ? ` · ${item.model_version}` : ""}</bdi></p>}
+          {sourceName && <p className="text-fg-muted">
+            <bdi className="font-mono">{sourceName}</bdi>
+            {item.frame_index !== null ? ` · ${fill(t("ingestSourceFrame"), { frame: item.frame_index.toLocaleString(locale.locale) })}` : ""}
+          </p>}
+          {item.source_file_id && <SourcePreview api={api} locale={locale} imageId={item.source_file_id} label={sourceName ?? t("ingestSourceUnknown")} />}
+          {item.location && <p><bdi>{item.location.lat} · {item.location.lon}</bdi></p>}
+          {canReview && item.review_state === "PENDING" && <div className="flex flex-wrap gap-2">
+            <Command {...command} label={t("gradeConfirm")} run={async () => {
+              await attempt.send({ id: item.id, decision: "CONFIRMED", version: item.version },
+                key => api.reviewProposal(batch.id, item.id, { decision: "CONFIRMED", version: item.version }, key));
+              return t("done");
+            }} />
+            <Command {...command} label={t("gradeCorrect")} inputs={[
+              { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
+            ]} run={async values => {
+              const body = { decision: "CORRECTED" as const, version: item.version, reason: value(values, "reason") };
+              await attempt.send({ id: item.id, body }, key => api.reviewProposal(batch.id, item.id, body, key));
+              return t("done");
+            }} />
+            <Command {...command} label={t("gradeReject")} inputs={[
+              { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
+            ]} run={async values => {
+              const body = { decision: "REJECTED" as const, version: item.version, reason: value(values, "reason") };
+              await attempt.send({ id: item.id, body }, key => api.reviewProposal(batch.id, item.id, body, key));
+              return t("done");
+            }} />
+          </div>}
+        </article>;
+      })}
     </Results>
   </section>;
 }
 
-function BatchArtifacts({ api, locale, batch, canReview }: { api: Ingest; locale: Locale; batch: BatchSummary; canReview: boolean }) {
+function BatchArtifacts({ api, locale, batch, canReview, fileNames }: {
+  api: Ingest; locale: Locale; batch: BatchSummary; canReview: boolean; fileNames: ReadonlyMap<string, string>;
+}) {
   const { t } = locale;
   const query = api.useArtifacts(batch.id);
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
@@ -302,7 +388,7 @@ function BatchArtifacts({ api, locale, batch, canReview }: { api: Ingest; locale
       </Results>
     </section>
     <RecoveryBoundary locale={locale}>
-      <BatchProposals api={api} locale={locale} batch={batch} canReview={canReview} />
+      <BatchProposals api={api} locale={locale} batch={batch} canReview={canReview} fileNames={fileNames} />
     </RecoveryBoundary>
   </>;
 }
@@ -315,12 +401,20 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
   const uploads = useUploads();
   const [selection, setSelection] = useState<Selection>();
   const [targets, setTargets] = useState<Record<string, ProductTarget>>({});
+  const [filter, setFilter] = useState("");
   const [busy, wait] = useState(false);
   const [failure, fail] = useState<string>();
   const active = useRef<AbortController | null>(null);
   useEffect(() => () => { active.current?.abort(); }, []);
   const origin = storageOrigin(import.meta.env.VITE_STORAGE_ORIGIN as unknown);
   const needsReselect = !activeInTray && batch.state === "UPLOADING" && existing.some(f => needsUploadStates.has(f.state));
+  const filteredFiles = useMemo(() => {
+    if (!selection) return [];
+    const needle = filter.trim().toLowerCase();
+    const matched = needle ? selection.files.filter(item => item.path.toLowerCase().includes(needle)) : selection.files;
+    const marked = selection.files.filter(item => targets[item.path] && !matched.some(m => m.path === item.path));
+    return [...marked, ...matched];
+  }, [filter, selection, targets]);
 
   async function start() {
     if (!selection?.files.length || !origin || active.current) return;
@@ -401,36 +495,47 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
   return <div className="grid gap-3">
     {needsReselect && <p role="status" className="text-sm text-fg-muted">{t("ingestReselectHelp")}</p>}
     {!origin ? <p className="text-sm text-fg-muted">{t("uploadOrigin")}</p> : <>
-      <Picker locale={locale} disabled={busy} choose={next => { setSelection(next); setTargets({}); }} />
+      <Picker locale={locale} disabled={busy} choose={next => { setSelection(next); setTargets({}); setFilter(""); }} />
       {selection && <>
         <p className="text-sm tabular-nums">{fill(t("ingestChosen"), {
           count: selection.files.length.toLocaleString(locale.locale),
           size: size(locale, selection.files.reduce((sum, item) => sum + item.file.size, 0)),
         })}</p>
-        {selection.files.length > 0 && <ul className="grid gap-2 text-sm">
-          {selection.files.slice(0, 25).map(item => <li key={item.path} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-raised p-2">
-            <bdi className="font-mono wrap-anywhere">{item.path}</bdi>
-            <label className="flex items-center gap-2">
-              <span className="text-fg-muted">{t("ingestProductTarget")}</span>
-              <select aria-label={`${t("ingestProductTarget")} ${item.path}`}
-                className="min-block-11 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-fg"
-                value={targets[item.path] ?? ""} onChange={event => {
-                  const chosen = z.enum(productTargets).parse(event.target.value);
-                  setTargets(prev => ({ ...prev, [item.path]: chosen }));
-                }}>
-                <option value="">{t("ingestProductNone")}</option>
-                <option value="ORTHOMOSAIC">{t("ingestProductOrthomosaic")}</option>
-                <option value="MESH_3D_TILES">{t("ingestProductMesh")}</option>
-              </select>
-            </label>
-          </li>)}
-        </ul>}
+        {selection.files.length > 0 && <div className="grid gap-2">
+          <label className="grid gap-1 text-sm">
+            <span>{t("ingestFilterFiles")}</span>
+            <input type="search" value={filter} onChange={event => { setFilter(event.target.value); }}
+              className="min-block-11 rounded-lg border border-border bg-surface px-3 py-2 text-base text-fg" />
+          </label>
+          <p className="text-xs text-fg-muted tabular-nums">{fill(t("ingestFilterShowing"), {
+            shown: Math.min(25, filteredFiles.length).toLocaleString(locale.locale),
+            total: filteredFiles.length.toLocaleString(locale.locale),
+          })}</p>
+          <ul className="grid gap-2 text-sm">
+            {filteredFiles.slice(0, 25).map(item => <li key={item.path} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-raised p-2">
+              <bdi className="font-mono wrap-anywhere">{item.path}</bdi>
+              <label className="flex items-center gap-2">
+                <span className="text-fg-muted">{t("ingestProductTarget")}</span>
+                <select aria-label={`${t("ingestProductTarget")} ${item.path}`}
+                  className="min-block-11 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-fg"
+                  value={targets[item.path] ?? ""} onChange={event => {
+                    const chosen = z.enum(productTargets).parse(event.target.value);
+                    setTargets(prev => ({ ...prev, [item.path]: chosen }));
+                  }}>
+                  <option value="">{t("ingestProductNone")}</option>
+                  <option value="ORTHOMOSAIC">{t("ingestProductOrthomosaic")}</option>
+                  <option value="MESH_3D_TILES">{t("ingestProductMesh")}</option>
+                </select>
+              </label>
+            </li>)}
+          </ul>
+        </div>}
         <LeftOut skipped={selection.skipped} locale={locale} />
         <div className="flex flex-wrap gap-2">
           {selection.files.length > 0 && <Action disabled={busy}
             label={t(busy ? "loading" : needsReselect ? "ingestReselect" : "ingestStartUpload")}
             onPress={() => { void start(); }} />}
-          <Action variant="secondary" disabled={busy} label={t("ingestClear")} onPress={() => { setSelection(undefined); setTargets({}); }} />
+          <Action variant="secondary" disabled={busy} label={t("ingestClear")} onPress={() => { setSelection(undefined); setTargets({}); setFilter(""); }} />
         </div>
       </>}
     </>}
@@ -451,28 +556,20 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
   hashFile: (file: File, signal: AbortSignal) => Promise<string>;
 }) {
   const { t } = locale;
-  const uploads = useUploads();
-  const trayRows = useSyncExternalStore(uploads.subscribe, uploads.rows);
-  const activeInTray = trayRows.some(u => u.id === id);
+  const activeInTray = useBatchUploading(id);
   const query = api.useBatch(id);
   const filesQuery = api.useFiles(id, false);
+  const stepsQuery = api.useSteps(id);
   const [attempt] = useState(() => intent());
   const command = useCommand({ api, locale });
-  const preflightStarted = useRef<string>("");
   const row = query.isSuccess ? query.data : undefined;
   const existingFiles = useMemo(() => filesQuery.data?.pages.flatMap(p => p.items) ?? [], [filesQuery.data]);
-  const actions = new Set(row?.allowed_actions ?? []);
-  const canAutoPreflight = Boolean(
-    row && canUpload && !activeInTray && actions.has("PREFLIGHT") &&
-    row.counts.total_files > 0 && row.counts.verified_files + row.counts.skipped_files >= row.counts.total_files,
+  const fileNames = useMemo(() => new Map(existingFiles.map(file => [file.id, file.relative_path])), [existingFiles]);
+  const preflightFailed = useMemo(
+    () => Boolean(stepsQuery.data?.pages.flatMap(p => p.items).some(step => step.stage === "PREFLIGHT" && step.state === "FAILED")),
+    [stepsQuery.data],
   );
-  const preflightKey = row ? `${row.id}:${String(row.revision)}` : "";
-  useEffect(() => {
-    if (!canAutoPreflight || !row || preflightStarted.current === preflightKey) return;
-    preflightStarted.current = preflightKey;
-    api.preflight(row.id, row.revision, crypto.randomUUID()).catch(() => undefined);
-  }, [api, canAutoPreflight, preflightKey, row]);
-
+  const actions = new Set(row?.allowed_actions ?? []);
   const terminal = row ? ["RUNNING", "COMPLETED", "CANCELLED", "FAILED"].includes(row.state) : false;
   const analyzeReady = Boolean(row && canAnalyze && actions.has("ANALYZE") && row.plan_digest && !activeInTray);
   return <Results query={query} locale={locale}>
@@ -498,6 +595,15 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
             `${skipReasonLabel(t, reason)}: ${count.toLocaleString(locale.locale)}`).join(" · ")}
         </p>}
       </div>
+      {preflightFailed && <div className="grid gap-2">
+        <p role="alert" className="text-sm font-medium text-severity-high">{t("ingestPreflightFailed")}</p>
+        {canUpload && actions.has("PREFLIGHT") && <Command {...command} label={t("ingestPreflightRetry")} run={async () => {
+          const latest = await api.getBatch(row.id);
+          await attempt.send({ id: row.id, revision: latest.revision, op: "preflight" },
+            key => api.preflight(row.id, latest.revision, key));
+          return t("done");
+        }} />}
+      </div>}
       <div className="flex flex-wrap items-center gap-2">
         {canUpload && actions.has("EDIT") && <Command {...command} label={t("ingestRename")} inputs={[
           { key: "name", label: t("ingestBatchName"), initial: row.name, limit: 480, schema: batchNameSchema },
@@ -537,7 +643,7 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
         <BatchPipeline api={api} locale={locale} batch={row} canAnalyze={canAnalyze} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
-        <BatchArtifacts api={api} locale={locale} batch={row} canReview={canReview} />
+        <BatchArtifacts api={api} locale={locale} batch={row} canReview={canReview} fileNames={fileNames} />
       </RecoveryBoundary>
     </div>}
   </Results>;
