@@ -18,8 +18,8 @@ from tests.fixtures.app import build_app, ok_probe
 from tests.fixtures.database import IsolatedDatabase, point_ryuk_at_the_vm_socket
 
 IMAGE = (
-    "chrislusf/seaweedfs:3.97@"
-    "sha256:bb05d66d2963b1cc48073190781c3dd29e2c4c88a2ae2986bf58e38c86d89c6e"
+    "chrislusf/seaweedfs:4.58@"
+    "sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168"
 )
 
 
