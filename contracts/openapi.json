@@ -1908,6 +1908,135 @@
         "title": "BatchFile",
         "type": "object"
       },
+      "BatchFileCorrected": {
+        "properties": {
+          "batch_revision": {
+            "description": "New batch revision after this correction; pass to the next edit.",
+            "minimum": 1.0,
+            "title": "Batch Revision",
+            "type": "integer"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "media_kind": {
+            "enum": [
+              "PHOTO",
+              "VIDEO",
+              "GEOTIFF",
+              "ARCHIVE",
+              "TILE_ARCHIVE",
+              "UNKNOWN"
+            ],
+            "title": "Media Kind",
+            "type": "string"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "product_target": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ORTHOMOSAIC",
+                  "MESH_3D_TILES"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Target"
+          },
+          "relative_path": {
+            "title": "Relative Path",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "duplicate_file",
+                  "unsupported_type",
+                  "corrupt_media",
+                  "missing_gps",
+                  "outside_incident_area",
+                  "size_limit_exceeded",
+                  "pixel_limit_exceeded",
+                  "archive_invalid",
+                  "excluded_by_user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Reason"
+          },
+          "state": {
+            "enum": [
+              "DECLARED",
+              "UPLOADING",
+              "UPLOADED",
+              "VERIFIED",
+              "SKIPPED",
+              "REJECTED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "upload_generation": {
+            "title": "Upload Generation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "client_id",
+          "relative_path",
+          "size_bytes",
+          "sha256",
+          "mime_type",
+          "media_kind",
+          "state",
+          "skip_reason",
+          "upload_generation",
+          "product_target",
+          "created_at",
+          "batch_revision"
+        ],
+        "title": "BatchFileCorrected",
+        "type": "object"
+      },
       "BatchFileCorrection": {
         "additionalProperties": false,
         "properties": {
@@ -2248,6 +2377,11 @@
             "title": "Blocker Codes",
             "type": "array"
           },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -2314,6 +2448,7 @@
           "units_total",
           "blocker_codes",
           "reason_code",
+          "created_at",
           "updated_at"
         ],
         "title": "BatchStep",
@@ -26617,7 +26752,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/BatchFile"
+                  "$ref": "#/components/schemas/BatchFileCorrected"
                 }
               }
             },

@@ -182,6 +182,12 @@ class BatchFile(StorableAnswer):
     created_at: datetime
 
 
+class BatchFileCorrected(BatchFile):
+    batch_revision: int = Field(
+        ge=1, description="New batch revision after this correction; pass to the next edit."
+    )
+
+
 class BatchFilesReceipt(StorableAnswer):
     batch_id: UUID
     revision: int
@@ -272,6 +278,7 @@ class BatchStep(BaseModel):
     units_total: int
     blocker_codes: list[BlockerCode]
     reason_code: str | None
+    created_at: datetime
     updated_at: datetime
 
 

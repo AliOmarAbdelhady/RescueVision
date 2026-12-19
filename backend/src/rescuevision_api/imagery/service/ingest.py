@@ -289,7 +289,7 @@ class Batches:
         async with self.db.as_user(self.actor.user_id) as session:
             await access.participating_agency(session, self.actor, self.incident)
 
-            async def effect() -> tuple[int, m.BatchFile]:
+            async def effect() -> tuple[int, m.BatchFileCorrected]:
                 batch = await repo.get_batch(session, self.incident, batch_id, lock=True)
                 if batch is None:
                     raise NotFoundError("batch_not_found")
@@ -299,11 +299,13 @@ class Batches:
                     raise ConflictError("batch_state_invalid")
                 if batch.revision != body.revision:
                     raise ConflictError("batch_revision_conflict")
-                row = await repo.correct_file(session, file_id, body)
+                row = await repo.correct_file(session, batch_id, file_id, body)
                 if row is None:
                     raise NotFoundError("file_not_found")
-                await repo.set_batch_state(session, batch_id, "UPLOADING")
-                return 200, _to_file(row)
+                new_rev = await repo.set_batch_state(session, batch_id, "UPLOADING")
+                return 200, m.BatchFileCorrected(
+                    **_to_file(row).model_dump(), batch_revision=new_rev
+                )
 
             return await run_once(session, request, effect)
 
@@ -601,7 +603,7 @@ class Batches:
             query=query,
             scope=scope,
             codec=self.codec,
-            position_of=lambda item: Position(item.updated_at, item.id),
+            position_of=lambda item: Position(item.created_at, item.id),
         )
 
     async def list_artifacts(

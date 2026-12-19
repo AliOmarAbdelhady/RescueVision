@@ -469,7 +469,7 @@ async def get_file(
 
 
 async def correct_file(
-    session: AsyncSession, file_id: UUID, body: m.BatchFileCorrection
+    session: AsyncSession, batch_id: UUID, file_id: UUID, body: m.BatchFileCorrection
 ) -> FileRow | None:
     row = (
         await session.execute(
@@ -483,13 +483,14 @@ async def correct_file(
                    lon = coalesce(:lon, lon),
                    altitude_m = coalesce(:alt, altitude_m),
                    updated_at = now()
-             WHERE id = :file
+             WHERE batch_id = :batch AND id = :file
             RETURNING id, batch_id, client_id, relative_path, quarantine_key,
                       size_bytes, sha256, mime_type, media_kind, product_target,
                       state, skip_reason, upload_generation, s3_upload_id,
                       altitude_m, created_at
         """),
             {
+                "batch": batch_id,
                 "file": file_id,
                 "exclude": body.exclude,
                 "lat": body.lat,
@@ -664,7 +665,7 @@ async def install_steps(
                        reason_code = EXCLUDED.reason_code,
                        updated_at = now()
                 RETURNING id, stage, state, attempt, units_done, units_total,
-                          blocker_codes, reason_code, updated_at
+                          blocker_codes, reason_code, created_at, updated_at
             """),
                 {
                     "batch": batch_id,
@@ -692,6 +693,7 @@ async def install_steps(
                 units_total=int(row.units_total),
                 blocker_codes=list(row.blocker_codes),
                 reason_code=row.reason_code,
+                created_at=row.created_at,
                 updated_at=row.updated_at,
             )
         )
@@ -727,7 +729,7 @@ async def list_steps(
         await session.execute(
             text("""
             SELECT id, stage, state, attempt, units_done, units_total,
-                   blocker_codes, reason_code, updated_at
+                   blocker_codes, reason_code, created_at, updated_at
               FROM platform.ingest_steps
             WHERE batch_id = :batch
               AND (CAST(:stage AS text) IS NULL OR stage = CAST(:stage AS text))
@@ -759,6 +761,7 @@ async def list_steps(
             units_total=int(r.units_total),
             blocker_codes=list(r.blocker_codes),
             reason_code=r.reason_code,
+            created_at=r.created_at,
             updated_at=r.updated_at,
         )
         for r in rows
@@ -843,7 +846,7 @@ async def unblock_waiting_steps(
                AND state = 'WAITING_MODEL'
                AND stage = ANY(:stages)
             RETURNING id, stage, state, attempt, units_done, units_total,
-                      blocker_codes, reason_code, updated_at
+                      blocker_codes, reason_code, created_at, updated_at
         """),
             {"batch": batch_id, "stages": allowed_stages},
         )
@@ -858,6 +861,7 @@ async def unblock_waiting_steps(
             units_total=int(r.units_total),
             blocker_codes=list(r.blocker_codes),
             reason_code=r.reason_code,
+            created_at=r.created_at,
             updated_at=r.updated_at,
         )
         for r in rows

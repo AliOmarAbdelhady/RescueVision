@@ -86,7 +86,9 @@ async def list_batch_files(
     return await service.list_files(batch_id, query)
 
 
-@router.patch(BATCH + "/files/{file_id}", dependencies=UPLOAD_WRITE, response_model=m.BatchFile)
+@router.patch(
+    BATCH + "/files/{file_id}", dependencies=UPLOAD_WRITE, response_model=m.BatchFileCorrected
+)
 async def correct_batch_file(
     batch_id: UUID,
     file_id: UUID,

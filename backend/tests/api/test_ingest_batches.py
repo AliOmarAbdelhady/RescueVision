@@ -212,3 +212,106 @@ async def test_ingest_batch_list_has_constant_query_count(
         counts.append(queries.total)
     assert 0 < counts[0] == counts[1] <= 6
     assert UUID(resp.json()["items"][0]["id"])
+
+
+async def test_step_pagination_and_cross_batch_file_correction_denied(
+    db_client: httpx.AsyncClient, factory: Factory, owner: AsyncEngine
+) -> None:
+    agency = await factory.agency()
+    incident = await factory.incident(lead_agency_id=agency)
+    analyst = await signed_in(db_client, factory, agency_id=agency, role="ANALYST")
+    base = f"/api/v1/incidents/{incident}/ingest-batches"
+
+    b1 = (await db_client.post(base, json={"name": "Batch 1"}, headers=_key(analyst))).json()
+    b2 = (await db_client.post(base, json={"name": "Batch 2"}, headers=_key(analyst))).json()
+    added = await db_client.post(
+        f"{base}/{b1['id']}/files",
+        headers=_key(analyst),
+        json={
+            "revision": b1["revision"],
+            "entries": [
+                {
+                    "client_id": "f1",
+                    "relative_path": "a/img1.jpg",
+                    "size_bytes": 512,
+                    "sha256": "c" * 64,
+                    "mime_type": "image/jpeg",
+                },
+                {
+                    "client_id": "f2",
+                    "relative_path": "a/img2.jpg",
+                    "size_bytes": 512,
+                    "sha256": "d" * 64,
+                    "mime_type": "image/jpeg",
+                },
+            ],
+        },
+    )
+    assert added.status_code == 201, added.text
+    file1, file2 = added.json()["items"]
+
+    # Cross-batch correction is refused with 404 file_not_found.
+    cross = await db_client.patch(
+        f"{base}/{b2['id']}/files/{file1['id']}",
+        headers=_key(analyst),
+        json={"revision": b2["revision"], "exclude": True, "reason": "Wrong batch"},
+    )
+    assert cross.status_code == 404, cross.text
+    assert cross.json()["code"] == "file_not_found"
+
+    # Sequential corrections chain using returned batch_revision.
+    first_fix = await db_client.patch(
+        f"{base}/{b1['id']}/files/{file1['id']}",
+        headers=_key(analyst),
+        json={"revision": added.json()["revision"], "exclude": True, "reason": "Blurry"},
+    )
+    assert first_fix.status_code == 200, first_fix.text
+    next_rev = first_fix.json()["batch_revision"]
+    second_fix = await db_client.patch(
+        f"{base}/{b1['id']}/files/{file2['id']}",
+        headers=_key(analyst),
+        json={"revision": next_rev, "exclude": True, "reason": "Also blurry"},
+    )
+    assert second_fix.status_code == 200, second_fix.text
+    assert second_fix.json()["batch_revision"] == next_rev + 1
+
+    # Multi-page step listing uses created_at consistently (no skips or repeats).
+    async with owner.begin() as conn:
+        for i, stage in enumerate(
+            ("VERIFY", "PREFLIGHT", "ORTHOMOSAIC", "BUILDING_DAMAGE", "HAZARD_DETECTION")
+        ):
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_steps(
+                    batch_id,incident_id,logical_key,stage,state,created_at,updated_at
+                ) VALUES (
+                    :batch,:inc,:key,:stage,'PENDING',
+                    now() - make_interval(mins => :c_off),
+                    now() - make_interval(mins => :u_off)
+                )
+            """),
+                {
+                    "batch": UUID(b1["id"]),
+                    "inc": incident,
+                    "key": f"step_{i}",
+                    "stage": stage,
+                    "c_off": 10 - i,
+                    "u_off": i,
+                },
+            )
+    seen_ids: list[str] = []
+    cursor: str | None = None
+    while True:
+        params: dict[str, str | int] = {"limit": 2}
+        if cursor is not None:
+            params["cursor"] = cursor
+        page = await db_client.get(
+            f"{base}/{b1['id']}/steps", params=params, headers=analyst.headers
+        )
+        assert page.status_code == 200, page.text
+        seen_ids.extend(item["id"] for item in page.json()["items"])
+        cursor = page.json()["next_cursor"]
+        if cursor is None:
+            break
+    assert len(seen_ids) == 5
+    assert len(set(seen_ids)) == 5
