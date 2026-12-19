@@ -1,10 +1,13 @@
+import { randomUUID } from "expo-crypto";
 import { Layers } from "lucide-react-native";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { z } from "zod";
 import { ingest, intent, type BatchSummary, type Gateway, type Ingest, type Scope } from "@rescuevision/api";
+import { sha256 } from "@rescuevision/api/src/sha256";
 import type { language } from "@rescuevision/i18n";
 import { Action, Field, FieldPanel, SectionHeading } from "@rescuevision/ui/native";
+import { ingestPhotoService } from "../services";
 import { message, report, Status } from "../status";
 
 interface Props {
@@ -13,7 +16,106 @@ interface Props {
 }
 
 const waitingStates = new Set(["WAITING_MODEL", "WAITING_CAPABILITY", "WAITING_INPUT"]);
+const needsUploadStates = new Set(["DECLARED", "UPLOADING"]);
 const batchNameSchema = z.string().trim().min(1).max(480).refine(v => /[^\p{Cc}]/u.test(v));
+const maxMobilePhotos = 10;
+
+interface PickedPhoto { id: string; name: string; type: string; bytes: ArrayBuffer }
+
+function hashBytes(bytes: ArrayBuffer) {
+  const digest = sha256();
+  digest.update(new Uint8Array(bytes));
+  return digest.hex();
+}
+
+function formatUnsent(template: string, count: number, tag: string) {
+  return template.replace("{count}", count.toLocaleString(tag));
+}
+
+function MobileUpload({ api, batch, locale, saving, onUploaded }: {
+  api: Ingest; batch: BatchSummary; locale: ReturnType<typeof language>;
+  saving: (busy: boolean) => void; onUploaded: () => void;
+}) {
+  const { t } = locale;
+  const [service] = useState(() => ingestPhotoService());
+  const [queued, setQueued] = useState<PickedPhoto[]>([]);
+  const [busy, lock] = useState(false);
+  const [error, fail] = useState<string>();
+  const [sentNotice, setSentNotice] = useState(false);
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => () => { active.current?.abort(); }, []);
+
+  if (!service) return <Text className="font-sans text-sm text-fg-muted">{t("uploadOrigin")}</Text>;
+
+  async function pickOne() {
+    if (!service || busy) return;
+    fail(undefined);
+    setSentNotice(false);
+    if (queued.length >= maxMobilePhotos) {
+      fail(t("ingestMobileLimit"));
+      return;
+    }
+    try {
+      const picked = await service.pick();
+      if (!picked) return;
+      setQueued(prev => [...prev, { id: randomUUID(), ...picked }]);
+    } catch (cause) {
+      fail(cause instanceof RangeError ? t("sosPhotoInvalid") : message(locale, cause));
+    }
+  }
+
+  async function sendAll() {
+    if (!service || !queued.length || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    lock(true);
+    saving(true);
+    fail(undefined);
+    setSentNotice(false);
+    try {
+      const entries = queued.map(item => ({
+        item, digest: hashBytes(item.bytes),
+      }));
+      const receipt = await api.addFiles(batch.id, {
+        revision: batch.revision,
+        entries: entries.map(({ item, digest }) => ({
+          client_id: item.id, relative_path: item.name,
+          size_bytes: item.bytes.byteLength, sha256: digest, mime_type: item.type,
+        })),
+      }, randomUUID());
+      for (const registered of receipt.items) {
+        if (!needsUploadStates.has(registered.state)) continue;
+        const match = entries.find(entry => entry.item.id === registered.client_id);
+        if (!match) continue;
+        const blob = new Blob([match.item.bytes], { type: match.item.type });
+        await api.uploadFile(batch.id, registered.id, blob, match.digest, service.origin, controller.signal, undefined, service.send);
+      }
+      setQueued([]);
+      setSentNotice(true);
+      onUploaded();
+    } catch (cause) {
+      if (!controller.signal.aborted) fail(message(locale, cause));
+    } finally {
+      active.current = null;
+      lock(false);
+      saving(false);
+    }
+  }
+
+  const unsentText = queued.length > 0 ? formatUnsent(t("ingestMobileUnsent"), queued.length, locale.locale) : undefined;
+
+  return <View className="gap-2 border-bs border-border pbs-3">
+    {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{error}</Text>}
+    {sentNotice && <Text accessibilityLiveRegion="polite" className="font-sans text-base font-semibold text-fg">{t("ingestMobileSent")}</Text>}
+    {unsentText && <Text accessibilityLiveRegion="polite" className="font-sans text-base font-semibold text-severity-high">{unsentText}</Text>}
+    {queued.map(item => <Text key={item.id} className="font-mono text-sm text-fg-muted">{item.name}</Text>)}
+    <Action variant="secondary" disabled={busy} label={t("ingestMobilePick")} onPress={() => { pickOne().catch(report); }} />
+    {queued.length > 0 && <>
+      <Action disabled={busy} label={t(busy ? "loading" : "ingestMobileSend")} onPress={() => { sendAll().catch(report); }} />
+      <Action variant="secondary" disabled={busy} label={t("ingestClear")} onPress={() => { setQueued([]); }} />
+    </>}
+  </View>;
+}
 
 function formatCounts(template: string, counts: BatchSummary["counts"], tag: string) {
   const values: Record<string, string> = {
@@ -107,7 +209,11 @@ export function IngestStatus({ client, scope, incident, locale, canUpload, savin
             onPress={() => { select(selected === row.id ? undefined : row.id); }} />
           <Text className="font-sans text-sm font-medium text-fg">{t(`batch_${row.state}`)}</Text>
           <Text className="font-sans text-sm text-fg-muted">{counts}</Text>
-          {selected === row.id && <Steps api={api} batchId={row.id} batchState={row.state} locale={locale} />}
+          {selected === row.id && <>
+            {canUpload && row.allowed_actions.includes("ADD_FILES") &&
+              <MobileUpload api={api} batch={row} locale={locale} saving={saving} onUploaded={() => { query.refetch().catch(report); }} />}
+            <Steps api={api} batchId={row.id} batchState={row.state} locale={locale} />
+          </>}
         </View>;
       })}
     </View>}
