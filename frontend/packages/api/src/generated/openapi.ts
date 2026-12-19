@@ -1,4 +1,4 @@
-// Contract SHA256 af2a74d50422e590db64b3ba45e1149ebb487c54868fcd71f95c3413c65b808d
+// Contract SHA256 4a1ddfdbe4a16ccd1b6d76df4657a9b03756636275165c50425fbfe514c6a5d3
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -1583,6 +1583,264 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/incidents/{incident_id}/ingest-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Ingest Batches */
+        get: operations["list_ingest_batches_api_v1_incidents__incident_id__ingest_batches_get"];
+        put?: never;
+        /** Create Ingest Batch */
+        post: operations["create_ingest_batch_api_v1_incidents__incident_id__ingest_batches_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Ingest Batch */
+        get: operations["get_ingest_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Ingest Batch */
+        patch: operations["update_ingest_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/analyze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Analyze Batch */
+        post: operations["analyze_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__analyze_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Batch Artifacts */
+        get: operations["list_batch_artifacts_api_v1_incidents__incident_id__ingest_batches__batch_id__artifacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Batch */
+        post: operations["cancel_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Batch Files */
+        get: operations["list_batch_files_api_v1_incidents__incident_id__ingest_batches__batch_id__files_get"];
+        put?: never;
+        /** Add Batch Files */
+        post: operations["add_batch_files_api_v1_incidents__incident_id__ingest_batches__batch_id__files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Correct Batch File */
+        patch: operations["correct_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete Batch File */
+        post: operations["complete_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List File Parts */
+        get: operations["list_file_parts_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__parts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/sign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign File Parts */
+        post: operations["sign_file_parts_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__sign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preflight Batch */
+        post: operations["preflight_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__preflight_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals/{proposal_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Review Batch Proposal */
+        post: operations["review_batch_proposal_api_v1_incidents__incident_id__ingest_batches__batch_id__proposals__proposal_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Batch */
+        post: operations["resume_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Batch Steps */
+        get: operations["list_batch_steps_api_v1_incidents__incident_id__ingest_batches__batch_id__steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps/{step_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Batch Step */
+        post: operations["retry_batch_step_api_v1_incidents__incident_id__ingest_batches__batch_id__steps__step_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/incidents/{incident_id}/invitations/respond": {
         parameters: {
             query?: never;
@@ -3084,6 +3342,25 @@ export interface components {
             /** Tasks */
             tasks: ("BUILDING_SEGMENTATION" | "DAMAGE_CLASSIFICATION" | "CHANGE_DETECTION" | "PERSON_DETECTION" | "PERSON_TRACKING" | "ROAD_CONDITION" | "HAZARD_SEGMENTATION" | "FIRE_SMOKE_DETECTION" | "IMAGE_EMBEDDING")[];
         };
+        /** AnalyzeAccepted */
+        AnalyzeAccepted: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Revision */
+            revision: number;
+            /** Status Url */
+            status_url: string;
+        };
+        /** AnalyzeRequest */
+        AnalyzeRequest: {
+            /** Plan Digest */
+            plan_digest: string;
+            /** Revision */
+            revision: number;
+        };
         /** Answer */
         Answer: {
             /** Accept */
@@ -3364,6 +3641,281 @@ export interface components {
         Batch: {
             /** Positions */
             positions: components["schemas"]["Fix"][];
+        };
+        /** BatchActionReceipt */
+        BatchActionReceipt: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "DRAFT" | "UPLOADING" | "PREFLIGHT" | "READY" | "RUNNING" | "WAITING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /** Status Url */
+            status_url: string;
+        };
+        /** BatchArtifact */
+        BatchArtifact: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Download Url */
+            download_url: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ORTHOMOSAIC" | "MESH_3D_TILES" | "PREVIEW" | "DETECTIONS" | "BUILDINGS";
+            /** Layer Revision */
+            layer_revision: number;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Step Id
+             * Format: uuid
+             */
+            step_id: string;
+        };
+        /** BatchCancelRequest */
+        BatchCancelRequest: {
+            /** Generation */
+            generation: number;
+        };
+        /** BatchCounts */
+        BatchCounts: {
+            /** By Stage */
+            by_stage: {
+                [key: string]: number;
+            };
+            /** By State */
+            by_state: {
+                [key: string]: number;
+            };
+            /** Declared Bytes */
+            declared_bytes: number;
+            /** Skipped Files */
+            skipped_files: number;
+            /** Total Files */
+            total_files: number;
+            /** Uploaded Bytes */
+            uploaded_bytes: number;
+            /** Uploaded Files */
+            uploaded_files: number;
+            /** Verified Files */
+            verified_files: number;
+        };
+        /** BatchCreate */
+        BatchCreate: {
+            /** Name */
+            name: string;
+        };
+        /** BatchEdit */
+        BatchEdit: {
+            /** Name */
+            name: string;
+            /** Revision */
+            revision: number;
+        };
+        /** BatchFile */
+        BatchFile: {
+            /** Client Id */
+            client_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Media Kind
+             * @enum {string}
+             */
+            media_kind: "PHOTO" | "VIDEO" | "GEOTIFF" | "ARCHIVE" | "TILE_ARCHIVE" | "UNKNOWN";
+            /** Mime Type */
+            mime_type: string | null;
+            /** Product Target */
+            product_target: ("ORTHOMOSAIC" | "MESH_3D_TILES") | null;
+            /** Relative Path */
+            relative_path: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Skip Reason */
+            skip_reason: ("duplicate_file" | "unsupported_type" | "corrupt_media" | "missing_gps" | "outside_incident_area" | "size_limit_exceeded" | "pixel_limit_exceeded" | "archive_invalid" | "excluded_by_user") | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "DECLARED" | "UPLOADING" | "UPLOADED" | "VERIFIED" | "SKIPPED" | "REJECTED";
+            /** Upload Generation */
+            upload_generation: number;
+        };
+        /** BatchFileCorrection */
+        BatchFileCorrection: {
+            /** Altitude M */
+            altitude_m?: number | null;
+            /** Exclude */
+            exclude?: boolean | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lon */
+            lon?: number | null;
+            /** Reason */
+            reason: string;
+            /** Revision */
+            revision: number;
+        };
+        /** BatchFileInput */
+        BatchFileInput: {
+            /** Client Id */
+            client_id: string;
+            /** Mime Type */
+            mime_type?: string | null;
+            /** Product Target */
+            product_target?: ("ORTHOMOSAIC" | "MESH_3D_TILES") | null;
+            /** Relative Path */
+            relative_path: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** BatchFilesAdd */
+        BatchFilesAdd: {
+            /** Entries */
+            entries: components["schemas"]["BatchFileInput"][];
+            /** Revision */
+            revision: number;
+        };
+        /** BatchFilesReceipt */
+        BatchFilesReceipt: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Items */
+            items: components["schemas"]["BatchFile"][];
+            /** Revision */
+            revision: number;
+        };
+        /** BatchResumeRequest */
+        BatchResumeRequest: {
+            /** Revision */
+            revision: number;
+        };
+        /** BatchStep */
+        BatchStep: {
+            /** Attempt */
+            attempt: number;
+            /** Blocker Codes */
+            blocker_codes: ("model_unapproved" | "capability_disabled" | "missing_orthomosaic" | "missing_mesh" | "missing_gps" | "upstream_failed")[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reason Code */
+            reason_code: string | null;
+            /**
+             * Stage
+             * @enum {string}
+             */
+            stage: "VERIFY" | "PREFLIGHT" | "ORTHOMOSAIC" | "MESH_3D_TILES" | "PERSON_DETECTION" | "BUILDING_DAMAGE" | "HAZARD_DETECTION";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "WAITING_MODEL" | "WAITING_CAPABILITY" | "WAITING_INPUT";
+            /** Units Done */
+            units_done: number;
+            /** Units Total */
+            units_total: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** BatchSummary */
+        BatchSummary: {
+            /** Allowed Actions */
+            allowed_actions: ("EDIT" | "ADD_FILES" | "PREFLIGHT" | "ANALYZE" | "RESUME" | "CANCEL" | "ADD_SUPPLEMENTAL")[];
+            counts: components["schemas"]["BatchCounts"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Incident Id
+             * Format: uuid
+             */
+            incident_id: string;
+            /**
+             * Max Concurrent Files
+             * @default 4
+             */
+            max_concurrent_files: number;
+            /**
+             * Max Files Per Request
+             * @default 100
+             */
+            max_files_per_request: number;
+            /**
+             * Max Page Size
+             * @default 100
+             */
+            max_page_size: number;
+            /** Name */
+            name: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /**
+             * Part Size
+             * @default 8388608
+             */
+            part_size: number;
+            /** Plan Digest */
+            plan_digest: string | null;
+            /** Revision */
+            revision: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "DRAFT" | "UPLOADING" | "PREFLIGHT" | "READY" | "RUNNING" | "WAITING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** Building */
         Building: {
@@ -3861,6 +4413,15 @@ export interface components {
             /** Multipart Etags */
             multipart_etags?: components["schemas"]["Part"][] | null;
         };
+        /** CompleteFileRequest */
+        CompleteFileRequest: {
+            /** Manifest Sha256 */
+            manifest_sha256: string;
+            /** Multipart Etags */
+            multipart_etags?: components["schemas"]["Part"][] | null;
+            /** Upload Generation */
+            upload_generation: number;
+        };
         /** Compute */
         Compute: {
             /**
@@ -3875,6 +4436,15 @@ export interface components {
         ConfirmIn: {
             /** Code */
             code: string;
+        };
+        /** ConfirmedPart */
+        ConfirmedPart: {
+            /** Etag */
+            etag: string;
+            /** Part Number */
+            part_number: number;
+            /** Size Bytes */
+            size_bytes: number;
         };
         /** Convert */
         Convert: {
@@ -4323,6 +4893,37 @@ export interface components {
             loc: string[];
             /** Type */
             type: string;
+        };
+        /** FileAccepted */
+        FileAccepted: {
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "DECLARED" | "UPLOADING" | "UPLOADED" | "VERIFIED" | "SKIPPED" | "REJECTED";
+            /** Status Url */
+            status_url: string;
+        };
+        /** FileParts */
+        FileParts: {
+            /** Confirmed */
+            confirmed: components["schemas"]["ConfirmedPart"][];
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Part Size */
+            part_size: number;
+            /** Total Parts */
+            total_parts: number;
+            /** Upload Generation */
+            upload_generation: number;
         };
         /** Fix */
         Fix: {
@@ -5396,6 +5997,46 @@ export interface components {
              */
             next_cursor: string | null;
         };
+        /** Page[BatchArtifact] */
+        Page_BatchArtifact_: {
+            /** Items */
+            items: components["schemas"]["BatchArtifact"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[BatchFile] */
+        Page_BatchFile_: {
+            /** Items */
+            items: components["schemas"]["BatchFile"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[BatchStep] */
+        Page_BatchStep_: {
+            /** Items */
+            items: components["schemas"]["BatchStep"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
+        /** Page[BatchSummary] */
+        Page_BatchSummary_: {
+            /** Items */
+            items: components["schemas"]["BatchSummary"][];
+            /**
+             * Next Cursor
+             * @description Pass as ?cursor= for the next page; null on the last.
+             */
+            next_cursor: string | null;
+        };
         /** Page[Building] */
         Page_Building_: {
             /** Items */
@@ -5894,6 +6535,23 @@ export interface components {
              */
             preferred_language: "ar" | "en";
         };
+        /** PreflightAccepted */
+        PreflightAccepted: {
+            /**
+             * Batch Id
+             * Format: uuid
+             */
+            batch_id: string;
+            /** Revision */
+            revision: number;
+            /** Status Url */
+            status_url: string;
+        };
+        /** PreflightRequest */
+        PreflightRequest: {
+            /** Revision */
+            revision: number;
+        };
         /** Preset */
         Preset: {
             layout: components["schemas"]["Layout"];
@@ -5986,6 +6644,37 @@ export interface components {
             damage_grade: "NO_DAMAGE" | "MINOR" | "MAJOR" | "DESTROYED" | "UNCLASSIFIED";
             /** Reason */
             reason: string;
+        };
+        /** ProposalReviewRequest */
+        ProposalReviewRequest: {
+            /** Correction */
+            correction?: {
+                [key: string]: string | number | boolean | null;
+            } | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "CONFIRMED" | "CORRECTED" | "REJECTED";
+            /** Reason */
+            reason?: string | null;
+            /** Version */
+            version: number;
+        };
+        /** ProposalReviewed */
+        ProposalReviewed: {
+            /**
+             * Proposal Id
+             * Format: uuid
+             */
+            proposal_id: string;
+            /**
+             * Review State
+             * @enum {string}
+             */
+            review_state: "CONFIRMED" | "CORRECTED" | "REJECTED";
+            /** Version */
+            version: number;
         };
         /** Proposed */
         Proposed: {
@@ -6672,6 +7361,37 @@ export interface components {
             /** Agency Ids */
             agency_ids: string[];
         };
+        /** SignPartsRequest */
+        SignPartsRequest: {
+            /** Part Numbers */
+            part_numbers: number[];
+            /** Upload Generation */
+            upload_generation: number;
+        };
+        /** SignedPart */
+        SignedPart: {
+            /** Part Number */
+            part_number: number;
+            /** Put Url */
+            put_url: string;
+        };
+        /** SignedParts */
+        SignedParts: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Parts */
+            parts: components["schemas"]["SignedPart"][];
+            /** Upload Generation */
+            upload_generation: number;
+        };
         /** Similar */
         Similar: {
             /** Building Id */
@@ -6730,6 +7450,23 @@ export interface components {
              * @enum {string}
              */
             status: "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+        };
+        /** StepAccepted */
+        StepAccepted: {
+            /** Attempt */
+            attempt: number;
+            /** Status Url */
+            status_url: string;
+            /**
+             * Step Id
+             * Format: uuid
+             */
+            step_id: string;
+        };
+        /** StepRetryRequest */
+        StepRetryRequest: {
+            /** Attempt */
+            attempt: number;
         };
         /** SuspendedOut */
         SuspendedOut: {
@@ -12663,6 +13400,851 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Asset"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_ingest_batches_api_v1_incidents__incident_id__ingest_batches_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                state?: ("DRAFT" | "UPLOADING" | "PREFLIGHT" | "READY" | "RUNNING" | "WAITING" | "COMPLETED" | "FAILED" | "CANCELLED") | null;
+            };
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BatchSummary_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    create_ingest_batch_api_v1_incidents__incident_id__ingest_batches_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchSummary"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    get_ingest_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchSummary"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    update_ingest_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchSummary"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    analyze_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__analyze_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyzeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyzeAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_batch_artifacts_api_v1_incidents__incident_id__ingest_batches__batch_id__artifacts_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                kind?: ("ORTHOMOSAIC" | "MESH_3D_TILES" | "PREVIEW" | "DETECTIONS" | "BUILDINGS") | null;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BatchArtifact_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    cancel_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchActionReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_batch_files_api_v1_incidents__incident_id__ingest_batches__batch_id__files_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                state?: ("DECLARED" | "UPLOADING" | "UPLOADED" | "VERIFIED" | "SKIPPED" | "REJECTED") | null;
+                skip_reason?: ("duplicate_file" | "unsupported_type" | "corrupt_media" | "missing_gps" | "outside_incident_area" | "size_limit_exceeded" | "pixel_limit_exceeded" | "archive_invalid" | "excluded_by_user") | null;
+                exceptions_only?: boolean;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BatchFile_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    add_batch_files_api_v1_incidents__incident_id__ingest_batches__batch_id__files_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchFilesAdd"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchFilesReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    correct_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                file_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchFileCorrection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchFile"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    complete_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                file_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CompleteFileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_file_parts_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__parts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+                file_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileParts"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    sign_file_parts_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__sign_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                file_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignPartsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignedParts"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    preflight_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__preflight_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreflightRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreflightAccepted"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    review_batch_proposal_api_v1_incidents__incident_id__ingest_batches__batch_id__proposals__proposal_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                proposal_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalReviewed"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    resume_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchResumeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchActionReceipt"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    list_batch_steps_api_v1_incidents__incident_id__ingest_batches__batch_id__steps_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+                stage?: ("VERIFY" | "PREFLIGHT" | "ORTHOMOSAIC" | "MESH_3D_TILES" | "PERSON_DETECTION" | "BUILDING_DAMAGE" | "HAZARD_DETECTION") | null;
+                state?: ("PENDING" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CANCELLED" | "WAITING_MODEL" | "WAITING_CAPABILITY" | "WAITING_INPUT") | null;
+            };
+            header?: never;
+            path: {
+                batch_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_BatchStep_"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    retry_batch_step_api_v1_incidents__incident_id__ingest_batches__batch_id__steps__step_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description 1 to 128 printable ASCII characters, new for each command. */
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                batch_id: string;
+                step_id: string;
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepRetryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepAccepted"];
                 };
             };
             /** @description Problem details (RFC 9457). */

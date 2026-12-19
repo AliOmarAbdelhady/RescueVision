@@ -484,6 +484,12 @@ export const problems = {
       409
     ]
   },
+  "ingest_not_ready": {
+    "key": "errors.ingest_not_ready",
+    "statuses": [
+      503
+    ]
+  },
   "internal_error": {
     "key": "errors.internal_error",
     "statuses": [
