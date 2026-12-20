@@ -35,7 +35,8 @@ if [[ ! -e "$web/index.html" ]]; then
   mv "$work/in/web" "$web"
   chmod -R a+rX "$web"
 fi
-git -C "$app" checkout -q --detach "$sha"
+# The containers run as other users and read the migrations and scripts from here.
+(umask 022; git -C "$app" checkout -q --detach "$sha")
 
 manifest="$base/releases/$sha.json"
 python3 - "$work/in/release.json" "$web" "$app" > "$manifest" <<'PY'
