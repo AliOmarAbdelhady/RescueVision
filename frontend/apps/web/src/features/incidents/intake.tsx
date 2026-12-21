@@ -1,3 +1,4 @@
+import { ArrowLeft, Columns2, Inbox, X, MessageSquareWarning } from "lucide-react";
 import { useState } from "react";
 import { useReview, type Review } from "./intake-actions";
 import { CompareCases } from "./intake-cases";
@@ -6,6 +7,7 @@ import { cases, type Cases, intake, type Intake, type components } from "@rescue
 import { requestStates } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui";
 import { fill, Results } from "../common";
+import { RecordRow } from "../record";
 import type { Locale, Props } from "./manage";
 import type { Navigation } from "./search";
 
@@ -26,10 +28,12 @@ function Queue({ api, locale, choose }: Omit<Panel, "client"> & { choose: (id: s
   if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{locale.t("loading")}</p>;
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={!rows?.length}>
-    {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
-      <Summary row={row} locale={locale} />
-      <Action variant="secondary" label={row.id} onPress={() => { choose(row.id); }} />
-    </article>)}
+    {rows?.map(row => <RecordRow key={row.id} icon={MessageSquareWarning} code={row.id.slice(-6).toUpperCase()} label={locale.t(row.request_type)}
+      toggle={() => { choose(row.id); }} meta={<>
+        {row.people_count !== null && <span>{fill(locale.t("caseCount"), { count: row.people_count.toLocaleString(locale.locale) })}</span>}
+        <strong data-status={row.status}>{locale.t(requestStates[row.status])}</strong>
+        <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+      </>} />)}
   </Results>;
 }
 
@@ -38,14 +42,16 @@ function Compare({ client, api, locale, row, records, writable }: Panel & { row:
   const candidates = row.candidates.filter(candidate => candidate !== row.id);
   const { t } = locale;
   const [target, select] = useState<string>();
-  return <section className="grid gap-2">
+  return <section data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2">
     {target ? <>
-      <Action variant="secondary" label={t("compareStop")} onPress={() => { select(undefined); }} />
-      {target === "cases" && records && <CompareCases review={review} api={records} locale={locale} />}
-      {candidates.includes(target) && <Detail review={review} client={client} key={target} id={target} api={api} locale={locale} />}
+      <Action icon={X} variant="secondary" label={t("compareStop")} onPress={() => { select(undefined); }} />
+      <div className="empty:hidden">
+        {target === "cases" && records && <CompareCases review={review} api={records} locale={locale} />}
+        {candidates.includes(target) && <Detail review={review} client={client} key={target} id={target} api={api} locale={locale} />}
+      </div>
     </> : <>
-      {records && <Action variant="secondary" label={t("compareCases")} onPress={() => { select("cases"); }} />}
-      {candidates.map(id => <Action key={id} variant="secondary" label={id} onPress={() => { select(id); }} />)}
+      {records && <Action icon={Columns2} variant="secondary" label={t("compareCases")} onPress={() => { select("cases"); }} />}
+      {candidates.map(id => <Action icon={Columns2} key={id} variant="secondary" label={fill(t("compareReport"), { ref: id.slice(-6).toUpperCase() })} onPress={() => { select(id); }} />)}
     </>}
     {review?.controls}
   </section>;
@@ -58,15 +64,17 @@ function Detail({ client, api, locale, id, primary, records, writable, review }:
   const row = query.isSuccess ? query.data : undefined;
   return <Results query={query} locale={locale}>
     {row && <article className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
-      <h4><bdi>{row.id}</bdi></h4>
+      <h4 className="flex flex-wrap items-baseline gap-2">{t(row.request_type)} <bdi title={row.id} className="font-mono text-xs font-normal text-fg-muted">{row.id.slice(-6).toUpperCase()}</bdi></h4>
       <p className="text-sm text-fg-muted">{t("citizenId")} · <bdi className="font-mono">{row.citizen_id}</bdi></p>
-      <Summary row={row} locale={locale} />
       {row.description && <bdi>{row.description}</bdi>}
+      <div data-facts="" className="grid min-inline-0 gap-x-6 gap-y-2 text-sm @md:grid-cols-2 @3xl:grid-cols-3">
+      <Summary row={row} locale={locale} />
       <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
       {row.location_accuracy_m !== null && <p>{fill(t("caseAccuracy"), { distance: row.location_accuracy_m.toLocaleString(locale.locale) })}</p>}
       {row.status === "REJECTED" && <bdi>{row.rejection_reason ?? t("citizenNoReason")}</bdi>}
       {!!row.media_ids.length && <p>{t("intakeMedia")} · {row.media_ids.length.toLocaleString(locale.locale)}</p>}
       {!!row.candidates.length && <p>{t("intakeCandidates")} · {row.candidates.length.toLocaleString(locale.locale)}</p>}
+      </div>
       {!!row.media_ids.length && !query.isFetching && <Photos key={query.dataUpdatedAt} ids={row.media_ids}
         locale={locale} client={client} origin={import.meta.env.VITE_STORAGE_ORIGIN as unknown} />}
       {primary && !query.isFetching && <Compare key={"review-" + String(query.dataUpdatedAt)} client={client} api={api} locale={locale} records={records} writable={Boolean(writable)} row={row} />}
@@ -84,12 +92,12 @@ export default function IntakePanel({ client, scope, incident, user, locale, nav
   const [records] = useState(() => cases(client, scope, incident));
   const [open, toggle] = useState(Boolean(selection.intakeId));
   if (!user.permissions.includes("case.verify")) return null;
-  return <section aria-label={t("intakeQueue")} className="grid gap-3">
+  return <section data-fold="" aria-label={t("intakeQueue")} className="grid min-inline-0 gap-3 border-bs border-border pbs-4">
     {selection.intakeId ? <>
-      <Action variant="secondary" label={t("intakeBack")} onPress={() => { toggle(true); select({ ...selection, intakeId: undefined }); }} />
+      <Action icon={ArrowLeft} variant="secondary" label={t("intakeBack")} onPress={() => { toggle(true); select({ ...selection, intakeId: undefined }); }} />
       <Detail writable={writable} client={client} primary records={user.permissions.includes("incident.view") ? records : undefined} key={selection.intakeId} api={api} locale={locale} id={selection.intakeId} />
     </> : <>
-      <Action variant="secondary" label={t(open ? "intakeHide" : "intakeQueue")} onPress={() => { toggle(!open); }} />
+      <Action icon={Inbox} variant="secondary" expanded={open} label={t(open ? "intakeHide" : "intakeQueue")} onPress={() => { toggle(!open); }} />
       {open && <Queue api={api} locale={locale} choose={intakeId => { select({ ...selection, intakeId }); }} />}
     </>}
   </section>;

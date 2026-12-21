@@ -3,6 +3,8 @@ import { styled, useNativeVariable } from "react-native-css/native";
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import Svg, { Circle, G, Path } from "react-native-svg";
 
+import { Filigree, Rim } from "./filigree";
+
 const Glass = styled(GlassView);
 
 interface MaterialProps { light: boolean; reduced: boolean; opaque: boolean; rtl: boolean }
@@ -34,14 +36,16 @@ export function Dial({ reduced, cropped = false }: { reduced: boolean; cropped?:
 export function Material({ light, reduced, opaque, rtl, instrument = false }: MaterialProps & { instrument?: boolean }) {
   const native = !opaque && isLiquidGlassAvailable();
   return <View accessible={false} pointerEvents="none" className="absolute inset-0 overflow-hidden rounded-xl">
-    {native && <Glass className="absolute inset-0 rounded-xl" colorScheme={light ? "light" : "dark"} />}
+    {native && <Glass className="absolute inset-0 rounded-xl" glassEffectStyle="regular" colorScheme={light ? "light" : "dark"} />}
     <View className={opaque ? "absolute inset-0 bg-surface-raised" : native ?
-      "absolute inset-0 bg-surface-raised/75" : "absolute inset-0 bg-glass"} />
+      "absolute inset-0 bg-surface-raised/60" : "absolute inset-0 bg-glass"} />
+    {!opaque && <Rim />}
+    {!opaque && instrument && <Filigree motif="reports" reverse={rtl !== I18nManager.isRTL} />}
     {!opaque && instrument && <View className={rtl !== I18nManager.isRTL
       ? "absolute -start-16 -inset-bs-20 block-56 inline-56 opacity-45"
       : "absolute -end-16 -inset-bs-20 block-56 inline-56 opacity-45"}>
       <View className={rtl ? "flex-1 rotate-180" : "flex-1"}><Dial reduced={reduced} cropped /></View>
     </View>}
-    {!opaque && <View className="absolute inset-0 rounded-xl border border-border/70" />}
+    {!opaque && <View className="absolute inset-0 rounded-xl border border-gold/30" />}
   </View>;
 }

@@ -1,3 +1,4 @@
+import { Pencil, Plus } from "lucide-react";
 import { z } from "zod";
 import type { components } from "@rescuevision/api";
 import type { Buildings } from "@rescuevision/api/src/buildings";
@@ -26,7 +27,7 @@ export function BuildingForm({ api, locale, row }: { api: Buildings; locale: Loc
   const command = useCommand({ api, locale });
   return <>
     <p>{t(row ? "buildingPatch" : "buildingLimits")}</p>
-    <Command {...command} label={t(row ? "buildingEdit" : "buildingAdd")} inputs={[
+    <Command icon={row ? Pencil : Plus} {...command} label={t(row ? "buildingEdit" : "buildingAdd")} inputs={[
     ...(!row ? edges(t) : []),
     ...buildingChoices(t).map(input => ({ ...input, schema: optional(input.schema) })),
     { key: "floors", label: t("buildingFloors"), limit: 3, schema: optional(floors) },

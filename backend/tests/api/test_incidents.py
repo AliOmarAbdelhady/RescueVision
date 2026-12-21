@@ -32,6 +32,8 @@ async def test_declare_overlap_edit_and_close(
     assert confirmed.status_code == 201
     detail = (await db_client.get(path)).json()
     assert detail["agencies"][0]["participation"] == "LEAD"
+    assert detail["agencies"][0]["agency_name"]
+    assert detail["agencies"][0]["agency_type"] in {"GOVERNMENT", "POLICE", "EMS", "FIRE"}
     assert detail["participation_status"] == "ACTIVE"
     assert detail["area"] == AREA
     edited = await db_client.patch(path, json={"name": "East", "severity": 4})

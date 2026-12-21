@@ -55,11 +55,11 @@ function History({ api, locale, live, current }: Panel & Authority) {
   const rows = query.data?.pages.flatMap(page => page.items);
   return <Results locale={locale} query={query} empty={!rows?.length}>
     {query.fetchStatus === "paused" && <p role="status">{t("routeUnavailable")}</p>}
-    {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.id}>
+    {rows?.map(row => <article className="grid content-start gap-1.5 rounded-xl border border-border bg-field/40 p-4 text-sm" key={row.id}>
       {(selected !== row.id || row.status !== "ACTIVE") && <strong>{t(row.status)}</strong>}
       <p>{t(row.algorithm)} · {fill(t("routeRank"), { rank: row.rank.toLocaleString(locale.locale) })}</p>
       <time className="text-sm text-fg-muted tabular-nums" dateTime={row.computed_at}>{new Date(row.computed_at).toLocaleString(locale.locale)}</time>
-      <Action expanded={query.isSuccess && query.fetchStatus === "idle" && selected === row.id} variant="secondary" label={t("routeInspect")} disabled={!query.isSuccess || query.fetchStatus !== "idle"}
+      <Action icon={Route} expanded={query.isSuccess && query.fetchStatus === "idle" && selected === row.id} variant="secondary" label={t("routeInspect")} disabled={!query.isSuccess || query.fetchStatus !== "idle"}
         onPress={() => { select(selected === row.id ? undefined : row.id); }} />
       {query.isSuccess && query.fetchStatus === "idle" && selected === row.id &&
         <Detail api={api} id={row.id} locale={locale} active={live && row.id === current && row.status === "ACTIVE" && !row.invalidated_by_alert_id} />}
@@ -71,7 +71,7 @@ export function MissionRoutes({ client, scope, locale, incident, mission, live, 
   const [api] = useState(() => routes(client, scope, incident, mission));
   const [shown, toggle] = useState(false);
   return <section className="grid gap-2" aria-label={locale.t("missionRoutes")}>
-    <Action expanded={shown} variant="secondary" label={locale.t(shown ? "hideRoutes" : "missionRoutes")} onPress={() => { toggle(!shown); }} />
+    <Action icon={Route} expanded={shown} variant="secondary" label={locale.t(shown ? "hideRoutes" : "missionRoutes")} onPress={() => { toggle(!shown); }} />
     {shown && !live && <p role="status">{locale.t("routeUnavailable")}</p>}
     {shown && <History current={current} live={live} api={api} locale={locale} />}
   </section>;

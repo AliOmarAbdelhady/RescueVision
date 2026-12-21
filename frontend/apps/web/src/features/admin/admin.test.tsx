@@ -67,11 +67,13 @@ test("people without user.manage see no administration and send nothing", () => 
 
 test("an agency admin manages only their own agency and never themselves", async () => {
   const user = userEvent.setup();
-  const { view } = setup(admin);
+  const { view, seen } = setup(admin);
   expect(view.queryByRole("button", { name: t("audit") })).toBeNull();
   await user.click(view.getByRole("button", { name: t("users") }));
   await user.click(await view.findByRole("button", { name: "Person 1" }));
   expect(await view.findByRole("button", { name: t("editUser") })).toBeTruthy();
+  const listed = seen.map(request => new URL(request.url)).find(url => url.pathname === "/api/v1/users");
+  expect(listed?.searchParams.get("agency_id")).toBe(admin.agency?.id);
   expect(view.queryByRole("button", { name: t("suspend") })).toBeNull();
   await user.click(view.getByRole("button", { name: "Person 1" }));
   await user.click(view.getByRole("button", { name: "Person 3" }));
@@ -159,9 +161,11 @@ test("the platform admin reads the audit log", async () => {
   const entry = { id: 7, created_at: "2026-12-15T09:00:00Z", actor_user_id: me, action: "INVITATION_SENT",
     entity_table: "users", entity_id: peer, before: null, after: null };
   const { view } = setup(platform, request => path(request) === "/api/v1/admin/audit-log"
-    ? Response.json({ items: [entry], next_cursor: null }) : undefined);
+    ? Response.json({ items: [entry, { ...entry, id: 8, action: "LOGIN_SUCCEEDED", entity_table: "security", entity_id: null }], next_cursor: null }) : undefined);
   await user.click(view.getByRole("button", { name: t("audit") }));
   expect(await view.findByText("INVITATION_SENT")).toBeTruthy();
+  expect(view.getByText(peer.slice(-8))).toBeTruthy();
+  expect(view.getByRole("cell", { name: t("auditLogin") })).toBeTruthy();
   expect(view.getByRole("table", { name: t("audit") })).toBeTruthy();
   expect(view.getAllByRole("columnheader").map(cell => cell.textContent)).toEqual([
     t("auditAction"), t("auditRecord"), t("auditWhen"),

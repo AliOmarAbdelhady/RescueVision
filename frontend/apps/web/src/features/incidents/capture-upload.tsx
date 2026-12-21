@@ -1,3 +1,4 @@
+import { FolderOpen, RefreshCw, UploadCloud } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { storageOrigin } from "@rescuevision/api";
@@ -24,7 +25,7 @@ function Status({ api, id, locale, retry, accepted, lock }: { api: Pick<Api, "us
   return <Results query={query} locale={locale}>
     {row && <>
       <p role="status">{t(states[row.status])}</p>
-      {row.status === "PENDING" && <Action disabled={query.isFetching} label={t("retry")} onPress={retry} />}
+      {row.status === "PENDING" && <Action icon={RefreshCw} disabled={query.isFetching} label={t("retry")} onPress={retry} />}
       {row.status === "REJECTED" && <p className="wrap-anywhere">{rejection(t, row.reject_code)}</p>}
       {row.status === "ACCEPTED" && row.result_id && <bdi className="wrap-anywhere">{row.result_id}</bdi>}
       {row.status === "ACCEPTED" && row.result_id && accepted?.(id, lock)}
@@ -89,7 +90,7 @@ export function Upload({ api, locale, accept, max, label, fileLabel, inputs, pre
         }
         choose(candidate);
       }} />
-      {file && <Command locale={locale} after={() => Promise.resolve()} describe={cause => describe(locale, cause)}
+      {file && <Command icon={UploadCloud} locale={locale} after={() => Promise.resolve()} describe={cause => describe(locale, cause)}
         label={label} inputs={[...inputs,
           pick(t, "multipart", t("uploadMultipart"), ["yes", "no"], "no")]}
         run={async values => {
@@ -103,8 +104,8 @@ export function Upload({ api, locale, accept, max, label, fileLabel, inputs, pre
     {busy && <p role="status">{progress ?? t("loading")}</p>}
     {draft && !busy && <>
       {id ? <Status accepted={accepted} lock={hold} api={api} id={id} locale={locale} retry={() => { send(draft); }} /> :
-        <Action label={t("retry")} onPress={() => { send(draft); }} />}
-      <Action disabled={submitting} label={t("chooseNewUpload")} variant="secondary" onPress={() => {
+        <Action icon={RefreshCw} label={t("retry")} onPress={() => { send(draft); }} />}
+      <Action icon={FolderOpen} disabled={submitting} label={t("chooseNewUpload")} variant="secondary" onPress={() => {
         save(undefined); issued(undefined); choose(undefined); fail(undefined); show(undefined);
       }} />
     </>}

@@ -16,7 +16,7 @@ const point = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90
 const line = z.array(point).min(2).max(100000);
 const ring = line.min(4).refine(points => points[0]?.[0] === points.at(-1)?.[0] && points[0]?.[1] === points.at(-1)?.[1]);
 export const polygon = z.array(ring).min(1);
-const geometry = z.discriminatedUnion("type", [
+export const geometry = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("Point"), coordinates: point }),
   z.strictObject({ type: z.literal("MultiPoint"), coordinates: z.array(point) }),
   z.strictObject({ type: z.literal("LineString"), coordinates: line }),

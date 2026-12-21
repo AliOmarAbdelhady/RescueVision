@@ -1,7 +1,8 @@
-import { ClockAlert, TriangleAlert, UsersRound } from "lucide-react";
+import { ArrowLeft, ClipboardList, Clock3, ListFilter, Route, X, ClockAlert, TriangleAlert, UsersRound } from "lucide-react";
 import { Planner } from "./planner";
 import { AreaMap } from "../map/area-map";
 import { MapContent } from "../map/slot";
+import { RecordRow } from "../record";
 import { Correction } from "./case-correction";
 import { Decisions } from "./case-decisions";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,13 +19,13 @@ export function CaseSummary({ row, locale }: { row: AssistanceCase; locale: Loca
   return <>
     {row.inside_danger_zone && <strong className="flex items-center gap-2 text-severity-critical"><TriangleAlert aria-hidden className="block-5 inline-5 shrink-0" />{t("caseDanger")}</strong>}
     {row.is_outdated && <strong className="flex items-center gap-2"><ClockAlert aria-hidden className="block-5 inline-5 shrink-0" />{t("caseOld")}</strong>}
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <p className="font-medium">{t(row.status)} · {t(row.triage)} · {t(row.source)}</p>
-      <p className="flex items-center gap-2 text-sm tabular-nums">
+    <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <span className="font-medium">{t(row.status)} · {t(row.triage)} · {t(row.source)}</span>
+      <span className="flex items-center gap-2 tabular-nums">
         <UsersRound aria-hidden className="block-4 inline-4 shrink-0 text-fg-muted" />
         {fill(t("caseCount"), { count: row.people_count.toLocaleString(locale.locale) })}
-      </p>
-    </div>
+      </span>
+    </span>
   </>;
 }
 
@@ -71,27 +72,31 @@ function Detail({ api, id, locale, writer, planner }: Panel & { id: string; writ
     <Results query={query} locale={locale}>
       {row && <>
         <h4 className="font-mono"><bdi>{row.code}</bdi></h4>
+        <div data-facts="" className="grid min-inline-0 gap-x-6 gap-y-2 text-sm @md:grid-cols-2 @3xl:grid-cols-3">
         <CaseSummary row={row} locale={locale} />
-        <p className="text-sm text-fg-muted tabular-nums">{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
+        <p className="tabular-nums">{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
         {row.location_error_m !== null && <p>{fill(t("caseAccuracy"), { distance: row.location_error_m.toLocaleString(locale.locale) })}</p>}
         {row.last_seen_at && <p>{fill(t("caseSeen"), { time: new Date(row.last_seen_at).toLocaleString(locale.locale) })}</p>}
         {row.verified_at && <p>{fill(t("caseVerified"), { time: new Date(row.verified_at).toLocaleString(locale.locale) })}</p>}
         {row.assigned_mission_id && <p>{t("caseMission")} <bdi>{row.assigned_mission_id}</bdi></p>}
-        {planner && row.assigned_mission_id && !row.closed_at && query.fetchStatus === "idle" &&
-          (target === row.assigned_mission_id ?
-            <CasePlanner {...planner} caseId={id} incident={row.incident_id} mission={target} /> :
-            <Action variant="secondary" label={t("casePlanRoute")} onPress={() => { plan(row.assigned_mission_id ?? undefined); }} />)}
         {row.building_id && <p>{t("caseBuilding")} <bdi>{row.building_id}</bdi></p>}
         {row.transported_to_facility_id && <p>{t("planFacility")} <bdi>{row.transported_to_facility_id}</bdi></p>}
+        </div>
+        <div data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2 empty:hidden">
+        {planner && row.assigned_mission_id && !row.closed_at && query.fetchStatus === "idle" &&
+          (target === row.assigned_mission_id ?
+            <div><CasePlanner {...planner} caseId={id} incident={row.incident_id} mission={target} /></div> :
+            <Action icon={Route} variant="secondary" label={t("casePlanRoute")} onPress={() => { plan(row.assigned_mission_id ?? undefined); }} />)}
         {writer && !query.isFetching && !row.closed_at && writer.permissions.includes("case.verify") &&
           <>
             <Decisions key={query.dataUpdatedAt} api={api} locale={locale} row={row} assign={writer.permissions.includes("mission.assign")} />
             <Correction attempt={attempt} api={api} row={row} locale={locale} />
           </>}
         {query.isSuccess && <>
-          <Action expanded={history} variant="secondary" label={t(history ? "caseTimelineHide" : "caseTimeline")} onPress={() => { toggle(!history); }} />
-          {history && <Timeline api={api} locale={locale} id={id} />}
+          <Action icon={Clock3} expanded={history} variant="secondary" label={t(history ? "caseTimelineHide" : "caseTimeline")} onPress={() => { toggle(!history); }} />
+          {history && <div><Timeline api={api} locale={locale} id={id} /></div>}
         </>}
+        </div>
       </>}
     </Results>
   </section>;
@@ -114,19 +119,18 @@ function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
   if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <>
-    <Action label={t(open ? "caseAll" : "caseOpen")} variant="secondary" onPress={() => { filter(!open); }} />
-    <Area locale={locale} label={t("positionArea")} apply={apply} />
+    <div data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2">
+      <Action icon={ListFilter} label={t(open ? "caseAll" : "caseOpen")} variant="secondary" onPress={() => { filter(!open); }} />
+      <Area locale={locale} label={t("positionArea")} apply={apply} />
+    </div>
     {bbox && <><bdi className="wrap-anywhere">{bbox}</bdi>
-      <Action label={t("removeBounds")} variant="secondary" onPress={() => { apply(undefined); }} /></>}
+      <Action icon={X} label={t("removeBounds")} variant="secondary" onPress={() => { apply(undefined); }} /></>}
     <Results query={query} locale={locale} empty={!rows?.length}>
       {rows && <MapContent layer="cases">
         <RecoveryBoundary locale={locale}><Locations rows={rows} locale={locale} /></RecoveryBoundary>
       </MapContent>}
-      {rows?.map(row => <article key={row.id} id={"cases-" + row.id} tabIndex={-1} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <Action label={row.code} variant="secondary" onPress={() => { select(row.id); }} />
-        <CaseSummary row={row} locale={locale} />
-        <p className="text-sm text-fg-muted tabular-nums">{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
-      </article>)}
+      {rows?.map(row => <RecordRow key={row.id} id={"cases-" + row.id} icon={UsersRound} label={row.code} toggle={() => { select(row.id); }}
+        meta={<CaseSummary row={row} locale={locale} />} />)}
     </Results>
   </>;
 }
@@ -143,15 +147,15 @@ export function CasePanel({ client, scope, user, incident, locale, navigation, c
   const [bbox, apply] = useState<string>();
   const [open, toggle] = useState(Boolean(selection.caseId));
   if (!user.permissions.includes("incident.view")) return null;
-  return <section ref={panel} tabIndex={-1} aria-label={t("cases")} className="grid gap-3">
+  return <section ref={panel} tabIndex={-1} data-fold="" aria-label={t("cases")} className="grid min-inline-0 gap-3 border-bs border-border pbs-4">
     {selection.caseId ? <>
-      <Action label={t("caseBack")} variant="secondary" onPress={() => { toggle(true); select({ ...selection, caseId: undefined }); }} />
+      <Action icon={ArrowLeft} label={t("caseBack")} variant="secondary" onPress={() => { toggle(true); select({ ...selection, caseId: undefined }); }} />
       <RecoveryBoundary locale={locale}>
         <Detail planner={connected && writable && user.permissions.includes("route.plan") ? { user, scope, client, locale } : undefined}
           writer={writable ? user : undefined} key={selection.caseId} api={api} locale={locale} id={selection.caseId} />
       </RecoveryBoundary>
     </> : <>
-      <Action expanded={open} label={t(open ? "caseHide" : "cases")} variant="secondary" onPress={() => { toggle(!open); }} />
+      <Action icon={ClipboardList} expanded={open} label={t(open ? "caseHide" : "cases")} variant="secondary" onPress={() => { toggle(!open); }} />
       {open && <Queue api={api} locale={locale} open={openOnly} filter={filter} bbox={bbox} apply={apply}
         select={caseId => { select({ ...selection, caseId }); }} />}
     </>}

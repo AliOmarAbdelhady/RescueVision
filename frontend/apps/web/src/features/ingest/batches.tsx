@@ -1,12 +1,12 @@
 import { groupLabel, groupReason, stepReason } from "@rescuevision/i18n";
-import { Layers } from "lucide-react";
+import { Ban, Box, Check, CircleMinus, CircleX, Download, FolderOpen, ImageIcon, Layers2, ListChecks, ListFilter, Pencil, Play, Plus, RefreshCw, ScanSearch, Upload, X, Layers } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import {
   ingest, intent, storageOrigin, transfers,
   type BatchArtifact, type BatchFile, type BatchSummary, type Gateway, type Ingest, type Profile, type Scope,
 } from "@rescuevision/api";
-import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
+import { Action, Command, Select, RecoveryBoundary } from "@rescuevision/ui";
 import { ascii, describe, fill, Results, useCommand, value } from "../common";
 import { download } from "../incidents/download";
 import { point, pointFields, type Locale } from "../incidents/manage";
@@ -131,22 +131,22 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
   return <section className="grid gap-3 border-bs border-border pbs-4" aria-label={t("ingestFilesList")}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h4 className="font-semibold">{t("ingestFilesList")}</h4>
-      <Action variant="secondary" label={t(exceptionsOnly ? "ingestAllFiles" : "ingestExceptionsOnly")}
+      <Action icon={ListFilter} variant="secondary" label={t(exceptionsOnly ? "ingestAllFiles" : "ingestExceptionsOnly")}
         onPress={() => { setSelectedIds([]); setBulkNotice(undefined); toggleExceptions(!exceptionsOnly); }} />
     </div>
     {bulkNotice && <p role="status" className="text-sm font-medium text-severity-moderate">{bulkNotice}</p>}
     {canEdit && editableIds.length > 0 && <div className="flex flex-wrap items-center gap-2">
-      <Action variant="secondary" label={t("ingestSelectAll")} onPress={() => { setSelectedIds(editableIds.slice(0, 25)); }} />
-      {Array.from(new Set(editableIds.map(id => membership.get(id)))).map(number => number && <Action key={number}
+      <Action icon={ListChecks} variant="secondary" label={t("ingestSelectAll")} onPress={() => { setSelectedIds(editableIds.slice(0, 25)); }} />
+      {Array.from(new Set(editableIds.map(id => membership.get(id)))).map(number => number && <Action icon={Check} key={number}
         variant="secondary" label={fill(t("ingestSelectGroup"), { number: number.toLocaleString(locale.locale) })}
         onPress={() => { setSelectedIds(editableIds.filter(id => membership.get(id) === number).slice(0, 25)); }} />)}
       {activeSelected.length > 0 && <>
-        <Action variant="secondary" label={t("ingestClearSelected")} onPress={() => { setSelectedIds([]); }} />
+        <Action icon={X} variant="secondary" label={t("ingestClearSelected")} onPress={() => { setSelectedIds([]); }} />
         <p className="text-sm font-medium tabular-nums">{fill(t("ingestSelectedCount"), { count: activeSelected.length.toLocaleString(locale.locale) })}</p>
       </>}
     </div>}
     {canEdit && activeSelected.length > 0 && <div className="flex flex-wrap gap-2">
-      <Command {...command} label={t("ingestApplySelected")} inputs={[
+      <Command icon={Check} {...command} label={t("ingestApplySelected")} inputs={[
         ...pointFields(t),
         { key: "altitude_m", label: t("imageAltitude"), limit: 12, schema: altitude },
         { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
@@ -158,7 +158,7 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
           lat, lon, ...(alt !== "" ? { altitude_m: Number(alt) } : {}), reason, revision,
         }, crypto.randomUUID()));
       }} />
-      <Command {...command} label={t("ingestExcludeSelected")} inputs={[
+      <Command icon={CircleMinus} destructive {...command} label={t("ingestExcludeSelected")} inputs={[
         { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
       ]} run={async values => {
         const reason = value(values, "reason");
@@ -178,7 +178,7 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
         {membership.has(file.id) && <p>{fill(t("ingestFileGroup"), { number: (membership.get(file.id) ?? 0).toLocaleString(locale.locale) })}</p>}
         <p>{t(`fileKind_${file.media_kind}`)} · {t(`fileState_${file.state}`)}{file.skip_reason ? ` · ${t(`skip_${file.skip_reason}`)}` : ""}</p>
         {canEdit && <div className="flex flex-wrap gap-2">
-          <Command {...command} label={t("ingestFixFile")} inputs={[
+          <Command icon={Pencil} compact {...command} label={t("ingestFixFile")} inputs={[
             ...pointFields(t),
             { key: "altitude_m", label: t("imageAltitude"), limit: 12, schema: altitude },
             { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
@@ -192,7 +192,7 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
             await attempt.send({ file: file.id, body }, key => api.correctFile(batch.id, file.id, body, key));
             return t("done");
           }} />
-          <Command {...command} label={t("ingestExcludeFile")} inputs={[
+          <Command icon={CircleMinus} destructive {...command} label={t("ingestExcludeFile")} inputs={[
             { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
           ]} run={async values => {
             const body = { exclude: true, reason: value(values, "reason"), revision: batch.revision };
@@ -233,7 +233,7 @@ function BatchPipeline({ api, locale, batch, canAnalyze }: { api: Ingest; locale
           {step.blocker_codes.map(code => t(`blocker_${code}`)).join(" · ")}
         </p>}
         {step.reason_code && <p className="text-fg-muted">{stepReason(t, step.reason_code)}</p>}
-        {canAnalyze && step.stage !== "PREFLIGHT" && step.state === "FAILED" && <Command {...command} label={t("ingestStepRetry")} run={async () => {
+        {canAnalyze && step.stage !== "PREFLIGHT" && step.state === "FAILED" && <Command icon={RefreshCw} {...command} label={t("ingestStepRetry")} run={async () => {
           await attempt.send({ step: step.id, attempt: step.attempt }, key => api.retryStep(batch.id, step.id, step.attempt, key));
           return t("done");
         }} />}
@@ -268,8 +268,8 @@ function ArtifactActions({ api, locale, item }: { api: Ingest; locale: Locale; i
   }
   return <div className="grid gap-2">
     <div className="flex flex-wrap gap-2">
-      <Action variant="secondary" disabled={busy} label={t(busy ? "loading" : "rasterDownload")} onPress={save} />
-      {(mesh || mosaic) && origin === window.location.origin && <Action variant="secondary"
+      <Action icon={Download} variant="secondary" disabled={busy} label={t(busy ? "loading" : "rasterDownload")} onPress={save} />
+      {(mesh || mosaic) && origin === window.location.origin && <Action icon={preview ? X : mesh ? Box : Layers2} variant="secondary"
         label={t(mesh ? (preview ? "meshClose" : "meshTitle") : (preview ? "mosaicClose" : "mosaicTitle"))}
         onPress={() => { toggle(!preview); }} />}
     </div>
@@ -308,7 +308,7 @@ function SourcePreview({ api, locale, batchId, fileId, label }: { api: Ingest; l
   }, [api, batchId, fileId, locale, open, origin]);
   if (!origin) return <p>{t("uploadOrigin")}</p>;
   return <div className="grid gap-2">
-    <Action variant="secondary" label={t(open ? "ingestCloseSource" : "ingestOpenSource")} onPress={() => {
+    <Action icon={open ? X : ImageIcon} variant="secondary" label={t(open ? "ingestCloseSource" : "ingestOpenSource")} onPress={() => {
       fail(undefined);
       setUrl(undefined);
       toggle(!open);
@@ -345,19 +345,19 @@ function BatchProposals({ api, locale, batch, canReview, fileNames }: {
           {item.source_file_id && <SourcePreview api={api} locale={locale} batchId={batch.id} fileId={item.source_file_id} label={sourceName ?? t("ingestSourceUnknown")} />}
           {item.location && <p><bdi>{item.location.lat} · {item.location.lon}</bdi></p>}
           {canReview && item.review_state === "PENDING" && <div className="flex flex-wrap gap-2">
-            <Command {...command} label={t("gradeConfirm")} run={async () => {
+            <Command icon={Check} {...command} label={t("gradeConfirm")} run={async () => {
               await attempt.send({ id: item.id, decision: "CONFIRMED", version: item.version },
                 key => api.reviewProposal(batch.id, item.id, { decision: "CONFIRMED", version: item.version }, key));
               return t("done");
             }} />
-            <Command {...command} label={t("gradeCorrect")} inputs={[
+            <Command icon={Pencil} {...command} label={t("gradeCorrect")} inputs={[
               { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
             ]} run={async values => {
               const body = { decision: "CORRECTED" as const, version: item.version, reason: value(values, "reason") };
               await attempt.send({ id: item.id, body }, key => api.reviewProposal(batch.id, item.id, body, key));
               return t("done");
             }} />
-            <Command {...command} label={t("gradeReject")} inputs={[
+            <Command icon={CircleX} destructive {...command} label={t("gradeReject")} inputs={[
               { key: "reason", label: t("ingestFileReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
             ]} run={async values => {
               const body = { decision: "REJECTED" as const, version: item.version, reason: value(values, "reason") };
@@ -534,8 +534,7 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
               <bdi className="font-mono wrap-anywhere">{item.path}</bdi>
               <label className="flex items-center gap-2">
                 <span className="text-fg-muted">{t("ingestProductTarget")}</span>
-                <select aria-label={`${t("ingestProductTarget")} ${item.path}`}
-                  className="min-block-11 rounded-lg border border-border bg-surface px-2 py-1 text-sm text-fg"
+                <Select aria-label={`${t("ingestProductTarget")} ${item.path}`}
                   value={targets[item.path] ?? ""} onChange={event => {
                     const chosen = z.enum(productTargets).parse(event.target.value);
                     setTargets(prev => ({ ...prev, [item.path]: chosen }));
@@ -543,17 +542,17 @@ function UploadSection({ api, locale, batch, incident, existing, activeInTray, h
                   <option value="">{t("ingestProductNone")}</option>
                   <option value="ORTHOMOSAIC">{t("ingestProductOrthomosaic")}</option>
                   <option value="MESH_3D_TILES">{t("ingestProductMesh")}</option>
-                </select>
+                </Select>
               </label>
             </li>)}
           </ul>
         </div>}
         <LeftOut skipped={selection.skipped} locale={locale} />
         <div className="flex flex-wrap gap-2">
-          {selection.files.length > 0 && <Action disabled={busy || activeInTray}
+          {selection.files.length > 0 && <Action icon={Upload} disabled={busy || activeInTray}
             label={t(busy ? "loading" : needsReselect ? "ingestReselect" : "ingestStartUpload")}
             onPress={() => { start().catch((error: unknown) => { fail(describe(locale, error).message); }); }} />}
-          <Action variant="secondary" disabled={busy} label={t("ingestClear")} onPress={() => { setSelection(undefined); setTargets({}); setFilter(""); }} />
+          <Action icon={X} variant="secondary" disabled={busy} label={t("ingestClear")} onPress={() => { setSelection(undefined); setTargets({}); setFilter(""); }} />
         </div>
       </>}
     </>}
@@ -622,7 +621,7 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
       </section>}
       {preflightFailed && <div className="grid gap-2">
         <p role="alert" className="text-sm font-medium text-severity-high">{t("ingestPreflightFailed")}</p>
-        {canUpload && actions.has("PREFLIGHT") && <Command {...command} label={t("ingestPreflightRetry")} run={async () => {
+        {canUpload && actions.has("PREFLIGHT") && <Command icon={RefreshCw} {...command} label={t("ingestPreflightRetry")} run={async () => {
           const latest = await api.getBatch(row.id);
           await attempt.send({ id: row.id, revision: latest.revision, op: "preflight" },
             key => api.preflight(row.id, latest.revision, key));
@@ -630,28 +629,28 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
         }} />}
       </div>}
       <div className="flex flex-wrap items-center gap-2">
-        {canUpload && actions.has("EDIT") && <Command {...command} label={t("ingestRename")} inputs={[
+        {canUpload && actions.has("EDIT") && <Command icon={Pencil} {...command} label={t("ingestRename")} inputs={[
           { key: "name", label: t("ingestBatchName"), initial: row.name, limit: 480, schema: batchNameSchema },
         ]} run={async values => {
           const body = { name: value(values, "name"), revision: row.revision };
           await attempt.send({ id: row.id, body }, key => api.edit(row.id, body, key));
           return t("done");
         }} />}
-        {canAnalyze && !terminal && (analyzeReady ? <Command {...command} primary label={t("ingestAnalyze")} run={async () => {
+        {canAnalyze && !terminal && (analyzeReady ? <Command icon={ScanSearch} {...command} primary label={t("ingestAnalyze")} run={async () => {
           const digest = row.plan_digest;
           if (!digest) return t("done");
           const body = { plan_digest: digest, revision: row.revision };
           await attempt.send({ id: row.id, body }, key => api.analyze(row.id, body, key));
           return t("done");
         }} /> : <>
-          <Action disabled label={t("ingestAnalyze")} onPress={() => undefined} />
+          <Action icon={ScanSearch} disabled label={t("ingestAnalyze")} onPress={() => undefined} />
           <p role="status" className="text-sm text-fg-muted">{t(analyzeDisabledReason(row, activeInTray))}</p>
         </>)}
-        {canAnalyze && actions.has("RESUME") && <Command {...command} label={t("ingestResumeBatch")} run={async () => {
+        {canAnalyze && actions.has("RESUME") && <Command icon={Play} {...command} label={t("ingestResumeBatch")} run={async () => {
           await attempt.send({ id: row.id, revision: row.revision, op: "resume" }, key => api.resume(row.id, row.revision, key));
           return t("done");
         }} />}
-        {(canUpload || canAnalyze) && actions.has("CANCEL") && <Command {...command} label={t("ingestCancelBatch")} run={async () => {
+        {(canUpload || canAnalyze) && actions.has("CANCEL") && <Command icon={Ban} destructive {...command} label={t("ingestCancelBatch")} run={async () => {
           const latest = await api.getBatch(row.id);
           await attempt.send({ id: row.id, generation: latest.generation, op: "cancel" },
             key => api.cancel(row.id, latest.generation, key));
@@ -691,7 +690,7 @@ export default function BatchesPanel({ client, scope, user, locale, incident, ca
       </h3>
       <p className="text-sm text-fg-muted"><bdi>{incident.name}</bdi> · <bdi className="font-mono">{incident.code}</bdi></p>
     </div>
-    {canUpload && <Command {...command} primary label={t("ingestNewBatch")} inputs={[
+    {canUpload && <Command icon={Plus} {...command} primary label={t("ingestNewBatch")} inputs={[
       { key: "name", label: t("ingestBatchName"), limit: 480, schema: batchNameSchema },
     ]} run={async values => {
       const name = value(values, "name");
@@ -701,7 +700,7 @@ export default function BatchesPanel({ client, scope, user, locale, incident, ca
     }} />}
     <Results query={query} locale={locale} empty={!rows?.length}>
       {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-        <Action expanded={selected === row.id} variant="secondary" label={row.name}
+        <Action icon={FolderOpen} expanded={selected === row.id} variant="secondary" label={row.name}
           onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         <p className="text-sm font-medium">{t(`batch_${row.state}`)}</p>
         <p className="text-sm tabular-nums text-fg-muted">{fill(t("ingestCounts"), {

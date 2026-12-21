@@ -1,3 +1,4 @@
+import { MapPinned, Search, X } from "lucide-react";
 import { useState } from "react";
 import type { Captures } from "@rescuevision/api/src/imagery";
 import { Action, RecoveryBoundary } from "@rescuevision/ui";
@@ -24,7 +25,7 @@ function Matches({ api, locale, image, building }: Props) {
     <p>{locale.t("similarHelp")}</p>
     {rows?.map(row => <article key={row.incident_id} className="grid gap-2">
       <p>{locale.t("similarScore")} · {row.similarity.toLocaleString(locale.locale, { maximumFractionDigits: 4 })}</p>
-      <Action label={row.incident_id} variant="secondary" onPress={() => { choose(row.incident_id); }} />
+      <Action icon={MapPinned} label={row.incident_id} variant="secondary" onPress={() => { choose(row.incident_id); }} />
       {selected === row.incident_id && <Reference api={api} locale={locale} id={selected} />}
     </article>)}
   </Results>;
@@ -32,7 +33,7 @@ function Matches({ api, locale, image, building }: Props) {
 export function Similar(props: Props) {
   const [open, toggle] = useState(false);
   return <RecoveryBoundary locale={props.locale}>
-    <Action label={props.locale.t(open ? "similarClose" : props.building ? "similarBuilding" : "similarFind")} onPress={() => { toggle(!open); }} />
+    <Action icon={open ? X : Search} label={props.locale.t(open ? "similarClose" : props.building ? "similarBuilding" : "similarFind")} onPress={() => { toggle(!open); }} />
     {open && <Matches {...props} />}
   </RecoveryBoundary>;
 }

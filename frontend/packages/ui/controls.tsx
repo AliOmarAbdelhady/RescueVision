@@ -1,31 +1,70 @@
-import { useAnimate } from "framer-motion/mini";
-import { ChevronDown, Eye, EyeOff } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { Check, ChevronDown, Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import type { ActionProps, FieldProps } from "./shared";
 
 const actions = {
-  primary: "min-block-11 min-inline-11 cursor-pointer rounded-lg bg-accent shadow-none px-4 py-2 text-sm font-semibold wrap-anywhere text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
-  secondary: "min-block-11 min-inline-11 cursor-pointer rounded-lg border border-border bg-field/55 shadow-none hover:border-accent/45 hover:bg-field px-4 py-2 text-sm font-medium wrap-anywhere text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
+  primary: "max-inline-full justify-self-start min-block-11 min-inline-11 cursor-pointer rounded-lg bg-accent shadow-none px-4 py-2 text-sm font-semibold wrap-anywhere text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
+  secondary: "max-inline-full justify-self-start min-block-11 min-inline-11 cursor-pointer rounded-lg border border-border bg-field/55 shadow-none hover:border-accent/45 hover:bg-field px-4 py-2 text-sm font-medium wrap-anywhere text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
 };
 
-export function Action({ label, onPress, disabled, variant = "primary", submit, expanded, pressed }: ActionProps & { submit?: boolean; expanded?: boolean; pressed?: boolean }) {
-  const [scope, animate] = useAnimate<HTMLButtonElement>();
-  function release() {
-    const button = scope.current;
-    if (typeof button.animate !== "function" || disabled || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    void animate(button, { transform: ["scale(.975)", "scale(1.008)", "scale(1)"] },
-      { duration: .19, ease: "easeOut" });
-  }
-  return <button ref={scope} data-action={variant} onPointerUp={release} onPointerDown={event => {
-    if (typeof event.currentTarget.getAnimations === "function") event.currentTarget.getAnimations().forEach(animation => { animation.cancel(); });
-  }} type={submit ? "submit" : "button"} className={actions[variant]} aria-expanded={expanded} aria-pressed={pressed}
+export interface ActionAppearance {
+  icon?: LucideIcon;
+  compact?: boolean;
+  destructive?: boolean;
+}
+
+interface ButtonProps extends ActionProps, ActionAppearance {
+  submit?: boolean;
+  expanded?: boolean;
+  pressed?: boolean;
+  subject?: string;
+}
+
+export function Action({ label, onPress, disabled, variant = "primary", submit, expanded, pressed,
+  icon: Icon, compact, destructive, subject }: ButtonProps) {
+  const short = Boolean(Icon && compact && !subject);
+  return <button data-action={variant} type={submit ? "submit" : "button"} className={actions[variant]} aria-expanded={expanded} aria-pressed={pressed}
+    data-destructive={destructive ? true : undefined} data-compact={short || undefined} data-subject={subject ? "" : undefined}
+    title={short || subject ? label : undefined} aria-label={short || subject ? label : undefined}
     disabled={disabled} onClick={onPress}>
-    {label}
-    {expanded !== undefined && <ChevronDown aria-hidden className="block-4 inline-4 shrink-0" />}
+    {Icon && <Icon data-glyph="" aria-hidden className="block-4.5 inline-4.5 shrink-0" />}
+    {subject ? <bdi className="min-inline-0 grow text-start">{subject}</bdi> : short ? <span>{label}</span> : label}
+    {expanded !== undefined && <ChevronDown data-chevron="" aria-hidden className="block-4 inline-4 shrink-0" />}
   </button>;
 }
 
+export function Toggle({ label, checked, onChange, error, state, disabled }: {
+  label: string; checked: boolean; onChange: (checked: boolean) => void; error?: string; state?: string; disabled?: boolean;
+}) {
+  const hint = useId();
+  return <div className="grid min-inline-0 content-start gap-1.5">
+    <label data-toggle="" className="flex min-block-12 min-inline-0 cursor-pointer items-center gap-2 rounded-lg border border-border bg-field/60 px-3 py-2 text-sm font-medium">
+      <span className="me-auto min-inline-0 wrap-anywhere">{label}</span>
+      {state && <span aria-hidden className="text-xs text-fg-muted">{state}</span>}
+      <span className="relative inline-11 shrink-0">
+        <input className="peer absolute inset-0 block-full inline-full cursor-pointer opacity-0 disabled:cursor-not-allowed" type="checkbox" role="switch" checked={checked} disabled={disabled}
+          aria-invalid={Boolean(error)} aria-describedby={error ? hint : undefined}
+          onChange={event => { onChange(event.currentTarget.checked); }} />
+        <span aria-hidden data-track="" className="pointer-events-none flex block-6 items-center rounded-full bg-fg-muted px-0.5 shadow-inset peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+          <span className="grid block-5 inline-5 place-items-center rounded-full bg-surface text-accent shadow-action">
+            {checked && <Check className="block-3.5 inline-3.5" />}
+          </span>
+        </span>
+      </span>
+    </label>
+    {error && <span role="alert" id={hint} className="text-sm font-medium text-severity-critical">{error}</span>}
+  </div>;
+}
+
 const fieldStyle = "min-block-11 min-inline-0 inline-full rounded-lg border border-fg-muted/70 bg-surface shadow-inset px-3 py-2 text-base text-fg caret-accent file:me-3 file:cursor-pointer file:rounded-sm file:bg-surface-raised file:px-3 file:py-1 file:text-sm file:font-medium file:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent aria-invalid:border-severity-critical disabled:opacity-60";
+
+// The native select keeps keyboard search, form semantics and system pickers.
+export function Select({ children, ...props }: Omit<ComponentPropsWithoutRef<"select">, "className" | "multiple" | "size">) {
+  return <span data-choice="" className="relative grid min-inline-0 items-center">
+    <select {...props} className={fieldStyle}>{children}</select>
+    <ChevronDown aria-hidden className="pointer-events-none absolute end-4 block-5 inline-5 text-accent" />
+  </span>;
+}
 
 interface ControlProps {
   id: string;
@@ -65,7 +104,7 @@ export function Field({ label, value, onChange, maxLength, error, secret, passwo
       {secret && passwordLocale && <button type="button" data-eye="" aria-controls={control.id}
         aria-label={passwordLocale.t(visible ? "hidePassword" : "showPassword")}
         onMouseDown={event => { event.preventDefault(); }} onClick={() => { reveal(!visible); }}
-        className="z-10 me-1 grid block-11 inline-11 justify-self-end place-items-center rounded-full text-fg-muted hover:bg-gold/10 hover:text-gold">
+        className="z-10 me-1 grid block-11 inline-11 justify-self-end place-items-center rounded-full text-fg-muted hover:bg-accent/10 hover:text-accent">
         <Icon key={String(visible)} aria-hidden className="block-5 inline-5" />
       </button>}
     </>}

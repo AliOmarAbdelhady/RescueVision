@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
-import { AccessibilityInfo, Image, Platform, Modal, Pressable, ScrollView, Text, View } from "react-native";
-import { Moon, Sun } from "lucide-react-native";
+import { createContext, useEffect, useState } from "react";
+import { AccessibilityInfo, Image, Platform, Modal, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Check, Image as Scene, Layers, Moon, Orbit, Sun, type LucideIcon } from "lucide-react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { styled, useNativeVariable } from "react-native-css/native";
@@ -26,12 +26,28 @@ const Scrim = styled(LinearGradient);
 type Locale = ReturnType<typeof language>;
 const photographs = { government, police, ems, fire, helicopter, drone, marine, mountains };
 export type Wallpaper = keyof typeof photographs;
-interface Appearance { light: boolean }
-const defaults = { light: false };
+interface Appearance { light: boolean; still?: boolean; solid?: boolean; plain?: boolean }
+const defaults: Appearance = { light: false };
 const key = "rescuevision.appearance";
 
+// The native stack owns the status bar on iOS. Report the actual backdrop
+// behind it, including the dimming layer when the settings sheet opens.
+export const StatusBackdrop = createContext<((light: boolean) => void) | null>(null);
+
 export function decodeAppearance(value: string | null): Appearance {
-  return { light: value?.split(".")[0] === "light" };
+  const [mode, version, ...flags] = (value ?? "").split(".");
+  const result: Appearance = { light: mode === "light" };
+  if (version === "v2") {
+    if (flags.includes("still")) result.still = true;
+    if (flags.includes("solid")) result.solid = true;
+    if (flags.includes("plain")) result.plain = true;
+  }
+  return result;
+}
+
+export function encodeAppearance(value: Appearance) {
+  return [value.light ? "light" : "dark", "v2", value.still && "still", value.solid && "solid", value.plain && "plain"]
+    .filter(Boolean).join(".");
 }
 
 export function useAppearance() {
@@ -72,11 +88,17 @@ export function useAppearance() {
     setAppearance(next);
     setBusy(true);
     setFailed(false);
-    SecureStore.setItemAsync(key, next.light ? "light" : "dark")
+    SecureStore.setItemAsync(key, encodeAppearance(next))
       .then(() => { setBusy(false); })
       .catch(() => { setFailed(true); setBusy(false); });
   }
-  return { appearance, busy, failed, reduced, opaque: solid || contrast, select };
+  const systemSolid = solid || contrast;
+  return {
+    appearance, busy, failed, select, systemSolid, systemReduced: reduced,
+    reduced: reduced || Boolean(appearance.still),
+    opaque: systemSolid || Boolean(appearance.solid),
+    scenesOff: systemSolid || Boolean(appearance.plain),
+  };
 }
 
 export function fieldTheme(locale: Locale, light: boolean) {
@@ -86,7 +108,7 @@ export function fieldTheme(locale: Locale, light: boolean) {
 
 export function WallpaperField({ wallpaper, reduced, opaque, light }: { wallpaper: Wallpaper; light: boolean; reduced: boolean; opaque: boolean }) {
   const surface = useNativeVariable("--rs-surface");
-  const clear = useNativeVariable("--color-transparent");
+  const clear = useNativeVariable("--field-clear");
   if (opaque) return <View pointerEvents="none" className="absolute inset-0 bg-surface" />;
   return <View key={wallpaper} pointerEvents="none" className="absolute inset-0 bg-surface">
     <PhotoLayer className="absolute inset-0" entering={reduced ? undefined : FadeIn}><Image accessible={false} source={photographs[wallpaper]} resizeMode="cover"
@@ -96,18 +118,40 @@ export function WallpaperField({ wallpaper, reduced, opaque, light }: { wallpape
       <>
         <Scrim start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} colors={[clear, clear, surface]}
           className={light ? "absolute inset-0 opacity-35" : "absolute inset-0"} />
-        <Scrim colors={[surface, clear]} className="block-24" />
+        <Scrim colors={[surface, surface, clear]} locations={[0, 0.45, 1]} className="block-24" />
       </>}
   </View>;
 }
 
 type Settings = ReturnType<typeof useAppearance> & { locale: Locale; visible: boolean; close: () => void };
 
-export function AppearanceSettings({ locale, visible, close, appearance, busy, failed, reduced, opaque, select }: Settings) {
-  const { t } = locale;
+function Preference({ icon: Icon, label, enabled, disabled, change }: {
+  icon: LucideIcon; label: string; enabled: boolean; disabled: boolean; change: (next: boolean) => void;
+}) {
   const accent = useNativeVariable("--rs-accent");
+  const inactive = useNativeVariable("--rs-field-edge");
+  const thumb = useNativeVariable(enabled ? "--rs-surface" : "--rs-fg-muted");
+  const ink = typeof accent === "string" ? accent : undefined;
+  return <View className="min-block-12 flex-row items-center px-3">
+    <Pressable accessible={false} disabled={disabled} onPress={() => { change(!enabled); }}
+      className="min-block-12 flex-1 flex-row items-center gap-3 py-2 pe-3 active:opacity-60">
+      <Icon accessible={false} color={ink} />
+      <Text accessible={false} className="flex-1 font-sans text-base font-medium text-fg">{label}</Text>
+    </Pressable>
+    <View className="min-block-12 justify-center">
+      <Switch accessibilityLabel={label} disabled={disabled} value={enabled} onValueChange={change}
+        thumbColor={Platform.OS === "android" && typeof thumb === "string" ? thumb : undefined}
+        trackColor={{ true: ink, false: typeof inactive === "string" ? inactive : undefined }} />
+    </View>
+  </View>;
+}
+
+export function AppearanceSettings({ locale, visible, close, appearance, busy, failed, reduced, opaque, select,
+  systemSolid, systemReduced, scenesOff }: Settings) {
+  const { t } = locale;
+  const inverse = useNativeVariable("--rs-surface");
   const ink = useNativeVariable("--rs-fg");
-  const tint = typeof accent === "string" ? accent : undefined;
+  const tint = typeof inverse === "string" ? inverse : undefined;
   const foreground = typeof ink === "string" ? ink : undefined;
   return <Modal transparent visible={visible} animationType={reduced ? "none" : "fade"} onRequestClose={close}>
     <View className={fieldTheme(locale, appearance.light)}>
@@ -126,18 +170,30 @@ export function AppearanceSettings({ locale, visible, close, appearance, busy, f
                   accessibilityState={{ checked: selected, disabled: busy }} disabled={busy}
                   onPress={() => { select({ ...appearance, light }); }}
                   className={selected
-                    ? "min-block-12 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-gold/60 bg-field p-3 active:opacity-75"
+                    ? "min-block-12 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-accent bg-accent p-3 active:opacity-75"
                     : "min-block-12 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised p-3 active:opacity-75"}>
                   <Icon color={selected ? tint : foreground} />
-                  <Text className="shrink text-center font-sans text-base font-semibold text-fg">{label}</Text>
+                  <Text className={selected
+                    ? "shrink text-center font-sans text-base font-semibold text-surface"
+                    : "shrink text-center font-sans text-base font-semibold text-fg"}>{label}</Text>
                 </Pressable>;
               })}
             </View>
+            <View className="gap-1 rounded-xl border border-border bg-surface-raised">
+              <Preference icon={Scene} label={t("fieldScenes")} enabled={!scenesOff}
+                disabled={busy || systemSolid} change={on => { select({ ...appearance, plain: !on }); }} />
+              <Preference icon={Layers} label={t("fieldGlass")} enabled={!opaque}
+                disabled={busy || systemSolid} change={on => { select({ ...appearance, solid: !on }); }} />
+              <Preference icon={Orbit} label={t("fieldMotion")} enabled={!reduced}
+                disabled={busy || systemReduced} change={on => { select({ ...appearance, still: !on }); }} />
+            </View>
+            {(systemSolid || systemReduced) &&
+              <Text className="font-sans text-sm text-fg-muted">{t("fieldSystemPreference")}</Text>}
             {failed && <Text accessibilityRole="alert" className="font-sans text-base text-severity-high">{t("appearanceSaveFailed")}</Text>}
           </View>
         </ScrollView>
         <View className="border-bs border-border p-4">
-          <Action label={t("closeSettings")} onPress={close} />
+          <Action icon={Check} label={t("closeSettings")} onPress={close} />
         </View>
         </View>
       </SafeAreaView>

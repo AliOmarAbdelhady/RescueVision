@@ -1,4 +1,4 @@
-import { AlertTriangle, Building2, Route } from "lucide-react-native";
+import { AlertTriangle, Building2, ChevronDown, ChevronUp, CircleCheck, CirclePause, ClipboardList, Route, Save, Send, Spline, Trash2 } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
@@ -105,7 +105,7 @@ function HazardForm({ scope, client, incident, locale, saving }: Props) {
     {kind === "FLOOD_WATER" && <Field label={t("hazardWater")} value={depth} maxLength={4} onChange={setDepth} />}
     <Photo key={photoKey} client={client} scope={scope} incident={incident} locale={locale} purpose="HAZARD_PHOTO" attach={setMediaId} />
     {mediaId && <Text className="font-sans text-sm text-fg-muted">{t("uploadAccepted")}</Text>}
-    <Action disabled={busy} label={t("continueAction")} onPress={() => { submit().catch(report); }} />
+    <Action icon={CircleCheck} disabled={busy} label={t("continueAction")} onPress={() => { submit().catch(report); }} />
   </View>;
 }
 
@@ -153,7 +153,7 @@ function RoadForm({ scope, client, incident, locale, saving }: Props) {
         label={t(item)} onPress={() => { setCondition(item); }} />)}
     </View>
     {condition === "FLOODED" && <Field label={t("roadDepth")} value={depth} maxLength={4} onChange={setDepth} />}
-    <Action disabled={busy} label={t("continueAction")} onPress={() => { submit().catch(report); }} />
+    <Action icon={CircleCheck} disabled={busy} label={t("continueAction")} onPress={() => { submit().catch(report); }} />
   </View>;
 }
 
@@ -202,7 +202,7 @@ function DamageForm({ scope, client, incident, locale, saving }: Props) {
         label={t(item)} onPress={() => { setGrade(item); }} />)}
     </View>
     <Field label={t("gradeReason")} value={reason} maxLength={500} onChange={setReason} />
-    <Action disabled={busy} label={t("continueAction")} onPress={() => { submit().catch(report); }} />
+    <Action icon={CircleCheck} disabled={busy} label={t("continueAction")} onPress={() => { submit().catch(report); }} />
   </View>;
 }
 
@@ -211,19 +211,19 @@ export function FieldReports(props: Props) {
   const [activeForm, setForm] = useState<"hazard" | "road" | "damage">();
   const { t } = props.locale;
   const [open, toggle] = useState(false);
-  return <FieldPanel>
+  return <FieldPanel motif="reports">
     {canReportHazard && <>
-      <Action expanded={open} variant={open ? "primary" : "secondary"} label={t("fieldReports")} onPress={() => { toggle(!open); }} />
+      <Action icon={ClipboardList} expanded={open} variant={open ? "primary" : "secondary"} label={t("fieldReports")} onPress={() => { toggle(!open); }} />
       {open && <Reports {...props} />}
-      <Action expanded={activeForm === "hazard"} variant={activeForm === "hazard" ? "primary" : "secondary"}
+      <Action icon={AlertTriangle} expanded={activeForm === "hazard"} variant={activeForm === "hazard" ? "primary" : "secondary"}
         label={t("hazardPoint")} onPress={() => { setForm(activeForm === "hazard" ? undefined : "hazard"); }} />
       {activeForm === "hazard" && <HazardForm {...props} />}
-      <Action expanded={activeForm === "road"} variant={activeForm === "road" ? "primary" : "secondary"}
+      <Action icon={Spline} expanded={activeForm === "road"} variant={activeForm === "road" ? "primary" : "secondary"}
         label={t("roadReport")} onPress={() => { setForm(activeForm === "road" ? undefined : "road"); }} />
       {activeForm === "road" && <RoadForm {...props} />}
     </>}
     {canPropose && <>
-      <Action expanded={activeForm === "damage"} variant={activeForm === "damage" ? "primary" : "secondary"}
+      <Action icon={Building2} expanded={activeForm === "damage"} variant={activeForm === "damage" ? "primary" : "secondary"}
         label={t("gradePropose")} onPress={() => { setForm(activeForm === "damage" ? undefined : "damage"); }} />
       {activeForm === "damage" && <DamageForm {...props} />}
     </>}
@@ -301,12 +301,12 @@ function Reports({ scope, client, incident, locale, saving }: Props) {
           {body.note && <Text className="font-sans text-base text-fg">{body.note}</Text>}
         </>}
         {reason && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(reason)}</Text>}
-        {pending && body && <Action disabled={busy} label={t("fieldSendReport")}
+        {pending && body && <Action icon={Send} disabled={busy} label={t("fieldSendReport")}
           onPress={() => { run((box, signal) => box.sendReport(client, actor, incident, row.id, signal)).catch(report); }} />}
-        {row.state !== "sending" && <Action disabled={busy} variant="secondary" label={t(pending ? "fieldHold" : "fieldDeleteReport")}
+        {row.state !== "sending" && <Action icon={pending ? CirclePause : Trash2} disabled={busy} variant="secondary" label={t(pending ? "fieldHold" : "fieldDeleteReport")}
           onPress={() => { run(box => pending ? box.reviewReport(actor, incident, row.id) : box.removeReport(actor, incident, row.id)).catch(report); }} />}
-        {index > 0 && <Action disabled={busy} label={t("fieldNewer")} onPress={() => { select(rows[index - 1]?.id); }} />}
-        {index + 1 < rows.length && <Action disabled={busy} label={t("fieldOlder")} onPress={() => { select(rows[index + 1]?.id); }} />}
+        {index > 0 && <Action icon={ChevronUp} disabled={busy} label={t("fieldNewer")} onPress={() => { select(rows[index - 1]?.id); }} />}
+        {index + 1 < rows.length && <Action icon={ChevronDown} disabled={busy} label={t("fieldOlder")} onPress={() => { select(rows[index + 1]?.id); }} />}
       </>}
       <View className="gap-3 border-bs border-border pbs-4">
         <Measure locale={locale} busy={busy} stamp={stamp} apply={fix => {
@@ -322,7 +322,7 @@ function Reports({ scope, client, incident, locale, saving }: Props) {
               if (name !== "casePeople" && name !== "fieldReportNote") record(undefined);
             }} />}
         </form.Field>)}
-        <Action disabled={busy} label={t("fieldSaveReport")} onPress={() => { form.handleSubmit().catch(report); }} />
+        <Action icon={Save} disabled={busy} label={t("fieldSaveReport")} onPress={() => { form.handleSubmit().catch(report); }} />
       </View>
     </>}
   </View>;

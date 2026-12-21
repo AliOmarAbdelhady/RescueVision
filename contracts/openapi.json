@@ -2657,6 +2657,213 @@
         "title": "BatchSummary",
         "type": "object"
       },
+      "Board": {
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/BoardFeature"
+            },
+            "maxItems": 5000,
+            "title": "Features",
+            "type": "array"
+          },
+          "type": {
+            "const": "FeatureCollection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ],
+        "title": "Board",
+        "type": "object"
+      },
+      "BoardFeature": {
+        "properties": {
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/BoardProperties"
+          },
+          "type": {
+            "const": "Feature",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "geometry",
+          "properties"
+        ],
+        "title": "BoardFeature",
+        "type": "object"
+      },
+      "BoardProperties": {
+        "description": "What a map marker says. Category and status are codes the client translates.",
+        "properties": {
+          "agency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency"
+          },
+          "available": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "depth_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Cm"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "layer": {
+            "enum": [
+              "area",
+              "building",
+              "road",
+              "hazard",
+              "asset",
+              "alert",
+              "zone",
+              "facility",
+              "case",
+              "mission",
+              "route",
+              "sos"
+            ],
+            "title": "Layer",
+            "type": "string"
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mission Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "use": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use"
+          }
+        },
+        "required": [
+          "layer",
+          "category"
+        ],
+        "title": "BoardProperties",
+        "type": "object"
+      },
       "Building": {
         "properties": {
           "address": {
@@ -7329,6 +7536,45 @@
             "title": "Age Seconds",
             "type": "integer"
           },
+          "agency_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "GOVERNMENT",
+                  "POLICE",
+                  "EMS",
+                  "FIRE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Type"
+          },
+          "call_sign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Sign"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
           "geom": {
             "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
           },
@@ -7352,6 +7598,17 @@
             "format": "date-time",
             "title": "Recorded At",
             "type": "string"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
           },
           "user_id": {
             "format": "uuid",
@@ -8736,6 +8993,14 @@
             "title": "Segment Ids",
             "type": "array"
           },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
           "unverified": {
             "items": {
               "type": "integer"
@@ -10064,6 +10329,23 @@
           "agency_name": {
             "title": "Agency Name",
             "type": "string"
+          },
+          "agency_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "GOVERNMENT",
+                  "POLICE",
+                  "EMS",
+                  "FIRE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Type"
           },
           "invited_at": {
             "format": "date-time",
@@ -13366,6 +13648,51 @@
         "title": "StatusChange",
         "type": "object"
       },
+      "Step": {
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "length_m": {
+            "title": "Length M",
+            "type": "number"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
+          },
+          "turn": {
+            "enum": [
+              "DEPART",
+              "CONTINUE",
+              "SLIGHT_LEFT",
+              "LEFT",
+              "SHARP_LEFT",
+              "SLIGHT_RIGHT",
+              "RIGHT",
+              "SHARP_RIGHT",
+              "UTURN"
+            ],
+            "title": "Turn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn",
+          "street",
+          "length_m",
+          "at"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
       "StepAccepted": {
         "properties": {
           "attempt": {
@@ -16527,6 +16854,14 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Steps",
+            "type": "array"
           },
           "unverified": {
             "items": {
@@ -28379,6 +28714,59 @@
           }
         },
         "summary": "Map Layers",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/map": {
+      "get": {
+        "operationId": "map_board_api_v1_incidents__incident_id__map_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Map Board",
         "tags": [
           "uploads"
         ]

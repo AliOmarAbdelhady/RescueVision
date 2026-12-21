@@ -213,6 +213,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@avenra/liquid-glass':
+        specifier: 1.2.0
+        version: 1.2.0
       '@fontsource-variable/inter':
         specifier: ^5.3.2
         version: 5.3.2
@@ -330,6 +333,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@protomaps/basemaps':
+        specifier: 5.7.2
+        version: 5.7.2
       '@rescuevision/i18n':
         specifier: workspace:*
         version: link:../i18n
@@ -403,6 +409,10 @@ packages:
 
   '@asamuzakjp/nwsapi@2.3.9':
     resolution: {integrity: sha512-n8GuYSrI9bF7FFZ/SjhwevlHc8xaVlb/7HmHelnc/PZXBD2ZR49NnN9sMMuDdEGPeeRQ5d0hqlSlEpgCX3Wl0Q==}
+
+  '@avenra/liquid-glass@1.2.0':
+    resolution: {integrity: sha512-OdFTC0RWYag7ykspUWm1hk/B6MEUHds6+DVzGOpiMB0CuXsMsKj6+gCeJOc6VaLNfIBR3cO87laTBX/v9CiyXA==}
+    engines: {node: '>=18.0.0'}
 
   '@babel/code-frame@7.29.17':
     resolution: {integrity: sha512-IdlVpcDeoDATtN2cfmnVk0A4XJKhu7SlpGuSaiOFdko09YC1MD07WokWUSEdw5R2o4o8VObX2LzViQW6VXnzkA==}
@@ -1720,6 +1730,10 @@ packages:
   '@pkgr/core@0.3.6':
     resolution: {integrity: sha512-SEeaJLb3qBNF/OaXnaR1NmmBbFYk1zC0ZH/52fATcRPLFg/p791YrcyFFy44Bo9sLaGuSuLp5Q6axbb/O+v/RA==}
     engines: {node: ^14.18.0 || >=16.0.0}
+
+  '@protomaps/basemaps@5.7.2':
+    resolution: {integrity: sha512-K1Yk6bWdULulYg+R2QRVXx4NzJZan5YQhpejEG0c1/sXruJrfPIPZuakpf3jwAgVmjIRVQwAv+yRafDeN0aaUQ==}
+    hasBin: true
 
   '@radix-ui/react-collection@1.2.3':
     resolution: {integrity: sha512-ByuDXrnXmEkaOj+eKZ5BnABpbedXP8Vr5fqjaOxqqWJjyDL/3/aI+tXldG56M3xYgW2rwDYryFlVLOG5c31NQA==}
@@ -5964,6 +5978,8 @@ snapshots:
 
   '@asamuzakjp/nwsapi@2.3.9': {}
 
+  '@avenra/liquid-glass@1.2.0': {}
+
   '@babel/code-frame@7.29.17':
     dependencies:
       '@babel/helper-validator-identifier': 7.29.17
@@ -7544,6 +7560,8 @@ snapshots:
   '@petamoriken/float16@3.9.3': {}
 
   '@pkgr/core@0.3.6': {}
+
+  '@protomaps/basemaps@5.7.2': {}
 
   '@radix-ui/react-collection@1.2.3(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)':
     dependencies:

@@ -1,3 +1,4 @@
+import { Download, Expand, Layers2 } from "lucide-react";
 import { download } from "./download";
 import { Rasters } from "./rasters";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -19,13 +20,13 @@ function Export({ api, locale, names }: Pick<Props, "locale"> & { api: Api; name
   return <>
     <p>{t("exportNotice")}</p>
     <Area locale={locale} label={t("positionArea")} apply={apply} />
-    {area && <><bdi>{area}</bdi><Action label={t("exportWhole")} onPress={() => { apply(undefined); }} /></>}
-    {area && <RecoveryBoundary locale={locale}>
+    {area && <><bdi>{area}</bdi><Action icon={Expand} label={t("exportWhole")} onPress={() => { apply(undefined); }} /></>}
+    {area && <div><RecoveryBoundary locale={locale}>
       <Suspense fallback={<p role="status">{t("loading")}</p>}>
         <Overlay key={area} api={api} locale={locale} names={names} area={area} />
       </Suspense>
-    </RecoveryBoundary>}
-    <Command key={area} locale={locale} label={t("exportLayer")} inputs={[pick(t, "layer", t("exportLayerName"), names)]}
+    </RecoveryBoundary></div>}
+    <Command icon={Download} key={area} locale={locale} label={t("exportLayer")} inputs={[pick(t, "layer", t("exportLayerName"), names)]}
       describe={cause => describe(locale, cause)} after={() => Promise.resolve()} run={async input => {
         const name = z.enum(layers).parse(input.layer);
         const controller = new AbortController();
@@ -49,14 +50,16 @@ export default function Layers({ client, scope, incident, locale }: Omit<Props, 
     {data && <>
       {data.ai_unavailable && <p role="status">{t("mapAiUnavailable")}</p>}
       {!data.layers.length && <p>{t("noRecords")}</p>}
-      {data.layers.map(row => <p key={row.layer}>{t(row.layer)} · {row.count.toLocaleString(locale.locale)}
-        {row.updated_at && <time className="ms-2" dateTime={row.updated_at}>{new Date(row.updated_at).toLocaleString(locale.locale)}</time>}
-      </p>)}
-      {data.layers.some(row => row.layer === "rasters") && <>
-        <Action label={t("rasters")} variant="secondary" onPress={() => { toggle(!open); }} />
-        {open && <Rasters client={client} scope={scope} incident={incident} locale={locale} />}
-      </>}
-      {names.length > 0 && <Export api={api} locale={locale} names={names} />}
+      <div className="grid grid-cols-2 gap-2 text-sm @2xl:grid-cols-4 empty:hidden">{data.layers.map(row => <p key={row.layer} className="grid content-start gap-1 rounded-lg bg-field px-3 py-2 font-medium tabular-nums">{t(row.layer)} · {row.count.toLocaleString(locale.locale)}
+        {row.updated_at && <time className="text-xs font-normal text-fg-muted" dateTime={row.updated_at}>{new Date(row.updated_at).toLocaleString(locale.locale)}</time>}
+      </p>)}</div>
+      <div data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2 empty:hidden">
+        {data.layers.some(row => row.layer === "rasters") && <>
+          <Action icon={Layers2} expanded={open} label={t("rasters")} variant="secondary" onPress={() => { toggle(!open); }} />
+          {open && <div><Rasters client={client} scope={scope} incident={incident} locale={locale} /></div>}
+        </>}
+        {names.length > 0 && <Export api={api} locale={locale} names={names} />}
+      </div>
     </>}
   </Results>;
 }

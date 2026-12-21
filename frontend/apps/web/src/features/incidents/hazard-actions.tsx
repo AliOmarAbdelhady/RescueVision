@@ -1,3 +1,4 @@
+import { MapPin, Paperclip, Pencil, Trash2, Upload, VectorSquare } from "lucide-react";
 import { hazardsForRules as kinds, intent, staffMedia, storageOrigin,
   type Gateway, type Hazards, type PhotoDraft, type Profile, type Scope, type StaffMedia, type components } from "@rescuevision/api";
 import { rejection } from "@rescuevision/i18n";
@@ -30,7 +31,7 @@ function VerifyPhoto({ media, draft, id, actor, incident, locale, attach }: {
   return <Results locale={locale} query={query}>
     {row && <p role="status">{locale.t(uploadStates[row.status])}</p>}
     {row?.status === "REJECTED" && <p role="alert">{rejection(locale.t, row.reject_code)}</p>}
-    {accepted && <Action variant="secondary" label={locale.t("helpPhotoAttach")} onPress={() => { attach(accepted); }} />}
+    {accepted && <Action icon={Paperclip} variant="secondary" label={locale.t("helpPhotoAttach")} onPress={() => { attach(accepted); }} />}
   </Results>;
 }
 
@@ -76,12 +77,12 @@ function HazardPhoto({ client, scope, incident, actor, locale, attached, attach 
     }} />
     {busy && <p role="status">{t("loading")}</p>}
     {failure && <p role="alert">{failure}</p>}
-    {draft && failure && <Action variant="secondary" label={t("helpPhotoResume")} onPress={() => { transfer(draft); }} />}
+    {draft && failure && <Action icon={Upload} variant="secondary" label={t("helpPhotoResume")} onPress={() => { transfer(draft); }} />}
     {draft && id && !attached && <VerifyPhoto media={media} draft={draft} id={id} actor={actor}
       incident={incident} locale={locale} attach={next => { attach(next); }} />}
     {attached && <>
       <p role="status">{t("uploadAccepted")}</p>
-      <Action variant="secondary" label={t("sosPhotoRemove")} onPress={() => { attach(undefined); save(undefined); update(undefined); }} />
+      <Action icon={Trash2} destructive variant="secondary" label={t("sosPhotoRemove")} onPress={() => { attach(undefined); save(undefined); update(undefined); }} />
     </>}
   </div>;
 }
@@ -114,9 +115,9 @@ export function Report({ api, locale, user, client, scope, incident }: ReportPro
   return <>
     <HazardPhoto client={client} scope={scope} incident={incident} actor={user.id} locale={locale}
       attached={mediaId} attach={setMediaId} />
-    <Command {...command} label={t("hazardPoint")} inputs={[...fields, ...pointFields(t)]}
+    <Command icon={MapPin} {...command} label={t("hazardPoint")} inputs={[...fields, ...pointFields(t)]}
       run={values => submit(values, { type: "Point", coordinates: point(t, values) })} />
-    <Command {...command} label={t("hazardPolygon")} inputs={[...fields, ...edges(t)]}
+    <Command icon={VectorSquare} {...command} label={t("hazardPolygon")} inputs={[...fields, ...edges(t)]}
       run={values => submit(values, { type: "Polygon", coordinates: [ring(t, values)] })} />
   </>;
 }
@@ -129,7 +130,7 @@ export function Review({ api, locale, user, row }: Props & { row: Pick<Model["Ha
   if (row.status !== "SUSPECTED" && row.status !== "CONFIRMED") return null;
   const choices: Model["Change"]["status"][] = ["MITIGATED", "EXPIRED"];
   if (row.status === "SUSPECTED" && (!row.expires_at || Date.parse(row.expires_at) > opened)) choices.unshift("CONFIRMED");
-  return <Command {...command} label={t("hazardChange")} inputs={[
+  return <Command icon={Pencil} {...command} label={t("hazardChange")} inputs={[
     pick(t, "status", t("status"), choices),
     { key: "note", label: t("hazardNote"), limit: 500, schema: z.string().trim().max(500) },
   ]} run={async values => {

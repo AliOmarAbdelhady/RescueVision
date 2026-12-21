@@ -1,3 +1,4 @@
+import { Box, Layers2 } from "lucide-react";
 import { Action } from "@rescuevision/ui";
 import { useMemo, useState } from "react";
 import type { language } from "@rescuevision/i18n";
@@ -29,7 +30,7 @@ export function HeightControl({ locale, available, raised, raise }: {
 }) {
   if (!available) return <p>{locale.t("buildingHeightsMissing")}</p>;
   return <>
-    <Action variant="secondary" label={locale.t(raised ? "buildings2D" : "buildings3D")} onPress={() => { raise(!raised); }} />
+    <Action icon={raised ? Layers2 : Box} variant="secondary" label={locale.t(raised ? "buildings2D" : "buildings3D")} onPress={() => { raise(!raised); }} />
     {raised && <p>{locale.t("buildingHeightsNote")}</p>}
   </>;
 }

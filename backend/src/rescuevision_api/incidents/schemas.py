@@ -81,6 +81,7 @@ class Participant(BaseModel):
     status: Participation
     invited_at: datetime
     joined_at: datetime | None
+    agency_type: Literal["GOVERNMENT", "POLICE", "EMS", "FIRE"] | None = None
 
 
 class Capabilities(BaseModel):

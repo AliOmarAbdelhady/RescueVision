@@ -1,8 +1,9 @@
-import { Route } from "lucide-react-native";
+import { ArrowUp, ArrowUpLeft, ArrowUpRight, ChevronDown, ChevronUp, CornerUpLeft, CornerUpRight, ListOrdered, MapPinned, Navigation, Route, Undo2, type LucideIcon } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
-import { routes, useIncident, type Gateway, type Scope, type Routes } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { useNativeVariable } from "react-native-css/native";
+import { routes, useIncident, type Gateway, type RouteStep, type Scope, type Routes } from "@rescuevision/api";
+import { distance, fill, minutes, type language } from "@rescuevision/i18n";
 import { SectionHeading, Action, RecoveryBoundary } from "@rescuevision/ui/native";
 import { useFieldLive } from "../field-live";
 import { Status } from "../status";
@@ -13,23 +14,59 @@ type Locale = ReturnType<typeof language>;
 interface Props { client: Gateway; scope: Scope; locale: Locale; incident: string; mission: string; current: string | null }
 type Row = NonNullable<ReturnType<Routes["useAssigned"]>["data"]>;
 
+const signs: Record<RouteStep["turn"], LucideIcon> = {
+  DEPART: Navigation, CONTINUE: ArrowUp, SLIGHT_LEFT: ArrowUpLeft, SLIGHT_RIGHT: ArrowUpRight, LEFT: CornerUpLeft, RIGHT: CornerUpRight,
+  SHARP_LEFT: CornerUpLeft, SHARP_RIGHT: CornerUpRight, UTURN: Undo2,
+};
+function Turns({ steps, locale }: { steps: readonly RouteStep[]; locale: Locale }) {
+  const { t } = locale;
+  const accent = useNativeVariable("--rs-accent");
+  return <View>{steps.map((step, index) => {
+    const Sign = signs[step.turn];
+    const words = fill(t(`turn${step.turn}`), { street: step.street ?? t("mapUnnamed") });
+    return <View key={index} className="flex-row items-center gap-3 border-bs border-border py-3">
+      <View accessible={false} className="block-11 inline-11 items-center justify-center rounded-full bg-field">
+        <Sign color={typeof accent === "string" ? accent : undefined} />
+      </View>
+      <Text className="flex-1 font-sans text-base font-medium text-fg">{words}</Text>
+      <Text className="font-sans text-sm text-fg-muted">{distance(locale, step.length_m)}</Text>
+    </View>;
+  })}</View>;
+}
+
 function Directions({ row, locale, ...context }: { row: Row; locale: Locale } & Pick<Props, "client" | "scope" | "incident">) {
   const { t } = locale;
   const [shown, show] = useState(false);
-  const [offset, move] = useState(0);
-  const unknown = new Set(row.unverified);
-  const road = (id: number) => t("roadId").replace("{id}", String(id));
-  const estimate = t("routeEstimate").replace("{length}", row.length_m.toLocaleString(locale.locale))
-      .replace("{seconds}", row.est_travel_s.toLocaleString(locale.locale));
+  // A service from before directions existed sends none.
+  const steps = (row.steps as RouteStep[] | undefined) ?? [];
+  const [listed, list] = useState(!steps.length);
   return <View className="gap-3">
-    <Text className="rounded-xl bg-field p-3 font-sans text-xl font-semibold text-fg">{estimate}</Text>
-    <Action label={t(shown ? "fieldHideRoute" : "fieldShowRoute")} variant="secondary" onPress={() => { show(!shown); }} />
+    <View className="flex-row items-center justify-between gap-3 rounded-xl bg-field p-3">
+      <Text className="font-sans text-xl font-semibold text-fg">{minutes(locale, row.est_travel_s)}</Text>
+      <Text className="font-sans text-base text-fg-muted">{distance(locale, row.length_m)}</Text>
+    </View>
+    <Action icon={MapPinned} expanded={shown} label={t(shown ? "fieldHideRoute" : "fieldShowRoute")} variant="secondary" onPress={() => { show(!shown); }} />
     {shown && <RecoveryBoundary locale={locale}>
       <Text className="font-sans text-sm text-fg-muted">{t("fieldRouteOnly")}</Text>
-      {!!unknown.size && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("routeMapUnknown")}</Text>}
+      {row.unverified.length > 0 && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("routeMapUnknown")}</Text>}
       {routePairs(row.coordinates) ? <RouteContext {...context} points={row.coordinates} locale={locale} /> :
           <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("mapUnavailable")}</Text>}
     </RecoveryBoundary>}
+    {steps.length > 0 && <>
+      <SectionHeading icon={Route} label={t("mapSteps")} />
+      <Turns steps={steps} locale={locale} />
+      <Action icon={ListOrdered} expanded={listed} variant="secondary" label={t(listed ? "fieldRoadsHide" : "fieldRoadsShow")} onPress={() => { list(!listed); }} />
+    </>}
+    {listed && <Segments row={row} locale={locale} />}
+  </View>;
+}
+
+function Segments({ row, locale }: { row: Row; locale: Locale }) {
+  const { t } = locale;
+  const [offset, move] = useState(0);
+  const unknown = new Set(row.unverified);
+  const road = (id: number) => t("roadId").replace("{id}", String(id));
+  return <View className="gap-3">
     <SectionHeading icon={Route} label={t("routeSegments")} />
     <View>
       {row.segment_ids.slice(offset, offset + 25).map((id, index) => {
@@ -51,8 +88,8 @@ function Directions({ row, locale, ...context }: { row: Row; locale: Locale } & 
         </View>;
       })}
     </View>
-    {offset > 0 && <Action label={t("previousSegments")} onPress={() => { move(offset - 25); }} />}
-    {offset + 25 < row.segment_ids.length && <Action label={t("nextSegments")} onPress={() => { move(offset + 25); }} />}
+    {offset > 0 && <Action icon={ChevronUp} variant="quiet" label={t("previousSegments")} onPress={() => { move(offset - 25); }} />}
+    {offset + 25 < row.segment_ids.length && <Action icon={ChevronDown} variant="quiet" label={t("nextSegments")} onPress={() => { move(offset + 25); }} />}
   </View>;
 }
 
@@ -84,7 +121,7 @@ function LiveRoute({ client, scope, locale, incident, mission, current }: Props)
 export function AssignedRoute(props: Props) {
   const [open, toggle] = useState(false);
   return <View className="gap-3">
-    <Action expanded={open} variant="secondary" label={props.locale.t(open ? "hideRoute" : "routeInspect")} onPress={() => { toggle(!open); }} />
+    <Action icon={Route} expanded={open} variant="secondary" label={props.locale.t(open ? "hideRoute" : "routeInspect")} onPress={() => { toggle(!open); }} />
     {open && <LiveRoute {...props} />}
   </View>;
 }

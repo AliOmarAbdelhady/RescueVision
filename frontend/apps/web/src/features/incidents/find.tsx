@@ -1,3 +1,4 @@
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { Action, Field } from "@rescuevision/ui";
 import type { Locale } from "./manage";
@@ -13,6 +14,6 @@ export function Find({ locale, label, find }: { locale: Locale; label: string; f
       type(next);
       if (!next.trim()) find(undefined);
     }} /></div>
-    <Action submit variant="secondary" label={locale.t("searchAction")} onPress={() => undefined} />
+    <Action icon={Search} compact submit variant="secondary" label={locale.t("searchAction")} onPress={() => undefined} />
   </form>;
 }

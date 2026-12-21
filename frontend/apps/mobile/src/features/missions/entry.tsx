@@ -1,3 +1,4 @@
+import { FilePenLine, LocateFixed, MapPin, NotebookPen, Users, X } from "lucide-react-native";
 import { useState } from "react";
 import { Text } from "react-native";
 import { useForm } from "@tanstack/react-form";
@@ -19,6 +20,7 @@ export const entry = z.union([
 ]);
 export type Entry = z.infer<typeof entry>;
 type Locale = ReturnType<typeof language>;
+const entryIcons = { fieldNote: NotebookPen, fieldLocation: MapPin, fieldCorrectPoint: LocateFixed, fieldCorrectCount: Users };
 const modes = ["fieldNote", "fieldLocation", "fieldCorrectPoint", "fieldCorrectCount"] as const;
 type Mode = typeof modes[number];
 const schema = locationFields.extend({ casePeople: decimal.pipe(people), fieldNoteText: note });
@@ -62,7 +64,7 @@ export function CaseEntry({ locale, row, choose }: { locale: Locale; row: Assist
       choose({ location: { lat, lon }, location_error_m });
     },
   });
-  if (!mode) return modes.map(key => <Action key={key} variant="secondary" label={t(key)} onPress={() => { set(key); }} />);
+  if (!mode) return modes.map(key => <Action icon={entryIcons[key]} key={key} variant="secondary" label={t(key)} onPress={() => { set(key); }} />);
   return <>
     <Text className="font-sans text-base font-semibold text-accent">{t(mode)}</Text>
     {fields[mode].map(name => <form.Field key={name} name={name}>
@@ -71,7 +73,7 @@ export function CaseEntry({ locale, row, choose }: { locale: Locale; row: Assist
         onChange={value => { field.handleChange(value); warn(false); same(false); }} />}
     </form.Field>)}
     {unchanged && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("caseUnchanged")}</Text>}
-    <Action label={t("fieldReview")} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
-    <Action label={t("cancel")} variant="secondary" onPress={() => { set(undefined); form.reset(); warn(false); same(false); }} />
+    <Action icon={FilePenLine} label={t("fieldReview")} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
+    <Action icon={X} label={t("cancel")} variant="secondary" onPress={() => { set(undefined); form.reset(); warn(false); same(false); }} />
   </>;
 }

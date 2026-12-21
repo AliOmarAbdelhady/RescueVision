@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import { z } from "zod";
 import type { AssistanceCase, Cases, Intent, components } from "@rescuevision/api";
 import { Command, Invalid } from "@rescuevision/ui";
@@ -15,7 +16,7 @@ export function Correction({ api, locale, row, attempt }: {
   const command = useCommand({ api, locale });
   return <>
     <p>{t("caseCorrectionHint")}</p>
-    <Command {...command} label={t("caseCorrect")} inputs={[
+    <Command icon={Pencil} {...command} label={t("caseCorrect")} inputs={[
       { key: "people_count", label: t("casePeople"), limit: 3, schema: optional(count) },
       { key: "lat", label: t("latitude"), limit: 12, schema: optional(degrees) },
       { key: "lon", label: t("longitude"), limit: 12, schema: optional(degrees) },

@@ -12,15 +12,16 @@ type Model = components["schemas"];
 export function teams(client: Gateway, user: Profile) {
   const base = ["teams", user.id, user.agency?.id ?? null] as const;
   const { useRows } = scoped(base);
+  // An agency manages its own crews. A shared incident also makes partner crews readable; they are not listed here.
   const member_path = (team_id: string, user_id: string) => ({ params: { path: { team_id: uuid(team_id), user_id: uuid(user_id) } } });
   return {
     useChanges() {
       const cache = useQueryClient();
       return () => cache.invalidateQueries({ queryKey: base });
     },
-    useTeams: (agency_id?: string) => useRows(agency_id ? "teams/" + agency_id : "teams", team, (query, signal) =>
+    useTeams: (agency_id = user.agency?.id) => useRows(agency_id ? "teams/" + agency_id : "teams", team, (query, signal) =>
       client.GET("/api/v1/teams", { params: { query: { ...query, ...(agency_id ? { agency_id: uuid(agency_id) } : {}) } }, signal })),
-    useVehicles: (agency_id?: string) => useRows(agency_id ? "vehicles/" + agency_id : "vehicles", vehicle, (query, signal) =>
+    useVehicles: (agency_id = user.agency?.id) => useRows(agency_id ? "vehicles/" + agency_id : "vehicles", vehicle, (query, signal) =>
       client.GET("/api/v1/vehicles", { params: { query: { ...query, ...(agency_id ? { agency_id: uuid(agency_id) } : {}) } }, signal })),
     useResponders: (agency: string) => {
       const agency_id = uuid(agency);

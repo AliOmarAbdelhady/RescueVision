@@ -16,12 +16,14 @@ export function directory(client: Gateway, user: Profile) {
   const base = ["directory", user.id, user.agency?.id ?? null] as const;
   const { useRows, useOne } = scoped(base);
   const path = (user_id: string) => ({ params: { path: { user_id: uuid(user_id) } } });
+  // An agency administrator manages their own people, not the partners a shared incident makes readable.
+  const own = user.agency ? { agency_id: user.agency.id } : {};
   return {
     useChanges() {
       const cache = useQueryClient();
       return () => cache.invalidateQueries({ queryKey: base });
     },
-    usePeople: () => useRows("people", person, (query, signal) => client.GET("/api/v1/users", { params: { query }, signal })),
+    usePeople: () => useRows("people", person, (query, signal) => client.GET("/api/v1/users", { params: { query: { ...query, ...own } }, signal })),
     useAgencies: () => useRows("agencies", agencySummary,
       (query, signal) => client.GET("/api/v1/agencies", { params: { query }, signal })),
     useAudit: () => useRows("audit", audit,

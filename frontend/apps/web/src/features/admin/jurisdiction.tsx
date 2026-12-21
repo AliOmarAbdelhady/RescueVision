@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, MapPinned, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { Action, Command, FileField } from "@rescuevision/ui";
@@ -32,10 +33,11 @@ function Preview({ area, locale }: { area: Area; locale: AdminProps["locale"] })
       const start = points.findIndex(point => point.polygon === String(Number(id) + 1));
       if (start >= 0) { move(Math.floor(start / 25) * 25); list.current?.focus(); }
     }} /> : <p role="status">{t("mapUnavailable")}</p>}
-    <ol tabIndex={-1} ref={list} className="grid gap-2 rounded-lg bg-field p-3 font-mono text-xs tabular-nums @xl:grid-cols-2">{points.slice(offset, offset + 25).map((point, index) =>
+    <h4 className="text-sm">{t("jurisdictionPoints")}</h4>
+    <ol tabIndex={-1} ref={list} className="grid max-block-52 gap-x-4 gap-y-1 overflow-y-auto rounded-lg border border-border p-3 text-xs text-fg-muted tabular-nums @xl:grid-cols-2">{points.slice(offset, offset + 25).map((point, index) =>
       <li className="wrap-anywhere" key={offset + index}>{fill(t("jurisdictionVertex"), point)}</li>)}</ol>
-    {offset > 0 && <Action variant="secondary" label={t("previousVertices")} onPress={() => { move(offset - 25); }} />}
-    {offset + 25 < points.length && <Action variant="secondary" label={t("nextVertices")} onPress={() => { move(offset + 25); }} />}
+    {offset > 0 && <Action icon={ChevronLeft} variant="secondary" label={t("previousVertices")} onPress={() => { move(offset - 25); }} />}
+    {offset + 25 < points.length && <Action icon={ChevronRight} variant="secondary" label={t("nextVertices")} onPress={() => { move(offset + 25); }} />}
   </>;
 }
 
@@ -94,10 +96,10 @@ export function Jurisdiction(props: Props) {
     {editable && <>
       <FileField key={fileKey} label={t("jurisdictionFile")} accept={accept} disabled={busy} choose={choose} />
       {draft ? <>
-        <Command key={version} {...command} label={t("jurisdictionReplace")} run={() => update(draft)} />
-        <Action variant="secondary" label={t("cancel")} disabled={busy} onPress={() => { choose(); }} />
+        <Command icon={MapPinned} key={version} {...command} label={t("jurisdictionReplace")} run={() => update(draft)} />
+        <Action icon={X} variant="secondary" label={t("cancel")} disabled={busy} onPress={() => { choose(); }} />
       </> : current !== null && !invalid &&
-        <Command {...command} label={t("jurisdictionClear")} run={() => update(null)} />}
+        <Command icon={Trash2} destructive {...command} label={t("jurisdictionClear")} run={() => update(null)} />}
     </>}
   </section>;
 }

@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, MapPin, Minus, Plus } from "lucide-react";
 import { Location } from "./location";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { layers, mapProducts } from "@rescuevision/api/src/imagery";
@@ -51,15 +52,15 @@ function Places({ rows, locale }: { rows: Rows; locale: Locale }) {
         const id = key(row);
         const active = selected === id;
         return <li key={id} tabIndex={-1} ref={active ? focus : undefined} className="grid gap-1 wrap-anywhere">
-          <Action label={t(row.layer) + " · " + row.id} variant={active ? "primary" : "secondary"} onPress={() => { select(id); }} />
+          <Action icon={MapPin} label={t(row.layer) + " · " + row.id} variant={active ? "primary" : "secondary"} onPress={() => { select(id); }} />
           {active && <strong>{t("overlaySelected")}</strong>}
           {row.properties.category && <bdi>{row.properties.category}</bdi>}
           {row.geometry ? <Location geom={row.geometry} locale={locale} /> : <p>{t("overlayMissing")}</p>}
         </li>;
       })}
     </ol>
-    {offset > 0 && <Action label={t("overlayPrevious")} onPress={() => { move(offset - 25); }} />}
-    {offset + 25 < rows.length && <Action label={t("overlayNext")} onPress={() => { move(offset + 25); }} />}
+    {offset > 0 && <Action icon={ChevronLeft} label={t("overlayPrevious")} onPress={() => { move(offset - 25); }} />}
+    {offset + 25 < rows.length && <Action icon={ChevronRight} label={t("overlayNext")} onPress={() => { move(offset + 25); }} />}
   </>;
 }
 
@@ -81,7 +82,7 @@ export default function Overlay(props: Props) {
     <p>{locale.t("overlayHint")}</p>
     {names.map(name => {
       const active = selected.includes(name);
-      return <Action key={name} variant={active ? "primary" : "secondary"} disabled={!active && selected.length === 3}
+      return <Action icon={active ? Minus : Plus} key={name} variant={active ? "primary" : "secondary"} disabled={!active && selected.length === 3}
         label={locale.t(active ? "overlayRemove" : "overlayAdd") + " · " + locale.t(name)}
         onPress={() => { set(active ? selected.filter(value => value !== name) : [...selected, name]); }} />;
     })}

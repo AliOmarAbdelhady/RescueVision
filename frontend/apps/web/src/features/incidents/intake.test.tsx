@@ -14,6 +14,7 @@ const incident = "01939a00-0000-7000-8000-0000000000f1";
 const id = "01939a00-0000-7000-8000-0000000000a1";
 const locale = language("ar");
 const { t } = locale;
+const compared = (report: string) => t("compareReport").replace("{ref}", report.slice(-6).toUpperCase());
 const viewer: Profile = { id, email: "v@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST",
   agency: null, mfa_enabled: false, permissions: ["incident.view", "case.verify"] };
 const citizenId = "01939a00-0000-7000-8000-0000000000c9";
@@ -45,13 +46,13 @@ test("Arabic intake pages summaries and inspects only the selected report", asyn
     : url.searchParams.has("cursor") ? page([{ ...row, id: incident }]) : page([row], "next.cursor"));
   expect(hits).toHaveLength(0);
   await actions.click(view.getByText(t("intakeQueue")));
-  await view.findByText(id);
+  const report = await view.findByText(id.slice(-6).toUpperCase());
   expect(view.queryByText(row.description)).toBeNull();
   expect(hits[0]?.pathname).toBe("/api/v1/incidents/" + incident + "/citizen-requests");
   await actions.click(view.getByText(t("more")));
-  await view.findByText(incident);
+  await view.findByText(incident.slice(-6).toUpperCase());
   expect(hits[1]?.searchParams.get("cursor")).toBe("next.cursor");
-  await actions.click(view.getByText(id));
+  await actions.click(report);
   await view.findByText(row.description);
   expect(view.getByText(new RegExp(t("intakeCandidates")))).toBeTruthy();
   expect(hits).toHaveLength(3);
@@ -87,11 +88,11 @@ test("a mismatched report ID fails closed", async () => {
 test("only an explicitly chosen earlier report loads, without recursive suggestions", async () => {
   const { view, hits, actions } = setup(url => Response.json(url.pathname.endsWith(id) ? row
     : { ...row, id: incident, candidates: [id], description: "بلاغ سابق" }), id);
-  await actions.click(await view.findByText(incident));
+  await actions.click(await view.findByText(compared(incident)));
   await view.findByText("بلاغ سابق");
   expect(view.getByText(row.description)).toBeTruthy();
   expect(hits).toHaveLength(2);
-  expect(view.queryByRole("button", { name: id })).toBeNull();
+  expect(view.queryByRole("button", { name: compared(id) })).toBeNull();
   await actions.click(view.getByText(t("compareStop")));
   expect(view.queryByText("بلاغ سابق")).toBeNull();
 });
@@ -112,7 +113,7 @@ test("compare an open case against the visible report and show the refreshed lin
 
 test("denied candidate stays hidden while the current report remains visible", async () => {
   const { view, actions } = setup(url => url.pathname.endsWith(id) ? Response.json(row) : new Response(null, { status: 403 }), id);
-  await actions.click(await view.findByText(incident));
+  await actions.click(await view.findByText(compared(incident)));
   await view.findByRole("alert");
   expect(view.getByText(row.description)).toBeTruthy();
 });
@@ -165,7 +166,7 @@ test.each(["intakeNew", "intakeReject", "intakeDuplicate", "intakeLink"] as cons
     return Response.json(writes.length ? { ...row, status, description: "تمت المراجعة" } : row);
   }, id);
   await view.findByText(citizenId);
-  if (action === "intakeDuplicate") await actions.click(view.getByText(incident));
+  if (action === "intakeDuplicate") await actions.click(view.getByText(compared(incident)));
   if (action === "intakeLink") {
     await actions.click(view.getByText(t("compareCases")));
     await actions.click(await view.findByText(example.code));

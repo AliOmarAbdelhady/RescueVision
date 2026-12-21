@@ -1,3 +1,4 @@
+import { ClipboardPen } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { intent } from "@rescuevision/api";
@@ -54,7 +55,7 @@ function Propose({ api, locale, id }: Pick<Props, "api" | "locale" | "id">) {
   const { t } = locale;
   const command = useCommand({ api, locale });
   const [attempt] = useState(() => intent());
-  return <Command {...command} label={t("gradePropose")} inputs={[
+  return <Command icon={ClipboardPen} {...command} label={t("gradePropose")} inputs={[
     pick(t, "damage_grade", t("damageGrade"), grades),
     { key: "reason", label: t("gradeReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
   ]} run={async values => {

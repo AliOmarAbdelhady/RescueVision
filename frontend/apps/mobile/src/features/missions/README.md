@@ -89,17 +89,20 @@ The other field reports panel explains OD-01, OD-12, OD-30 and OD-26
 before data entry. It cannot save observations as people reports or write
 to any queue. Removing report access hides both panels.
 
-RT-05 also offers an optional north-up outline in MapLibre Native. This
-requires rebuilding the development client. No tile service, location
-permission or offline pack is used. Reject degenerate, polar, wrapped and
+RT-05 lists each turn with its street name and length, and offers the route on
+a street map in MapLibre Native. The basemap and its label glyphs come from the
+console origin (`/maps/`), styled by `@rescuevision/ui/streets` from the theme
+tokens. The map needs no
+location permission and keeps no offline pack. The road segment list stays one
+tap away and opens by itself when the service sends no turns. Reject degenerate, polar, wrapped and
 oversized geometry. Keep ordered segments available if the renderer fails.
 On both platforms check panning, zoom, Arabic labels and loss of guidance
 during refresh. Native rendering still needs device verification.
 
 Only exact finite longitude and latitude pairs reach the native map.
-An invalid pair disables the outline and leaves the segment list intact.
+An invalid pair disables the map and leaves the segment list intact.
 
-The route outline can show a single layer or all three together. Each layer clears its own stale, paused or denied rows and keeps separate paging controls. INC-09 is
+The route map can show a single layer or all three together. Each layer clears its own stale, paused or denied rows and keeps separate paging controls. INC-09 is
 incident-wide. RD-01 closed roads and HZ-01 require a validated route
 bounding box. Context uses two cached pages per layer at most and a shared 20,000-point
 rendering cap. The list retains hazard origin and review status. No

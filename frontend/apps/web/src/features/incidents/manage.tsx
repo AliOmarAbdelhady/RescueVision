@@ -1,3 +1,4 @@
+import { ArrowLeftRight, Check, LogOut, MailPlus, Pencil, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { directory, lifecycle, type components, type Gateway, type Profile, type Scope } from "@rescuevision/api";
@@ -42,7 +43,7 @@ export function Declare(props: Props) {
   const [api] = useState(() => lifecycle(client, scope));
   const command = useCommand({ api, locale });
   if (!user.agency || !user.permissions.includes("incident.create")) return null;
-  return <Command {...command} primary label={t("declareIncident")} inputs={[
+  return <Command icon={Plus} {...command} primary label={t("declareIncident")} inputs={[
     text("name", t("name"), "", 160), pick(t, "disaster_type", t("disasterType"), disasters), severity(locale),
     ...edges(t),
     pick(t, "confirm_overlap", t("confirmOverlap"), ["no", "yes"], "no"),
@@ -64,7 +65,7 @@ function Invite(props: Props & { id: string; taken: Set<string> }) {
   const rows = agencies.useAgencies().data?.pages.flatMap(page => page.items) ?? [];
   const choices = rows.filter(row => row.is_active && !taken.has(row.id)).map(row => ({ value: row.id, label: row.name }));
   if (!choices.length) return null;
-  return <Command {...command} label={t("inviteAgency")}
+  return <Command icon={MailPlus} {...command} label={t("inviteAgency")}
     inputs={[{ key: "agency_id", label: t("agencies"), limit: 36, schema: z.uuid(), choices }]}
     run={async values => {
       await api.invite(id, z.uuid().parse(values.agency_id));
@@ -87,18 +88,18 @@ export function Manage(props: Props & { item: Detail; agencies: Participant[] })
   const manager = lead && user.permissions.includes("incident.create");
   const inviter = user.permissions.includes("incident.invite");
   const next = (["CONTAINED", "CLOSED"] as const).filter(status => status !== item.status);
-  return <section className="grid gap-2" aria-label={t("manageIncident")}>
+  return <section data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2 empty:hidden" aria-label={t("manageIncident")}>
     {item.participation_status === "INVITED" && inviter && <>
-      <Command {...command} label={t("acceptInvitation")} run={async () => { await api.answer(item.id, true); return t("done"); }} />
-      <Command {...command} label={t("declineInvitation")} run={async () => { await api.answer(item.id, false); return t("done"); }} />
+      <Command icon={Check} {...command} label={t("acceptInvitation")} run={async () => { await api.answer(item.id, true); return t("done"); }} />
+      <Command icon={X} {...command} label={t("declineInvitation")} run={async () => { await api.answer(item.id, false); return t("done"); }} />
     </>}
     {manager && <>
-      <Command {...command} label={t("editIncident")} inputs={[text("name", t("name"), item.name, 160), severity(locale, String(item.severity))]}
+      <Command icon={Pencil} {...command} label={t("editIncident")} inputs={[text("name", t("name"), item.name, 160), severity(locale, String(item.severity))]}
         run={async values => {
           await api.edit(item.id, { name: value(values, "name"), severity: Number(values.severity) });
           return t("done");
         }} />
-      <Command {...command} label={t("changeStatus")} inputs={[pick(t, "status", t("status"), next)]} run={async values => {
+      <Command icon={ArrowLeftRight} {...command} label={t("changeStatus")} inputs={[pick(t, "status", t("status"), next)]} run={async values => {
         await api.transition(item.id, z.enum(["CONTAINED", "CLOSED"]).parse(values.status));
         return t("done");
       }} />
@@ -106,7 +107,7 @@ export function Manage(props: Props & { item: Detail; agencies: Participant[] })
     {lead && inviter && <Invite {...props} id={item.id} taken={new Set(agencies.map(row => row.agency_id))} />}
     {agencies.filter(row => row.participation === "SUPPORT" && row.status !== "WITHDRAWN").map(row =>
       ((lead && inviter) || (row.agency_id === user.agency?.id && row.status === "ACTIVE" && user.role_code === "COMMANDER"))
-        ? <Command key={row.agency_id} {...command} label={withdrawLabel(t, row.agency_name)} run={async () => {
+        ? <Command icon={LogOut} destructive key={row.agency_id} {...command} label={withdrawLabel(t, row.agency_name)} run={async () => {
             await api.withdraw(item.id, row.agency_id);
             return t("done");
           }} />

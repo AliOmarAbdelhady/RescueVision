@@ -1,8 +1,9 @@
+import { Check, CircleCheck } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { lifecycle, sos, type SosAlert } from "@rescuevision/api";
 import { Command, type Input } from "@rescuevision/ui";
-import { fill, Results, useCommand } from "../common";
+import { fill, Heading, Results, useCommand } from "../common";
 import type { Detail, Locale, Props } from "./manage";
 
 const resolution = (t: Locale["t"]): Input => ({ key: "note", label: t("resolutionNote"), limit: 500,
@@ -41,20 +42,22 @@ export function SosPanel(props: Props & { item: Detail }) {
   const responder = item.participation_status === "ACTIVE" && !item.is_historical
     && item.status !== "CLOSED" && user.permissions.includes("sos.respond");
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("sosAlerts")}>
-    <h3 className="text-xl">{t("sosAlerts")}</h3>
+    <Heading title={t("sosAlerts")} />
     <Results locale={locale} query={query} empty={rows?.length === 0}>
-      {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
+      {rows && rows.length > 0 && <div className="grid min-inline-0 gap-3 @3xl:grid-cols-2">{rows.map(row => <article key={row.id} data-sos={row.status} className="grid content-start gap-1.5 rounded-xl border border-border bg-field/40 p-4">
         <Alert row={row} locale={locale} />
-        {responder && row.status === "TRIGGERED" && <Command {...command} label={t("acknowledgeSos")} run={async () => {
-          await api.acknowledge(row.id);
-          return t("done");
-        }} />}
-        {responder && row.status !== "RESOLVED" && <Command {...command} label={t("resolveSos")} inputs={[resolution(t)]}
-          run={async values => {
-            await api.resolve(row.id, (values.note ?? "").trim() || null);
+        {responder && row.status !== "RESOLVED" && <div data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2 pbs-2">
+          {row.status === "TRIGGERED" && <Command icon={Check} {...command} primary label={t("acknowledgeSos")} run={async () => {
+            await api.acknowledge(row.id);
             return t("done");
           }} />}
-      </article>)}
+          <Command icon={CircleCheck} {...command} label={t("resolveSos")} inputs={[resolution(t)]}
+            run={async values => {
+              await api.resolve(row.id, (values.note ?? "").trim() || null);
+              return t("done");
+            }} />
+        </div>}
+      </article>)}</div>}
     </Results>
   </section>;
 }

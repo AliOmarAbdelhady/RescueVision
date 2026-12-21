@@ -1,3 +1,4 @@
+import { Activity, ScanSearch, Search } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { intent } from "@rescuevision/api";
@@ -18,7 +19,7 @@ export function Submit({ client, scope, incident, session, locale, crop }: Panel
   const [busy, lock] = useState(false);
   return <>
     <p>{t("STITCH")} · {t("errors.job_type_disabled")}</p>
-    {!busy && <Command locale={locale} label={t("analysisSubmit")} inputs={[pick(t, "task", t("modelTask"), analysisTasks)]}
+    {!busy && <Command icon={ScanSearch} locale={locale} label={t("analysisSubmit")} inputs={[pick(t, "task", t("modelTask"), analysisTasks)]}
       describe={cause => describe(locale, cause)} after={() => Promise.resolve()} run={async input => {
         const task = z.enum(analysisTasks).parse(input.task);
         follow(await attempt.send({ task, session }, key => api.queue(session, task, key)));
@@ -26,7 +27,7 @@ export function Submit({ client, scope, incident, session, locale, crop }: Panel
       }} />}
     {crop && !busy && <>
       <p>{t("similarCoverage")}</p>
-      <Command locale={locale} label={t("similarPrepare")} inputs={[
+      <Command icon={Search} locale={locale} label={t("similarPrepare")} inputs={[
         { key: "building", label: t("caseBuildingId"), limit: 36, schema: z.uuid() },
       ]} describe={cause => describe(locale, cause)} after={() => Promise.resolve()} run={async input => {
         const building = z.uuid().parse(input.building);
@@ -44,7 +45,7 @@ export function Submit({ client, scope, incident, session, locale, crop }: Panel
 export function JobList(props: Panel & { writable: boolean }) {
   const [open, toggle] = useState(false);
   return <>
-    <Action expanded={open} label={props.locale.t("analysisJobs")} variant="secondary" onPress={() => { toggle(!open); }} />
+    <Action icon={Activity} expanded={open} label={props.locale.t("analysisJobs")} variant="secondary" onPress={() => { toggle(!open); }} />
     {open && <List {...props} />}
   </>;
 }
@@ -58,7 +59,7 @@ function List({ client, scope, incident, locale, writable }: Panel & { writable:
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={rows?.length === 0}>
     {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-      <Action expanded={selected === row.id} variant="secondary" label={row.id} disabled={busy} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+      <Action icon={Activity} expanded={selected === row.id} variant="secondary" label={row.id} disabled={busy} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <strong>{t(row.job_type)}</strong>
         <time className="text-sm text-fg-muted" dateTime={row.queued_at}>{new Date(row.queued_at).toLocaleString(locale.locale)}</time>

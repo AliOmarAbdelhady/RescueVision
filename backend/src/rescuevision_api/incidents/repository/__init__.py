@@ -56,7 +56,8 @@ _DETAIL = text("""
      WHERE i.id=:id
 """)
 _PARTICIPANTS = text("""
-    SELECT p.agency_id,a.name AS agency_name,p.participation,p.status,p.invited_at,p.joined_at
+    SELECT p.agency_id,p.participation,p.status,p.invited_at,p.joined_at,
+           a.name AS agency_name,a.agency_type
       FROM incident_agencies p JOIN agencies a ON a.id=p.agency_id
      WHERE p.incident_id=:id AND (CAST(:after AS uuid) IS NULL OR p.agency_id>:after)
      ORDER BY p.agency_id LIMIT :size

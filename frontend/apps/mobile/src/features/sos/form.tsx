@@ -1,3 +1,4 @@
+import { Siren, Trash2 } from "lucide-react-native";
 import { locationFields, Measure } from "../measure";
 import { useState } from "react";
 import { Text, View } from "react-native";
@@ -56,11 +57,11 @@ export function SosForm({ client, scope, incident, queue, locale }: Props) {
         }} />}
     </form.Field>)}
     {problem && <Text className="font-sans text-base font-medium text-severity-high" accessibilityRole="alert">{t(problem)}</Text>}
-    <Action label={t("sosSend")} disabled={queue.busy || queue.warning}
+    <Action icon={Siren} variant="urgent" label={t("sosSend")} disabled={queue.busy || queue.warning}
       onPress={() => { form.handleSubmit().catch(() => { report("sosStorage"); }); }} />
     {media ? <>
       <Text className="font-sans text-base text-fg">{t("sosPhotoIncluded")}</Text>
-      <Action variant="secondary" label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
+      <Action icon={Trash2} variant="secondary" label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
     </> : <RecoveryBoundary locale={locale}>
       <Photo key={version} client={client} scope={scope} locale={locale} incident={incident} attach={attach} />
     </RecoveryBoundary>}

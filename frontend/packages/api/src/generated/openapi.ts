@@ -1,4 +1,4 @@
-// Contract SHA256 ba0f8a5a58d90bfb0f57ca8074168c840367ccc3a3748c9e75abf02043f14412
+// Contract SHA256 caed8c84bc22db4ac839226e29026f24288212c9c7c52ee43e18479014841e3f
 export interface paths {
     "/api/v1/admin/agencies": {
         parameters: {
@@ -1953,6 +1953,23 @@ export interface paths {
         };
         /** Map Layers */
         get: operations["map_layers_api_v1_incidents__incident_id__layers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/incidents/{incident_id}/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Map Board */
+        get: operations["map_board_api_v1_incidents__incident_id__map_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4061,6 +4078,66 @@ export interface components {
              */
             updated_at: string;
         };
+        /** Board */
+        Board: {
+            /** Features */
+            features: components["schemas"]["BoardFeature"][];
+            /**
+             * Type
+             * @constant
+             */
+            type: "FeatureCollection";
+        };
+        /** BoardFeature */
+        BoardFeature: {
+            /** Geometry */
+            geometry: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: string;
+            properties: components["schemas"]["BoardProperties"];
+            /**
+             * Type
+             * @constant
+             */
+            type: "Feature";
+        };
+        /**
+         * BoardProperties
+         * @description What a map marker says. Category and status are codes the client translates.
+         */
+        BoardProperties: {
+            /** Agency */
+            agency?: string | null;
+            /** Available */
+            available?: number | null;
+            /** Capacity */
+            capacity?: number | null;
+            /** Category */
+            category: string;
+            /** Depth Cm */
+            depth_cm?: number | null;
+            /** Height M */
+            height_m?: number | null;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "area" | "building" | "road" | "hazard" | "asset" | "alert" | "zone" | "facility" | "case" | "mission" | "route" | "sos";
+            /** Mission Id */
+            mission_id?: string | null;
+            /** Name */
+            name?: string | null;
+            /** People */
+            people?: number | null;
+            /** Severity */
+            severity?: number | null;
+            /** Status */
+            status?: string | null;
+            /** Use */
+            use?: string | null;
+        };
         /** Building */
         Building: {
             /** Address */
@@ -5600,6 +5677,12 @@ export interface components {
             accuracy_m: number;
             /** Age Seconds */
             age_seconds: number;
+            /** Agency Type */
+            agency_type?: ("GOVERNMENT" | "POLICE" | "EMS" | "FIRE") | null;
+            /** Call Sign */
+            call_sign?: string | null;
+            /** Full Name */
+            full_name?: string | null;
             geom: components["schemas"]["rescuevision_api__core__inputs__Point"];
             /** Is Stale */
             is_stale: boolean;
@@ -5610,6 +5693,8 @@ export interface components {
              * Format: date-time
              */
             recorded_at: string;
+            /** Team Name */
+            team_name?: string | null;
             /**
              * User Id
              * Format: uuid
@@ -6087,6 +6172,11 @@ export interface components {
             reversed_edges: boolean[];
             /** Segment Ids */
             segment_ids: number[];
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["Step"][];
             /** Unverified */
             unverified: number[];
         };
@@ -6546,6 +6636,8 @@ export interface components {
             agency_id: string;
             /** Agency Name */
             agency_name: string;
+            /** Agency Type */
+            agency_type?: ("GOVERNMENT" | "POLICE" | "EMS" | "FIRE") | null;
             /**
              * Invited At
              * Format: date-time
@@ -7631,6 +7723,19 @@ export interface components {
              */
             status: "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
         };
+        /** Step */
+        Step: {
+            at: components["schemas"]["rescuevision_api__core__inputs__Point"];
+            /** Length M */
+            length_m: number;
+            /** Street */
+            street: string | null;
+            /**
+             * Turn
+             * @enum {string}
+             */
+            turn: "DEPART" | "CONTINUE" | "SLIGHT_LEFT" | "LEFT" | "SHARP_LEFT" | "SLIGHT_RIGHT" | "RIGHT" | "SHARP_RIGHT" | "UTURN";
+        };
         /** StepAccepted */
         StepAccepted: {
             /** Attempt */
@@ -8692,6 +8797,11 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "INVALIDATED" | "SUPERSEDED";
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["Step"][];
             /** Unverified */
             unverified: number[];
             /** Vehicle Type */
@@ -14775,6 +14885,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MapInfo"];
+                };
+            };
+            /** @description Problem details (RFC 9457). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    map_board_api_v1_incidents__incident_id__map_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                incident_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/geo+json": components["schemas"]["Board"];
                 };
             };
             /** @description Problem details (RFC 9457). */

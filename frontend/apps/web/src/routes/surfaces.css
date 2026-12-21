@@ -1,0 +1,282 @@
+@reference "../../../../packages/config/tailwind/theme.css";
+
+/* Decorative layers stay outside the map and evidence viewers. The SVG masks
+   have no embedded palette so every stroke follows the active theme. */
+@layer utilities {
+  html { scrollbar-color: var(--rs-border) transparent; }
+  ::selection { @apply bg-accent text-surface; }
+  [data-body] :is(input,textarea) { @apply caret-accent; }
+  [data-body] button:focus-visible, [data-body] a:focus-visible { @apply outline-accent; }
+
+  /* The two account views share one live connection and one alert banner. */
+  [data-body]:has(> nav) > #profile:not(:target,[data-open]),
+  [data-body]:has(> #profile:is(:target,[data-open])) > :is(#workspace,[data-greeting]) { display: none; }
+  [data-body] #profile { @apply mx-auto inline-full max-inline-4xl content-start; }
+  [data-body] #profile:is(:target,[data-open]) { @apply outline-none; }
+  [data-body] #profile > form > div:has(> a[href="#workspace"]) {
+    @apply rounded-xl border border-gold/20 bg-field/65 p-4 sm:p-6;
+    background-image: linear-gradient(125deg,--alpha(var(--rs-gold) / 10%), transparent 60%);
+  }
+  [data-body] #profile [data-options] { @apply gap-3; }
+  [data-body] #profile [data-options] button { @apply border-border bg-field px-4; }
+
+  [data-body] > nav > button { @apply flex min-block-11 items-center gap-3 rounded-lg px-3 text-start text-sm font-medium text-fg-muted hover:bg-accent/10 hover:text-fg; }
+  [data-body] > nav :is(a,button):hover > svg { @apply text-accent; }
+  [data-body] > nav a { @apply rounded-lg; }
+  [data-body] > nav strong { @apply font-medium text-fg-muted; }
+  [data-body] > nav [data-identity] { @apply gap-2 border border-border/70 p-3; }
+  [data-body] > nav [data-identity] > div { @apply flex-1 gap-1 text-xs; }
+  [data-body] > nav [data-identity] > div > bdi { @apply text-sm; }
+  [data-body] > nav [data-identity] > div > div { @apply hidden; }
+  [data-body] > nav [data-identity] button { @apply justify-center border-transparent bg-surface/45; }
+  [data-body] > nav :is(a,button) svg { @apply block-4.5 inline-4.5; }
+  [data-body]:not(:has(:target,#profile[data-open])) > nav a[href="#workspace"],
+  [data-body]:has(#workspace:target) > nav a[href="#workspace"],
+  [data-body]:has(#profile:is(:target,[data-open])) > nav a[href="#profile"],
+  [data-body]:has(#notifications:target) > nav a[href="#notifications"] {
+    @apply border border-accent/30 bg-accent/10 text-fg shadow-action;
+    background-image: linear-gradient(115deg,--alpha(var(--rs-accent) / 12%),transparent);
+    svg { @apply text-accent; }
+  }
+  [data-body]:has(#profile:is(:target,[data-open])) > nav :is(a,button) { @apply cursor-pointer; }
+  main > header [data-lens="tools"] > [data-action] { @apply gap-2 border-e border-e-border px-2; }
+  main > header [data-lens="tools"] button { @apply text-fg; }
+  [data-body] > aside:has([role="alert"]) {
+    @apply rounded-xl;
+    background-image: linear-gradient(110deg, --alpha(var(--rs-severity-critical) / 9%),transparent 85%);
+  }
+  [data-body] > aside > div > [role="alert"] { @apply text-sm; }
+  [data-body] > aside > div > button { @apply min-block-10 border-transparent bg-severity-critical/10; }
+  #workspace [data-jumps] { @apply gap-1 rounded-xl border border-border bg-surface/55 p-1; }
+  #workspace [data-jumps] a { @apply grow justify-center gap-2 rounded-lg border-none bg-transparent px-2 text-fg-muted hover:bg-field hover:text-fg; }
+  #workspace [data-jumps] a svg { @apply block-4 inline-4 shrink-0 text-accent; }
+  #workspace [data-record] > button[aria-expanded="true"] { @apply bg-accent/8; }
+  #workspace [data-record] > button:hover { @apply bg-accent/10; }
+  #workspace [data-record] > button > svg:first-child { @apply text-accent; }
+  [data-body] [data-segments] { @apply rounded-xl border-border/60 bg-surface/65; }
+  [data-body] [data-segments] [data-action][aria-pressed="true"] { @apply border border-accent/25 bg-accent/12; }
+  [data-body] [data-metrics] > div { @apply min-block-16 gap-x-2 gap-y-1 px-3 py-2; }
+  [data-body] [data-metrics] dt { @apply min-inline-0 text-fg-muted; }
+  [data-body] [data-metrics] dd { @apply text-2xl; }
+  [data-gauge] > svg { @apply block-4.5 inline-4.5; }
+  [data-body] [data-greeting] { @apply px-1; }
+  [data-body] [data-greeting] > div > span { @apply border-0 ps-0 text-gold; }
+  #workspace [data-incident] { @apply border border-gold/30 bg-field; }
+  #workspace [data-incident] > bdi { @apply text-gold; }
+  #workspace [data-incident] > :not([data-bearing]) { @apply relative; }
+  #workspace [data-overview] [data-register] { @apply grid gap-2 divide-y-0; }
+  #workspace [data-overview] [data-register] > li { @apply gap-1 rounded-xl border border-border bg-field/50 p-3 hover:border-accent/50; }
+  #workspace [data-register] > li > bdi { @apply text-xs font-medium; }
+  #workspace [data-register] button { @apply justify-start; }
+  #workspace [data-overview] [data-register] button { @apply py-1; }
+  #workspace [data-overview] [data-register] > li > div:last-child { @apply text-xs; }
+  #workspace [data-overview] [data-segments] { @apply gap-1 border-none; }
+  #workspace [data-overview] [data-segments] [data-action] { @apply min-inline-0 gap-1 px-2; }
+  #workspace [data-overview] #incident_map { @apply gap-2; }
+  #workspace [data-overview] #incident_map > p:has(svg) { @apply text-xs; }
+  #workspace [data-overview] #incident_map > p:has(svg) svg { @apply text-status-ok; }
+  #workspace [data-overview] #incident_map > h2 { @apply border-none ps-0; }
+  #workspace [data-overview] #incident_map:has(#live_map) { @apply p-3; }
+  #workspace [data-overview] #incident_map:has(#live_map) > :is(h2,p) { @apply px-1; }
+  [data-compact="on"] #workspace :is([data-row],[data-record] > button,[data-register] > li) { @apply min-block-11 py-1; }
+  [data-compact="on"] #workspace :is(td,th) { @apply py-1; }
+  [data-compact="on"] #workspace [data-results] { @apply gap-1; }
+
+  [data-appearance] [data-preview] > span:first-child {
+    background: linear-gradient(168deg,transparent 40%,--alpha(var(--color-brand-night) / 70%)),url(/government.jpg) center / cover;
+  }
+  [data-appearance] [data-preview="light"] > span:first-child {
+    background: linear-gradient(168deg,transparent 30%,--alpha(var(--color-brand-light) / 55%)),url(/mountains.jpg) center / cover;
+  }
+  [data-appearance] [data-toggle] { @apply border-none bg-transparent px-2 text-base hover:bg-field; }
+  [data-appearance] [data-toggle]:hover { transform: none; }
+  [data-appearance] > [data-action] { @apply inline-full justify-center; }
+  [data-appearance] [data-preview]:has(input:checked) { @apply shadow-action; }
+  [data-scope] { @apply gap-10; }
+  [data-aperture] { @apply pointer-events-none absolute -inset-12 bg-gold/85; mask: url(/orbit.svg) center / contain no-repeat; }
+  [data-scope] > div:last-child { @apply relative isolate px-5 py-2; }
+  [data-scope] > div:last-child::before {
+    content: "";
+    @apply pointer-events-none absolute -inset-6 -z-10;
+    background: radial-gradient(ellipse, var(--rs-surface) 22%, --alpha(var(--rs-surface) / 76%) 46%,transparent 72%);
+  }
+  #workspace [data-incident-controls] > [role=group] { @apply basis-full; }
+  #workspace [data-offers=empty] { @apply gap-1 rounded-lg border-none bg-transparent p-0; }
+  #workspace [data-offers=empty] h3 { @apply gap-2 text-sm text-fg-muted; }
+  #workspace [data-offers=empty] h3::before, #workspace [data-offers=empty] ul:empty { display:none; }
+  #workspace [data-offers=empty] [data-results] { @apply flex min-inline-0 flex-wrap items-center justify-between gap-1; }
+  #workspace [data-offers=empty] [data-footer] > p { @apply sr-only; }
+  #workspace [data-offers=empty] [data-footer] { @apply gap-1; }
+  [data-scope] [data-lens="iris"] { @apply border-gold/35; }
+  [data-lens="iris"] img { @apply shadow-overlay; }
+  main:not(:has(nav)) [data-body]:not(:has([data-services])) { @apply relative isolate border-gold/25; }
+  [data-body]:not(:has(nav,[data-services])) > p:first-child { @apply font-sans font-medium text-gold; }
+  [data-access]:not(#profile) [data-options] { @apply gap-0; }
+  [data-access]:not(#profile) [data-options] button { @apply justify-center text-fg-muted hover:text-accent; }
+  @media (width >= 64rem) {
+    [data-console]:has(nav) { @apply pbs-1 pe-5; }
+    [data-body] > nav { @apply inset-bs-20 inset-be-5 gap-1; max-block-size: calc(100dvh - --spacing(25)); }
+    [data-body]:has(nav) { @apply gap-3 ps-9; }
+    [data-body]:has(> nav) > [role=status] { @apply order-last; }
+    [data-body] > nav > strong:not(:first-child) { @apply mbs-2 pbs-3; }
+    [data-body] > nav a, [data-body] > nav > button { @apply min-block-10; }
+    [data-greeting] { @apply relative; }
+    #workspace [data-metrics] { @apply gap-3; }
+    [data-body] > nav > [data-identity] { @apply mbs-auto; }
+    #workspace [data-overview]:has(#live_map) :is(#incidents, #incident_map, [data-activity]) {
+      scrollbar-width: thin;
+    }
+  }
+  @media (width < 64rem) {
+    main > header { @apply pbe-1; }
+    [data-console]:has(nav) { @apply pbs-2; }
+    [data-body] > nav { @apply flex min-inline-0 flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl p-1; }
+    [data-body] > nav a { @apply shrink-0 gap-2 px-2; }
+    [data-body] > nav > button, [data-body] > nav [data-identity] > :not(button) { display: none; }
+    [data-body] > nav [data-identity] { @apply ms-auto inline-auto shrink-0 border-none bg-transparent p-0; }
+    [data-body] > nav [data-identity] button { @apply px-2; }
+  }
+  @media (width < 40rem) {
+    [data-body] > nav a { @apply flex-col justify-center gap-1 text-xs; }
+    [data-body] > nav [data-identity] button { @apply flex-col gap-1 bg-transparent py-0 text-xs; }
+    [data-body] > nav { @apply justify-between; }
+    [data-body] > nav a[href="#workspace"] { @apply max-inline-24 text-center; }
+    [data-body]:has(>nav) { @apply gap-3; }
+    #workspace [data-jumps] { @apply flex flex-nowrap justify-start gap-1 overflow-x-auto; }
+    #workspace [data-jumps] a { @apply shrink-0 text-sm; }
+    #workspace [data-incident] { @apply gap-1 p-3; }
+    #workspace [data-incident] h3 { @apply text-xl; }
+    #workspace [data-incident-controls] { @apply gap-2; }
+    #workspace [data-incident-controls] h2 { @apply sr-only; }
+    #workspace [data-incident-controls] > button { @apply min-inline-0 grow gap-1 px-2 text-xs; }
+    #workspace [data-incident-controls] p { @apply order-1 basis-full text-xs; }
+    #workspace #incidents { @apply gap-3; }
+    [data-body] > nav [data-identity] { background-image:none; }
+    [data-body] > nav a { @apply min-inline-0 flex-1 px-1 text-center; }
+    [data-body] > nav [data-identity] { @apply ms-0; }
+    [data-body] > nav [data-identity] button { @apply px-1; }
+    [data-console]:not(:has(nav)) { @apply p-4; }
+    main > header [data-lens] { @apply gap-0 px-1; }
+  }
+}
+
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  /* This illustration belongs to the panel, not to a projected map layer. */
+  html:not([data-scenes="off"]) {
+    --ink-art: url(/confluence.svg);
+    --ink-tint: var(--rs-gold);
+    &:has([data-agency="police"],[data-agency="platform"]) { --ink-art: url(/relay.svg); }
+    &[dir=rtl] { --wash-angle: 260deg; }
+    [data-incident] { --ink-art: url(/horizon.svg); }
+    #incidents:has([data-incident])::after { display: none; }
+    #profile > form > div:has(a[href="#workspace"]) { background-image: linear-gradient(var(--wash-angle,100deg),var(--rs-field),--alpha(var(--rs-field) / 84%)),var(--scene); }
+    &:has(#profile:is(:target,[data-open])) { --scene: url(/mountains.jpg); --ink-art: url(/orbit.svg); }
+    &:has([data-citizen]) { --ink-art: url(/confluence.svg); }
+    &:has(#administration:target) { --ink-art: url(/relay.svg); }
+    [data-scenery]::after {
+      background-image: linear-gradient(to top, --alpha(var(--rs-gold) / 24%), transparent 60%);
+      mask: url(/confluence.svg) bottom / 100% auto no-repeat;
+    }
+    [data-incident], [data-body] > nav, #profile, [data-appearance], [data-command], [data-metrics] > div,
+    [data-widget]:not(#dispatch), [data-panel], [data-services] > section, [data-body]:not(:has(nav,[data-services])) {
+      background-image: radial-gradient(ellipse at top right, --alpha(var(--ink-tint) / 8%), transparent 58%),
+        linear-gradient(125deg, --alpha(var(--rs-accent) / 5%), transparent 55%);
+    }
+    [data-incident], #profile > form > div:has(a[href="#workspace"]) {
+      background-image: linear-gradient(var(--wash-angle,100deg), var(--rs-field) 25%, --alpha(var(--rs-field) / 90%) 68%, --alpha(var(--rs-field) / 42%)), var(--scene);
+      background-size: cover;
+      background-position: center;
+    }
+    [data-metrics] > div, [data-command], #profile { @apply relative isolate; }
+    [data-body] > nav { @apply isolate; }
+    @media (width < 64rem) { [data-body] > nav { @apply relative; } }
+    [data-metrics] > div:nth-child(even), #administration, [data-widget="users"], [data-widget="teams"], [data-command] {
+      --ink-art: url(/relay.svg);
+      --ink-tint: var(--rs-accent);
+    }
+    [data-appearance], [data-overview] #incidents, [data-widget="agencies"] { --ink-art: url(/horizon.svg); }
+    [data-metrics] > div, [data-body]:not(:has(nav,[data-services])) { --ink-art: url(/confluence.svg); }
+    [data-metrics] > div:nth-child(3n) { --ink-art: url(/orbit.svg); }
+    :is([data-incident],[data-metrics] > div, [data-appearance], [data-widget]:not(#dispatch),
+      [data-command], [data-panel], #profile, [data-services] > section, [data-body]:not(:has(nav,[data-services])))::after {
+      content: "";
+      @apply pointer-events-none absolute inset-0 -z-10;
+      border-radius: inherit;
+      background: linear-gradient(to left, --alpha(var(--ink-tint) / 32%), transparent 64%);
+      mask: var(--ink-art) right top / auto --spacing(40) no-repeat;
+    }
+    [data-body] > nav::before {
+      @apply bg-gold/20;
+      mask: url(/orbit.svg) center 74% / 155% auto no-repeat, linear-gradient(to top, transparent 5%, currentColor 28%, transparent 54%);
+      mask-composite: intersect;
+    }
+    [data-body]:not(:has(nav,[data-services]))::after, #profile::after {
+      background: linear-gradient(to left,--alpha(var(--rs-gold) / 54%),transparent 80%);
+      mask-size: auto --spacing(32);
+    }
+    [data-metrics] > div::after { mask-size: auto 120%; opacity: .6; }
+    [data-incident]::after { mask-size: auto 100%; background: linear-gradient(to left,--alpha(var(--rs-gold) / 80%),transparent 50%); }
+    [data-appearance]::after { mask-size: auto --spacing(24); }
+    [data-body] > nav [data-identity] {
+      background-image: linear-gradient(to bottom,--alpha(var(--rs-field) / 80%),var(--rs-field)),var(--scene);
+      background-size: cover;
+    }
+    [data-body] :is([data-record],[data-row]):hover { background-image: linear-gradient(115deg,transparent,--alpha(var(--rs-accent) / 6%)); }
+    [data-destination] > section, [data-shelf] > section {
+      background-image: radial-gradient(ellipse at top right,--alpha(var(--rs-accent) / 7%),transparent 65%);
+    }
+    &[dir=rtl] :is([data-metrics] > div,[data-appearance],[data-widget],[data-incident],[data-panel],#profile,
+      [data-command],[data-body]:not(:has(nav,[data-services])))::after { transform: scaleX(-1); }
+    @media (width < 48rem) {
+      [data-incident]::after { opacity: .4; }
+      [data-incident], #profile > form > div:has(a[href="#workspace"]) {
+        background-image: linear-gradient(to bottom, --alpha(var(--rs-field) / 80%), var(--rs-field)),var(--scene);
+      }
+    }
+  }
+
+  @supports (backdrop-filter: blur(0)) {
+    html:not([data-glass="off"]) {
+      [data-lens], [data-appearance], #live_map [data-dock] button:not([data-action]), [data-segments] {
+        @apply shadow-rim backdrop-blur-panel backdrop-saturate-150;
+      }
+      [data-lens="tools"], [data-body] > nav, [data-appearance] { @apply bg-surface-raised/80; }
+      [data-lens="iris"] { @apply bg-surface/50 backdrop-blur-sm; }
+      [data-lens]:not([data-lens="iris"])::after, [data-appearance]::before {
+        content: "";
+        @apply pointer-events-none absolute inset-0 p-px;
+        border-radius: inherit;
+        background: linear-gradient(134deg,--alpha(var(--rs-fg) / 42%),transparent 34%, transparent 62%,--alpha(var(--rs-gold) / 55%));
+        mask: linear-gradient(currentColor 0 0) content-box, linear-gradient(currentColor 0 0);
+        mask-composite: exclude;
+      }
+
+      &:has(#glass-tools) [data-lens="tools"] { backdrop-filter: url(#glass-tools) blur(var(--blur-panel)) saturate(1.5); }
+      &:has(#glass-iris) [data-lens="iris"] { backdrop-filter: url(#glass-iris) blur(var(--blur-sm)) saturate(1.3); }
+      &:has(#glass-rail) [data-lens="rail"] { backdrop-filter: url(#glass-rail) blur(var(--blur-panel)) saturate(1.5); }
+    }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) [data-aperture] { animation: sweep calc(240 * var(--duration-enter)) linear infinite reverse; }
+}
+html[data-motion="off"] *,
+html[data-motion="off"] *::before, html[data-motion="off"] *::after { animation: none; transition: none; }
+html[data-scenes="off"] {
+  [data-scenery], body::before, body::after, [data-bearing], [data-aperture],
+  [data-panel]::after, [data-widget]::after, [data-incident]::after, [data-body] > nav::before { display: none; }
+}
+/* Opaque equivalents for browsers or users without translucent surfaces. */
+html[data-glass="off"] :is([data-lens],[data-appearance],[data-command],[data-widget]:not(#dispatch),[data-panel],#profile,[data-metrics] > div,
+  [data-body]:not(:has(nav,[data-services])),[data-activity],[data-services] > *,[data-dock] .bg-glass) {
+  @apply bg-surface-raised shadow-none backdrop-filter-none;
+}
+@supports not (backdrop-filter: blur(0)) {
+  [data-lens], [data-body] > nav, [data-appearance], #profile, [data-dock] .bg-glass, [data-body]:not(:has(nav,[data-services])) {
+    @apply bg-surface-raised;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  [data-aperture] { @apply hidden; }
+  [data-lens], [data-appearance], #profile, [data-body] > nav, [data-dock] .bg-glass { @apply bg-surface-raised backdrop-filter-none; }
+}

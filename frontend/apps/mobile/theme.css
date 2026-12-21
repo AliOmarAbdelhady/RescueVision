@@ -2,6 +2,13 @@
 @import "nativewind/theme";
 @source "../../packages/ui";
 
+/* Keep the shared paints available to native gradient components after
+   Tailwind inlines their utilities and removes unused theme variables. */
+:root {
+  --field-clear: var(--color-transparent);
+  --field-highlight: var(--color-white);
+}
+
 /* Yoga needs physical dimensions for the shared logical sizing utilities. */
 .block-full.inline-full { @apply size-full; }
 .block-9.inline-9 { @apply size-9; }
@@ -13,7 +20,10 @@
 .block-4 { @apply h-4; }
 .block-5 { @apply h-5; }
 .block-24 { @apply h-24; }
+.block-12.inline-12 { @apply size-12; }
+.inline-24 { @apply w-24; }
 .block-80 { @apply h-80; }
+.block-96 { @apply h-96; }
 .inline-1 { @apply w-1; }
 .inline-1\/2 { @apply w-1/2; }
 .inline-3\/4 { @apply w-3/4; }
@@ -30,3 +40,5 @@
   to { transform: rotate(360deg); }
 }
 @theme { --animate-spin: gold-orbit 4s linear infinite; }
+.block-32.inline-60 { @apply h-32 w-60; }
+.block-px { @apply h-px; }

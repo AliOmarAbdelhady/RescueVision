@@ -1,4 +1,4 @@
-import { MailOpen } from "lucide-react-native";
+import { ChevronDown, ChevronUp, CircleCheck, CircleX, MailOpen, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { intent, offers, type Gateway, type Offer, type Offers, type Profile, type Scope } from "@rescuevision/api";
@@ -24,18 +24,18 @@ function Row({ api, locale, row }: { api: Offers; locale: Locale; row: Offer }) 
       .catch((error: unknown) => { fail(message(locale, error)); choose(undefined); })
       .finally(() => { wait(false); });
   }
-  return <FieldPanel>
+  return <FieldPanel motif="reports">
     <Text className="font-sans text-base font-semibold text-fg">{t(`offer${row.kind}`)}</Text>
     <Text className="font-sans text-sm text-fg-muted">{time("rosterOffered", row.invited_at)}</Text>
     {row.expires_at && <Text className="font-sans text-sm text-fg-muted">{time("rosterUntil", row.expires_at)}</Text>}
     {failure && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{failure}</Text>}
     {choice === undefined ? <>
-      <Action label={t("offerAccept")} onPress={() => { choose(true); }} />
-      <Action variant="secondary" label={t("offerDecline")} onPress={() => { choose(false); }} />
+      <Action icon={CircleCheck} label={t("offerAccept")} onPress={() => { choose(true); }} />
+      <Action icon={CircleX} variant="secondary" label={t("offerDecline")} onPress={() => { choose(false); }} />
     </> : <>
       <Text className="font-sans text-base font-semibold text-fg">{t(choice ? "offerAccept" : "offerDecline")}</Text>
-      <Action disabled={busy} label={t(busy ? "loading" : "continueAction")} onPress={() => { answer(choice); }} />
-      <Action variant="secondary" disabled={busy} label={t("cancel")} onPress={() => { choose(undefined); }} />
+      <Action icon={CircleCheck} disabled={busy} label={t(busy ? "loading" : "continueAction")} onPress={() => { answer(choice); }} />
+      <Action icon={X} variant="secondary" disabled={busy} label={t("cancel")} onPress={() => { choose(undefined); }} />
     </>}
   </FieldPanel>;
 }
@@ -55,11 +55,13 @@ export function OffersPanel({ client, user, locale }: Props) {
   }, [refetch]);
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : [];
   return <View className="gap-3">
+    <FieldPanel motif="reports">
     <SectionHeading icon={MailOpen} label={t("offers")} />
     <Status locale={locale} query={query} />
     {query.isSuccess && !rows.length && <Text className="py-2 text-center font-sans text-base text-fg-muted">{t("offerNone")}</Text>}
+    </FieldPanel>
     {rows.map(row => <Row key={row.id + String(row.version)} api={api} locale={locale} row={row} />)}
-    {query.shifted && <Action variant="secondary" label={t("firstPage")} disabled={query.isFetching} onPress={() => { query.restart().catch(report); }} />}
-    {query.hasNextPage && !query.error && <Action label={t("more")} disabled={query.isFetching} onPress={() => { query.fetchNextPage().catch(report); }} />}
+    {query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={query.isFetching} onPress={() => { query.restart().catch(report); }} />}
+    {query.hasNextPage && !query.error && <Action icon={ChevronDown} variant="quiet" label={t("more")} disabled={query.isFetching} onPress={() => { query.fetchNextPage().catch(report); }} />}
   </View>;
 }

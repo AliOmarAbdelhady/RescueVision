@@ -1,4 +1,4 @@
-import { Bell } from "lucide-react";
+import { BellDot, CheckCheck, MailOpen, MapPinned, Bell } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { inbox, type Gateway, type Notification, type Profile } from "@rescuevision/api";
@@ -23,8 +23,8 @@ function Row({ row, locale, api, command, open }: {
     <p><bdi>{notificationText(t, row, "body")}</bdi></p>
     <p className="text-sm text-fg-muted">{when}{row.read_at === null && <> · <strong className="text-accent">{t("unread")}</strong></>}</p>
     <div className="flex flex-wrap items-start gap-2 empty:hidden">
-      {incident && <Action variant="secondary" label={t("openIncident")} onPress={() => { open(incident); }} />}
-      {row.read_at === null && <Command {...command} label={t("markRead")} run={async () => {
+      {incident && <Action icon={MapPinned} variant="secondary" label={t("openIncident")} onPress={() => { open(incident); }} />}
+      {row.read_at === null && <Command icon={MailOpen} compact {...command} label={t("markRead")} run={async () => {
         await api.read([row.id]);
         return t("done");
       }} />}
@@ -50,12 +50,12 @@ export function InboxPanel({ client, user, locale }: Props) {
     <div className="flex flex-wrap items-center gap-2">
       <h2 className="me-auto flex items-center gap-3 text-2xl font-semibold tracking-tight"><Bell aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("notifications")}</h2>
       <div data-segments="" className="flex flex-wrap gap-1">
-      <Action label={t("unreadOnly")} pressed={unread} variant={unread ? "primary" : "secondary"} onPress={() => { setUnread(true); }} />
-      <Action label={t("allNotifications")} pressed={!unread} variant={unread ? "secondary" : "primary"} onPress={() => { setUnread(false); }} />
+      <Action icon={BellDot} label={t("unreadOnly")} pressed={unread} variant={unread ? "primary" : "secondary"} onPress={() => { setUnread(true); }} />
+      <Action icon={Bell} label={t("allNotifications")} pressed={!unread} variant={unread ? "secondary" : "primary"} onPress={() => { setUnread(false); }} />
       </div>
     </div>
     {failed && <p role="alert">{t("errors.unknown")}</p>}
-    {query.isSuccess && ids.length > 0 && ids.length <= api.maxRead && <Command key={ids.join(",")} {...command} label={t("markAllRead")} run={async () => {
+    {query.isSuccess && ids.length > 0 && ids.length <= api.maxRead && <Command icon={CheckCheck} key={ids.join(",")} {...command} label={t("markAllRead")} run={async () => {
       await api.read(ids);
       return t("done");
     }} />}

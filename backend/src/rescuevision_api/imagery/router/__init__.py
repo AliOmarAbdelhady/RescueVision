@@ -351,3 +351,17 @@ async def export_geojson(query: Annotated[c.Export, Query()], service: AnalysisS
         media_type=GeoJSONResponse.media_type,
         headers={"Cache-Control": "private, no-store"},
     )
+
+
+@router.get(
+    "/incidents/{incident_id}/map",
+    dependencies=VIEW,
+    response_class=GeoJSONResponse,
+    response_model=c.Board,
+)
+async def map_board(service: AnalysisService) -> Response:
+    return Response(
+        await Maps(service).board(),
+        media_type=GeoJSONResponse.media_type,
+        headers={"Cache-Control": "private, no-store"},
+    )

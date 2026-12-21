@@ -17,3 +17,13 @@ it.each(["ar", "en"])("routes the permitted field shortcuts in %s", async code =
   await fireEvent.press(view.getByRole("button", { name: t("account") }));
   expect(jump).toHaveBeenLastCalledWith("start");
 });
+
+it.each(["ar", "en"])("keeps the %s SOS jump distinct from sending an alert", async code => {
+  const locale = language(code);
+  const { t } = locale;
+  const view = await render(<FieldNavigation locale={locale} sos cases jump={jest.fn()} />);
+  const shortcut = view.getByRole("button", { name: t("backToSos") });
+  expect(shortcut.props.accessibilityHint).toBe(t("fieldTabSos"));
+  expect(view.getByText(t("fieldTabCases"))).toBeTruthy();
+  expect(view.queryByRole("button", { name: t("sosSend") })).toBeNull();
+});

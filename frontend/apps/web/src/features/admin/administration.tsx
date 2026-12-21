@@ -1,5 +1,5 @@
-import { AdminRecord } from "./record";
-import { History, Landmark, Phone, SlidersHorizontal } from "lucide-react";
+import { RecordRow } from "../record";
+import { Calculator, Cpu, Hospital, Pencil, Plus, Power, PowerOff, ShieldAlert, ShieldCheck, Truck, Users, UsersRound, History, Landmark, Phone, SlidersHorizontal } from "lucide-react";
 import { Jurisdiction } from "./jurisdiction";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
@@ -29,34 +29,36 @@ function Agency(props: AdminProps & { id: string; parents: { id: string; name: s
       {agency.phone && <span className="flex items-center gap-2 text-sm"><Phone aria-hidden className="block-4 inline-4 text-accent" /><bdi dir="ltr">{agency.phone}</bdi></span>}
       {agency.parent_agency_id && <p>{t("parentAgency")} · <bdi className="wrap-anywhere">
         {props.parents.find(row => row.id === agency.parent_agency_id)?.name ?? agency.parent_agency_id}</bdi></p>}
-      {!query.isFetching && (platform || user.agency?.id === id) && <Command {...command} label={t("editAgency")}
-        inputs={[text("name", t("name"), agency.name),
-          { key: "phone", label: t("phone"), initial: agency.phone ?? "", limit: 32, schema: phone },
-          { key: "parent_agency_id", label: t("parentAgency"), initial: "keep", limit: 36,
-            schema: z.union([z.literal("keep"), z.literal("clear"), z.uuid()]),
-            choices: [{ value: "keep", label: t("keepParent") },
-              ...(agency.parent_agency_id ? [{ value: "clear", label: t("clearParent") }] : []),
-              ...props.parents.map(row => ({ value: row.id, label: row.name }))] },
-        ]} run={async values => {
-          const name = value(values, "name");
-          const number = phone.parse(values.phone) || null;
-          const parent = values.parent_agency_id;
-          if (parent !== "keep" && parent !== "clear" && (props.loading || !props.parents.some(row => row.id === parent))) {
-            throw new Invalid({ parent_agency_id: t("invalidField") });
-          }
-          await api.update(id, {
-            ...(name !== agency.name && { name }),
-            ...(number !== agency.phone && { phone: number }),
-            ...(parent !== "keep" && { parent_agency_id: parent === "clear" ? null : z.uuid().parse(parent) }),
-          });
-          return t("done");
-        }} />}
+      <div data-toolbar="" className="flex min-inline-0 flex-wrap gap-2 empty:hidden">
+        {!query.isFetching && (platform || user.agency?.id === id) && <Command icon={Pencil} {...command} label={t("editAgency")}
+          inputs={[text("name", t("name"), agency.name),
+            { key: "phone", label: t("phone"), initial: agency.phone ?? "", limit: 32, schema: phone },
+            { key: "parent_agency_id", label: t("parentAgency"), initial: "keep", limit: 36,
+              schema: z.union([z.literal("keep"), z.literal("clear"), z.uuid()]),
+              choices: [{ value: "keep", label: t("keepParent") },
+                ...(agency.parent_agency_id ? [{ value: "clear", label: t("clearParent") }] : []),
+                ...props.parents.map(row => ({ value: row.id, label: row.name }))] },
+          ]} run={async values => {
+            const name = value(values, "name");
+            const number = phone.parse(values.phone) || null;
+            const parent = values.parent_agency_id;
+            if (parent !== "keep" && parent !== "clear" && (props.loading || !props.parents.some(row => row.id === parent))) {
+              throw new Invalid({ parent_agency_id: t("invalidField") });
+            }
+            await api.update(id, {
+              ...(name !== agency.name && { name }),
+              ...(number !== agency.phone && { phone: number }),
+              ...(parent !== "keep" && { parent_agency_id: parent === "clear" ? null : z.uuid().parse(parent) }),
+            });
+            return t("done");
+          }} />}
+        {platform && <Command icon={agency.is_active ? PowerOff : Power} destructive={agency.is_active} {...command} label={t(agency.is_active ? "deactivateAgency" : "activateAgency")}
+          run={async () => {
+            await api.update(id, { is_active: !agency.is_active });
+            return t("done");
+          }} />}
+      </div>
       {!query.isFetching && <Jurisdiction {...props} current={agency.jurisdiction} editable={platform || user.agency?.id === id} />}
-      {platform && <Command {...command} label={t(agency.is_active ? "deactivateAgency" : "activateAgency")}
-        run={async () => {
-          await api.update(id, { is_active: !agency.is_active });
-          return t("done");
-        }} />}
     </>}
   </Results>;
 }
@@ -69,7 +71,7 @@ export function Agencies(props: AdminProps) {
   const rows = query.data?.pages.flatMap(page => page.items);
   const command = useCommand(props);
   return <>
-    {user.permissions.includes("agency.manage") && <Command {...command} primary label={t("addAgency")}
+    {user.permissions.includes("agency.manage") && <Command icon={Plus} {...command} primary label={t("addAgency")}
       inputs={[text("name", t("name")), {
         key: "agency_type", label: t("agencyType"), limit: 16, schema: z.enum(types),
         choices: types.map(code => ({ value: code, label: t(code) })),
@@ -78,14 +80,23 @@ export function Agencies(props: AdminProps) {
         return t("done");
       }} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <AdminRecord key={row.id} icon={Landmark} label={row.name}
+      {rows?.map(row => <RecordRow key={row.id} icon={Landmark} label={row.name}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && query.isSuccess && <Agency {...props} id={row.id} loading={query.isFetching}
           parents={rows.filter(parent => parent.id !== row.id && parent.is_active)} />}
-      </AdminRecord>)}
+      </RecordRow>)}
     </Results>
   </>;
 }
+
+const actions: Partial<Record<string, "auditInsert" | "auditUpdate" | "auditDelete" | "auditLogin" | "auditMfa">> = {
+  INSERT: "auditInsert", UPDATE: "auditUpdate", DELETE: "auditDelete", LOGIN_SUCCEEDED: "auditLogin", MFA_ENABLED: "auditMfa",
+};
+const tables: Partial<Record<string, Parameters<AdminProps["locale"]["t"]>[0]>> = {
+  security: "auditSecurity", users: "users", teams: "teams", vehicles: "vehicles", incidents: "incidents", missions: "missions",
+  reports: "reports", hazards: "hazards", zones: "zones", facilities: "facilities", agencies: "agencies", cost_profiles: "costProfiles",
+  ai_models: "aiModels", hazard_rules: "hazardRules", assistance_cases: "cases", sos_alerts: "sosAlerts", buildings: "buildings",
+};
 
 export function Audit({ locale, api }: AdminProps) {
   const query = api.useAudit();
@@ -101,16 +112,16 @@ export function Audit({ locale, api }: AdminProps) {
           </tr>
         </thead>
         <tbody>
-          {rows?.map(row => <tr key={row.id} className="border-bs border-border hover:bg-field">
+          {rows?.map(row => { const action = actions[row.action], table = tables[row.entity_table]; return <tr key={row.id} className="border-bs border-border hover:bg-field">
             <td><div className="flex min-inline-0 items-center gap-2 font-medium">
               <History aria-hidden className="hidden block-4 inline-4 shrink-0 text-accent @xl:block" />
-              <bdi className="min-inline-0 wrap-anywhere">{row.action}</bdi>
+              <bdi className="min-inline-0 wrap-anywhere">{action ? locale.t(action) : row.action}</bdi>
             </div></td>
-            <td><bdi>{row.entity_table}</bdi>
-              {row.entity_id && <bdi className="block wrap-anywhere font-mono text-xs text-fg-muted">{row.entity_id}</bdi>}
+            <td><bdi>{table ? locale.t(table) : row.entity_table.replaceAll("_", " ")}</bdi>
+              {row.entity_id && <bdi title={row.entity_id} className="block font-mono text-xs text-fg-muted">{row.entity_id.slice(-8)}</bdi>}
             </td>
-            <td><time className="tabular-nums text-fg-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time></td>
-          </tr>)}
+            <td><time className="tabular-nums text-fg-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}</time></td>
+          </tr>; })}
         </tbody>
       </table>
     </div>
@@ -123,6 +134,7 @@ const Rules = lazy(() => import("./rules"));
 const Facilities = lazy(() => import("./facilities"));
 const Citizens = lazy(() => import("./citizens"));
 
+const panelIcons = { costProfiles: Calculator, aiModels: Cpu, hazardRules: ShieldAlert, citizenModeration: ShieldCheck, facilities: Hospital, agencies: Landmark, users: Users, audit: History, teams: UsersRound, vehicles: Truck };
 type Panel = "costProfiles" | "aiModels" | "hazardRules" | "citizenModeration" | "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
 export function Administration({ user, locale, client, supplemental = false }: Omit<AdminProps, "api"> & { client: Gateway; supplemental?: boolean }) {
   const { t } = locale;
@@ -145,7 +157,7 @@ export function Administration({ user, locale, client, supplemental = false }: O
     <section id="administration" tabIndex={-1} data-panel="" className="grid min-inline-0 gap-4 border-bs border-border pbs-6" aria-label={t("administration")}>
       <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><SlidersHorizontal aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("administration")}</h2>
       <div data-segments="" className="flex flex-wrap gap-1">
-        {panels.map(name => <Action key={name} pressed={panel === name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
+        {panels.map(name => <Action icon={panelIcons[name]} key={name} pressed={panel === name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
           onPress={() => { select(name); }} />)}
       </div>
       {panel === "agencies" && people && <Agencies {...props} />}

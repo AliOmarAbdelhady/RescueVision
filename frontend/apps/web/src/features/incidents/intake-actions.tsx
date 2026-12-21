@@ -1,3 +1,4 @@
+import { CircleX, Construction, Copy, Link2, Plus, TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
 import { z } from "zod";
 import { hazardsForRules as kinds, type Intake, type components } from "@rescuevision/api";
@@ -40,12 +41,12 @@ export function useReview(api: Intake, locale: Locale, row: Report | undefined, 
     : <p role="status">{message.receipt ? t(requestStates[message.receipt.status]) : t("loading")}</p> };
   return {
     controls: <>
-      <Command {...command} label={t("intakeNew")} inputs={[
+      <Command icon={Plus} {...command} label={t("intakeNew")} inputs={[
         { key: "people", label: t("casePeople"), limit: 3, schema: count, initial: row.people_count?.toString() },
         pick(t, "triage", t("intakeTriage"), priority, "UNTRIAGED"),
       ]} run={values => submit(() => api.verify(row.id, { outcome: "NEW_CASE",
         people_count: count.parse(values.people), triage: z.enum(priority).parse(values.triage) }))} />
-      <Command {...command} label={t("intakeHazard")} inputs={[
+      <Command icon={TriangleAlert} {...command} label={t("intakeHazard")} inputs={[
         pick(t, "hazard_type", t("hazardKind"), kinds), severity(locale),
         { key: "water_depth_cm", label: t("hazardWater"), limit: 4, schema: depth },
       ]} run={values => {
@@ -57,7 +58,7 @@ export function useReview(api: Intake, locale: Locale, row: Report | undefined, 
           ...(water ? { water_depth_cm: Number(water) } : {}),
         }));
       }} />
-      <Command {...command} label={t("intakeRoad")} inputs={[
+      <Command icon={Construction} {...command} label={t("intakeRoad")} inputs={[
         { key: "segment_id", label: t("roadSegmentId"), limit: 16, schema: segmentId },
         pick(t, "road_condition", t("roadCondition"), roadConditions),
         { key: "water_depth_cm", label: t("roadDepth"), limit: 4, schema: depth },
@@ -70,13 +71,13 @@ export function useReview(api: Intake, locale: Locale, row: Report | undefined, 
           ...(water ? { water_depth_cm: Number(water) } : {}),
         }));
       }} />
-      <Command {...command} label={t("intakeReject")} inputs={[
+      <Command icon={CircleX} destructive {...command} label={t("intakeReject")} inputs={[
         { key: "reason", label: t("intakeReason"), limit: 500, schema: z.string().trim().min(3).max(500) },
       ]} run={values => submit(() => api.reject(row.id, values.reason ?? ""))} />
     </>,
-    duplicate: (original: string) => <Command {...command} label={t("intakeDuplicate")}
+    duplicate: (original: string) => <Command icon={Copy} {...command} label={t("intakeDuplicate")}
       run={() => submit(() => api.duplicate(row.id, original))} />,
-    link: (id: string) => <Command {...command} label={t("intakeLink")}
+    link: (id: string) => <Command icon={Link2} {...command} label={t("intakeLink")}
       run={() => submit(() => api.verify(row.id, { outcome: "LINK_CASE", existing_case_id: id }))} />,
   };
 }

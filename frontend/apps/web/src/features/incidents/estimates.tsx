@@ -1,3 +1,4 @@
+import { Calculator, Clock3, FileText } from "lucide-react";
 import { useState } from "react";
 import type { components } from "@rescuevision/api";
 import { assumptions, type Buildings } from "@rescuevision/api/src/buildings";
@@ -34,7 +35,7 @@ function History(props: Props) {
       </article>;
     })}
       {rows && allowed && !query.isFetching && <>
-        <Action label={locale.t("estimatePrepare")} onPress={() => { show(!prepare); }} />
+        <Action icon={Calculator} label={locale.t("estimatePrepare")} onPress={() => { show(!prepare); }} />
         {prepare && <Profiles {...props} />}
       </>}
     </Results>;
@@ -49,7 +50,7 @@ function Calculate({ api, locale, row, profile }: Props & { profile: string }) {
   return <Results query={query} locale={locale}>
     {item && <>
       <PriceTable row={item} locale={locale} />
-      {id && !query.isFetching && <Command {...command} label={t("estimateCompute")} inputs={row.floors === null ?
+      {id && !query.isFetching && <Command icon={Calculator} {...command} label={t("estimateCompute")} inputs={row.floors === null ?
         [{ key: "default_floors", label: t("estimateDefault"), limit: 3, schema: floors }] : []}
         run={async values => {
           await api.compute(row.id, id, { cost_profile_id: profile,
@@ -67,7 +68,7 @@ function Profiles(props: Props) {
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={rows?.length === 0}>
     {rows?.map(item => <article key={item.id}>
-      <Action label={item.name} variant="secondary" onPress={() => { select(item.id); }} />
+      <Action icon={FileText} label={item.name} variant="secondary" onPress={() => { select(item.id); }} />
       {id === item.id && <Calculate {...props} profile={id} />}
     </article>)}
   </Results>;
@@ -77,7 +78,7 @@ export function Estimates(props: Props) {
   const { locale } = props;
   const [open, toggle] = useState(false);
   return <RecoveryBoundary locale={locale}>
-    <Action label={locale.t("estimateHistory")} onPress={() => { toggle(!open); }} />
-    {open && <History {...props} />}
+    <Action icon={Clock3} expanded={open} variant="secondary" label={locale.t("estimateHistory")} onPress={() => { toggle(!open); }} />
+    {open && <div><History {...props} /></div>}
   </RecoveryBoundary>;
 }

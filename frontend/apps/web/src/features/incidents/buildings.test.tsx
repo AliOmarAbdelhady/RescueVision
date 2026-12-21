@@ -28,7 +28,10 @@ function setup(locale = language("ar"), reply?: (url: URL) => Response | undefin
     <BuildingPanel reviewer={reviewer} proposer={proposer} writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
   </QueryClientProvider>);
   const person = userEvent.setup();
-  return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
+  return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", {
+    // A building row is named by the short end of its identifier.
+    name: name === id ? locale.t("buildingName").replace("{ref}", id.slice(-6).toUpperCase()) : name,
+  })) };
 }
 
 test.each(["en", "ar"] as const)("summary and paged inventory keep proposals distinct in %s", async code => {

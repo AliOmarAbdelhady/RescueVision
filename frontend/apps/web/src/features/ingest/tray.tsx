@@ -1,4 +1,4 @@
-import { UploadCloud } from "lucide-react";
+import { ArrowLeft, Ban, Pause, Play, RefreshCw, X, UploadCloud } from "lucide-react";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { language } from "@rescuevision/i18n";
 import type { Transfers } from "@rescuevision/api";
@@ -97,13 +97,13 @@ function Batch({ upload, locale, remove }: { upload: Upload; locale: Locale; rem
     </>}
     {failure && <p role="alert">{failure}</p>}
     <div className="flex flex-wrap gap-2">
-      {left > 0 && <Action variant="secondary" disabled={busy} label={t(view.paused || view.halted ? "trayResume" : "trayPause")}
+      {left > 0 && <Action icon={view.paused || view.halted ? Play : Pause} variant="secondary" disabled={busy} label={t(view.paused || view.halted ? "trayResume" : "trayPause")}
         onPress={view.paused || view.halted ? queue.resume : queue.pause} />}
-      {counts.failed > 0 && <Action disabled={busy} label={t("trayRetry")} onPress={queue.retry} />}
-      {ended ? <Action variant="secondary" label={t("trayDismiss")} onPress={remove} /> :
-        !confirming ? <Action variant="secondary" label={t("trayCancel")} onPress={() => { confirm(true); }} /> : <>
-          <Action disabled={busy} label={t(busy ? "loading" : "continueAction")} onPress={stop} />
-          <Action variant="secondary" disabled={busy} label={t("trayStay")} onPress={() => { confirm(false); }} />
+      {counts.failed > 0 && <Action icon={RefreshCw} disabled={busy} label={t("trayRetry")} onPress={queue.retry} />}
+      {ended ? <Action icon={X} compact variant="secondary" label={t("trayDismiss")} onPress={remove} /> :
+        !confirming ? <Action icon={Ban} destructive variant="secondary" label={t("trayCancel")} onPress={() => { confirm(true); }} /> : <>
+          <Action icon={Ban} destructive disabled={busy} label={t(busy ? "loading" : "continueAction")} onPress={stop} />
+          <Action icon={ArrowLeft} variant="secondary" disabled={busy} label={t("trayStay")} onPress={() => { confirm(false); }} />
         </>}
     </div>
   </article>;

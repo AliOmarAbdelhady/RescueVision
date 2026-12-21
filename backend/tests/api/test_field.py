@@ -74,6 +74,8 @@ async def test_offline_positions_are_atomic_and_late_samples_do_not_move_the_mar
     assert marker["age_seconds"] >= 360
     assert datetime.fromisoformat(marker["recorded_at"]) == now - timedelta(minutes=6)
     assert marker["geom"] == POINT
+    assert marker["full_name"]
+    assert marker["agency_type"] in {"GOVERNMENT", "POLICE", "EMS", "FIRE"}
     window = {"from": (now - timedelta(hours=1)).isoformat(), "to": now.isoformat(), "limit": "2"}
     trail = await db_client.get(path + "/history", params=window)
     assert trail.status_code == 200, trail.text

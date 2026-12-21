@@ -3,7 +3,8 @@ import { cleanup, render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { language } from "@rescuevision/i18n";
-import { Action, Field, RecoveryBoundary } from "./web";
+import { UserRoundPlus } from "lucide-react";
+import { Action, Field, RecoveryBoundary, Toggle } from "./web";
 
 afterEach(cleanup);
 
@@ -71,4 +72,31 @@ test.each(["en", "ar"])("password visibility toggles without submitting (%s)", a
   await user.click(view.getByRole("button", { name: locale.t("hidePassword") }));
   expect(field.getAttribute("type")).toBe("password");
   expect(submit).not.toHaveBeenCalled();
+});
+
+test.each(["en", "ar"])("icon actions expose one translated name and separate expansion state (%s)", async tag => {
+  const label = language(tag).t("addMember");
+  const onPress = vi.fn();
+  const user = userEvent.setup();
+  const view = render(<Action icon={UserRoundPlus} compact label={label} onPress={onPress} />);
+  const trigger = view.getByRole("button", { name: label });
+  expect(trigger.title).toBe(label);
+  expect(trigger.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+  await user.tab();
+  await user.keyboard("{Enter}");
+  expect(onPress).toHaveBeenCalledOnce();
+  view.rerender(<Action icon={UserRoundPlus} label={label} expanded onPress={onPress} />);
+  const disclosure = view.getByRole("button", { name: label, expanded: true });
+  expect(disclosure.querySelectorAll("svg[aria-hidden=true]")).toHaveLength(2);
+  expect(disclosure.querySelector("[data-chevron]")).toBeTruthy();
+});
+
+test("a disabled switch keeps its name, value and error", async () => {
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const view = render(<Toggle label="قائد" state="نعم" checked disabled error="تعذّر التغيير" onChange={onChange} />);
+  const control = view.getByRole("switch", { name: "قائد", checked: true });
+  expect(control.getAttribute("aria-describedby")).toBe(view.getByRole("alert").id);
+  await user.click(view.getByText("قائد"));
+  expect(onChange).not.toHaveBeenCalled();
 });

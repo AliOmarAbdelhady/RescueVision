@@ -1,4 +1,4 @@
-import { UsersRound } from "lucide-react";
+import { Ban, CircleX, Clock3, ClockAlert, UserRoundCheck, UserRoundMinus, UserRoundPlus, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { intent, roster, rosterStates, type Candidate, type Roster, type RosterEntry } from "@rescuevision/api";
@@ -9,6 +9,7 @@ import { Find } from "./find";
 import type { Locale, Props } from "./manage";
 
 interface Panel { api: Roster; locale: Locale }
+const statusIcons = { ACTIVE: UserRoundCheck, PENDING: Clock3, DECLINED: CircleX, REVOKED: Ban, EXPIRED: ClockAlert };
 const reason = z.string().trim().min(3).max(500);
 const ends = z.union([z.literal(""), z.iso.datetime({ offset: true })]);
 
@@ -19,15 +20,17 @@ function Person({ api, locale, row, ended }: Panel & { row: RosterEntry; ended: 
   const time = (key: "rosterUntil" | "rosterOffered" | "rosterSince" | "rosterClosed", at: string) =>
     fill(t(key), { time: new Date(at).toLocaleString(locale.locale) });
   const open = row.state === "ACTIVE" || row.state === "PENDING";
-  return <li className="grid min-inline-0 gap-2 py-3">
-    <p className="wrap-anywhere"><bdi className="font-semibold">{row.full_name}</bdi> · {roleLabel(t, row.role_code)} · {t(`access_${row.state}`)}</p>
-    <p className="text-sm text-fg-muted">
-      {row.accepted_at ? time("rosterSince", row.accepted_at) : time("rosterOffered", row.invited_at)}
-      {open && row.expires_at && " · " + time("rosterUntil", row.expires_at)}
-      {row.closed_at && " · " + time("rosterClosed", row.closed_at)}
-    </p>
-    {row.closed_reason && <bdi className="wrap-anywhere text-sm">{accessClosed(t, row.closed_reason)}</bdi>}
-    {open && <Command {...command} label={fill(t(row.state === "ACTIVE" ? "rosterRevoke" : "rosterWithdraw"), { name: row.full_name })}
+  return <li data-toolbar="" data-row="" className="flex min-inline-0 flex-wrap items-center gap-2 py-3">
+    <span className="me-auto grid min-inline-0 gap-1">
+      <span className="wrap-anywhere"><bdi className="font-semibold">{row.full_name}</bdi> · {roleLabel(t, row.role_code)} · {t(`access_${row.state}`)}</span>
+      <span className="text-sm text-fg-muted">
+        {row.accepted_at ? time("rosterSince", row.accepted_at) : time("rosterOffered", row.invited_at)}
+        {open && row.expires_at && " · " + time("rosterUntil", row.expires_at)}
+        {row.closed_at && " · " + time("rosterClosed", row.closed_at)}
+      </span>
+      {row.closed_reason && <bdi className="wrap-anywhere text-sm">{accessClosed(t, row.closed_reason)}</bdi>}
+    </span>
+    {open && <Command icon={UserRoundMinus} destructive {...command} label={fill(t(row.state === "ACTIVE" ? "rosterRevoke" : "rosterWithdraw"), { name: row.full_name })}
       inputs={[{ key: "reason", label: t("rosterReason"), limit: 500, schema: reason }]} run={async values => {
         const body = { version: row.version, reason: value(values, "reason") };
         const receipt = await attempt.send(body, key => api.revoke(row.id, body, key));
@@ -44,7 +47,7 @@ function Give({ api, locale, row }: Panel & { row: Candidate }) {
   const command = useCommand({ api, locale });
   const [attempt] = useState(() => intent());
   const modes = ["DIRECT", "INVITE"] as const;
-  return <Command {...command} label={fill(t("rosterGive"), { name: row.full_name })} inputs={[
+  return <Command icon={UserRoundPlus} {...command} label={fill(t("rosterGive"), { name: row.full_name })} inputs={[
     { key: "mode", label: t("rosterMode"), initial: "DIRECT", limit: 6, schema: z.enum(modes),
       choices: modes.map(mode => ({ value: mode, label: t(`roster${mode}`) })) },
     { key: "expires_at", label: t("rosterEnds"), limit: 40, schema: ends },
@@ -65,8 +68,8 @@ function Candidates({ api, locale }: Panel) {
     <Find locale={locale} label={t("name")} find={find} />
     <Results query={query} locale={locale}>
       {rows?.length === 0 && <p role="status">{t("rosterNoMatch")}</p>}
-      <ul className="divide-y divide-border">{rows?.map(row => <li key={row.user_id} className="grid min-inline-0 gap-2 py-3">
-        <p className="wrap-anywhere"><bdi className="font-semibold">{row.full_name}</bdi> · {roleLabel(t, row.role_code)} · {t(`access_${row.access}`)}</p>
+      <ul className="divide-y divide-border">{rows?.map(row => <li key={row.user_id} data-toolbar="" data-row="" className="flex min-inline-0 flex-wrap items-center gap-2 py-3">
+        <p className="me-auto wrap-anywhere"><bdi className="font-semibold">{row.full_name}</bdi> · {roleLabel(t, row.role_code)} · {t(`access_${row.access}`)}</p>
         {row.access === "NONE" && <Give api={api} locale={locale} row={row} />}
       </li>)}</ul>
     </Results>
@@ -83,12 +86,14 @@ export default function RosterPanel({ client, scope, locale, incident }: Omit<Pr
   const query = api.useRoster(state);
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <section aria-label={t("roster")} className="grid min-inline-0 gap-4">
-    <h3 className="flex items-center gap-3 text-xl font-semibold"><UsersRound aria-hidden className="block-5 inline-5 shrink-0 text-accent" />{t("roster")}</h3>
+    <div data-toolbar="" className="flex min-inline-0 flex-wrap items-center justify-between gap-2">
+      <h3 className="flex items-center gap-3 text-xl font-semibold"><UsersRound aria-hidden className="block-5 inline-5 shrink-0 text-accent" />{t("roster")}</h3>
+      <Action icon={UserRoundPlus} variant="secondary" expanded={adding} label={t("rosterFind")} onPress={() => { add(!adding); }} />
+    </div>
     <p className="text-sm text-fg-muted">{t("rosterHelp")}</p>
     {message && <p role="status" className="wrap-anywhere font-medium">{message}</p>}
-    <Action variant="secondary" expanded={adding} label={t("rosterFind")} onPress={() => { add(!adding); }} />
     {adding && <Candidates api={api} locale={locale} />}
-    <div data-segments="" className="flex flex-wrap gap-1">{rosterStates.map(item => <Action key={item} label={t(`access_${item}`)}
+    <div data-segments="" className="flex flex-wrap gap-1">{rosterStates.map(item => <Action icon={statusIcons[item]} key={item} label={t(`access_${item}`)}
       pressed={item === state} variant={item === state ? "primary" : "secondary"} onPress={() => { filter(item); }} />)}</div>
     <Results query={query} locale={locale}>
       {rows?.length === 0 && <p role="status">{t("rosterNone")}</p>}

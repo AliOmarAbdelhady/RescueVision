@@ -67,3 +67,23 @@ export function groupLabel(locale: Locale, index: number, kind: string, count: n
 export function groupReason(t: Locale["t"], reason: string) {
   return t(reason === "missing_gps" ? "skip_missing_gps" : reason === "conflicting_thermal_tags" ? "ingestThermalConflict" : "ingestGroupReview");
 }
+
+// Fill {name} placeholders of a translated template.
+export function fill(template: string, values: Record<string, string>) {
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
+}
+
+// Today's times need no date beside them.
+export function moment({ locale }: Locale, at: number) {
+  const when = new Date(at);
+  return when.toDateString() === new Date().toDateString() ? when.toLocaleTimeString(locale) : when.toLocaleString(locale);
+}
+
+// Lengths and times the way people say them on the road.
+export function distance({ locale, t }: Locale, metres: number) {
+  return metres < 1000 ? t("mapMetres").replace("{n}", (Math.round(metres / 10) * 10).toLocaleString(locale)) :
+    t("mapKilometres").replace("{n}", (metres / 1000).toLocaleString(locale, { maximumFractionDigits: 1 }));
+}
+export function minutes({ locale, t }: Locale, seconds: number) {
+  return t("mapMinutes").replace("{n}", Math.max(1, Math.round(seconds / 60)).toLocaleString(locale));
+}

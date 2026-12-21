@@ -12,9 +12,11 @@
       "react-native": "./native.tsx",
       "default": "./web.tsx"
     },
-    "./native": "./native.tsx"
+    "./native": "./native.tsx",
+    "./streets": "./streets.ts"
   },
   "dependencies": {
+    "@protomaps/basemaps": "5.7.2",
     "@rescuevision/i18n": "workspace:*",
     "@tanstack/react-form": "1.33.6",
     "framer-motion": "^15.0.3",

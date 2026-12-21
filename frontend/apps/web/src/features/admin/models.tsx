@@ -1,5 +1,5 @@
-import { AdminRecord } from "./record";
-import { Cpu } from "lucide-react";
+import { RecordRow } from "../record";
+import { Pencil, Plus, Power, Cpu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { Gateway } from "@rescuevision/api";
@@ -21,7 +21,7 @@ interface Props { api: ReturnType<typeof models>; locale: Locale }
 function Register({ api, locale }: Props) {
   const { t } = locale;
   const command = useCommand({ api, locale });
-  return <Command {...command} label={t("modelRegister")} inputs={[text("name", t("name"), "", 100),
+  return <Command icon={Plus} {...command} label={t("modelRegister")} inputs={[text("name", t("name"), "", 100),
     { ...text("version", t("modelVersion"), "", 40), schema: z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/) },
     pick(t, "task", t("modelTask"), tasks), text("architecture", t("modelArchitecture"))]}
     run={async input => {
@@ -36,7 +36,7 @@ function Evidence({ api, locale, row }: Props & { row: Model }) {
   const command = useCommand({ api, locale });
   return <>
     <p className="text-sm text-fg-muted">{t("modelEvidenceHelp")}</p>
-    <Command {...command} label={t("modelEdit")} inputs={[
+    <Command icon={Pencil} {...command} label={t("modelEdit")} inputs={[
       { key: "weights_uri", label: t("modelWeights"), schema: z.union([z.literal(""), uri]), limit: 512 },
       { key: "weights_sha256", label: t("modelDigest"), schema: z.union([z.literal(""), digest]), limit: 64 },
       { key: "metrics", label: t("modelMetrics"), schema: z.union([z.literal(""), json(scores)]), limit: 12000 },
@@ -83,7 +83,7 @@ function Review({ api, locale, row, refresh }: Props & { row: Model; refresh: ()
     </div>}
     {!row.is_active && <>
       <Evidence api={api} locale={locale} row={row} />
-      {parsed.success && row.weights_sha256 ? <Command {...command} label={t("modelActivate")} inputs={[
+      {parsed.success && row.weights_sha256 ? <Command icon={Power} {...command} label={t("modelActivate")} inputs={[
         { key: "version", label: t("modelVersion"), limit: 40, schema: z.literal(row.version) },
         { key: "digest", label: t("modelRepeat"), limit: 64, schema: z.literal(row.weights_sha256) },
         { ...pick(t, "review", t("modelConfirm"), ["yes", "no"]), schema: z.literal("yes") },
@@ -108,14 +108,14 @@ export default function Models({ client, user, locale }: Omit<AdminProps, "api">
   return <>
     {rows && <Register api={api} locale={locale} />}
     <Results query={query} locale={locale} empty={rows?.length === 0}>
-      {rows?.map(row => <AdminRecord key={row.id} icon={Cpu} label={row.name + " · " + row.version}
-        summary={t(row.is_active ? "ACTIVE" : "inactive")}
+      {rows?.map(row => <RecordRow key={row.id} icon={Cpu} label={row.name + " · " + row.version}
+        meta={t(row.is_active ? "ACTIVE" : "inactive")}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && <Review api={api} locale={locale} row={row} refresh={async () => {
           const fresh = await query.refetch();
           return fresh.isSuccess ? fresh.data.pages.flatMap(page => page.items).find(item => item.id === row.id) : undefined;
         }} />}
-      </AdminRecord>)}
+      </RecordRow>)}
     </Results>
   </>;
 }

@@ -67,7 +67,9 @@ test("declaring checks the typed area locally, then asks before overlapping", as
   await user.type(east, "31.5");
   await press(user, view, t("continueAction"));
   expect(await view.findByText(t("errors.incident_overlap"))).toBeTruthy();
-  await user.selectOptions(view.getByRole("combobox", { name: t("confirmOverlap") }), "yes");
+  const optIn = view.getByRole("switch", { name: t("confirmOverlap"), checked: false });
+  await user.click(optIn);
+  expect(optIn).toHaveProperty("checked", true);
   await press(user, view, t("continueAction"));
   expect(await view.findByText(t("done"))).toBeTruthy();
   const sent = await writes[1]?.json() as { confirm_overlap: boolean; area: { coordinates: number[][][][] } };

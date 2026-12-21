@@ -1,3 +1,5 @@
 {
-  "NSFaceIDUsageDescription": "Allow RescueVision to use Face ID to unlock your saved session."
+  "ios": {
+    "NSFaceIDUsageDescription": "Allow RescueVision to use Face ID to unlock your saved session."
+  }
 }

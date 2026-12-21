@@ -1,5 +1,5 @@
+import { Camera, ChevronDown, CircleCheck, CloudUpload, FolderOpen, Layers, Plus, RefreshCw, Trash2, X } from "lucide-react-native";
 import { randomUUID } from "expo-crypto";
-import { Layers } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { z } from "zod";
@@ -144,10 +144,10 @@ function MobileUpload({ api, batch, locale, saving, onUploaded, queued, setQueue
     {sentNotice && <Text accessibilityLiveRegion="polite" className="font-sans text-base font-semibold text-fg">{t("ingestMobileSent")}</Text>}
     {unsentText && <Text accessibilityLiveRegion="polite" className="font-sans text-base font-semibold text-severity-high">{unsentText}</Text>}
     {queued.map(item => <Text key={item.id} className="font-mono text-sm text-fg-muted">{item.name}</Text>)}
-    <Action variant="secondary" disabled={busy} label={t("ingestMobilePick")} onPress={() => { pickOne().catch(report); }} />
+    <Action icon={Camera} variant="secondary" disabled={busy} label={t("ingestMobilePick")} onPress={() => { pickOne().catch(report); }} />
     {queued.length > 0 && <>
-      <Action disabled={busy} label={t(busy ? "loading" : "ingestMobileSend")} onPress={() => { sendAll().catch(report); }} />
-      <Action variant="secondary" disabled={busy} label={t("ingestClear")} onPress={() => { setQueued([]); }} />
+      <Action icon={CloudUpload} disabled={busy} label={t(busy ? "loading" : "ingestMobileSend")} onPress={() => { sendAll().catch(report); }} />
+      <Action icon={Trash2} variant="secondary" disabled={busy} label={t("ingestClear")} onPress={() => { setQueued([]); }} />
     </>}
   </View>;
 }
@@ -197,7 +197,7 @@ function Steps({ api, batch, canUpload, locale }: {
     {hasWaiting && <Text accessibilityLiveRegion="polite" className="font-sans text-sm font-semibold text-severity-moderate">
       {t("ingestWaitingNotice")}
     </Text>}
-    {query.hasNextPage && <Action disabled={query.isFetching} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
+    {query.hasNextPage && <Action icon={ChevronDown} variant="quiet" disabled={query.isFetching} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
     {rows?.map(step => <View key={step.id} className="gap-1 rounded-lg bg-surface-raised p-3">
       <Text className="font-sans text-base font-semibold text-fg">{t(`stage_${step.stage}`)}</Text>
       <Text className={waitingStates.has(step.state) ? "font-sans text-sm font-semibold text-severity-moderate" : "font-sans text-sm text-fg-muted"}>
@@ -206,7 +206,7 @@ function Steps({ api, batch, canUpload, locale }: {
       {step.reason_code && <Text className="font-sans text-sm text-fg-muted">{stepReason(t, step.reason_code)}</Text>}
       {step.stage === "PREFLIGHT" && step.state === "FAILED" && <>
         <Text accessibilityRole="alert" className="font-sans text-sm text-severity-high">{t("ingestPreflightFailed")}</Text>
-        {canUpload && batch.allowed_actions.includes("PREFLIGHT") && <Action disabled={busy} label={t("ingestPreflightRetry")}
+        {canUpload && batch.allowed_actions.includes("PREFLIGHT") && <Action icon={RefreshCw} disabled={busy} label={t("ingestPreflightRetry")}
           onPress={() => { retry().catch(report); }} />}
       </>}
       {step.blocker_codes.length > 0 && <Text className="font-sans text-sm text-severity-moderate">
@@ -255,27 +255,27 @@ export function IngestStatus({ client, scope, incident, locale, canUpload, savin
     }
   }
 
-  return <FieldPanel>
-    <Action disabled={uploading} expanded={open} variant={open ? "primary" : "secondary"} label={t("ingestBatches")} onPress={() => { toggle(!open); }} />
+  return <FieldPanel motif="reports">
+    <Action icon={Layers} disabled={uploading} expanded={open} variant={open ? "primary" : "secondary"} label={t("ingestBatches")} onPress={() => { toggle(!open); }} />
     {open && <View className="gap-3 border-bs border-border pbs-4">
       <SectionHeading icon={Layers} label={t("ingestBatches")} />
       {canUpload && <>
-        <Action disabled={busy || uploading || queued.length > 0} variant="secondary" label={t(creating ? "cancel" : "ingestNewBatch")} onPress={() => { setCreating(!creating); fail(undefined); }} />
+        <Action disabled={busy || uploading || queued.length > 0} variant="secondary" icon={creating ? X : Plus} label={t(creating ? "cancel" : "ingestNewBatch")} onPress={() => { setCreating(!creating); fail(undefined); }} />
         {creating && <View className="gap-2">
           {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{error}</Text>}
           <Field label={t("ingestBatchName")} value={name} maxLength={480} onChange={setName} />
-          <Action disabled={busy || uploading || queued.length > 0} label={t("continueAction")} onPress={() => { createBatch().catch(report); }} />
+          <Action disabled={busy || uploading || queued.length > 0} icon={CircleCheck} label={t("continueAction")} onPress={() => { createBatch().catch(report); }} />
         </View>}
       </>}
       <Status query={query} locale={locale} />
       {queued.length > 0 && (!canUpload || !rows?.some(row => row.id === selected && row.allowed_actions.includes("ADD_FILES"))) &&
-        <Action disabled={uploading} label={t("ingestClear")} onPress={() => { setQueued([]); }} />}
+        <Action icon={Trash2} disabled={uploading} label={t("ingestClear")} onPress={() => { setQueued([]); }} />}
       {query.isSuccess && !rows?.length && <Text className="py-2 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
-      {query.hasNextPage && <Action disabled={query.isFetching} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
+      {query.hasNextPage && <Action icon={ChevronDown} variant="quiet" disabled={query.isFetching} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
       {rows?.map(row => {
         const counts = formatCounts(t("ingestCounts"), row.counts, locale.locale);
         return <View key={row.id} className="gap-2 border-bs border-border pbs-3">
-          <Action disabled={busy || uploading || queued.length > 0} expanded={selected === row.id} variant="secondary" label={row.name}
+          <Action disabled={busy || uploading || queued.length > 0} expanded={selected === row.id} variant="secondary" icon={FolderOpen} label={row.name}
             onPress={() => { select(selected === row.id ? undefined : row.id); }} />
           <Text className="font-sans text-sm font-medium text-fg">{t(`batch_${row.state}`)}</Text>
           <Text className="font-sans text-sm text-fg-muted">{counts}</Text>

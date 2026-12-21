@@ -1,3 +1,4 @@
+import { Download, ImageIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { storageOrigin, type components } from "@rescuevision/api";
 import type { Evidence } from "@rescuevision/api/src/imagery";
@@ -44,14 +45,14 @@ export function Original({ api, locale, row }: Props) {
   return <>
     {error && <p role="alert">{error}</p>}
     {image ? <>
-      <Action label={t("intakePhotoClose")} onPress={() => { show(undefined); }} />
+      <Action icon={X} compact label={t("intakePhotoClose")} onPress={() => { show(undefined); }} />
       {image.preview ? <Overlay row={row} locale={locale} preview={image.preview} width={image.width} height={image.height} /> :
         <p role="status">{t("originalPreview")}</p>}
-      <Action label={t("detectionDownload")} onPress={() => {
+      <Action icon={Download} label={t("detectionDownload")} onPress={() => {
         const suffix = image.mime === "image/png" ? ".png" : image.mime === "image/jpeg" ? ".jpg" : ".tif";
         download(image.blob, row.image_id + suffix);
       }} />
-    </> : <Action variant="secondary" disabled={busy} label={t(busy ? "loading" : "detectionOriginal")} onPress={read} />}
+    </> : <Action icon={ImageIcon} variant="secondary" disabled={busy} label={t(busy ? "loading" : "detectionOriginal")} onPress={read} />}
   </>;
 }
 
@@ -70,7 +71,7 @@ function Overlay({ locale, row, preview, width, height }: Omit<Props, "api"> & P
     [0, 0, width, height];
   const label = "phase" in row ? row.phase : zoom ? "detectionCrop" : "detectionOverlay";
   return <>
-    {detection && <Action variant="secondary" label={locale.t(zoom ? "detectionFull" : "detectionZoom")}
+    {detection && <Action icon={zoom ? ZoomOut : ZoomIn} variant="secondary" label={locale.t(zoom ? "detectionFull" : "detectionZoom")}
       onPress={() => { toggle(!zoom); }} />}
     <svg role="img" aria-label={locale.t(label)} viewBox={box.join(" ")} className="max-block-96 inline-full overflow-hidden md:max-block-144 xl:max-block-176">
       <image ref={element} width={width} height={height} onError={() => { fail(true); }} />

@@ -141,7 +141,9 @@ Smoke test a real capture from the HTTPS console. Verify that each PUT shares th
 
 ## Public basemap
 
-Before hashing the console release, install an approved public raster PMTiles v3 archive (PNG or JPEG tiles) at `$RV_WEB_ROOT/maps/basemap.pmtiles`. Include attribution in the map client. Never place private imagery, incident overlays or credentials in the web tree. Caddy serves GET and HEAD at `/maps/basemap.pmtiles` with byte ranges. Missing archives and other map paths return 404 even on HTML navigation. Without a licensed archive leave the path absent. Run `deploy/tests/basemap.sh` against the local TLS stack with the approved file to check range handling, tile type and refusals.
+Before hashing the console release, install an approved public PMTiles v3 archive at `$RV_WEB_ROOT/maps/basemap.pmtiles`. The web console draws PNG, JPEG or vector tiles; the phone app needs vector tiles with the Protomaps layers. Street names in the phone app also need label glyphs at `$RV_WEB_ROOT/maps/fonts/Noto Sans Regular/<range>.pbf`; without them the map shows no names. Include attribution in the map client. Never place private imagery, incident overlays or credentials in the web tree. Caddy serves GET and HEAD at `/maps/basemap.pmtiles` with byte ranges, and the glyph files under `/maps/fonts/`. Missing archives and other map paths return 404 even on HTML navigation. Without a licensed archive leave the path absent. Run `deploy/tests/basemap.sh` against the local TLS stack with the approved file to check range handling, tile type and refusals.
+
+For a complete stack with fictional data on one computer, see [DEMO.md](DEMO.md).
 
 ## Operational sampling
 

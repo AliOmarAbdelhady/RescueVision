@@ -1,4 +1,4 @@
-import { Images as ImagesIcon } from "lucide-react";
+import { Camera, ImageOff, ListFilter, MapPin, Images as ImagesIcon } from "lucide-react";
 import { Similar } from "./similar";
 import { JobList, Submit } from "./analysis";
 import { RasterRegistration } from "./register";
@@ -24,7 +24,7 @@ interface Panel { analyst?: boolean; uploader?: boolean; api: Captures; locale: 
 function Create({ api, locale }: Panel) {
   const { t } = locale;
   const command = useCommand({ api, locale });
-  return <Command {...command} label={t("captureAdd")} inputs={[
+  return <Command icon={Camera} {...command} label={t("captureAdd")} inputs={[
     pick(t, "source_type", t("captureSource"), sources), pick(t, "phase", t("capturePhase"), phases),
     { key: "provider", label: t("captureProvider"), schema: z.string().trim().max(120), limit: 120 },
     { key: "mission_id", label: t("captureMission"), schema: z.union([z.literal(""), z.uuid()]), limit: 36 },
@@ -53,7 +53,7 @@ function ImageDetail({ analyst, uploader, api, locale, session, id }: Panel & { 
       {row.camera_position ? <bdi>{row.camera_position.lat} · {row.camera_position.lon}</bdi> : <p>{t("captureMissing")}</p>}
       {analyst && !row.excluded && <Similar key={row.id} api={api} locale={locale} image={row.id} />}
       {row.excluded && <p>{t("captureExcludedOne")} · <bdi>{row.excluded_reason}</bdi></p>}
-      {uploader && !row.excluded && !row.camera_position && !query.isFetching && <Command {...command} label={t("imageSetLocation")} inputs={[
+      {uploader && !row.excluded && !row.camera_position && !query.isFetching && <Command icon={MapPin} {...command} label={t("imageSetLocation")} inputs={[
         ...pointFields(t),
         { key: "altitude", label: t("imageAltitude"), limit: 12, schema: altitude },
         { key: "gps_accuracy_m", label: t("imageGpsAccuracy"), limit: 10, schema: gpsAccuracy },
@@ -68,7 +68,7 @@ function ImageDetail({ analyst, uploader, api, locale, session, id }: Panel & { 
         });
         return t("done");
       }} />}
-      {uploader && !row.excluded && !query.isFetching && <Command {...command} label={t("imageExclude")} inputs={[]} run={async () => {
+      {uploader && !row.excluded && !query.isFetching && <Command icon={ImageOff} destructive {...command} label={t("imageExclude")} inputs={[]} run={async () => {
         await api.exclude(session, row.id);
         return t("imageExcluded");
       }} />}
@@ -83,11 +83,11 @@ function Images({ analyst, uploader, api, locale, session }: Panel & { session: 
   const query = api.useImages(session, missing);
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <>
-    <Action variant="secondary" label={t(missing ? "captureAll" : "captureMissing")}
+    <Action icon={ListFilter} variant="secondary" label={t(missing ? "captureAll" : "captureMissing")}
       onPress={() => { select(undefined); filter(!missing); }} />
     <Results query={query} locale={locale} empty={rows?.length === 0}>
       {rows?.map(row => <div className="grid min-inline-0 gap-2 border-bs border-border pbs-3" key={row.id}>
-        <Action expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+        <Action icon={Camera} expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p>{t(row.spectral_band)} · {t(row.media_kind)}</p>
         {row.excluded && <p>{t("captureExcludedOne")}</p>}
         {row.id === id && <ImageDetail analyst={analyst} uploader={uploader} api={api} locale={locale} id={id} session={session} />}
@@ -138,7 +138,7 @@ export default function Inventory({ client, scope, incident, user, locale, writa
     {rows && writable && user.permissions.includes("imagery.upload") && <Create api={api} locale={locale} />}
     <Results query={query} locale={locale} empty={rows?.length === 0}>
       {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-        <Action expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+        <Action icon={Camera} expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p className="flex items-center gap-2 font-medium">
           <ImagesIcon aria-hidden className="block-4 inline-4 shrink-0 text-fg-muted" />
           {t(row.source_type)} · {t(row.phase)} · {t(row.status)}

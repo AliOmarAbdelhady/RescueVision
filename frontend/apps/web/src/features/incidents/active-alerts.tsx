@@ -1,4 +1,4 @@
-import { BellRing } from "lucide-react";
+import { MapPinned, BellRing } from "lucide-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ApiError, useActiveAlerts, type Gateway, type Profile } from "@rescuevision/api";
@@ -27,13 +27,13 @@ function Feed({ client, user, locale }: Props) {
       <p role="status">{t("loading")}</p>
     </Results>
   </section>;
-  return <aside aria-label={t("alertActive")} className="grid min-inline-0 gap-2 rounded-lg border-s-4 border-severity-critical bg-surface p-3 shadow-panel">
+  return <aside aria-label={t("alertActive")} className="grid min-inline-0 gap-2 rounded-lg border border-severity-critical/50 bg-surface p-3 shadow-panel">
     <div className="flex flex-wrap items-center gap-2">
       <p role="alert" className="line-clamp-2 min-inline-0 flex-1 wrap-anywhere font-semibold text-severity-critical">
         {t("alertActive")} · <bdi>{first.incident_name}</bdi> · <bdi>{first.title}</bdi>
       </p>
       {query.error && <strong>{t("stale")}</strong>}
-      <Action expanded={expanded} label={t(expanded ? "back" : "reviewActiveAlerts")} variant="secondary" onPress={() => { expand(!expanded); }} />
+      <Action icon={BellRing} expanded={expanded} label={t(expanded ? "back" : "reviewActiveAlerts")} variant="secondary" onPress={() => { expand(!expanded); }} />
     </div>
     {expanded && <div className="max-block-64 overflow-y-auto overscroll-contain p-2">
       {failed && <p role="alert">{t("errors.unknown")}</p>}
@@ -42,7 +42,7 @@ function Feed({ client, user, locale }: Props) {
           {rows.map(row => <li key={row.id} className="grid gap-2 border-bs border-border pbs-3">
             <strong className="min-inline-0 wrap-anywhere"><bdi>{row.incident_name}</bdi> · <bdi>{row.title}</bdi></strong>
             <p>{t("severity")} {row.severity.toLocaleString(locale.locale)} · <time dateTime={row.triggered_at}>{new Date(row.triggered_at).toLocaleString(locale.locale)}</time></p>
-            <Action label={t("openIncident")} disabled={!query.isSuccess || query.fetchStatus !== "idle"} variant="secondary" onPress={() => { open(row.incident_id); }} />
+            <Action icon={MapPinned} label={t("openIncident")} disabled={!query.isSuccess || query.fetchStatus !== "idle"} variant="secondary" onPress={() => { open(row.incident_id); }} />
           </li>)}
         </ul>
       </Results>

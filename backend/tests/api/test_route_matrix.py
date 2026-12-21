@@ -2137,6 +2137,16 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         denied_role="AGENCY_ADMIN",
         incident_scoped=True,
     ),
+    ("GET", "/api/v1/incidents/{incident_id}/map"): RouteCases(
+        allowed=("authorized staff",),
+        denied=("wrong role or identity",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/map"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=True,
+    ),
     ("GET", "/api/v1/incidents/{incident_id}/exports/geojson"): RouteCases(
         allowed=("authorized staff",),
         denied=("wrong role or identity",),
