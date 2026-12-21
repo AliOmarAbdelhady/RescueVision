@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from rescuevision_api.core.pagination import Position
 from rescuevision_api.routing import schemas as m
+from rescuevision_api.routing.directions import steps
 
 
 async def endpoints(session: AsyncSession, incident: UUID, body: m.Request) -> m.Endpoints | None:
@@ -90,7 +91,42 @@ async def options(
             "algorithm": algorithm,
         },
     )
-    return [m.Option.model_validate(row) for row in rows.mappings()]
+    found = [m.Option.model_validate(row) for row in rows.mappings()]
+    streets = await _steps(session, [(o.segment_ids, o.reversed_edges) for o in found])
+    return [o.model_copy(update={"steps": s}) for o, s in zip(found, streets, strict=True)]
+
+
+async def _steps(
+    session: AsyncSession, paths: list[tuple[list[int], list[bool]]]
+) -> list[list[m.Step]]:
+    """Directions for every path in one query."""
+    edges = [(i, *edge) for i, path in enumerate(paths) for edge in zip(*path, strict=True)]
+    rows = await session.execute(
+        text("""
+        SELECT u.path,s.name AS street,s.length_m,
+               jsonb_build_object('lon',ST_X(ST_StartPoint(d.line)),
+                                  'lat',ST_Y(ST_StartPoint(d.line))) AS start,
+               coalesce(degrees(ST_Azimuth(ST_StartPoint(d.line)::geography,
+                        ST_PointN(d.line,2)::geography)),0) AS heading_start,
+               coalesce(degrees(ST_Azimuth(ST_PointN(d.line,-2)::geography,
+                        ST_EndPoint(d.line)::geography)),0) AS heading_end
+        FROM unnest(CAST(:paths AS integer[]),CAST(:ids AS bigint[]),CAST(:back AS boolean[]))
+             WITH ORDINALITY u(path,id,back,ord)
+        JOIN road_segments s ON s.id=u.id
+        CROSS JOIN LATERAL (
+          SELECT CASE WHEN u.back THEN ST_Reverse(s.geom) ELSE s.geom END AS line) d
+        ORDER BY u.ord
+    """),
+        {
+            "paths": [path for path, _, _ in edges],
+            "ids": [segment for _, segment, _ in edges],
+            "back": [back for _, _, back in edges],
+        },
+    )
+    legs: list[list[m.Leg]] = [[] for _ in paths]
+    for row in rows.mappings():
+        legs[row["path"]].append(m.Leg.model_validate(row))
+    return [steps(path) for path in legs]
 
 
 async def blockers(session: AsyncSession, incident: UUID, depth: int) -> list[int]:
@@ -234,6 +270,14 @@ async def detail(session: AsyncSession, incident: UUID, route: UUID) -> m.Detail
                ST_AsGeoJSON(r.geom)::jsonb->'coordinates' AS coordinates,
                ARRAY(SELECT segment_id FROM route_segments WHERE route_id=r.id
                      ORDER BY seq) AS segment_ids,
+               ARRAY(SELECT NOT coalesce(e.source IN (e.prev_source,e.prev_target),
+                               ST_Equals(ST_StartPoint(e.geom),ST_StartPoint(r.geom)))
+                     FROM (SELECT rs.seq,s.source,s.geom,
+                                  lag(s.source) OVER w AS prev_source,
+                                  lag(s.target) OVER w AS prev_target
+                           FROM route_segments rs JOIN road_segments s ON s.id=rs.segment_id
+                           WHERE rs.route_id=r.id WINDOW w AS (ORDER BY rs.seq)) e
+                     ORDER BY e.seq) AS reversed_edges,
                ARRAY(SELECT s.id FROM road_segments s JOIN route_segments rs ON s.id=rs.segment_id
                      WHERE rs.route_id=r.id AND s.condition='UNKNOWN' ORDER BY rs.seq) AS unverified
         FROM routes r LEFT JOIN compound_alerts a ON a.id=r.invalidated_by_alert_id
@@ -245,7 +289,11 @@ async def detail(session: AsyncSession, incident: UUID, route: UUID) -> m.Detail
         .mappings()
         .one_or_none()
     )
-    return m.Detail.model_validate(row) if row else None
+    if row is None:
+        return None
+    found = m.Detail.model_validate(row)
+    (streets,) = await _steps(session, [(found.segment_ids, row["reversed_edges"])])
+    return found.model_copy(update={"steps": streets})
 
 
 async def mission_route(session: AsyncSession, mission: UUID) -> tuple[UUID, UUID] | None:

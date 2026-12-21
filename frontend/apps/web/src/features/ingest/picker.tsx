@@ -1,4 +1,4 @@
-import { FolderUp } from "lucide-react";
+import { FileWarning, ListPlus, X, FolderUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { language } from "@rescuevision/i18n";
 import { Action, FilesField } from "@rescuevision/ui";
@@ -19,14 +19,14 @@ export function LeftOut({ skipped, locale }: { skipped: Selection["skipped"]; lo
   const [shown, show] = useState(page);
   if (!skipped.length) return null;
   return <>
-    <Action variant="secondary" expanded={open} label={fill(t("ingestLeftOut"), { count: skipped.length.toLocaleString(locale.locale) })}
+    <Action icon={FileWarning} variant="secondary" expanded={open} label={fill(t("ingestLeftOut"), { count: skipped.length.toLocaleString(locale.locale) })}
       onPress={() => { toggle(!open); }} />
     {open && <ul className="grid min-inline-0 gap-2 text-sm">
       {skipped.slice(0, shown).map((item, index) => <li key={index} className="wrap-anywhere border-s-2 border-field-edge ps-3">
         <bdi>{item.path}</bdi> · {t(`skip_${item.reason}`)}
       </li>)}
     </ul>}
-    {open && skipped.length > shown && <Action variant="secondary" label={t("more")} onPress={() => { show(shown + page); }} />}
+    {open && skipped.length > shown && <Action icon={ListPlus} variant="secondary" label={t("more")} onPress={() => { show(shown + page); }} />}
   </>;
 }
 
@@ -66,7 +66,7 @@ export function Picker({ locale, disabled, choose }: { locale: Locale; disabled?
     </div>
     {busy && <div className="flex flex-wrap items-center gap-3">
       <p role="status">{fill(t("ingestReading"), { count: found.toLocaleString(locale.locale) })}</p>
-      <Action variant="secondary" label={t("cancel")} onPress={() => { reading.current?.abort(); }} />
+      <Action icon={X} variant="secondary" label={t("cancel")} onPress={() => { reading.current?.abort(); }} />
     </div>}
     {failed && <p role="alert">{t("ingestReadFailed")}</p>}
   </div>;

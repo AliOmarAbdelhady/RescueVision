@@ -1,8 +1,8 @@
-import { Inbox } from "lucide-react";
+import { ListPlus, RefreshCw, Inbox } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { ApiError, type Directory, type Profile } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { fill, moment, type language } from "@rescuevision/i18n";
 import { Action, type Failure, type Input } from "@rescuevision/ui";
 
 export interface AdminProps {
@@ -12,13 +12,7 @@ export interface AdminProps {
 }
 type Locale = AdminProps["locale"];
 
-const roleCodes = ["PLATFORM_ADMIN", "AGENCY_ADMIN", "COMMANDER", "ANALYST", "FIELD_RESPONDER"] as const;
-function known(code: string): code is typeof roleCodes[number] {
-  return (roleCodes as readonly string[]).includes(code);
-}
-export function roleLabel(t: Locale["t"], code: string, name = code) {
-  return known(code) ? t(code) : name;
-}
+export { roleLabel } from "@rescuevision/i18n";
 
 // Mirrors the server's manages() for presentation only; the server still decides (W12).
 export function manages(user: Profile, person: { agency_id: string | null; role_code: string }) {
@@ -60,7 +54,7 @@ export function Results({ locale, query, empty, children }: {
   const { error } = query;
   const denied = error instanceof ApiError && denials.includes(error.status);
   const stale = Boolean(error) && !denied && query.dataUpdatedAt > 0;
-  const stamp = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
+  const stamp = t("updated").replace("{time}", moment(locale, query.dataUpdatedAt));
   function run(action: () => Promise<unknown>) {
     fail(false);
     action().catch(() => { fail(true); });
@@ -73,11 +67,19 @@ export function Results({ locale, query, empty, children }: {
     {!denied && (!error || stale) && (empty ? <p role="status" className="flex items-center justify-center gap-2 border-bs border-border py-4 text-center text-sm text-fg-muted"><Inbox aria-hidden className="block-5 inline-5 shrink-0" />{t("noRecords")}</p> : children)}
     <div data-footer="" className="flex flex-wrap items-center justify-end gap-2 border-bs border-border pbs-3">
       {query.dataUpdatedAt > 0 && !denied && <p className="me-auto text-sm text-fg-muted tabular-nums">{stamp}</p>}
-      {query.hasNextPage && !error && query.fetchNextPage && <Action label={t("more")}
+      {query.hasNextPage && !error && query.fetchNextPage && <Action icon={ListPlus} label={t("more")}
         disabled={query.isFetching} onPress={() => { if (query.fetchNextPage) run(query.fetchNextPage); }} />}
-      <Action variant="secondary" label={t(error ? "retry" : "refresh")}
+      <Action icon={RefreshCw} compact={!error} variant="secondary" label={t(error ? "retry" : "refresh")}
         disabled={query.isFetching} onPress={() => { run(query.refetch); }} />
     </div>
+  </div>;
+}
+
+// A section title with its actions beside it. An opened form takes the full row below (workspace.css).
+export function Heading({ title, children }: { title: string; children?: ReactNode }) {
+  return <div data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2">
+    <h3 className="me-auto text-xl">{title}</h3>
+    {children}
   </div>;
 }
 
@@ -85,10 +87,7 @@ export function text(key: string, label: string, initial = "", limit = 120): Inp
   return { key, label, initial, limit, schema: z.string().trim().min(1).max(limit) };
 }
 
-// Fill {name} placeholders of a translated template.
-export function fill(template: string, values: Record<string, string>) {
-  return template.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
-}
+export { fill };
 
 // Accept Arabic-Indic digits as typed and send ASCII on the wire.
 export function ascii(input: string | undefined) {

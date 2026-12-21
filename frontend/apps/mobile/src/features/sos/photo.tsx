@@ -1,3 +1,4 @@
+import { Camera, Paperclip, RefreshCw, Trash2 } from "lucide-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import type { CitizenSession, Gateway, PhotoDraft, Scope, StaffMedia } from "@rescuevision/api";
@@ -38,8 +39,8 @@ function Verification(props: Props & {
     <Status query={query} locale={locale} />
     {row && <Text className="font-sans text-base text-fg">{locale.t(states[row.status])}</Text>}
     {row?.status === "REJECTED" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{rejection(locale.t, row.reject_code)}</Text>}
-    {row?.status === "PENDING" && <Action label={locale.t("retry")} onPress={retry} />}
-    {accepted && <Action label={locale.t("requests" in props ? "helpPhotoAttach" : props.casePhoto ? "casePhotoAttach" : purpose === "HAZARD_PHOTO" ? "helpPhotoAttach" : "sosPhotoAttach")} onPress={() => { attach(accepted); }} />}
+    {row?.status === "PENDING" && <Action icon={RefreshCw} label={locale.t("retry")} onPress={retry} />}
+    {accepted && <Action icon={Paperclip} label={locale.t("requests" in props ? "helpPhotoAttach" : props.casePhoto ? "casePhotoAttach" : purpose === "HAZARD_PHOTO" ? "helpPhotoAttach" : "sosPhotoAttach")} onPress={() => { attach(accepted); }} />}
   </>;
 }
 
@@ -85,7 +86,7 @@ export function Photo(props: Props) {
     {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{error}</Text>}
     {busy ? <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text> : draft && id ?
       <Verification {...props} api={service.api} draft={draft} id={id} retry={retry} /> :
-      <Action variant="secondary" label={t(draft ? error ? "retry" : "helpPhotoResume" : "sosPhotoPick")} onPress={retry} />}
-    {(draft !== undefined || busy) && <Action variant="secondary" label={t("sosPhotoRemove")} onPress={() => { removed.current = true; running.current?.abort(); props.attach(); }} />}
+      <Action icon={Camera} variant="secondary" label={t(draft ? error ? "retry" : "helpPhotoResume" : "sosPhotoPick")} onPress={retry} />}
+    {(draft !== undefined || busy) && <Action icon={Trash2} variant="secondary" label={t("sosPhotoRemove")} onPress={() => { removed.current = true; running.current?.abort(); props.attach(); }} />}
   </View>;
 }

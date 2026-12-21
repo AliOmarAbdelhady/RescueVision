@@ -1,3 +1,4 @@
+import { ClipboardCheck, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import type { AssistanceCase, Cases } from "@rescuevision/api";
@@ -15,7 +16,7 @@ function Assignment({ api, locale, row, decide }: Props & { decide: Decide }) {
   const available = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items)
     .filter(mission => mission.incident_id === row.incident_id && mission.status !== "CANCELLED" && mission.status !== "COMPLETED") : [];
   return <Results query={query} locale={locale} empty={!available.length}>
-    {!query.isFetching && <Command {...command} label={t("caseAssign")} inputs={[{
+    {!query.isFetching && <Command icon={UserRoundPlus} {...command} label={t("caseAssign")} inputs={[{
       key: "mission_id", label: t("caseChooseMission"), schema: z.uuid(), limit: 36,
       choices: available.map(item => ({ value: item.id, label: item.code + " · " + item.title })),
     }]} run={values => {
@@ -46,7 +47,7 @@ export function Decisions(props: Props) {
   if (row.status !== "DETECTED") return null;
   return <>
     <p>{t("caseManual")}</p>
-    <Command {...command} label={t("caseVerify")} inputs={[
+    <Command icon={ClipboardCheck} {...command} label={t("caseVerify")} inputs={[
       { key: "note", label: t("caseVerifyNote"), limit: 500, schema: z.string().trim().max(500) },
     ]} run={values => decide(() => api.verify(row.id, values.note?.trim() ? values.note.trim() : null))} />
   </>;

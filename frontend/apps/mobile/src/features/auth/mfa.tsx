@@ -1,3 +1,4 @@
+import { KeyRound, ShieldCheck, X } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { ApiError, useEnrollment, validProof, type Challenge, type Profile, type StaffSession } from "@rescuevision/api";
@@ -20,16 +21,16 @@ export function Proof({ locale, verify, cancel }: {
     <Field label={t(totp ? "mfaTotp" : "mfaRecovery")} secret value={code} maxLength={totp ? 6 : 16}
       onChange={value => { set(value.replace(/[٠-٩]/g, digit => String(digit.charCodeAt(0) - 1632))); warn(false); }}
       error={invalid ? t("invalidField") : undefined} />
-    <Action label={t(busy ? "loading" : "mfaVerify")} disabled={busy} onPress={() => {
+    <Action icon={ShieldCheck} label={t(busy ? "loading" : "mfaVerify")} disabled={busy} onPress={() => {
       if (!validProof(method, code)) { warn(true); return; }
       set("");
       lock(true);
       verify(method, code).catch(() => { warn(true); }).finally(() => { lock(false); });
     }} />
     {cancel && <>
-      <Action label={t(totp ? "mfaUseRecovery" : "mfaUseTotp")} disabled={busy} variant="secondary"
+      <Action icon={KeyRound} label={t(totp ? "mfaUseRecovery" : "mfaUseTotp")} disabled={busy} variant="secondary"
         onPress={() => { set(""); warn(false); select(totp ? "RECOVERY" : "TOTP"); }} />
-      <Action label={t("cancel")} disabled={busy} variant="secondary" onPress={cancel} />
+      <Action icon={X} label={t("cancel")} disabled={busy} variant="secondary" onPress={cancel} />
     </>}
   </View>;
 }
@@ -53,10 +54,10 @@ export function Setup({ session, actor, locale, finish, hidden, cancel }: {
         <Text className="font-sans text-base text-fg">{t("mfaSave")}</Text>
         {stage.codes.map((code, index) => <Text key={index} className="font-mono text-sm text-fg">{code}</Text>)}
       </>}
-      <Action disabled={busy} label={t(busy ? "loading" : stage.step === "save" ? "mfaSaved" :
+      <Action icon={ShieldCheck} disabled={busy} label={t(busy ? "loading" : stage.step === "save" ? "mfaSaved" :
         stage.step === "refresh" ? "mfaRefresh" : "mfaStart")} onPress={next} />
     </>}
     {cancel && (stage.step === "start" || stage.step === "confirm") &&
-      <Action label={t("cancel")} disabled={busy} variant="secondary" onPress={cancel} />}
+      <Action icon={X} label={t("cancel")} disabled={busy} variant="secondary" onPress={cancel} />}
   </View>;
 }

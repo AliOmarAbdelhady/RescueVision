@@ -11,6 +11,7 @@ import { Oswald_700Bold } from "@expo-google-fonts/oswald/700Bold";
 import { RecoveryBoundary } from "@rescuevision/ui/native";
 import { language } from "@rescuevision/i18n";
 import { LaunchIntro } from "../src/launch-intro";
+import { StatusBackdrop } from "../src/appearance";
 
 // Keep the native splash up until the animated intro has drawn its matching first frame.
 SplashScreen.preventAutoHideAsync().catch((cause: unknown) => { console.warn(cause); });
@@ -24,9 +25,12 @@ export default function Layout() {
     Oswald: Oswald_700Bold,
   });
   const [intro, setIntro] = useState(true);
+  const [light, setLight] = useState(false);
   if (!loaded && !error) return null;
   return <RecoveryBoundary locale={locale}>
-    <Stack screenOptions={{ headerShown: false, animation: "fade" }} />
+    <StatusBackdrop.Provider value={setLight}>
+      <Stack screenOptions={{ headerShown: false, animation: "fade", statusBarStyle: !intro && light ? "dark" : "light" }} />
+    </StatusBackdrop.Provider>
     {intro && <LaunchIntro locale={locale} done={() => { setIntro(false); }} />}
   </RecoveryBoundary>;
 }

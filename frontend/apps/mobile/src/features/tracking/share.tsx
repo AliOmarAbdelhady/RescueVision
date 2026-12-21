@@ -1,4 +1,4 @@
-import { LocateFixed } from "lucide-react-native";
+import { ChevronDown, CircleCheck, LocateFixed, Navigation, RefreshCw, Trash2, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { savedProblem, type Command, type Gateway } from "@rescuevision/api";
@@ -128,7 +128,7 @@ export function SharePosition({ client, actor, incident, locale, saving }: Props
     .replace("{seconds}", Math.max(0, Math.floor(age / 1000)).toLocaleString(locale.locale))
     .replace("{accuracy}", Number(fix.accuracy).toLocaleString(locale.locale));
   const failure = savedProblem(saved?.last_error ?? null);
-  return <FieldPanel>
+  return <FieldPanel motif="routes">
     <SectionHeading icon={LocateFixed} label={t("positionOnce")} />
     {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
     {issue && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(issue)}</Text>}
@@ -143,16 +143,16 @@ export function SharePosition({ client, actor, incident, locale, saving }: Props
       <Text className="font-sans text-sm text-fg-muted">{new Date(row.queued_at).toLocaleString(locale.locale)} · {t("positionReview")}</Text>
       <Text className="font-sans text-base text-fg">{t(savedProblem(row.last_error) ?? "errors.unknown")}</Text>
       {deleting === row.id ? <>
-        <Action label={t("continueAction")} disabled={busy} onPress={() => {
+        <Action icon={CircleCheck} label={t("continueAction")} disabled={busy} onPress={() => {
           remove(row.id).catch(() => { report("positionStorage"); });
         }} />
-        <Action label={t("cancel")} variant="secondary" onPress={() => { confirm(undefined); }} />
-      </> : <Action label={t("sosDismiss")} variant="secondary" disabled={busy} onPress={() => { confirm(row.id); }} />}
+        <Action icon={X} label={t("cancel")} variant="secondary" onPress={() => { confirm(undefined); }} />
+      </> : <Action icon={Trash2} label={t("sosDismiss")} variant="secondary" disabled={busy} onPress={() => { confirm(row.id); }} />}
     </View>)}
-    {reviews.length > reviewCount && <Action variant="secondary" label={t("more")} onPress={() => { expand(value => value + 5); }} />}
-    {!pending && <Action label={t("positionMeasureNow")} disabled={busy} variant="secondary"
+    {reviews.length > reviewCount && <Action icon={ChevronDown} variant="quiet" label={t("more")} onPress={() => { expand(value => value + 5); }} />}
+    {!pending && <Action icon={LocateFixed} label={t("positionMeasureNow")} disabled={busy} variant="secondary"
       onPress={() => { run(true).catch(() => { report("positionDenied"); }); }} />}
-    {(pending || fix !== undefined) && <Action label={t(pending ? "positionRetry" : "positionSend")} disabled={busy}
+    {(pending || fix !== undefined) && <Action icon={pending ? RefreshCw : Navigation} label={t(pending ? "positionRetry" : "positionSend")} disabled={busy}
       onPress={() => { run(false).catch(() => { report("positionStorage"); }); }} />}
   </FieldPanel>;
 }

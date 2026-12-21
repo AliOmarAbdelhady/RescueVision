@@ -21,10 +21,23 @@ const pathData = metrics.extend({
 });
 
 type Model = components["schemas"];
+export type RouteStep = Model["Step"];
+export type RouteOption = Model["Option"];
+const single = (body: Model["Request"]) =>
+  [body.destination, body.destination_case_id, body.destination_facility_id].filter(Boolean).length === 1;
 const option = pathData.and(z.object({ reversed_edges: z.array(z.boolean()) }))
   .refine(row => row.reversed_edges.length === row.segment_ids.length);
 const planShape = z.object({ options: z.array(option).max(3), blocking_segments: z.array(z.int().positive()) })
   .refine(plan => new Set(plan.options.map(row => row.rank)).size === plan.options.length);
+
+// Directions for one vehicle, before any mission is chosen. Nothing is stored.
+export async function directions(client: Gateway, incident: string, request: Model["Request"], signal: AbortSignal) {
+  const body = checked(routeRequest, request);
+  if (!single(body)) throw new ApiError(422, "invalid_input");
+  const { data } = await client.POST("/api/v1/incidents/{incident_id}/routes/plan",
+    { params: { path: { incident_id: uuid(incident) } }, body, signal });
+  return checked(routePlan.and(planShape), data);
+}
 
 export function routes(client: Gateway, scope: Scope, incident: string, mission: string) {
   const path = { incident_id: uuid(incident) };
@@ -35,7 +48,7 @@ export function routes(client: Gateway, scope: Scope, incident: string, mission:
     useChanges: () => useScopeChanges(scope),
     async plan(request: Model["Request"]) {
       const body = checked(routeRequest.and(matching), request);
-      if ([body.destination, body.destination_case_id, body.destination_facility_id].filter(Boolean).length !== 1) {
+      if (!single(body)) {
         throw new ApiError(422, "invalid_input");
       }
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/routes/plan", { params: { path }, body });

@@ -1,3 +1,4 @@
+import { Building2, ChevronLeft, ChevronRight, Milestone, Scan, TriangleAlert, VectorSquare, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { buildings } from "@rescuevision/api/src/buildings";
 import { hazards, roads, viewport, zones, type useIncident } from "@rescuevision/api";
@@ -14,6 +15,7 @@ type Context = Pick<Props, "client" | "scope" | "locale"> & {
   select?: (id: string | undefined) => void;
 };
 type Details = Partial<Record<Layer, Map<string, string>>>;
+const layerIcons = { incidentArea: Scan, roads: Milestone, buildings: Building2, hazards: TriangleAlert, zones: VectorSquare };
 const grades = ["NO_DAMAGE", "MINOR", "MAJOR", "DESTROYED", "UNCLASSIFIED"] as const;
 
 function Display({ layers, details, partial, context: { locale, selected, select } }: { layers: Layers; details: Details; partial: boolean; context: Context }) {
@@ -43,7 +45,7 @@ function Display({ layers, details, partial, context: { locale, selected, select
   const [drawn] = useState(webgl);
   return <div data-cartography="" className="grid min-inline-0 gap-2">
     <div className="flex flex-wrap gap-1 rounded-lg border border-border/70 bg-surface-raised p-1 backdrop-blur-panel" role="group" aria-label={t("incidentLayers")}>
-      {keys.map(key => <Action key={key} variant="secondary" label={t(key)} pressed={!hidden.includes(key)}
+      {keys.map(key => <Action icon={layerIcons[key]} key={key} variant="secondary" label={t(key)} pressed={!hidden.includes(key)}
         disabled={!layers[key]?.features.length}
         onPress={() => { hide(current => current.includes(key) ? current.filter(value => value !== key) : [...current, key]); }} />)}
     </div>
@@ -53,7 +55,7 @@ function Display({ layers, details, partial, context: { locale, selected, select
     {!rows.length && <p role="status">{t("awaitingLocations")}</p>}
     {active && <div className="flex min-inline-0 items-center justify-between gap-2 border-s-2 border-gold ps-2">
       <p role="status" className="min-inline-0 wrap-anywhere text-sm"><bdi>{active.label}</bdi></p>
-      <Action variant="secondary" label={t("clearHighlight")} onPress={() => {
+      <Action icon={X} variant="secondary" label={t("clearHighlight")} onPress={() => {
         if (active.layer === "zones" && select) select(undefined);
         highlight({ key: "", zone: selected });
       }} />
@@ -62,7 +64,7 @@ function Display({ layers, details, partial, context: { locale, selected, select
       {grades.map(grade => <li key={grade} className="flex items-center gap-1"><span data-grade={grade} className="block-2 inline-2 rounded-sm" />{t(grade)}</li>)}
     </ul>}
     <div className="flex flex-wrap items-center gap-2">
-      <Action variant="secondary" label={t("inspectFeatures")} expanded={open} disabled={!rows.length}
+      <Action icon={Scan} variant="secondary" label={t("inspectFeatures")} expanded={open} disabled={!rows.length}
         onPress={() => { expand(!open); }} />
       {drawn && available && <HeightControl locale={locale} available={available} raised={raised} raise={raise} />}
     </div>
@@ -70,12 +72,12 @@ function Display({ layers, details, partial, context: { locale, selected, select
       <p className="text-xs text-fg-muted">{t("hazardMapNote")}</p>
       <ul className="grid gap-1" aria-label={t("loadedFeatures")}>
         {rows.slice(start, start + 10).map(row => <li key={row.key} className="grid gap-1">
-          <Action variant={active?.key === row.key ? "primary" : "secondary"} pressed={active?.key === row.key} label={row.label} onPress={() => { choose(row.key); }} />
+          <Action icon={layerIcons[row.layer]} variant={active?.key === row.key ? "primary" : "secondary"} pressed={active?.key === row.key} label={row.label} onPress={() => { choose(row.key); }} />
         </li>)}
       </ul>
       <div className="flex flex-wrap gap-2">
-        {start > 0 && <Action variant="secondary" label={t("overlayPrevious")} onPress={() => { move(start - 10); }} />}
-        {start + 10 < rows.length && <Action variant="secondary" label={t("overlayNext")} onPress={() => { move(start + 10); }} />}
+        {start > 0 && <Action icon={ChevronLeft} variant="secondary" label={t("overlayPrevious")} onPress={() => { move(start - 10); }} />}
+        {start + 10 < rows.length && <Action icon={ChevronRight} variant="secondary" label={t("overlayNext")} onPress={() => { move(start + 10); }} />}
       </div>
     </div>}
   </div>;

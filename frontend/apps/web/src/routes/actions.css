@@ -1,0 +1,56 @@
+@reference "../../../../packages/config/tailwind/theme.css";
+
+@layer utilities {
+  [data-jumps] a { @apply gap-2; }
+  [data-jumps] a > svg { @apply block-4 inline-4 shrink-0 text-accent; }
+  [data-action] { @apply inline-flex items-center justify-center gap-2; }
+  [data-action="secondary"] > [data-glyph] { @apply text-accent; }
+  [data-action]:is([aria-expanded=true], [aria-pressed=true]) > [data-glyph],
+  [data-action="secondary"]:enabled:is(:hover,:focus-visible) > [data-glyph] { @apply text-accent; }
+  [dir=rtl] [data-glyph]:is(.lucide-arrow-left,.lucide-arrow-right,.lucide-chevron-left,.lucide-chevron-right,.lucide-chevrons-left,.lucide-log-in,.lucide-log-out) {
+    @apply -scale-x-100;
+  }
+
+  /* Trust the glyph in a familiar row. A keyboard user can also read its label on focus. */
+  @media (pointer: fine) and (hover: hover) {
+    [data-action][data-compact] { @apply relative rounded-full px-2; }
+    [data-action="secondary"][data-compact] { @apply border-transparent bg-transparent hover:bg-field; }
+    [data-action][data-compact]:not(:focus-visible) > span { @apply sr-only; }
+    [data-action][data-compact]:focus-visible > span {
+      @apply pointer-events-none absolute inset-be-full end-0 z-10 mbe-2 inline-max max-inline-48 rounded-lg border border-border bg-surface p-2 text-start text-sm text-fg shadow-panel;
+    }
+  }
+
+  [data-action][data-subject] {
+    @apply inline-full flex-row-reverse justify-between gap-3 border-0 bg-transparent text-start hover:bg-field focus-visible:bg-field;
+  }
+  [data-action][data-subject] > [data-glyph] { @apply block-5 inline-5; }
+  [data-segments] > [data-action][aria-pressed=true] { @apply bg-accent/10 text-fg shadow-action; }
+  [data-segments] > [data-action][aria-pressed=true]:has([data-glyph])::before,
+  #workspace [data-fold] > [data-action][aria-expanded]:has([data-glyph])::before { display: none; }
+  [data-segments] > [data-action][aria-pressed=false] > [data-glyph] { @apply text-fg-muted; }
+
+  #workspace [data-tool] [data-action="secondary"][data-destructive],
+  [data-action="secondary"][data-destructive] > [data-glyph],
+  [data-action="secondary"][data-destructive]:enabled:is(:hover,:focus-visible) > [data-glyph] {
+    @apply text-severity-critical;
+  }
+  [data-action="primary"][data-destructive] { @apply bg-severity-critical text-surface; }
+  [data-action="secondary"][data-destructive]:enabled:hover { @apply border-severity-critical/40 bg-severity-critical/10; }
+  [data-command] > div:has(> [data-toggle]) { @apply self-end; }
+  [data-toggle]:has(:focus-visible) { @apply border-accent; }
+  [data-toggle]:has(:disabled) { @apply cursor-not-allowed opacity-60; }
+  [data-toggle]:has(:checked) [data-track] > span { @apply translate-x-full; }
+  [dir=rtl] [data-toggle]:has(:checked) [data-track] > span { @apply -translate-x-full; }
+  input[type=checkbox]:not([role=switch]) { @apply block-6 inline-6 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed; }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion=off]) {
+      [data-action] > [data-glyph], [data-toggle] [data-track] { transition: color var(--duration-press), background-color var(--duration-press); }
+      [data-toggle] [data-track] > span { transition: translate var(--duration-enter) var(--ease-settle); }
+      [data-action] .lucide-loader-circle { @apply animate-spin; }
+    }
+  }
+  @media (forced-colors: active) {
+    [data-track], [data-track] > span { @apply outline; }
+  }
+}

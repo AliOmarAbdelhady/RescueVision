@@ -12,6 +12,7 @@ from rescuevision_api.core.pagination import PageQuery
 
 Accuracy = Annotated[float, Field(ge=0.01, le=10000, allow_inf_nan=False)]
 Message = Annotated[LongText, Field(max_length=500)]
+AgencyType = Literal["GOVERNMENT", "POLICE", "EMS", "FIRE"]
 State = Literal["TRIGGERED", "ACKNOWLEDGED", "RESOLVED"]
 
 
@@ -68,6 +69,10 @@ class Latest(BaseModel):
     recorded_at: datetime
     age_seconds: int
     is_stale: bool
+    full_name: str | None = None
+    agency_type: AgencyType | None = None
+    team_name: str | None = None
+    call_sign: str | None = None
 
 
 class Sample(Fix):

@@ -141,7 +141,13 @@ Smoke test a real capture from the HTTPS console. Verify that each PUT shares th
 
 ## Public basemap
 
-Before hashing the console release, install an approved public raster PMTiles v3 archive (PNG or JPEG tiles) at `$RV_WEB_ROOT/maps/basemap.pmtiles`. Include attribution in the map client. Never place private imagery, incident overlays or credentials in the web tree. Caddy serves GET and HEAD at `/maps/basemap.pmtiles` with byte ranges. Missing archives and other map paths return 404 even on HTML navigation. Without a licensed archive leave the path absent. Run `deploy/tests/basemap.sh` against the local TLS stack with the approved file to check range handling, tile type and refusals.
+The production command `VITE_STORAGE_ORIGIN=https://rescuevision.app pnpm --filter web build` installs the [Cairo map release](https://github.com/AliOmarAbdelhady/RescueVision/releases/tag/cairo-basemap-20261220) before the server hashes the console. `frontend/tooling/scripts/public-map.ts` verifies each file against its SHA-256 digest in `cairo-20261220.json`. A failed download or mismatched checksum stops the build. Git contains only the manifest. Keep the map, ten Noto Sans Regular glyph ranges and the OFL license together. To update the basemap, publish a new asset version, review the new file hashes and update the script and manifest in the same PR. The local demo uses its separate cache.
+
+The public extract contains the Cairo area only, with zoom levels 0 through 15. It excludes the second exercise, private imagery and all incident records. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via Protomaps with Natural Earth. The font license ships at `/NotoSans-OFL.txt`.
+
+For other origins, install an approved public PMTiles v3 archive at `$RV_WEB_ROOT/maps/basemap.pmtiles` before hashing the console release. The web console draws PNG, JPEG or vector tiles; the phone app needs vector tiles with the Protomaps layers. Street names in the phone app also need label glyphs at `$RV_WEB_ROOT/maps/fonts/Noto Sans Regular/<range>.pbf`; without them the map shows no names. Include attribution in the map client. Never place private imagery, incident overlays or credentials in the web tree. Caddy serves GET and HEAD at `/maps/basemap.pmtiles` with byte ranges, and the glyph files under `/maps/fonts/`. Missing archives and other map paths return 404 even on HTML navigation. Without a licensed archive leave the path absent. Run `deploy/tests/basemap.sh` against the local TLS stack with the approved file to check range handling, tile type and refusals.
+
+For a complete stack with fictional data on one computer, see [DEMO.md](DEMO.md).
 
 ## Operational sampling
 

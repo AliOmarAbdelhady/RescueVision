@@ -1,3 +1,4 @@
+import { Download, FileOutput } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { intent, storageOrigin, type Profile } from "@rescuevision/api";
@@ -41,7 +42,7 @@ export function Pdf({ row, actor, api, locale, rejectRead, busy }: Omit<Decision
     } finally { request.current = null; wait(false); }
   }
   return <>
-    {permitted && !job && !busy && !pending && <Command locale={locale} label={t("reportExport")}
+    {permitted && !job && !busy && !pending && <Command icon={FileOutput} locale={locale} label={t("reportExport")}
       inputs={[reportLanguage(locale)]} after={() => Promise.resolve()} describe={error => describe(locale, error)}
       run={async values => {
         const controller = new AbortController();
@@ -58,7 +59,7 @@ export function Pdf({ row, actor, api, locale, rejectRead, busy }: Omit<Decision
       <p>{t("reportCheckFile")}</p>
     </>}
     {failure && <p role="alert">{failure}</p>}
-    {row.pdf_ready && (origin ? <Action disabled={busy || pending} label={t(pending ? "loading" : "reportDownload")}
+    {row.pdf_ready && (origin ? <Action icon={Download} disabled={busy || pending} label={t(pending ? "loading" : "reportDownload")}
       onPress={() => { void save(origin); }} /> : <p>{t("uploadOrigin")}</p>)}
   </>;
 }

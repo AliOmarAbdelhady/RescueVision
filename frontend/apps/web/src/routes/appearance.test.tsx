@@ -72,3 +72,22 @@ test("stored backgrounds cannot override an agency preset", async () => {
   expect(view.getAllByRole("radio")).toHaveLength(2);
   expect(document.documentElement.dataset.wallpaper).toBeUndefined();
 });
+
+test.each(["ar", "en"])("display preferences survive a reload and can be reset (%s)", async code => {
+  const first = setup(code);
+  await first.open();
+  const prefs = [["fieldScenes", "scenes"], ["fieldMotion", "motion"], ["fieldGlass", "glass"], ["deskCompact", "compact"]] as const;
+  for (const [label, key] of prefs) {
+    await first.person.click(first.view.getByRole("switch", { name: first.t(label) }));
+    expect(document.documentElement.dataset[key]).toBe(key === "compact" ? "on" : "off");
+  }
+  first.view.unmount();
+  const next = setup(code);
+  await next.open();
+  for (const [label, key] of prefs) {
+    expect(next.view.getByRole("switch", { name: next.t(label), checked: key === "compact" })).toBeTruthy();
+  }
+  await next.person.click(next.view.getByRole("button", { name: next.t("deskReset") }));
+  expect(next.view.getAllByRole("switch", { checked: true })).toHaveLength(3);
+  expect(document.documentElement.dataset.compact).toBe("off");
+});

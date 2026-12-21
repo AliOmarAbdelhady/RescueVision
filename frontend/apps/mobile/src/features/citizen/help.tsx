@@ -1,4 +1,4 @@
-import { LifeBuoy, ListChecks } from "lucide-react-native";
+import { Bandage, Ellipsis, Flame, Hand, LifeBuoy, ListChecks, RefreshCw, Search, Send, Stethoscope, Trash2, TriangleAlert, UserRound } from "lucide-react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Photo } from "../sos/photo";
 import { useEffect, useRef, useState } from "react";
@@ -12,6 +12,10 @@ import { Measure } from "../measure";
 import { deviceQueue } from "../services";
 
 type Locale = ReturnType<typeof language>;
+const helpIcons = {
+  TRAPPED: Hand, INJURED: Bandage, MEDICAL: Stethoscope, FIRE: Flame,
+  HAZARD: TriangleAlert, MISSING_PERSON: Search, OTHER: Ellipsis,
+};
 type Body = components["schemas"]["Help"];
 type Work = (box: Outbox, signal: AbortSignal) => Promise<unknown>;
 function HelpForm({ locale, submit, busy, api }: {
@@ -43,7 +47,7 @@ function HelpForm({ locale, submit, busy, api }: {
       <SectionHeading icon={ListChecks} label={t("helpKind")} />
       <View className="flex-row flex-wrap gap-2">
         {kinds.map(name => <View key={name} className="min-inline-28 grow basis-2/5">
-          <Action label={t(name)} disabled={busy} pressed={name === kind}
+          <Action icon={helpIcons[name]} label={t(name)} disabled={busy} pressed={name === kind}
             onPress={() => { select(name); warn(false); }} />
         </View>)}
       </View>
@@ -69,13 +73,13 @@ function HelpForm({ locale, submit, busy, api }: {
       </form.Field>)}
       {media ? <>
         <Text className="font-sans text-base text-fg">{t("helpPhotoIncluded")}</Text>
-        <Action variant="secondary" disabled={busy} label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
+        <Action icon={Trash2} variant="secondary" disabled={busy} label={t("sosPhotoRemove")} onPress={() => { attach(); }} />
       </> : <QueryClientProvider client={cache}>
         <RecoveryBoundary locale={locale}>
           <Photo key={version} requests={api} paused={busy} attach={attach} locale={locale} />
         </RecoveryBoundary>
       </QueryClientProvider>}
-      <Action label={t("helpSend")} disabled={busy} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
+      <Action icon={Send} label={t("helpSend")} disabled={busy} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
     </FieldPanel>
   </>;
 }
@@ -117,13 +121,15 @@ export function Help({ session, locale, close, paused = false }: { paused?: bool
   const review = row?.state === "review" || row?.state === "expired";
   return <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
     <View className="gap-5 py-4">
-      <Action label={t("citizenBack")} variant="secondary" disabled={busy} onPress={close} />
-      <SectionHeading icon={LifeBuoy} label={t("helpStart")} />
-      {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
-      {failure && <>
-        <Text className="font-sans text-base font-medium text-severity-high" accessibilityRole="alert">{failure}</Text>
-        <Action label={t("retry")} onPress={() => { void run(); }} />
-      </>}
+      <FieldPanel>
+        <SectionHeading icon={LifeBuoy} label={t("helpStart")} />
+        <Action icon={UserRound} label={t("citizenBack")} variant="secondary" disabled={busy} onPress={close} />
+        {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
+        {failure && <>
+          <Text className="font-sans text-base font-medium text-severity-high" accessibilityRole="alert">{failure}</Text>
+          <Action icon={RefreshCw} label={t("retry")} onPress={() => { void run(); }} />
+        </>}
+      </FieldPanel>
       {row === null && <HelpForm api={api} locale={locale} busy={busy} submit={body => run((box, signal) => api.submit(box, body, signal))} />}
       {row && <FieldPanel tone={row.state === "confirmed" ? "standard" : "critical"}>
         <Text className="font-sans text-sm text-fg-muted">{new Date(row.queued_at).toLocaleString(locale.locale)}</Text>
@@ -131,11 +137,11 @@ export function Help({ session, locale, close, paused = false }: { paused?: bool
           review ? "helpReview" : row.state === "queued" && !row.attempts ? "helpQueued" : "helpUnknown")}</Text>
         {reason && <Text className="font-sans text-base font-medium text-severity-high" accessibilityRole="alert">{t(reason)}</Text>}
         {row.state === "confirmed" ?
-          <Action label={t("helpAgain")} disabled={busy} onPress={() => { show(null); }} /> :
+          <Action icon={LifeBuoy} label={t("helpAgain")} disabled={busy} onPress={() => { show(null); }} /> :
           (row.state === "queued" || row.state === "unconfirmed" || row.last_error === "retry_limit" || row.last_error === "clock_rollback") &&
-          <Action label={t("helpRetry")} disabled={busy}
+          <Action icon={RefreshCw} label={t("helpRetry")} disabled={busy}
             onPress={() => { void run((box, signal) => api.resend(box, row.id, signal)); }} />}
-        {review && <Action label={t(discard ? "continueAction" : "helpDiscard")} disabled={busy} variant="secondary"
+        {review && <Action icon={Trash2} label={t(discard ? "continueAction" : "helpDiscard")} disabled={busy} variant="secondary"
           onPress={() => { if (discard) void run(box => api.discard(box, row.id)); else confirm(true); }} />}
       </FieldPanel>}
     </View>

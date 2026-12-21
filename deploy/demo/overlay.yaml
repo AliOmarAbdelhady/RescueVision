@@ -1,0 +1,25 @@
+# Local demo only: start with deploy/demo/demo.sh, never on a real server.
+services:
+  api:
+    command: ["python", "/demo/runner.py"]
+    environment:
+      RV_ENVIRONMENT: development
+      RV_TLS_MODE: local
+      RV_DEV_FIXED_MFA_CODE: "111111"
+    volumes:
+      - ./demo/runner.py:/demo/runner.py:ro
+      - ${RV_DEMO_HOME:?Start with deploy/demo/demo.sh}/inbox:/inbox
+  crews:
+    image: ${RV_BACKEND_IMAGE:?}
+    profiles: [crews]
+    networks: [private]
+    restart: unless-stopped
+    user: "0"
+    cpus: 0.25
+    mem_limit: 256m
+    environment: {PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1"}
+    volumes:
+      - ./demo:/demo:ro
+      - ${RV_DEMO_HOME:?}/db:/secrets/db:ro
+    command: ["python", "/demo/live.py"]
+    healthcheck: {disable: true}

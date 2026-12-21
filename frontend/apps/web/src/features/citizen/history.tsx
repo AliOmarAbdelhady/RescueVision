@@ -1,4 +1,4 @@
-import { History } from "lucide-react";
+import { ArrowLeft, ChevronRight, ChevronsLeft, History } from "lucide-react";
 import { useState } from "react";
 import type { CitizenSession, components } from "@rescuevision/api";
 import { requestStates, type language } from "@rescuevision/i18n";
@@ -37,9 +37,9 @@ export function RequestHistory({ api, locale, close }: Props) {
     <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight">
       <History aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("citizenRequests")}
     </h2>
-    <Action label={t("citizenBack")} variant="secondary" onPress={close} />
+    <Action icon={ArrowLeft} label={t("citizenBack")} variant="secondary" onPress={close} />
     <Results query={query} locale={locale} empty={rows?.length === 0 && !query.shifted}>
-      {query.shifted && <Action label={t("firstPage")} variant="secondary" disabled={query.isFetching} onPress={() => {
+      {query.shifted && <Action icon={ChevronsLeft} label={t("firstPage")} variant="secondary" disabled={query.isFetching} onPress={() => {
         select(undefined);
         fail(false);
         query.restart().catch(() => { fail(true); });
@@ -54,7 +54,7 @@ export function RequestHistory({ api, locale, close }: Props) {
             </time>
           </div>
           <bdi dir="ltr" className="font-mono text-xs text-fg-muted">{row.id}</bdi>
-          <Action label={t("citizenDetails")} variant="secondary" disabled={query.isFetching}
+          <Action icon={ChevronRight} label={t("citizenDetails")} variant="secondary" disabled={query.isFetching}
             expanded={selected === row.id} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
           {selected === row.id ? <Detail api={api} locale={locale} id={row.id} /> : <Outcome row={row} locale={locale} />}
         </li>)}

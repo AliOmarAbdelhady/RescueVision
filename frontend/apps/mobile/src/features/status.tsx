@@ -1,6 +1,7 @@
+import { RefreshCw } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { ApiError } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { moment, type language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
 
 type Locale = ReturnType<typeof language>;
@@ -25,13 +26,13 @@ export function Status({ locale, query }: { locale: Locale; query: Query }) {
   const { t } = locale;
   if (query.isPending && !query.error) return <Loading locale={locale} />;
   const denied = query.error instanceof ApiError && denials.includes(query.error.status);
-  const stamp = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
-  return <View className="flex-row flex-wrap items-center gap-2 rounded-lg border border-border bg-glass p-2">
-    {query.dataUpdatedAt > 0 && !denied && <Text className="min-inline-28 flex-1 font-sans text-sm text-fg-muted">{stamp}</Text>}
-    {query.error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">
+  const stamp = t("updated").replace("{time}", moment(locale, query.dataUpdatedAt));
+  return <View className="flex-row flex-wrap items-center justify-between gap-x-3">
+    {query.dataUpdatedAt > 0 && !denied && <Text className="font-sans text-sm text-fg-muted">{stamp}</Text>}
+    {query.error && <Text accessibilityRole="alert" className="shrink font-sans text-base font-medium text-severity-high">
       {query.dataUpdatedAt > 0 && !denied ? t("stale") + " " : ""}{message(locale, query.error)}
     </Text>}
-    <View><Action variant="secondary" disabled={query.isFetching} label={t(query.error ? "retry" : "refresh")}
-      onPress={() => { query.refetch().catch(report); }} /></View>
+    <Action icon={RefreshCw} variant="quiet" disabled={query.isFetching} label={t(query.error ? "retry" : "refresh")}
+      onPress={() => { query.refetch().catch(report); }} />
   </View>;
 }

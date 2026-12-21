@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { LifeBuoy, ShieldCheck } from "lucide-react";
+import { ClipboardList, LogOut, RefreshCw, X, LifeBuoy, ShieldCheck } from "lucide-react";
 import { ApiError, citizenSession, intent, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Bearing, Action, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
@@ -43,14 +43,14 @@ function Services({ session, locale, profile, logout, busy }: {
             {t(profile.phone_verified_at ? "citizenVerified" : "citizenUnverified")}
           </p>
         </div>
-        <Action variant="secondary" label={t("logout")} disabled={busy} onPress={logout} />
+        <Action icon={LogOut} variant="secondary" label={t("logout")} disabled={busy} onPress={logout} />
       </div>
       <RecoveryBoundary locale={locale}>
         {screen === "help" ? <Help {...child} submission={submission} /> :
           screen === "history" ? <RequestHistory {...child} /> :
           <div data-panel="" className="grid gap-3 sm:grid-cols-2">
-            <Action label={t("helpStart")} disabled={busy} onPress={() => { select("help"); }} />
-            <Action variant="secondary" disabled={busy} label={t("citizenRequests")} onPress={() => { select("history"); }} />
+            <Action icon={LifeBuoy} label={t("helpStart")} disabled={busy} onPress={() => { select("help"); }} />
+            <Action icon={ClipboardList} variant="secondary" disabled={busy} label={t("citizenRequests")} onPress={() => { select("history"); }} />
           </div>}
       </RecoveryBoundary>
     </section>
@@ -117,12 +117,12 @@ export default function Citizen({ locale, leave }: { locale: Locale; leave: () =
     {logoutFailed && <p role="alert">{t("citizenLogoutFailure")}</p>}
     {error && <p role="alert">{t(error.key)}</p>}
     {expiry ? <>
-      <Action disabled={busy} label={t("retry")} onPress={() => { submit().catch(fail); }} />
-      <Action disabled={busy} variant="secondary" label={t("logout")} onPress={logout} />
+      <Action icon={RefreshCw} disabled={busy} label={t("retry")} onPress={() => { submit().catch(fail); }} />
+      <Action icon={LogOut} disabled={busy} variant="secondary" label={t("logout")} onPress={logout} />
     </> : <>
       <PhoneProof key={String(!!verify)} locale={locale} busy={busy} sent={!!verify} submit={submit}
         invalid={!!error?.validationFor(["phone", "code"]).fields.size} fail={() => { fail(undefined); }} />
-      <Action disabled={busy} variant="secondary" label={t(verify ? "cancel" : "staffEntry")}
+      <Action icon={verify ? X : ShieldCheck} disabled={busy} variant="secondary" label={t(verify ? "cancel" : "staffEntry")}
         onPress={verify ? () => { challenge(undefined); report(undefined); } : leave} />
     </>}
   </section>;

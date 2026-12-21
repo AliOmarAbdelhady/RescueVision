@@ -1,3 +1,5 @@
+import { coordinates } from "@rescuevision/i18n";
+import { Check, Pencil, ScanSearch } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, type Cases, type components } from "@rescuevision/api";
 import type { Evidence } from "@rescuevision/api/src/imagery";
@@ -20,7 +22,7 @@ export function snapshot(row: Track) {
 export function Conversion(props: Props) {
   const [open, show] = useState(false);
   return open ? <Compare {...props} /> :
-    <Action label={props.locale.t("trackCheck")} onPress={() => { show(true); }} />;
+    <Action icon={ScanSearch} label={props.locale.t("trackCheck")} onPress={() => { show(true); }} />;
 }
 
 function Compare({ api, compare, locale, row, refresh }: Props) {
@@ -58,19 +60,19 @@ function Compare({ api, compare, locale, row, refresh }: Props) {
   return <Results query={query} locale={locale}>
     {rows?.length === 0 && <p>{t("noRecords")}</p>}
     {rows?.map(item => <article key={item.id}>
-      <bdi>{item.code} · {item.location.lat} · {item.location.lon}</bdi>
+      <bdi>{item.code} · {coordinates(locale, item.location)}</bdi>
       <CaseSummary row={item} locale={locale} />
     </article>)}
     {linked && <p role="alert">{t("trackLinked")}</p>}
     {rows && !linked && !query.hasNextPage && !query.isFetching && (override === undefined ?
-      <Command {...command} label={t("trackConfirm")} inputs={[
+      <Command icon={Check} {...command} label={t("trackConfirm")} inputs={[
         { key: "people_count", label: t("casePeople"), limit: 3, schema: count },
       ]} run={values => submit(count.parse(values.people_count))} /> :
       <>
         <p role="alert">{t("errors.case_track_conflict")}</p>
         <p>{t("trackConflict")}</p>
         <p>{fill(t("caseCount"), { count: override.toLocaleString(locale.locale) })}</p>
-        {rows.some(item => !item.closed_at) && <Command key="override" {...command} label={t("trackOverride")}
+        {rows.some(item => !item.closed_at) && <Command icon={Pencil} key="override" {...command} label={t("trackOverride")}
           inputs={[]} run={() => submit(override)} />}
       </>)}
   </Results>;

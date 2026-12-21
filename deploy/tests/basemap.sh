@@ -10,7 +10,12 @@ get() {
 }
 test "$(get -r 0-7 "$origin/basemap.pmtiles")" = 206
 printf 'PMTiles\003' | cmp - "$tmp/body"
-test "$(get -r 100-100 "$origin/basemap.pmtiles")" = 206
-test "$(od -An -tu1 "$tmp/body" | tr -d ' ')" = 2 || test "$(od -An -tu1 "$tmp/body" | tr -d ' ')" = 3
+test "$(get -r 99-99 "$origin/basemap.pmtiles")" = 206
+case "$(od -An -tu1 "$tmp/body" | tr -d ' ')" in
+  1|2|3) ;; # vector, PNG or JPEG
+  *) echo "Unsupported PMTiles tile type" >&2; exit 1 ;;
+esac
+test "$(get "$origin/fonts/missing.txt")" = 404
+test "$(get "$origin/fonts/Missing/0-255.pbf")" = 404
 test "$(get "$origin/missing.pmtiles")" = 404
 test "$(get -X POST "$origin/basemap.pmtiles")" = 404

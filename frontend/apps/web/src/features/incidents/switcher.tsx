@@ -1,3 +1,4 @@
+import { ArrowLeftRight, MapPinned } from "lucide-react";
 import { useState } from "react";
 import { useIncidents } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui";
@@ -15,7 +16,7 @@ function Choices({ client, scope, locale, selection, select }: Omit<Props, "user
     {items && <ul className="grid min-inline-0 gap-2">
       {items.map(item => <li key={item.id} className="flex min-inline-0 flex-wrap items-center gap-2">
         {item.id === selection.incident ? <strong aria-current="true" className="wrap-anywhere"><bdi>{item.name}</bdi> · {t("incidentOpen")}</strong> :
-          <Action variant="secondary" label={item.name} onPress={() => { select({ status: selection.status, incident: item.id }); }} />}
+          <Action icon={MapPinned} variant="secondary" label={item.name} onPress={() => { select({ status: selection.status, incident: item.id }); }} />}
         <bdi className="font-mono text-sm text-fg-muted">{item.code}</bdi>
       </li>)}
     </ul>}
@@ -27,7 +28,7 @@ function Choices({ client, scope, locale, selection, select }: Omit<Props, "user
 export function Switcher(props: Omit<Props, "user">) {
   const [open, toggle] = useState(false);
   return <>
-    <Action variant="secondary" expanded={open} label={props.locale.t("incidentSwitch")} onPress={() => { toggle(!open); }} />
+    <Action icon={ArrowLeftRight} variant="secondary" expanded={open} label={props.locale.t("incidentSwitch")} onPress={() => { toggle(!open); }} />
     {open && <Choices {...props} />}
   </>;
 }

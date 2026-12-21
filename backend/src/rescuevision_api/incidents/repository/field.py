@@ -66,17 +66,25 @@ async def latest(
     box = BBox.parse(query.bbox) if query.bbox else None
     rows = await session.execute(
         text("""
-        SELECT user_id,mission_id,recorded_at,accuracy_m,
-            jsonb_build_object('lon',ST_X(geom),'lat',ST_Y(geom)) AS geom,
-            greatest(0,floor(extract(epoch FROM now()-recorded_at)))::bigint AS age_seconds,
-            recorded_at < now()-interval '5 minutes' AS is_stale
-        FROM responder_last_positions WHERE incident_id=:incident
-          AND (CAST(:mission AS uuid) IS NULL OR mission_id=:mission)
-          AND (NOT :stale OR recorded_at < now()-interval '5 minutes')
+        SELECT p.user_id,p.mission_id,p.recorded_at,p.accuracy_m,
+            jsonb_build_object('lon',ST_X(p.geom),'lat',ST_Y(p.geom)) AS geom,
+            greatest(0,floor(extract(epoch FROM now()-p.recorded_at)))::bigint AS age_seconds,
+            p.recorded_at < now()-interval '5 minutes' AS is_stale,
+            u.full_name,a.agency_type,t.name AS team_name,v.call_sign
+        FROM responder_last_positions p
+        LEFT JOIN users u ON u.id=p.user_id
+        LEFT JOIN agencies a ON a.id=u.agency_id
+        LEFT JOIN team_members tm ON tm.user_id=p.user_id AND tm.left_at IS NULL
+        LEFT JOIN teams t ON t.id=tm.team_id
+        LEFT JOIN LATERAL (SELECT call_sign FROM vehicles WHERE team_id=t.id
+                           ORDER BY call_sign LIMIT 1) v ON true
+        WHERE p.incident_id=:incident
+          AND (CAST(:mission AS uuid) IS NULL OR p.mission_id=:mission)
+          AND (NOT :stale OR p.recorded_at < now()-interval '5 minutes')
           AND (CAST(:west AS float8) IS NULL
-               OR geom && ST_MakeEnvelope(:west,:south,:east,:north,4326))
-          AND (CAST(:after AS uuid) IS NULL OR user_id<:after)
-        ORDER BY user_id DESC LIMIT :size
+               OR p.geom && ST_MakeEnvelope(:west,:south,:east,:north,4326))
+          AND (CAST(:after AS uuid) IS NULL OR p.user_id<:after)
+        ORDER BY p.user_id DESC LIMIT :size
     """),
         {
             "incident": incident,

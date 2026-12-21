@@ -28,7 +28,10 @@ function setup(locale = language("ar"), reply?: (url: URL) => Response | undefin
     <BuildingPanel reviewer={reviewer} proposer={proposer} writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
   </QueryClientProvider>);
   const person = userEvent.setup();
-  return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
+  return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", {
+    // A building row is named by the short end of its identifier.
+    name: name === id ? locale.t("buildingName").replace("{ref}", id.slice(-6).toUpperCase()) : name,
+  })) };
 }
 
 test.each(["en", "ar"] as const)("summary and paged inventory keep proposals distinct in %s", async code => {
@@ -235,8 +238,12 @@ test.each(["saved", "unavailable", "denied", "pending", "malformed"])("estimate 
   await userEvent.type(view.getByLabelText(t("estimateDefault")), "٢");
   await click(t("continueAction"));
   if (mode === "saved") {
-    await view.findByText("900.00 – 3000.00 EGP");
-    expect(view.getByText("Survey · 2026-12-01 · " + id)).toBeTruthy();
+    const amount = new Intl.NumberFormat("ar", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    await view.findByText(amount.format(900) + " – " + amount.format(3000) + " EGP");
+    const date = new Date("2026-12-01").toLocaleDateString("ar", { timeZone: "UTC" });
+    expect(view.getByText("Survey · " + date + " · " + id)).toBeTruthy();
+    expect(view.getByText(t("OSM"))).toBeTruthy();
+    expect(view.queryByText("OSM")).toBeNull();
   } else await view.findByText(t("errors.estimate_unavailable"));
   expect(view.getByText(t("CORRECTED"))).toBeTruthy();
   expect(await seen.find(req => req.method === "POST")?.json()).toEqual({ cost_profile_id: id, default_floors: 2 });

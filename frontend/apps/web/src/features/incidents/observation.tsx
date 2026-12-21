@@ -1,3 +1,4 @@
+import { Construction } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { intent, type Profile, type Roads } from "@rescuevision/api";
@@ -15,7 +16,7 @@ export function Observation({ api, id, locale, closed, user }: Props) {
   const command = useCommand({ api, locale });
   if (!user.permissions.includes("hazard.report")) return null;
   if (closed) return <p role="status">{t("errors.road_hazard_closed")}</p>;
-  return <Command {...command} label={t("roadReport")} inputs={[
+  return <Command icon={Construction} {...command} label={t("roadReport")} inputs={[
     pick(t, "condition", t("roadCondition"), conditions),
     { key: "water_depth_cm", label: t("roadDepth"), limit: 4, schema: depth },
   ]} run={async values => {

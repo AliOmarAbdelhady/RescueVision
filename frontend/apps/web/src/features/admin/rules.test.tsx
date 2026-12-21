@@ -42,7 +42,9 @@ test("reject incompatible or repeated operands and unsupported templates before 
   expect(writes).toHaveLength(0);
   await person.clear(warning);
   await person.type(warning, row.warning_template);
-  await person.selectOptions(view.getByLabelText(t("ruleEnabled")), "no");
+  const enabled = view.getByRole("switch", { name: t("ruleEnabled"), checked: true });
+  await person.click(enabled);
+  expect(enabled).toHaveProperty("checked", false);
   await click(t("continueAction"));
   await view.findByText(new RegExp(t("inactive")));
   expect(writes[0]?.method).toBe("PATCH");

@@ -307,3 +307,49 @@ class ExportFeature(BaseModel):
 class FeatureCollection(BaseModel):
     type: Literal["FeatureCollection"]
     features: Annotated[list[ExportFeature], Field(max_length=5000)]
+
+
+BoardLayer = Literal[
+    "area",
+    "building",
+    "road",
+    "hazard",
+    "asset",
+    "alert",
+    "zone",
+    "facility",
+    "case",
+    "mission",
+    "route",
+    "sos",
+]
+
+
+class BoardProperties(BaseModel):
+    """What a map marker says. Category and status are codes the client translates."""
+
+    layer: BoardLayer
+    category: str
+    name: str | None = None
+    status: str | None = None
+    severity: int | None = None
+    people: int | None = None
+    use: str | None = None
+    agency: str | None = None
+    mission_id: UUID | None = None
+    height_m: float | None = None
+    depth_cm: int | None = None
+    capacity: int | None = None
+    available: int | None = None
+
+
+class BoardFeature(BaseModel):
+    type: Literal["Feature"]
+    id: str
+    geometry: dict[str, object]
+    properties: BoardProperties
+
+
+class Board(BaseModel):
+    type: Literal["FeatureCollection"]
+    features: Annotated[list[BoardFeature], Field(max_length=5000)]

@@ -1,5 +1,5 @@
-import { AdminRecord } from "./record";
-import { UserRound } from "lucide-react";
+import { RecordRow } from "../record";
+import { Mail, Pencil, UserRoundCheck, UserRoundPlus, UserRoundX, UserRound } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import type { components } from "@rescuevision/api";
@@ -31,7 +31,7 @@ function Profile(props: AdminProps & { person: Person }) {
   const self = person.id === user.id;
   const command = useCommand(props);
   const choices = assignable(props, roles.data, person.agency_id);
-  return <Command {...command} label={t("editUser")} inputs={[
+  return <Command icon={Pencil} {...command} label={t("editUser")} inputs={[
     text("full_name", t("full_name"), person.full_name),
     ...(self || !choices.length ? [] : [roleInput(props, choices, person.role_code)]),
   ]} run={async values => {
@@ -53,22 +53,24 @@ function Detail(props: AdminProps & { id: string }) {
   const person = query.data;
   return <Results locale={locale} query={query}>
     {person && <>
-      <p className="font-semibold">{t(person.status)} · {roleLabel(t, person.role_code)}</p>
-      {!person.contact_hidden && person.email && <bdi className="text-sm wrap-anywhere text-fg-muted">{person.email}</bdi>}
-      {manages(user, person) && <>
+      <div className="grid gap-0.5 text-sm">
+        <p className="font-semibold">{t(person.status)} · {roleLabel(t, person.role_code)}</p>
+        {!person.contact_hidden && person.email && <bdi className="justify-self-start wrap-anywhere text-fg-muted">{person.email}</bdi>}
+      </div>
+      {manages(user, person) && <div data-toolbar="" className="flex min-inline-0 flex-wrap gap-2">
         <Profile {...props} person={person} />
-        {person.status === "INVITED" && <Command {...command} label={t("resend")}
+        {person.status === "INVITED" && <Command icon={Mail} {...command} label={t("resend")}
           run={async () => t((await api.resend(id)).invitation_queued ? "queued" : "notQueued")} />}
         {id !== user.id && (person.status === "SUSPENDED"
-          ? <Command {...command} label={t("activate")} run={async () => {
+          ? <Command icon={UserRoundCheck} {...command} label={t("activate")} run={async () => {
               const { invitation_queued: queued } = await api.reactivate(id);
               return t(queued === null ? "done" : queued ? "queued" : "notQueued");
             }} />
-          : <Command {...command} label={t("suspend")} run={async () => {
+          : <Command icon={UserRoundX} destructive {...command} label={t("suspend")} run={async () => {
               await api.suspend(id);
               return t("done");
             }} />)}
-      </>}
+      </div>}
     </>}
   </Results>;
 }
@@ -96,7 +98,7 @@ function Invitation(props: AdminProps & { agencies?: Agency[]; loading?: boolean
     choices: props.agencies?.map(row => ({ value: row.id, label: row.name })),
   };
   return <Results locale={locale} query={roles} empty={!choices.length}>
-    <Command {...command} primary label={t("invite")} inputs={[
+    <Command icon={UserRoundPlus} {...command} primary label={t("invite")} inputs={[
       text("full_name", t("full_name")),
       { key: "email", label: t("email"), limit: 254, schema: z.email().max(254) },
       roleInput(props, choices),
@@ -130,11 +132,11 @@ export function People(props: AdminProps) {
   return <>
     {props.user.role_code === "PLATFORM_ADMIN" ? <PlatformInvitation {...props} /> : <Invitation {...props} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <AdminRecord key={row.id} icon={UserRound} label={row.full_name}
-        summary={t(row.status)}
+      {rows?.map(row => <RecordRow key={row.id} icon={UserRound} label={row.full_name}
+        meta={t(row.status)}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && <Detail id={row.id} {...props} />}
-      </AdminRecord>)}
+      </RecordRow>)}
     </Results>
   </>;
 }

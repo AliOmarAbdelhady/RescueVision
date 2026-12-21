@@ -1,3 +1,4 @@
+import { ListOrdered } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui";
@@ -18,6 +19,6 @@ export function RouteMap({ id, coordinates, unknown, locale, inspect }: Props) {
     {unknown && <strong>{t("routeMapUnknown")}</strong>}
     {drawn && data ? <Canvas data={data} locale={locale} label={t("routeLayer")} select={inspect} /> :
       <p role="status">{t("mapUnavailable")}</p>}
-    <Action variant="secondary" label={t("showRouteList")} onPress={inspect} />
+    <Action icon={ListOrdered} variant="secondary" label={t("showRouteList")} onPress={inspect} />
   </>;
 }

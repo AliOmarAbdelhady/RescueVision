@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { intent } from "@rescuevision/api";
@@ -23,7 +24,7 @@ function Register({ api, locale, id, source, lock }: PropsForRegister) {
   return <>
     <p>{t(source.product_type)}</p>
     <bdi className="wrap-anywhere">{source.expected_sha256}</bdi>
-    <Command locale={locale} label={t("rasterRegister")} inputs={[...edges(t),
+    <Command icon={Plus} locale={locale} label={t("rasterRegister")} inputs={[...edges(t),
       { key: "resolution_m", schema: resolution, limit: 18, label: t("rasterResolution") }]}
       after={() => Promise.resolve()} describe={cause => describe(locale, cause)} run={async input => {
         const body: Registration = { ...source, intent_id: id, resolution_m: resolution.parse(input.resolution_m),

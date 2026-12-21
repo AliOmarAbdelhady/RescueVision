@@ -1,3 +1,4 @@
+import { ArrowLeft, Bandage, Flame, HeartPulse, LifeBuoy, LocateFixed, MessageCircle, Paperclip, RefreshCw, SendHorizontal, Trash2, TriangleAlert, Upload, UserRoundSearch } from "lucide-react";
 import { useForm } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import { helpKinds as kinds, helpNames as names, helpSchema, helpLimits } from "@rescuevision/ui";
@@ -13,6 +14,7 @@ type Draft = ReturnType<Photos["draft"]>;
 type Body = components["schemas"]["Help"];
 interface Props { api: Requests; locale: Locale; close: () => void; submission: Intent }
 
+const requestIcons = { TRAPPED: LifeBuoy, INJURED: Bandage, MEDICAL: HeartPulse, FIRE: Flame, HAZARD: TriangleAlert, MISSING_PERSON: UserRoundSearch, OTHER: MessageCircle };
 const paths = { latitude: "location.lat", longitude: "location.lon", sosAccuracy: "location_accuracy_m",
   helpCount: "people_count", helpNotes: "description" } as const;
 const states = { PENDING: "uploadPending", UPLOADED: "uploadReceived", VERIFYING: "uploadChecking",
@@ -26,7 +28,7 @@ function Verify({ photos, draft, id, locale, attach }: {
   const accepted = row && draft.accepted(row);
   return <Results locale={locale} query={query}>
     {row && <p role="status">{locale.t(states[row.status])}</p>}
-    {accepted && <Action variant="secondary" label={locale.t("helpPhotoAttach")} onPress={() => { attach(accepted); }} />}
+    {accepted && <Action icon={Paperclip} variant="secondary" label={locale.t("helpPhotoAttach")} onPress={() => { attach(accepted); }} />}
   </Results>;
 }
 
@@ -68,7 +70,7 @@ function Photo({ api, locale, attach }: Pick<Props, "api" | "locale"> & { attach
     }} />
     {busy && <p role="status">{t("loading")}</p>}
     {failure && <p role="alert">{failure}</p>}
-    {draft && failure && <Action variant="secondary" label={t("helpPhotoResume")} onPress={() => { transfer(draft); }} />}
+    {draft && failure && <Action icon={Upload} variant="secondary" label={t("helpPhotoResume")} onPress={() => { transfer(draft); }} />}
     {draft && id && <Verify photos={photos} draft={draft} id={id} locale={locale} attach={attach} />}
   </>;
 }
@@ -139,7 +141,7 @@ export function Help({ api, locale, close, submission }: Props) {
       <p>{t("helpReceipt")}</p><bdi className="font-mono text-sm">{receipt}</bdi>
     </div> : unconfirmed ? <>
       <p role="alert">{t("helpUnknown")}</p>
-      {!expired && <Action label={t("retry")} disabled={busy} onPress={() => { void send(unconfirmed); }} />}
+      {!expired && <Action icon={RefreshCw} label={t("retry")} disabled={busy} onPress={() => { void send(unconfirmed); }} />}
     </> : <form className="grid min-inline-0 gap-4" onSubmit={event => {
       event.preventDefault();
       form.handleSubmit().catch(() => { fail({ message: t("invalidField") }); });
@@ -147,11 +149,11 @@ export function Help({ api, locale, close, submission }: Props) {
       <fieldset disabled={busy} className="grid min-inline-0 gap-4">
         <legend className="pbe-3 font-medium">{t("helpKind")}</legend>
         <div data-segments="" className="flex flex-wrap gap-1">
-          {kinds.map(value => <Action key={value} pressed={kind === value} variant={kind === value ? "primary" : "secondary"}
+          {kinds.map(value => <Action icon={requestIcons[value]} key={value} pressed={kind === value} variant={kind === value ? "primary" : "secondary"}
             label={t(value)} onPress={() => { select(value); fail(undefined); }} />)}
         </div>
         {failure?.fields?.request_type && <p role="alert">{failure.fields.request_type}</p>}
-        <Action variant="secondary" label={t(finding ? "loading" : "sosLocate")} disabled={finding} onPress={measure} />
+        <Action icon={LocateFixed} variant="secondary" label={t(finding ? "loading" : "sosLocate")} disabled={finding} onPress={measure} />
         {manual && <p role="alert">{t("sosManual")}</p>}
         {stamp !== undefined && <p role="status">{fill(t("sosFix"), { time: new Date(stamp).toLocaleString(locale.locale) })}</p>}
         {names.map(name => <form.Field key={name} name={name} validators={{
@@ -166,13 +168,13 @@ export function Help({ api, locale, close, submission }: Props) {
         </form.Field>)}
         {media ? <>
           <p role="status">{t("helpPhotoIncluded")}</p>
-          <Action variant="secondary" label={t("sosPhotoRemove")} onPress={() => { attach(undefined); }} />
+          <Action icon={Trash2} destructive variant="secondary" label={t("sosPhotoRemove")} onPress={() => { attach(undefined); }} />
         </> : <RecoveryBoundary locale={locale}><Photo api={api} locale={locale} attach={attach} /></RecoveryBoundary>}
         {failure?.fields?.media_ids && <p role="alert">{failure.fields.media_ids}</p>}
-        <Action submit disabled={busy || finding || !kind} label={t(busy ? "loading" : "helpSend")} onPress={() => undefined} />
+        <Action icon={SendHorizontal} submit disabled={busy || finding || !kind} label={t(busy ? "loading" : "helpSend")} onPress={() => undefined} />
       </fieldset>
     </form>}
     {failure && <p role="alert">{failure.message}</p>}
-    <Action variant="secondary" label={t("citizenBack")} disabled={busy} onPress={close} />
+    <Action icon={ArrowLeft} variant="secondary" label={t("citizenBack")} disabled={busy} onPress={close} />
   </div>;
 }

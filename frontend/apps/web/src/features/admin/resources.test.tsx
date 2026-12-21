@@ -86,6 +86,20 @@ test("a platform admin can filter by agency and create teams and vehicles with a
   });
 });
 
+test("an agency lists its own crews and vehicles, not partner crews a shared incident exposes", async () => {
+  const user = userEvent.setup();
+  const { view, seen } = setup(admin);
+  await user.click(view.getByRole("button", { name: t("teams") }));
+  await view.findByRole("button", { name: team.name });
+  await user.click(view.getByRole("button", { name: t("vehicles") }));
+  await view.findByRole("button", { name: t("addVehicle") });
+  for (const list of ["/api/v1/teams", "/api/v1/vehicles"]) {
+    const asked = seen.map(request => new URL(request.url)).filter(url => url.pathname === list);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const url of asked) expect(url.searchParams.get("agency_id")).toBe(admin.agency?.id);
+  }
+});
+
 test("people without team.manage get no team panels", () => {
   const { view } = setup({ ...admin, permissions: ["user.manage"] });
   expect(view.queryByRole("button", { name: t("teams") })).toBeNull();
@@ -103,7 +117,9 @@ test("adding a responder checks the ID locally and shows a catalogued conflict",
   expect(writes()).toHaveLength(0);
   await user.clear(field);
   await user.type(field, responder);
-  await user.selectOptions(view.getByRole("combobox", { name: t("leader") }), "yes");
+  const optIn = view.getByRole("switch", { name: t("leader"), checked: false });
+  await user.click(optIn);
+  expect(optIn).toHaveProperty("checked", true);
   await confirm(user, view);
   expect(await view.findByText(t("errors.already_on_team"))).toBeTruthy();
   expect(await writes()[0]?.json()).toEqual({ user_id: responder, is_leader: true });

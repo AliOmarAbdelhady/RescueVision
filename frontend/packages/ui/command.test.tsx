@@ -73,3 +73,40 @@ test("a second submit while sending is ignored and success refreshes once", asyn
   expect(view.queryByRole("textbox")).toBeNull();
   expect(after).toHaveBeenCalledTimes(1);
 });
+
+test.each(["en", "ar"])("switches keep explicit answers and never choose an unanswered field (%s)", async code => {
+  const active = language(code);
+  const { t } = active;
+  const user = userEvent.setup();
+  const run = vi.fn(() => Promise.resolve(t("done")));
+  const choice = { limit: 3, schema: z.enum(["yes", "no"]),
+    choices: (["no", "yes"] as const).map(value => ({ value, label: t(value) })) };
+  const view = render(<Command locale={active} label={t("addMember")} run={run} after={() => Promise.resolve()}
+    describe={() => ({ message: t("invalidField") })} inputs={[
+      { ...choice, key: "leader", label: t("leader"), initial: "no" },
+      { ...choice, key: "review", label: t("modelConfirm") },
+    ]} />);
+  await user.click(view.getByRole("button", { name: t("addMember") }));
+  const toggle = view.getByRole("switch", { name: t("leader"), checked: false });
+  await user.tab();
+  expect(document.activeElement).toBe(toggle);
+  await user.keyboard(" ");
+  expect(toggle).toHaveProperty("checked", true);
+  const confirm = view.getByRole("button", { name: t("continueAction") });
+  await user.click(confirm);
+  const review = view.getByRole("combobox", { name: t("modelConfirm") });
+  expect(review).toHaveProperty("value", "");
+  expect(run).not.toHaveBeenCalled();
+  await user.selectOptions(review, "no");
+  await user.click(confirm);
+  expect(await view.findByText(t("done"))).toBeTruthy();
+  expect(run).toHaveBeenCalledWith({ leader: "yes", review: "no" });
+});
+
+test("cancel returns keyboard focus to the command that opened the form", async () => {
+  const user = userEvent.setup();
+  const { view } = setup(() => Promise.resolve("تم"));
+  await user.click(view.getByRole("button", { name: "تعديل" }));
+  await user.click(view.getByRole("button", { name: locale.t("cancel") }));
+  expect(document.activeElement).toBe(view.getByRole("button", { name: "تعديل" }));
+});

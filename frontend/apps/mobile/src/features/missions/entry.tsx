@@ -1,9 +1,10 @@
+import { FilePenLine, LocateFixed, MapPin, NotebookPen, Users, X } from "lucide-react-native";
 import { useState } from "react";
 import { Text } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { Action, Field } from "@rescuevision/ui/native";
-import type { language } from "@rescuevision/i18n";
+import { coordinates, type language } from "@rescuevision/i18n";
 import type { AssistanceCase } from "@rescuevision/api";
 import { decimal, locationFields } from "../measure";
 
@@ -19,6 +20,7 @@ export const entry = z.union([
 ]);
 export type Entry = z.infer<typeof entry>;
 type Locale = ReturnType<typeof language>;
+const entryIcons = { fieldNote: NotebookPen, fieldLocation: MapPin, fieldCorrectPoint: LocateFixed, fieldCorrectCount: Users };
 const modes = ["fieldNote", "fieldLocation", "fieldCorrectPoint", "fieldCorrectCount"] as const;
 type Mode = typeof modes[number];
 const schema = locationFields.extend({ casePeople: decimal.pipe(people), fieldNoteText: note });
@@ -33,8 +35,7 @@ export function EntrySummary({ item, locale }: { item: Entry; locale: Locale }) 
   if ("note" in item) return <Text className="font-sans text-base text-fg">{t("fieldNote")} · {item.note}</Text>;
   if ("people_count" in item) return <Text className="font-sans text-base text-fg">{t("fieldCorrectCount")} · {item.people_count.toLocaleString(locale.locale)}</Text>;
   const correction = "location_error_m" in item;
-  const label = (correction ? t("sosPlace").replace("{error}", item.location_error_m.toLocaleString(locale.locale)) : t("zonePoint"))
-    .replace("{lat}", String(item.location.lat)).replace("{lon}", String(item.location.lon));
+  const label = coordinates(locale, item.location, correction ? item.location_error_m : undefined);
   return <Text className="font-sans text-base text-fg">{t(correction ? "fieldCorrectPoint" : "fieldLocation")} · {label}</Text>;
 }
 
@@ -62,7 +63,7 @@ export function CaseEntry({ locale, row, choose }: { locale: Locale; row: Assist
       choose({ location: { lat, lon }, location_error_m });
     },
   });
-  if (!mode) return modes.map(key => <Action key={key} variant="secondary" label={t(key)} onPress={() => { set(key); }} />);
+  if (!mode) return modes.map(key => <Action icon={entryIcons[key]} key={key} variant="secondary" label={t(key)} onPress={() => { set(key); }} />);
   return <>
     <Text className="font-sans text-base font-semibold text-accent">{t(mode)}</Text>
     {fields[mode].map(name => <form.Field key={name} name={name}>
@@ -71,7 +72,7 @@ export function CaseEntry({ locale, row, choose }: { locale: Locale; row: Assist
         onChange={value => { field.handleChange(value); warn(false); same(false); }} />}
     </form.Field>)}
     {unchanged && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("caseUnchanged")}</Text>}
-    <Action label={t("fieldReview")} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
-    <Action label={t("cancel")} variant="secondary" onPress={() => { set(undefined); form.reset(); warn(false); same(false); }} />
+    <Action icon={FilePenLine} label={t("fieldReview")} onPress={() => { form.handleSubmit().catch(() => { warn(true); }); }} />
+    <Action icon={X} label={t("cancel")} variant="secondary" onPress={() => { set(undefined); form.reset(); warn(false); same(false); }} />
   </>;
 }

@@ -1,6 +1,7 @@
+import { ListPlus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { ApiError, type useIncident, type useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { moment, type language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui";
 import type { Selection } from "./search";
 
@@ -24,15 +25,15 @@ export function Controls({ query, locale }: { query: Pages; locale: Props["local
   if (query.isPending) return <p role="status">{t("loading")}</p>;
   const error = query.error;
   const hidden = error instanceof ApiError && [401, 403, 404].includes(error.status);
-  const stamp = t("updated").replace("{time}", new Date(query.dataUpdatedAt).toLocaleString(locale.locale));
-  return <div className="flex flex-wrap items-center justify-end gap-2 border-bs border-border pbs-3">
+  const stamp = t("updated").replace("{time}", moment(locale, query.dataUpdatedAt));
+  return <div data-footer="" className="flex flex-wrap items-center justify-end gap-2 border-bs border-border pbs-3">
     {query.dataUpdatedAt > 0 && !hidden && <p className="me-auto text-sm text-fg-muted tabular-nums">{stamp}</p>}
     {(failed || error) && <p role="alert">{hidden ? t("noAccess") : query.data ? t("stale") : t("errors.unknown")}
       {error instanceof ApiError && <span> {t(error.key)}</span>}
     </p>}
-    <Action variant="secondary" label={t(error ? "retry" : "refresh")} disabled={query.isFetching}
+    <Action icon={RefreshCw} compact={!error} variant="secondary" label={t(error ? "retry" : "refresh")} disabled={query.isFetching}
       onPress={() => { run(query.refetch()); }} />
-    {!error && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
+    {!error && query.hasNextPage && <Action icon={ListPlus} label={t("more")} disabled={query.isFetching}
       onPress={() => { run(query.fetchNextPage()); }} />}
   </div>;
 }

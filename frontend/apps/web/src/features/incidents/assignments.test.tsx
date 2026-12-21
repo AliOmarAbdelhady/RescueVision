@@ -55,7 +55,7 @@ test("assigning needs exactly one team or responder and names the team", async (
   const user = userEvent.setup();
   const { view, writes } = setup(true, () => Response.json({ ...row("01939a00-0000-7000-8000-0000000000a4", "PENDING"),
     mission_id: missionId, vehicle_id: vehicleId, assigned_at: "2026-12-15T10:00:00Z", responded_at: null }, { status: 201 }));
-  expect((await view.findAllByText(t("assignee").replace("{user}", t("unset")).replace("{team}", "فرقة ١").replace("{vehicle}", t("unset"))))
+  expect((await view.findAllByText("فرقة ١"))
     .length).toBe(3);
   await user.click(view.getByRole("button", { name: t("assign") }));
   await user.selectOptions(view.getByRole("combobox", { name: t("team") }), teamId);
@@ -105,7 +105,9 @@ test("a refused assignment names who lacks access, and giving access is a delibe
   expect(await view.findByText("مستجيب بلا وصول")).toBeTruthy();
   expect(await writes[0]?.json()).toMatchObject({ grant_access: false });
   refuse = false;
-  await user.selectOptions(view.getByRole("combobox", { name: t("grantMissing") }), "yes");
+  const optIn = view.getByRole("switch", { name: t("grantMissing"), checked: false });
+  await user.click(optIn);
+  expect(optIn).toHaveProperty("checked", true);
   await confirm(user, view);
   expect(await view.findByText(t("done"))).toBeTruthy();
   expect(await writes[1]?.json()).toMatchObject({ team_id: teamId, grant_access: true });
@@ -117,4 +119,5 @@ test("without the assign permission nobody is offered to give access", async () 
   const { view } = setup(true, () => Response.json({}));
   await user.click(view.getByRole("button", { name: t("assign") }));
   expect(view.queryByRole("combobox", { name: t("grantMissing") })).toBeNull();
+  expect(view.queryByRole("switch", { name: t("grantMissing") })).toBeNull();
 });

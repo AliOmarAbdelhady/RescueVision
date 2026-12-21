@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { intent, type components, type Jobs } from "@rescuevision/api";
 import { Command } from "@rescuevision/ui";
@@ -30,11 +31,11 @@ export function ImportJob({ api, locale, initial, lock, children, writable = tru
         <div role="status"><JobProgress locale={locale} status={row.status} percent={row.progress_pct} /></div>
         {row.error_code && <p role="alert">{jobFailure(t, row.error_code)}</p>}
         {row.session_id && <bdi>{row.session_id}</bdi>}
-        {Boolean(row.skipped_low_resolution) && <p>{t("analysisSkipped")} · {row.skipped_low_resolution}</p>}
-        {row.inference_run_ids.length > 0 && <p>{t("analysisRuns")} · {row.inference_run_ids.length}</p>}
+        {Boolean(row.skipped_low_resolution) && <p>{t("analysisSkipped")} · {row.skipped_low_resolution.toLocaleString(locale.locale)}</p>}
+        {row.inference_run_ids.length > 0 && <p>{t("analysisRuns")} · {row.inference_run_ids.length.toLocaleString(locale.locale)}</p>}
         {row.status === "SUCCEEDED" && (kind === "ANALYZE" || kind === "EMBED") && <p>{t("analysisReview")}</p>}
         {row.status === "SUCCEEDED" && query.fetchStatus === "idle" && children}
-        {writable && ["ANALYZE", "EMBED", "IMPORT_ROADS", "REGISTER_RASTER", "IMPORT_BUILDINGS"].includes(kind) && row.status === "FAILED" && !query.isFetching && <Command locale={locale} label={t("jobRetry")}
+        {writable && ["ANALYZE", "EMBED", "IMPORT_ROADS", "REGISTER_RASTER", "IMPORT_BUILDINGS"].includes(kind) && row.status === "FAILED" && !query.isFetching && <Command icon={RefreshCw} locale={locale} label={t("jobRetry")}
           describe={(error, keys) => describe(locale, error, keys)} after={() => Promise.resolve()}
           run={async () => {
             lock(true);

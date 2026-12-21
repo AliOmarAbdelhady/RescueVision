@@ -1,3 +1,5 @@
+import { localizedNumber } from "@rescuevision/i18n";
+import { Calculator, Clock3, FileText } from "lucide-react";
 import { useState } from "react";
 import type { components } from "@rescuevision/api";
 import { assumptions, type Buildings } from "@rescuevision/api/src/buildings";
@@ -18,6 +20,7 @@ function History(props: Props) {
   const query = api.useCosts(row.id);
   const { t } = locale;
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
+  const amount = new Intl.NumberFormat(locale.locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   return <Results query={query} locale={locale}>
     {rows?.length === 0 && <p>{t("noRecords")}</p>}
     {rows?.map(item => {
@@ -25,16 +28,16 @@ function History(props: Props) {
       return <article key={item.id} className="grid gap-1">
         <strong>{t(item.assessment_id === row.assessment_id ? "buildingCurrent" : "estimatePast")}</strong>
         <time dateTime={item.computed_at}>{new Date(item.computed_at).toLocaleString(locale.locale)}</time>
-        <bdi>{item.cost_low} – {item.cost_high} {item.currency}</bdi>
-        <p>{t("estimateArea")} · {item.floor_area_m2}</p>
-        <p>{t(info.defaulted ? "estimateDefault" : "buildingFloors")} · {info.floors}</p>
-        <p>{t("estimateRates")} · <bdi>{info.low_rate} – {info.high_rate} {item.currency}</bdi></p>
-        <p>{t("estimateRatios")} · <bdi>{item.repair_ratio_low} – {item.repair_ratio_high}</bdi></p>
-        <bdi>{info.source} · {info.date} · {item.cost_profile_id}</bdi>
+        <bdi>{amount.format(Number(item.cost_low))} – {amount.format(Number(item.cost_high))} {item.currency}</bdi>
+        <p>{t("estimateArea")} · {localizedNumber(locale, Number(item.floor_area_m2))}</p>
+        <p>{t(info.defaulted ? "estimateDefault" : "buildingFloors")} · {info.floors.toLocaleString(locale.locale)}</p>
+        <p>{t("estimateRates")} · <bdi>{amount.format(info.low_rate)} – {amount.format(info.high_rate)} {item.currency}</bdi></p>
+        <p>{t("estimateRatios")} · <bdi>{localizedNumber(locale, Number(item.repair_ratio_low))} – {localizedNumber(locale, Number(item.repair_ratio_high))}</bdi></p>
+        <bdi>{info.source} · {new Date(info.date).toLocaleDateString(locale.locale, { timeZone: "UTC" })} · {item.cost_profile_id}</bdi>
       </article>;
     })}
       {rows && allowed && !query.isFetching && <>
-        <Action label={locale.t("estimatePrepare")} onPress={() => { show(!prepare); }} />
+        <Action icon={Calculator} label={locale.t("estimatePrepare")} onPress={() => { show(!prepare); }} />
         {prepare && <Profiles {...props} />}
       </>}
     </Results>;
@@ -49,7 +52,7 @@ function Calculate({ api, locale, row, profile }: Props & { profile: string }) {
   return <Results query={query} locale={locale}>
     {item && <>
       <PriceTable row={item} locale={locale} />
-      {id && !query.isFetching && <Command {...command} label={t("estimateCompute")} inputs={row.floors === null ?
+      {id && !query.isFetching && <Command icon={Calculator} {...command} label={t("estimateCompute")} inputs={row.floors === null ?
         [{ key: "default_floors", label: t("estimateDefault"), limit: 3, schema: floors }] : []}
         run={async values => {
           await api.compute(row.id, id, { cost_profile_id: profile,
@@ -67,7 +70,7 @@ function Profiles(props: Props) {
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results query={query} locale={locale} empty={rows?.length === 0}>
     {rows?.map(item => <article key={item.id}>
-      <Action label={item.name} variant="secondary" onPress={() => { select(item.id); }} />
+      <Action icon={FileText} label={item.name} variant="secondary" onPress={() => { select(item.id); }} />
       {id === item.id && <Calculate {...props} profile={id} />}
     </article>)}
   </Results>;
@@ -77,7 +80,7 @@ export function Estimates(props: Props) {
   const { locale } = props;
   const [open, toggle] = useState(false);
   return <RecoveryBoundary locale={locale}>
-    <Action label={locale.t("estimateHistory")} onPress={() => { toggle(!open); }} />
-    {open && <History {...props} />}
+    <Action icon={Clock3} expanded={open} variant="secondary" label={locale.t("estimateHistory")} onPress={() => { toggle(!open); }} />
+    {open && <div><History {...props} /></div>}
   </RecoveryBoundary>;
 }

@@ -1,8 +1,9 @@
+import { Clock3, X } from "lucide-react";
 import { Area } from "./area";
 import { useEffect, useState } from "react";
 import { positions, type LatestPosition, type Positions, type PositionSample } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui";
-import { fill, Results } from "../common";
+import { fill, Heading, Results } from "../common";
 import { type Locale, type Props } from "./manage";
 
 interface Range { user_id: string; from: string; to: string }
@@ -53,9 +54,9 @@ function Latest({ api, locale, bbox }: Panel & { bbox: string }) {
       {(row.is_stale || row.age_seconds * 1000 + Math.max(0, now - row.receivedAt) > 300000) && <strong className="text-severity-high">{t("positionOld")}</strong>}
       <Fix row={row} locale={locale} />
       {range?.user_id === row.user_id ? <>
-        <Action variant="secondary" label={t("positionClose")} onPress={() => { select(undefined); }} />
+        <Action icon={X} variant="secondary" label={t("positionClose")} onPress={() => { select(undefined); }} />
         <History api={api} locale={locale} range={range} />
-      </> : <Action variant="secondary" label={t("positionHistory")} onPress={() => { history(row.user_id); }} />}
+      </> : <Action icon={Clock3} variant="secondary" label={t("positionHistory")} onPress={() => { history(row.user_id); }} />}
     </article>)}
   </Results>;
 }
@@ -66,8 +67,7 @@ export function PositionPanel({ client, scope, user, locale, incident }: Props &
   const [bbox, apply] = useState<string>();
   if (!user.permissions.includes("incident.view")) return null;
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("positionLatest")}>
-    <h3 className="text-xl">{t("positionLatest")}</h3>
-    <Area locale={locale} label={t("positionArea")} apply={apply} />
+    <Heading title={t("positionLatest")}><Area locale={locale} label={t("positionArea")} apply={apply} /></Heading>
     {bbox && <>
       <bdi>{bbox}</bdi>
       <Latest api={api} locale={locale} bbox={bbox} key={bbox} />

@@ -70,6 +70,10 @@ test("saved Arabic report is sent only by selection after reopening, then hidden
   await fireEvent.press(await view.findByText(t("fieldOlder")));
   expect(posts).toEqual([]);
   expect(view.getByText("قرب الجسر")).toBeTruthy();
+  const format = (value: number) => value.toLocaleString(locale.locale, { useGrouping: false });
+  expect(view.getByText(t("caseCount").replace("{count}", format(3)))).toBeTruthy();
+  expect(view.getByText(t("zonePoint").replace("{lat}", format(30.5)).replace("{lon}", format(31)))).toBeTruthy();
+  expect(view.getByText(t("caseAccuracy").replace("{distance}", format(12)))).toBeTruthy();
   await fireEvent.press(view.getByText(t("fieldSendReport")));
   await view.findByText(t("fieldReceipt").replace("{id}", actor));
   expect(posts.map(item => JSON.parse(item.body) as unknown)).toEqual([{ people_count: 3, location: { lat: 30.5, lon: 31 },

@@ -1,8 +1,9 @@
+import { UserRoundMinus, UserRoundPlus } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { ApiError, lifecycle, teams, type Missions } from "@rescuevision/api";
 import { Command, Invalid, type Input } from "@rescuevision/ui";
-import { fill, useCommand } from "../common";
+import { useCommand } from "../common";
 import { pick, type Locale, type Props } from "./manage";
 import { MissingPeople } from "./roster";
 
@@ -28,21 +29,20 @@ export function Assignments(props: Props & { api: Missions; mission: Detail; row
   const [missing, miss] = useState<string>();
   const crews = resources.useTeams().data?.pages.flatMap(page => page.items) ?? [];
   const fleet = resources.useVehicles().data?.pages.flatMap(page => page.items) ?? [];
-  const name = (list: { id: string; name: string }[], id: string | null) => id ? list.find(row => row.id === id)?.name ?? id : t("unset");
+  const name = (list: { id: string; name: string }[], id: string | null) => id && (list.find(row => row.id === id)?.name ?? id);
   const vehicles = fleet.map(row => ({ id: row.id, name: row.call_sign }));
   const active = (row: Assignment) => row.released_at === null && row.response !== "DECLINED";
   return <section className="grid gap-2" aria-label={t("assignments")}>
     <h4 className="font-semibold">{t("assignments")}</h4>
-    <ul className="grid gap-2">{rows.map(row => <li key={row.id} className="grid gap-1">
-      <bdi className="wrap-anywhere">{fill(t("assignee"), { user: row.user_id ?? t("unset"), team: name(crews, row.team_id),
-        vehicle: name(vehicles, row.vehicle_id) })}</bdi>
-      <p>{t(row.response)}{row.released_at && " · "}{row.released_at && t("released")}</p>
-      {assigner && active(row) && <Command {...command} label={t("releaseAssignment")} run={async () => {
+    <ul className="grid">{rows.map(row => <li key={row.id} data-toolbar="" data-row="" className="flex min-inline-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <span className="me-auto font-medium wrap-anywhere"><bdi>{[row.user_id, name(crews, row.team_id), name(vehicles, row.vehicle_id)].filter(Boolean).join(" · ") || t("unset")}</bdi></span>
+      <p className="text-xs text-fg-muted">{t(row.response)}{row.released_at && " · "}{row.released_at && t("released")}</p>
+      {assigner && active(row) && <Command icon={UserRoundMinus} destructive {...command} label={t("releaseAssignment")} run={async () => {
         await api.release(mission.id, row.id);
         return t("done");
       }} />}
     </li>)}</ul>
-    {assigner && (mission.status === "PLANNED" || mission.status === "ASSIGNED") && <Command {...command} label={t("assign")}
+    {assigner && (mission.status === "PLANNED" || mission.status === "ASSIGNED") && <Command icon={UserRoundPlus} {...command} label={t("assign")}
       inputs={[chooser(t, "team_id", t("team"), crews),
         { key: "user_id", label: t("responderId"), limit: 36, schema: optional }, chooser(t, "vehicle_id", t("vehicle"), vehicles),
         ...(grants ? [pick(t, "grant_access", t("grantMissing"), ["no", "yes"], "no")] : [])]}

@@ -168,6 +168,7 @@ async function generate() {
     rasterRow: schemas.Raster,
     layerInfo: schemas.MapInfo,
     collection: schemas.FeatureCollection,
+    mapBoard: schemas.Board,
     modelRow: schemas.Model,
     captureSession: schemas.CaptureSession,
     captureSummary: schemas.CaptureSummary,

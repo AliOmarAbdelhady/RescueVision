@@ -77,15 +77,31 @@ A page such as `/incidents/$incidentId` does not hard-code its panels. It loads 
 
 ## Console appearance
 
-The signed-out view pairs the identity mark with a bounded form. After sign-in the console uses the viewport for the role layout. Landmark links jump to notifications, operations and profile without unmounting a live widget. The navigation rail becomes a wrapping toolbar on small screens.
+The signed-out view pairs the identity mark with a bounded form. After sign-in the console uses the viewport for the role layout. Landmark links jump to notifications, operations and profile without unmounting a live widget. On narrow screens the navigation rail becomes a toolbar. The signed-in workspace loads separately from sign-in. The profile fragment survives reloads and switching between contact and password forms. Leaving the password view clears the draft.
 
 The web build bundles Inter, IBM Plex Sans Arabic, Oswald and JetBrains Mono through Fontsource. Artwork uses the supplied iris and a decorative contour field independent of live map data. Reduced motion removes the rotating scale, and increased contrast or reduced transparency replaces glass surfaces with solid panels.
 
 Operational widgets use container queries so incident rows and evidence controls can adapt inside multi-column presets. Keep the critical warning inside the viewport and the map mounted when resizing a panel.
 
+Use Lucide SVGs with translated labels. A familiar row action can collapse to its icon for a precise pointer, with the accessible name retained and the label visible on keyboard focus. Keep the original blue wordmark and action tokens. Reserve gold for artwork and details such as section headings. Action size follows its label. Only sign-in steps and phone forms stretch a button across the card. Group the actions of a panel in one `data-toolbar`, show facts in a `data-facts` grid and open longer sections from the `data-shelf` chips. These rules live once in `apps/web/src/routes/workspace.css`. Lists use `features/record.tsx` for a row that opens in place.
+
+The incident map (`features/livemap/`) draws one board from `GET /api/v1/incidents/{id}/map` plus live unit positions. It has search, full screen, place details and directions between any two points. The map reads its camera padding from CSS scroll padding so it follows the theme spacing scale and the dock flips with the document direction. Motion timing follows the shared duration tokens. The board requires incident operations access. Row-level security filters its layers. Planning a route needs `route.plan`, and field crews see their own mission route.
+
+`packages/api` declares no side effects, so a schema used by one lazy screen stays out of the first download (W9).
+
 ## Appearance settings
 
-Use the sliders in the header to choose light or dark mode. The eight bundled scenes are decorative illustrations, independent of incident evidence. Both clients derive the scene from the signed-in dashboard preset. The field app uses the existing preset hook after sign-in. A missing preset falls back to the access scene. Citizen services use the river rescue scene. Only the display mode is stored locally.
+Open Settings from the header or the staff navigation. Both clients remember light or dark mode and the switches for backgrounds, glass and motion on the device. Web also remembers the language and compact list preference. System accessibility preferences take priority.
+
+The eight bundled scenes are decorative illustrations, independent of incident evidence. Dashboard presets select agency scenes. Decorative SVGs draw the skyline, survey lines and nodes. On web, `routes/optics.tsx` loads `@avenra/liquid-glass` separately to refract the backdrop under selected controls. The text and hit areas stay fixed. Keep the artwork outside maps and evidence viewers.
+
+### Staff profiles
+
+Staff can save name and phone through the existing `PATCH /me` contract. Email, agency and role are read-only. The browser also offers password and two-step verification controls.
+
+A portrait belongs to the current account on one device. The API has no portrait field. Accept JPEG or PNG up to 4 MiB, 16 megapixels and 8,192 pixels per side. Web stores a re-encoded square thumbnail in session storage for that tab. Mobile keeps an encrypted file in the cache with the key in SecureStore. Removing a photo or signing out clears the local portrait.
+
+### Field app appearance
 
 On a cold start the native splash (`expo-splash-screen`, configured in `app.json`) shows the iris on the dark surface. The animated intro in `apps/mobile/src/launch-intro.tsx` then takes over from a matching first frame: the dial draws in around the iris, the mark rises, the wordmark rises letter by letter (word by word in Arabic, so the letters stay joined), and the intro fades into the app after about two seconds. The app mounts underneath from the start, so the intro never delays sign-in or SOS, and a tap skips it. With reduced motion it is a short crossfade. Motion uses Reanimated `Keyframe` entering and exiting animations, because the lint rules ban inline styles.
 

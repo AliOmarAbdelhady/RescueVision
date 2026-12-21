@@ -80,6 +80,19 @@
 		header Content-Type application/vnd.pmtiles
 		file_server
 	}
+	# Label glyphs for the field app's street map (public font data).
+	@glyphs {
+		method GET HEAD
+		path_regexp ^/maps/fonts/[A-Za-z0-9\x20]+/[0-9]+-[0-9]+\.pbf$
+		file {
+			root /srv/console
+		}
+	}
+	handle @glyphs {
+		root * /srv/console
+		header Content-Type application/x-protobuf
+		file_server
+	}
 	@otherMaps path /maps/*
 	handle @otherMaps {
 		respond 404
