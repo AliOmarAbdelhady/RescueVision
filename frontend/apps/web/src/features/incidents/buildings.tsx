@@ -1,3 +1,4 @@
+import { category } from "../map/category";
 import { Estimates } from "./estimates";
 import { MapImport } from "./road-import";
 import { BuildingForm } from "./building-form";
@@ -53,7 +54,7 @@ function Detail({ reviewer, proposer, writable, api, locale, id }: Panel & { id:
       <div data-facts="" className="grid min-inline-0 gap-x-6 gap-y-2 text-sm @md:grid-cols-2 @3xl:grid-cols-3">
       {row.address && <bdi className="font-semibold">{row.address}</bdi>}
       <Description locale={locale} row={row} />
-      <bdi>{row.source}</bdi>
+      <bdi>{category(t, row.source)}</bdi>
       <time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
       <p>{t("buildingFloors")} · {row.floors?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>
       <p>{t("buildingHeight")} · {row.height_m?.toLocaleString(locale.locale) ?? t("UNKNOWN")}</p>

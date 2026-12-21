@@ -4,6 +4,8 @@ import type { language } from "@rescuevision/i18n";
 export function controls(t: ReturnType<typeof language>["t"], label: string) {
   return {
     "Map.Title": label,
+    "ScaleControl.Meters": t("mapScaleMetres"),
+    "ScaleControl.Kilometers": t("mapScaleKm"),
     "NavigationControl.ZoomIn": t("mapZoomIn"),
     "NavigationControl.ZoomOut": t("mapZoomOut"),
     "NavigationControl.ResetBearing": t("mapNorth"),

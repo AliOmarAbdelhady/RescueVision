@@ -4,7 +4,8 @@ import type { GeoJSONSource, Map as Chart, MapMouseEvent } from "maplibre-gl";
 import type { BoardFeature } from "@rescuevision/api/src/board";
 import { controls } from "../map/controls";
 import { boardData, overlays, planData, sources, streetHeights, touchable } from "./style";
-import { stillMap, type Locale, type Point } from "./model";
+import { framing, stillMap } from "../map/layout";
+import type { Locale, Point } from "./model";
 
 export type Kit = typeof import("maplibre-gl");
 export interface Surface { map: Chart; kit: Kit }
@@ -59,7 +60,7 @@ export function Stage({ shell, locale, label, box, raised, features, visible, pl
       const token = (name: string) => look.getPropertyValue("--rs-" + name).trim();
       const map = new kit.Map({ container: target, locale: controls(locale.t, label), attributionControl: false, maxPitch: 70,
         style: { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": token("surface") } }] },
-        ...(camera.current ?? { bounds, fitBoundsOptions: { padding: 40 } }) });
+        ...(camera.current ?? { bounds, fitBoundsOptions: { padding: framing(target) } }) });
       instance = map;
       const side = locale.dir === "rtl" ? "left" : "right";
       map.addControl(new kit.FullscreenControl({ container: around }), `top-${side}`);
@@ -124,7 +125,7 @@ export function Stage({ shell, locale, label, box, raised, features, visible, pl
   }, [surface, raised]);
 
   return <>
-    <div className="absolute inset-0"><div ref={host} role="application" aria-label={label} className="block-full inline-full" /></div>
+    <div className="absolute inset-0"><div ref={host} role="application" aria-label={label} className="block-full inline-full scroll-p-10" /></div>
     {children}
     {problem && <p role="alert" className="absolute inset-be-10 start-1/2 z-20 -translate-x-1/2 rounded-lg bg-glass px-3 py-2 text-sm shadow-panel">{locale.t(problem)}</p>}
     {credit && <p dir="ltr" className="pointer-events-none absolute inset-be-16 end-3 z-10 @lg:inset-be-11 rounded-sm bg-glass px-2 text-xs text-fg-muted">{credit}</p>}

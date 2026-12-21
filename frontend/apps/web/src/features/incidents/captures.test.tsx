@@ -38,19 +38,19 @@ function setup(reply: (url: URL, req: Request) => Response | undefined, writable
 test.each(["ar", "en"] as const)("read one image without a download, hide OD-25 actions when read-only, clear on GPS filter (%s)", async lang => {
   const { view, seen, t, click } = setup(() => undefined, false, language(lang));
   await click(id);
-  await view.findByText(t("captureDuplicates") + " · 2");
+  await view.findByText(t("captureDuplicates") + " · " + (2).toLocaleString(lang));
   await view.findByText(image);
   expect(seen).toHaveLength(3);
   expect(view.queryByText(t("captureAdd"))).toBeNull();
   await click(image);
-  await view.findByText(/320 × 240/);
+  await view.findByText((320).toLocaleString(lang) + " × " + (240).toLocaleString(lang));
   expect(view.queryByText(t("imageSetLocation"))).toBeNull();
   expect(view.queryByText(t("imageExclude"))).toBeNull();
   expect(seen.at(-1)?.url).toContain("include_download_url=false");
   await click(t("captureMissing"));
   await view.findByText(image);
   expect(seen.at(-1)?.url).toContain("needs_geolocation=true");
-  expect(view.queryByText(/320 × 240/)).toBeNull();
+  expect(view.queryByText((320).toLocaleString(lang) + " × " + (240).toLocaleString(lang))).toBeNull();
 });
 test.each(["ar", "en"] as const)("IMG-08 and IMG-09 let imagery.upload holders fill missing position and exclude an image (%s)", async lang => {
   let current = photo;
@@ -75,12 +75,13 @@ test.each(["ar", "en"] as const)("IMG-08 and IMG-09 let imagery.upload holders f
   await person.type(view.getByLabelText(t("imageGpsAccuracy")), "3.5");
   await person.type(view.getByLabelText(t("imageAltitudeAgl")), "50");
   await click(t("continueAction"));
-  await view.findByText("30 · 31");
+  await view.findByText(t("zonePoint").replace("{lat}", (30).toLocaleString(lang)).replace("{lon}", (31).toLocaleString(lang)));
   const patch = seen.find(req => req.method === "PATCH");
   expect(await patch?.json()).toEqual({ camera_position: { lat: 30, lon: 31, altitude: 120 }, gps_accuracy_m: 3.5, altitude_agl_m: 50 });
   await click(t("imageExclude"));
   await click(t("continueAction"));
-  await view.findByText("BLURRY");
+  await view.findByText(t("imageBlurry"));
+  expect(view.queryByText("BLURRY")).toBeNull();
   expect(seen.find(req => req.method === "DELETE")?.url).toContain("/images/" + image);
 });
 test.each([{ session_id: incident }, { download_url: "https://objects.example/private" }])("reject foreign or signed detail %j", async wrong => {

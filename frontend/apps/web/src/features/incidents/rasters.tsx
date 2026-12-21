@@ -1,3 +1,4 @@
+import { localizedNumber } from "@rescuevision/i18n";
 import { Box, Download, Expand, FileImage, Layers2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { storageOrigin } from "@rescuevision/api";
@@ -70,7 +71,7 @@ export function Rasters({ client, scope, incident, locale }: Omit<Props, "user">
           <p>{t(row.product_type)} · {new Date(row.created_at).toLocaleString(locale.locale)}</p>
           {selected === row.id && <>
             <bdi>{row.session_id}</bdi>
-            {row.resolution_m !== null && <p>{t("rasterResolution")} · {row.resolution_m}</p>}
+            {row.resolution_m !== null && <p>{t("rasterResolution")} · {localizedNumber(locale, row.resolution_m)}</p>}
             {isMask(row.product_type) && (row.provenance ?
               <dl className="wrap-anywhere">
                 <dt>{t("maskRun")}</dt><dd><bdi>{row.provenance.run_id}</bdi></dd>

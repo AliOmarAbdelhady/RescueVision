@@ -9,6 +9,7 @@ const Glass = styled(GlassView);
 
 interface MaterialProps { light: boolean; reduced: boolean; opaque: boolean; rtl: boolean }
 
+// W1 brand artwork. Coordinates and stroke widths are in the dial's SVG viewBox.
 export function Dial({ reduced, cropped = false }: { reduced: boolean; cropped?: boolean }) {
   const accent = useNativeVariable("--rs-accent");
   const gold = useNativeVariable("--rs-gold");

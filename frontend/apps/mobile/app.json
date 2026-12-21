@@ -22,7 +22,7 @@
       "@maplibre/maplibre-react-native",
       "expo-localization",
       "expo-secure-store",
-      ["expo-local-authentication", { "faceIDPermission": "Allow RescueVision to use Face ID to unlock your saved session." }],
+      "expo-local-authentication",
       ["expo-sqlite", { "useSQLCipher": true }],
       ["expo-location", {
         "locationAlwaysAndWhenInUsePermission": false,
@@ -30,7 +30,7 @@
         "motionUsagePermission": false,
         "locationFullAccuracyPermission": false
       }],
-      ["expo-splash-screen", { "image": "./iris.png", "imageWidth": 168, "resizeMode": "contain", "backgroundColor": "#080e1a" }]
+      ["expo-splash-screen", { "image": "./iris.png", "imageWidth": 168, "resizeMode": "contain" }]
     ],
     "extra": {
       "supportsRTL": true

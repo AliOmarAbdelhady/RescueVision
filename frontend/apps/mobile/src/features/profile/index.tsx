@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Image, Text, View } from "react-native";
 import { Camera, Save, ShieldCheck, ShieldOff, Trash2, UserRound } from "lucide-react-native";
 import { account, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { roleLabel, type language } from "@rescuevision/i18n";
 import {
   Action, contactChange, contactChecks, contactFields, contactLimits, Field, FieldPanel, initials, phoneDigits, SectionHeading,
 } from "@rescuevision/ui/native";
@@ -41,11 +41,8 @@ export function ProfileAvatar({ user, large }: { user: Profile; large?: boolean 
   </View>;
 }
 
-const codes = ["PLATFORM_ADMIN", "AGENCY_ADMIN", "COMMANDER", "ANALYST", "FIELD_RESPONDER"] as const;
-
 export function ProfileEditor({ session, user, locale, complete, lock }: Props) {
   const { t } = locale;
-  const role = codes.find(code => code === user.role_code);
   const photo = useQuery(portrait(user.id));
   const [busy, wait] = useState<"photo" | "save">();
   const [error, fail] = useState<ApiError>();
@@ -97,7 +94,7 @@ export function ProfileEditor({ session, user, locale, complete, lock }: Props) 
         <ProfileAvatar user={user} large />
         <View className="flex-1 gap-1">
           <Text className="font-sans text-xl font-semibold text-fg">{user.full_name}</Text>
-          <Text className="font-sans text-base font-semibold text-gold">{role ? t(role) : user.role_code}</Text>
+          <Text className="font-sans text-base font-semibold text-gold">{roleLabel(t, user.role_code)}</Text>
           {user.agency && <Text className="font-sans text-sm text-fg">{user.agency.name}</Text>}
         </View>
       </View>

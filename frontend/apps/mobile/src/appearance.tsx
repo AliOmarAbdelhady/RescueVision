@@ -132,13 +132,13 @@ function Preference({ icon: Icon, label, enabled, disabled, change }: {
   const inactive = useNativeVariable("--rs-field-edge");
   const thumb = useNativeVariable(enabled ? "--rs-surface" : "--rs-fg-muted");
   const ink = typeof accent === "string" ? accent : undefined;
-  return <View className="min-block-12 flex-row items-center px-3">
+  return <View className="min-block-14 flex-row items-center px-3">
     <Pressable accessible={false} disabled={disabled} onPress={() => { change(!enabled); }}
-      className="min-block-12 flex-1 flex-row items-center gap-3 py-2 pe-3 active:opacity-60">
+      className="min-block-14 flex-1 flex-row items-center gap-3 py-2 pe-3 active:opacity-60">
       <Icon accessible={false} color={ink} />
       <Text accessible={false} className="flex-1 font-sans text-base font-medium text-fg">{label}</Text>
     </Pressable>
-    <View className="min-block-12 justify-center">
+    <View className="min-block-14 justify-center">
       <Switch accessibilityLabel={label} disabled={disabled} value={enabled} onValueChange={change}
         thumbColor={Platform.OS === "android" && typeof thumb === "string" ? thumb : undefined}
         trackColor={{ true: ink, false: typeof inactive === "string" ? inactive : undefined }} />
@@ -170,8 +170,8 @@ export function AppearanceSettings({ locale, visible, close, appearance, busy, f
                   accessibilityState={{ checked: selected, disabled: busy }} disabled={busy}
                   onPress={() => { select({ ...appearance, light }); }}
                   className={selected
-                    ? "min-block-12 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-accent bg-accent p-3 active:opacity-75"
-                    : "min-block-12 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised p-3 active:opacity-75"}>
+                    ? "min-block-14 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-accent bg-accent p-3 active:opacity-75"
+                    : "min-block-14 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised p-3 active:opacity-75"}>
                   <Icon color={selected ? tint : foreground} />
                   <Text className={selected
                     ? "shrink text-center font-sans text-base font-semibold text-surface"

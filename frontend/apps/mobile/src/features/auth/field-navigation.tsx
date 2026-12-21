@@ -11,8 +11,8 @@ function Jump({ icon: Icon, label, short, hint, activate, urgent = false }: {
   const tint = useNativeVariable(urgent ? "--rs-severity-critical" : "--rs-accent");
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityHint={hint} onPress={activate}
     className={urgent
-      ? "min-block-12 min-inline-12 flex-1 items-center justify-center gap-1 rounded-xl bg-severity-critical/10 px-1 py-2 active:opacity-60"
-      : "min-block-12 min-inline-12 flex-1 items-center justify-center gap-1 rounded-xl px-1 py-2 active:bg-accent/10"}>
+      ? "min-block-14 min-inline-14 flex-1 items-center justify-center gap-1 rounded-xl bg-severity-critical/10 px-1 py-2 active:opacity-60"
+      : "min-block-14 min-inline-14 flex-1 items-center justify-center gap-1 rounded-xl px-1 py-2 active:bg-accent/10"}>
     <Icon accessible={false} color={typeof tint === "string" ? tint : undefined} />
     <Text className={urgent
       ? "text-center font-sans text-sm font-semibold text-severity-critical"

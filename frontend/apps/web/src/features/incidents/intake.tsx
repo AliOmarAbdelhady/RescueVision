@@ -4,7 +4,7 @@ import { useReview, type Review } from "./intake-actions";
 import { CompareCases } from "./intake-cases";
 import { Photos } from "./intake-photos";
 import { cases, type Cases, intake, type Intake, type components } from "@rescuevision/api";
-import { requestStates } from "@rescuevision/i18n";
+import { coordinates, requestStates } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import { RecordRow } from "../record";
@@ -69,7 +69,7 @@ function Detail({ client, api, locale, id, primary, records, writable, review }:
       {row.description && <bdi>{row.description}</bdi>}
       <div data-facts="" className="grid min-inline-0 gap-x-6 gap-y-2 text-sm @md:grid-cols-2 @3xl:grid-cols-3">
       <Summary row={row} locale={locale} />
-      <p>{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
+      <p>{coordinates(locale, row.location)}</p>
       {row.location_accuracy_m !== null && <p>{fill(t("caseAccuracy"), { distance: row.location_accuracy_m.toLocaleString(locale.locale) })}</p>}
       {row.status === "REJECTED" && <bdi>{row.rejection_reason ?? t("citizenNoReason")}</bdi>}
       {!!row.media_ids.length && <p>{t("intakeMedia")} · {row.media_ids.length.toLocaleString(locale.locale)}</p>}

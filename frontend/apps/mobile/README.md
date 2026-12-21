@@ -11,6 +11,14 @@ iris animate at the top. SVG contours, signal rings, routes and report lines
 decorate solid panels below. These drawings have no connection to incident data.
 The root layout loads the local fonts.
 
+NativeWind uses a 14-unit rem. The shared scale step 14 gives controls a
+minimum height of 49 logical units. `theme.css` maps logical sizes to Yoga
+dimensions. Keep coordinate geometry inside SVG artwork and map layers.
+
+Case readouts and saved reports use the shared localized coordinate formatter
+to preserve decimal precision. Text inputs keep editable values, and road IDs
+and other operational identifiers stay unchanged across languages.
+
 In Appearance, light or dark mode, scene backgrounds, glass and artwork motion
 are independent preferences. SecureStore remembers them on this device. The
 system can override transparency, contrast or motion. Citizen services start
@@ -48,6 +56,10 @@ Missions and inbox shortcuts scroll within the same list, preserving pending wor
 
 Run EAS from this folder with the production profile. The profile sets both public origins to https://rescuevision.app and disables push registration. The inbox still refreshes when the app returns to the foreground. Enable push only after configuring the platform credentials and rebuilding with EXPO_PUBLIC_PUSH_ENABLED=true.
 
-The app uses local version numbers. Before each subsequent submission, increment Android versionCode and iOS buildNumber in app.json. The store icon and adaptive foreground use the existing iris artwork. The adaptive background follows the splash background.
+The app uses local version numbers. Before each subsequent submission, increment Android versionCode and iOS buildNumber in app.json. The store icon and adaptive foreground use the existing iris artwork. Expo reads the shared navy token for the adaptive icon and splash backgrounds at configuration time.
+
+The iOS Face ID and foreground location prompts come from `permissions/en.json`
+and `permissions/ar.json`. Keep these in sync. Updating a native permission
+description requires a new native build.
 
 To check the JavaScript bundles locally, set the production profile environment variables from eas.json and run `pnpm exec expo export --platform ios --platform android`. Native signing and device checks require separate release builds.

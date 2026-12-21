@@ -9,7 +9,8 @@ import { PlaceCard } from "./card";
 import { LayerPanel, SearchBox } from "./controls";
 import { Flag, Markers, type Mark } from "./markers";
 import { MissionRoute } from "./mission-route";
-import { stillMap, describePlace, describeUnit, extent, frame, layers, shown, type LayerName, type Place, type Point } from "./model";
+import { framing, mapDuration } from "../map/layout";
+import { describePlace, describeUnit, extent, frame, layers, shown, type LayerName, type Place, type Point } from "./model";
 import { Photographs, type View } from "./photos";
 import { Planner, request, useFleet, type End, type Trip } from "./planner";
 import { Stage, type Surface, type Tap } from "./stage";
@@ -85,15 +86,15 @@ export default function LiveMap(props: Props & { incident: string; writable: boo
     const area = line && extent(line);
     if (!area || !surface) return;
     framed.current = line;
-    const wide = surface.map.getContainer().clientWidth > 720, near = 70, far = wide ? 400 : 40;
-    surface.map.fitBounds(area, { padding: { top: near, bottom: near, left: locale.dir === "rtl" ? 40 : far, right: locale.dir === "rtl" ? far : 60 }, duration: stillMap() ? 0 : 900, maxZoom: 17 });
+    const dock = shell.current?.querySelector<HTMLElement>("[data-dock]");
+    surface.map.fitBounds(area, { padding: framing(dock ?? surface.map.getContainer()), duration: mapDuration("camera"), maxZoom: 17 });
   }, [surface, line, locale, journeyOpen]);
   // While one journey is open, the other crews' routes step back so it reads clearly.
   const hideRoutes = connection !== "live" || Boolean(sent ?? body);
   const onMap = useMemo(() => hideRoutes ? visible.filter(name => name !== "route") : visible, [visible, hideRoutes]);
-  const go = (at: Point) => { surface?.map.flyTo({ center: at, zoom: Math.max(17, surface.map.getZoom()), duration: stillMap() ? 0 : 900 }); };
+  const go = (at: Point) => { surface?.map.flyTo({ center: at, zoom: Math.max(17, surface.map.getZoom()), duration: mapDuration("camera") }); };
   const box = useMemo(() => frame(features), [features]);
-  const fit = () => { if (box) surface?.map.fitBounds(box, { padding: 60, duration: stillMap() ? 0 : 900, maxZoom: 17 }); };
+  const fit = () => { if (box && surface) surface.map.fitBounds(box, { padding: framing(shell.current ?? surface.map.getContainer()), duration: mapDuration("camera"), maxZoom: 17 }); };
 
   function take(next: Place) {
     if (trip?.picking) {
@@ -130,7 +131,7 @@ export default function LiveMap(props: Props & { incident: string; writable: boo
       route={current.mission && !crew ? () => { follow({ mission: current.mission ?? "", title: current.title }); choose(undefined); } : undefined} /> :
       sent ? <MissionRoute connection={routing} query={route} title={sent.title} own={crew} locale={locale} show={go} close={() => { follow(null); }} /> : undefined;
 
-  return <section ref={shell} id="live_map" tabIndex={-1} aria-label={t("liveMap")} className="@container relative block-176 min-inline-0 overflow-hidden rounded-xl border border-border bg-surface text-fg">
+  return <section ref={shell} id="live_map" tabIndex={-1} aria-label={t("liveMap")} className="@container relative scroll-p-15 block-176 min-inline-0 overflow-hidden rounded-xl border border-border bg-surface text-fg">
     <Stage shell={shell} locale={locale} label={t("liveMap")} box={box} raised={raised} features={features} visible={onMap} plan={lines} chosen={trip ? rank : 1} tap={tap} surface={surface} open={open}>
       {surface && <>
         <Markers surface={surface} selected={current?.id} select={next => { take(next); }}

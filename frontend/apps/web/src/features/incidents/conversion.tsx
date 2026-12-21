@@ -1,3 +1,4 @@
+import { coordinates } from "@rescuevision/i18n";
 import { Check, Pencil, ScanSearch } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, type Cases, type components } from "@rescuevision/api";
@@ -59,7 +60,7 @@ function Compare({ api, compare, locale, row, refresh }: Props) {
   return <Results query={query} locale={locale}>
     {rows?.length === 0 && <p>{t("noRecords")}</p>}
     {rows?.map(item => <article key={item.id}>
-      <bdi>{item.code} · {item.location.lat} · {item.location.lon}</bdi>
+      <bdi>{item.code} · {coordinates(locale, item.location)}</bdi>
       <CaseSummary row={item} locale={locale} />
     </article>)}
     {linked && <p role="alert">{t("trackLinked")}</p>}

@@ -161,9 +161,17 @@ test("the platform admin reads the audit log", async () => {
   const entry = { id: 7, created_at: "2026-12-15T09:00:00Z", actor_user_id: me, action: "INVITATION_SENT",
     entity_table: "users", entity_id: peer, before: null, after: null };
   const { view } = setup(platform, request => path(request) === "/api/v1/admin/audit-log"
-    ? Response.json({ items: [entry, { ...entry, id: 8, action: "LOGIN_SUCCEEDED", entity_table: "security", entity_id: null }], next_cursor: null }) : undefined);
+    ? Response.json({ items: [entry,
+      { ...entry, id: 8, action: "LOGIN_SUCCEEDED", entity_table: "security", entity_id: null },
+      { ...entry, id: 9, action: "LOCKED_OUT", entity_table: "team_members", entity_id: null },
+      { ...entry, id: 10, action: "UNKNOWN_EVENT", entity_table: "new_table", entity_id: null }], next_cursor: null }) : undefined);
   await user.click(view.getByRole("button", { name: t("audit") }));
-  expect(await view.findByText("INVITATION_SENT")).toBeTruthy();
+  expect(await view.findByText(t("auditInviteSent"))).toBeTruthy();
+  expect(view.queryByText("INVITATION_SENT")).toBeNull();
+  expect(view.getByRole("cell", { name: t("auditLocked") })).toBeTruthy();
+  expect(view.getByRole("cell", { name: t("auditMembers") })).toBeTruthy();
+  expect(view.getAllByRole("cell", { name: t("UNKNOWN") })).toHaveLength(2);
+  expect(view.queryByText(/UNKNOWN_EVENT|new_table/)).toBeNull();
   expect(view.getByText(peer.slice(-8))).toBeTruthy();
   expect(view.getByRole("cell", { name: t("auditLogin") })).toBeTruthy();
   expect(view.getByRole("table", { name: t("audit") })).toBeTruthy();

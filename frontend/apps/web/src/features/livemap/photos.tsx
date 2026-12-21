@@ -1,4 +1,4 @@
-import { stillMap } from "./model";
+import { mapDuration } from "../map/layout";
 import { useEffect, useRef, useState } from "react";
 import { storageOrigin } from "@rescuevision/api";
 import { board } from "@rescuevision/api/src/board";
@@ -20,7 +20,7 @@ function paint(map: Surface["map"], name: string, picture: Awaited<ReturnType<ty
   context.putImageData(new ImageData(picture.data, picture.w, picture.h), 0, 0);
   const id = "photo-" + name;
   map.addSource(id, { type: "canvas", canvas, coordinates: picture.coordinates, animate: false });
-  map.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": 0, "raster-opacity-transition": { duration: stillMap() ? 0 : 700 }, "raster-fade-duration": 0 } }, "live-area");
+  map.addLayer({ id, type: "raster", source: id, paint: { "raster-opacity": 0, "raster-opacity-transition": { duration: mapDuration("photo") }, "raster-fade-duration": 0 } }, "live-area");
 }
 
 // Whole-area photographs from before and after the event, laid on the streets and faded between.

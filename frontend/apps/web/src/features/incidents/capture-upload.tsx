@@ -75,7 +75,7 @@ export function Upload({ api, locale, accept, max, label, fileLabel, inputs, pre
     lock(true);
     fail(undefined);
     next.send(controller.signal, issued, (sent, count) => {
-      show(fill(t("uploadParts"), { sent: String(sent), total: String(count) }));
+      show(fill(t("uploadParts"), { sent: sent.toLocaleString(locale.locale), total: count.toLocaleString(locale.locale) }));
     }).catch((cause: unknown) => {
       if (!controller.signal.aborted) fail(describe(locale, cause).message);
     }).finally(() => { running.current = null; lock(false); });

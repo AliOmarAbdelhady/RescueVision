@@ -16,21 +16,26 @@
 .block-56.inline-56 { @apply size-56; }
 .block-48.inline-48 { @apply size-48; }
 .block-16.inline-16 { @apply size-16; }
+.block-0\.5 { @apply h-0.5; }
 .block-1 { @apply h-1; }
 .block-4 { @apply h-4; }
 .block-5 { @apply h-5; }
 .block-24 { @apply h-24; }
 .block-12.inline-12 { @apply size-12; }
 .inline-24 { @apply w-24; }
-.block-80 { @apply h-80; }
 .block-96 { @apply h-96; }
+.inline-0\.5 { @apply w-0.5; }
 .inline-1 { @apply w-1; }
 .inline-1\/2 { @apply w-1/2; }
 .inline-3\/4 { @apply w-3/4; }
-.min-block-12 { @apply min-h-12; }
-.min-inline-12 { @apply min-w-12; }
+.min-block-9 { @apply min-h-9; }
+.min-inline-9 { @apply min-w-9; }
+.min-inline-28 { @apply min-w-28; }
 .block-16.inline-24 { @apply h-16 w-24; }
+/* NativeWind's default rem is 14 logical units. Scale step 14 gives
+   controls 49 units, enough for the larger Android touch target. */
 .min-block-14 { @apply min-h-14; }
+.min-inline-14 { @apply min-w-14; }
 .max-inline-11\/12 { @apply max-w-11/12; }
 .inline-8 { @apply w-8; }
 .max-block-full { @apply max-h-full; }

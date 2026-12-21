@@ -4,6 +4,7 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
 import type { Map as Surface, GeoJSONSource, CanvasSourceSpecification, ExpressionSpecification } from "maplibre-gl";
 import type { language } from "@rescuevision/i18n";
+import { framing } from "./layout";
 import { palette } from "./palette";
 import type { Collection } from "./features";
 import { controls } from "./controls";
@@ -73,7 +74,7 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
       if (!instance) return;
       instance.resize();
       const box = bounds(latest.current.data);
-      if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+      if (box) instance.fitBounds(box, { padding: framing(instance.getContainer()), maxZoom: 16, animate: false });
     });
     resize.observe(element);
     Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map, NavigationControl, FullscreenControl, setWorkerUrl, addProtocol }]) => {
@@ -133,7 +134,7 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
         instance.addLayer({ id: layers[4], type: "circle", source, filter: ["all", point, chosen],
           paint: { "circle-color": accent, "circle-radius": 9, "circle-stroke-color": ink, "circle-stroke-width": 3 } });
         const box = bounds(latest.current.data);
-        if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+        if (box) instance.fitBounds(box, { padding: framing(instance.getContainer()), maxZoom: 16, animate: false });
       });
       instance.on("click", event => {
         if (!instance.getLayer(layers[2])) return;
@@ -155,7 +156,7 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
     if (!instance?.getLayer(layers[3])) return;
     instance.getSource<GeoJSONSource>(source)?.setData(data).catch(() => { fail(true); });
     const box = bounds(data);
-    if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+    if (box) instance.fitBounds(box, { padding: framing(instance.getContainer()), maxZoom: 16, animate: false });
   }, [data]);
 
   useEffect(() => {
@@ -178,11 +179,11 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
       {missing && <p role="status">{locale.t("basemapMissing")}</p>}
       <Action icon={Maximize} compact variant="secondary" label={locale.t("fitBounds")} disabled={!data.features.length} onPress={() => {
         const box = bounds(data);
-        if (box) map.current?.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+        if (box && map.current) map.current.fitBounds(box, { padding: framing(map.current.getContainer()), maxZoom: 16, animate: false });
       }} />
     </div>
     {credit && <p className="wrap-anywhere text-sm text-fg-muted"><bdi>{credit}</bdi></p>}
     {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}
-    <div data-map-grid="" ref={host} role="img" aria-label={label} className="block-80 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144" />
+    <div data-map-grid="" ref={host} role="img" aria-label={label} className="block-80 scroll-p-8 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144" />
   </>;
 }

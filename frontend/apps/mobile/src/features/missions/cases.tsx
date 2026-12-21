@@ -5,7 +5,7 @@ import { Timeline } from "./timeline";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { useLiveIncident, assignedCases, cases, type AssistanceCase, type Gateway, type Profile, type Scope } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { coordinates, localizedNumber, type language } from "@rescuevision/i18n";
 import { FieldPanel, SectionHeading, Action } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
 
@@ -17,9 +17,9 @@ function Inspect({ client, scope, row, locale, user, saving, photo }: Props & { 
   const query = api.useCase(row.id);
   const current = query.isSuccess && query.isFetchedAfterMount && !query.isFetching ? query.data : undefined;
   const count = current && t("caseCount").replace("{count}", current.people_count.toLocaleString(locale.locale));
-  const location = current && t("zonePoint").replace("{lat}", String(current.location.lat)).replace("{lon}", String(current.location.lon));
+  const location = current && coordinates(locale, current.location);
   const accuracy = current && current.location_error_m !== null
-    ? t("caseAccuracy").replace("{distance}", current.location_error_m.toLocaleString(locale.locale)) : undefined;
+    ? t("caseAccuracy").replace("{distance}", localizedNumber(locale, current.location_error_m)) : undefined;
   const seen = current?.last_seen_at && t("caseSeen").replace("{time}", new Date(current.last_seen_at).toLocaleString(locale.locale));
   return <View className="gap-3">
     <Status query={query} locale={locale} />

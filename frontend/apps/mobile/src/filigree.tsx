@@ -6,7 +6,7 @@ import Svg, { Circle, Path } from "react-native-svg";
 
 const Wash = styled(LinearGradient);
 
-// Decorative linework, independent of live tracks. One path per ink keeps the
+// W1 brand artwork. SVG linework is independent of live tracks. One path per ink keeps the
 // number of native views constant for long virtualized lists of missions.
 const contours = Array.from({ length: 13 }, (_, i) =>
   `M${String(6+i*8)} -4 C${String(112+i*6)} 35 62 ${String(82+i*3)} 178 ${String(70+i*4)} S230 129 268 94`).join(" ");

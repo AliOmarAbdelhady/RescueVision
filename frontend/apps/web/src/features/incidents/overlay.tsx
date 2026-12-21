@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, MapPin, Minus, Plus } from "lucide-react";
+import { category } from "../map/category";
 import { Location } from "./location";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { layers, mapProducts } from "@rescuevision/api/src/imagery";
@@ -54,7 +55,7 @@ function Places({ rows, locale }: { rows: Rows; locale: Locale }) {
         return <li key={id} tabIndex={-1} ref={active ? focus : undefined} className="grid gap-1 wrap-anywhere">
           <Action icon={MapPin} label={t(row.layer) + " · " + row.id} variant={active ? "primary" : "secondary"} onPress={() => { select(id); }} />
           {active && <strong>{t("overlaySelected")}</strong>}
-          {row.properties.category && <bdi>{row.properties.category}</bdi>}
+          {row.properties.category && <bdi>{category(t, row.properties.category)}</bdi>}
           {row.geometry ? <Location geom={row.geometry} locale={locale} /> : <p>{t("overlayMissing")}</p>}
         </li>;
       })}

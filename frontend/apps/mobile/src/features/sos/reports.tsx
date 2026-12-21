@@ -9,7 +9,7 @@ import {
   type Gateway, type Outbox, type Scope, type components,
 } from "@rescuevision/api";
 import { buildings } from "@rescuevision/api/src/buildings";
-import type { language } from "@rescuevision/i18n";
+import { coordinates, localizedNumber, type language } from "@rescuevision/i18n";
 import { FieldPanel, SectionHeading, Action, Field } from "@rescuevision/ui/native";
 import { decimal, locationFields, Measure } from "../measure";
 import { deviceQueue } from "../services";
@@ -250,8 +250,8 @@ function Reports({ scope, client, incident, locale, saving }: Props) {
   const pending = row?.state === "queued" || row?.state === "unconfirmed";
   const receipt = row?.state === "confirmed" && row.receipt ? receiptId(row.receipt) : undefined;
   const received = receipt && t("fieldReceipt").replace("{id}", receipt);
-  const count = body && t("caseCount").replace("{count}", String(body.people_count));
-  const accuracy = body && t("caseAccuracy").replace("{distance}", String(body.location_error_m));
+  const count = body && t("caseCount").replace("{count}", localizedNumber(locale, body.people_count));
+  const accuracy = body && t("caseAccuracy").replace("{distance}", localizedNumber(locale, body.location_error_m));
 
   async function run(work: (box: Outbox, signal: AbortSignal) => Promise<unknown>) {
     if (running.current) return;
@@ -297,7 +297,8 @@ function Reports({ scope, client, incident, locale, saving }: Props) {
         {received && <Text className="font-sans text-base text-fg">{received}</Text>}
         {body && <>
           <Text className="font-sans text-base text-fg">{count}</Text>
-          <Text className="font-mono text-sm text-fg">{body.location.lat} · {body.location.lon} · {accuracy}</Text>
+          <Text className="font-mono text-sm text-fg">{coordinates(locale, body.location)}</Text>
+          <Text className="font-sans text-sm text-fg-muted">{accuracy}</Text>
           {body.note && <Text className="font-sans text-base text-fg">{body.note}</Text>}
         </>}
         {reason && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(reason)}</Text>}

@@ -68,10 +68,10 @@
   [role=status], dialog[open], [data-access], #workspace > *, li:nth-child(-n+6) {
     animation: reveal var(--duration-enter) var(--ease-settle) backwards;
   }
-  li:nth-child(2) { animation-delay: 35ms; }
-  li:nth-child(3) { animation-delay: 70ms; }
-  li:nth-child(n+4) { animation-delay: 105ms; }
-  @keyframes reveal { from { opacity: 0; transform: translateY(.4em); } }
+  li:nth-child(2) { animation-delay: calc(var(--duration-press) * 1 / 4); }
+  li:nth-child(3) { animation-delay: calc(var(--duration-press) * 2 / 4); }
+  li:nth-child(n+4) { animation-delay: calc(var(--duration-press) * 3 / 4); }
+  @keyframes reveal { from { opacity: 0; transform: translateY(--spacing(1.5)); } }
   @keyframes sweep { to { transform: rotate(1turn); } }
   @keyframes pulse { from { opacity: .48; } }
 }
@@ -96,14 +96,14 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     [data-scope] > :first-child::after, [data-bearing] > span::after {
-      animation: sweep 4s linear infinite;
+      animation: sweep calc(var(--duration-enter) * 15) linear infinite;
     }
   }
   [data-console]:has(nav) [data-scope] { display:none; }
   [data-body]:not(:has(nav)), #profile {
     @apply rounded-xl border border-border bg-surface-raised/80 p-6 shadow-rim backdrop-blur-panel sm:p-9;
   }
-  [data-body] > [data-loading] { @apply rounded-md bg-surface-raised p-4; animation: pulse 1s alternate infinite; }
+  [data-body] > [data-loading] { @apply rounded-md bg-surface-raised p-4; animation: pulse calc(var(--duration-enter) * 4) alternate infinite; }
   [data-loading]::after {
     content: "";
     @apply mbs-4 block block-12 rounded-md bg-border;
@@ -123,7 +123,7 @@
   [data-body] > nav { @apply max-block-dvh overflow-y-auto; }
   [data-body] > nav a { @apply flex min-block-11 items-center gap-3 rounded-md px-3 text-sm font-medium hover:bg-accent/10; }
   nav svg { @apply block-5 inline-5 shrink-0 text-accent; }
-  @media (width >= 64rem) {
+  @media (width >= theme(--breakpoint-lg)) {
     [data-console]:has(nav) { @apply relative ps-rail; }
     [data-body]:has(nav) { @apply ps-8; }
     [data-body] > nav { @apply fixed start-4 inset-bs-24 z-10 grid inline-rail shadow-rim; max-block-size: calc(100dvh - --spacing(28)); }
@@ -162,7 +162,7 @@
   }
   [dir=rtl] [data-scenery]::before { transform: scaleX(-1); }
   [data-scope] > :first-child { @apply shadow-rim; }
-  @media (width < 24rem) {
+  @media (width < theme(--container-sm)) {
     main > header { @apply gap-1 px-2; }
     main > header h1 { @apply gap-1 text-lg; }
     main > header > div { @apply gap-0 px-1; }

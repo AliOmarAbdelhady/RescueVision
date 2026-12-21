@@ -12,13 +12,7 @@ export interface AdminProps {
 }
 type Locale = AdminProps["locale"];
 
-const roleCodes = ["PLATFORM_ADMIN", "AGENCY_ADMIN", "COMMANDER", "ANALYST", "FIELD_RESPONDER"] as const;
-function known(code: string): code is typeof roleCodes[number] {
-  return (roleCodes as readonly string[]).includes(code);
-}
-export function roleLabel(t: Locale["t"], code: string, name = code) {
-  return known(code) ? t(code) : name;
-}
+export { roleLabel } from "@rescuevision/i18n";
 
 // Mirrors the server's manages() for presentation only; the server still decides (W12).
 export function manages(user: Profile, person: { agency_id: string | null; role_code: string }) {

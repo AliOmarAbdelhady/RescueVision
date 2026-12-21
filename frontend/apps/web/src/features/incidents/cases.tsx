@@ -1,3 +1,4 @@
+import { coordinates } from "@rescuevision/i18n";
 import { ArrowLeft, ClipboardList, Clock3, ListFilter, Route, X, ClockAlert, TriangleAlert, UsersRound } from "lucide-react";
 import { Planner } from "./planner";
 import { AreaMap } from "../map/area-map";
@@ -44,7 +45,7 @@ function Timeline({ api, id, locale }: Panel & { id: string }) {
         {row.triage && <span>{t(row.triage)}</span>}
         {row.note && <bdi>{row.note}</bdi>}
         {row.media_id && <bdi>{row.media_id}</bdi>}
-        {row.location && <p className="text-sm text-fg-muted tabular-nums">{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>}
+        {row.location && <p className="text-sm text-fg-muted tabular-nums">{coordinates(locale, row.location)}</p>}
       </li>)}
     </ol>
   </Results>;
@@ -74,7 +75,7 @@ function Detail({ api, id, locale, writer, planner }: Panel & { id: string; writ
         <h4 className="font-mono"><bdi>{row.code}</bdi></h4>
         <div data-facts="" className="grid min-inline-0 gap-x-6 gap-y-2 text-sm @md:grid-cols-2 @3xl:grid-cols-3">
         <CaseSummary row={row} locale={locale} />
-        <p className="tabular-nums">{fill(t("zonePoint"), { lat: String(row.location.lat), lon: String(row.location.lon) })}</p>
+        <p className="tabular-nums">{coordinates(locale, row.location)}</p>
         {row.location_error_m !== null && <p>{fill(t("caseAccuracy"), { distance: row.location_error_m.toLocaleString(locale.locale) })}</p>}
         {row.last_seen_at && <p>{fill(t("caseSeen"), { time: new Date(row.last_seen_at).toLocaleString(locale.locale) })}</p>}
         {row.verified_at && <p>{fill(t("caseVerified"), { time: new Date(row.verified_at).toLocaleString(locale.locale) })}</p>}

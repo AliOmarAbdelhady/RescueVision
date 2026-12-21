@@ -1,4 +1,4 @@
-import { groupLabel, groupReason, stepReason } from "@rescuevision/i18n";
+import { coordinates, groupLabel, groupReason, stepReason } from "@rescuevision/i18n";
 import { Ban, Box, Check, CircleMinus, CircleX, Download, FolderOpen, ImageIcon, Layers2, ListChecks, ListFilter, Pencil, Play, Plus, RefreshCw, ScanSearch, Upload, X, Layers } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
@@ -343,7 +343,7 @@ function BatchProposals({ api, locale, batch, canReview, fileNames }: {
             {item.frame_index !== null ? ` · ${fill(t("ingestSourceFrame"), { frame: item.frame_index.toLocaleString(locale.locale) })}` : ""}
           </p>}
           {item.source_file_id && <SourcePreview api={api} locale={locale} batchId={batch.id} fileId={item.source_file_id} label={sourceName ?? t("ingestSourceUnknown")} />}
-          {item.location && <p><bdi>{item.location.lat} · {item.location.lon}</bdi></p>}
+          {item.location && <p><bdi>{coordinates(locale, item.location)}</bdi></p>}
           {canReview && item.review_state === "PENDING" && <div className="flex flex-wrap gap-2">
             <Command icon={Check} {...command} label={t("gradeConfirm")} run={async () => {
               await attempt.send({ id: item.id, decision: "CONFIRMED", version: item.version },

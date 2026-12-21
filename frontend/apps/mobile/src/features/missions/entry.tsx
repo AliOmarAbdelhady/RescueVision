@@ -4,7 +4,7 @@ import { Text } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
 import { Action, Field } from "@rescuevision/ui/native";
-import type { language } from "@rescuevision/i18n";
+import { coordinates, type language } from "@rescuevision/i18n";
 import type { AssistanceCase } from "@rescuevision/api";
 import { decimal, locationFields } from "../measure";
 
@@ -35,8 +35,7 @@ export function EntrySummary({ item, locale }: { item: Entry; locale: Locale }) 
   if ("note" in item) return <Text className="font-sans text-base text-fg">{t("fieldNote")} · {item.note}</Text>;
   if ("people_count" in item) return <Text className="font-sans text-base text-fg">{t("fieldCorrectCount")} · {item.people_count.toLocaleString(locale.locale)}</Text>;
   const correction = "location_error_m" in item;
-  const label = (correction ? t("sosPlace").replace("{error}", item.location_error_m.toLocaleString(locale.locale)) : t("zonePoint"))
-    .replace("{lat}", String(item.location.lat)).replace("{lon}", String(item.location.lon));
+  const label = coordinates(locale, item.location, correction ? item.location_error_m : undefined);
   return <Text className="font-sans text-base text-fg">{t(correction ? "fieldCorrectPoint" : "fieldLocation")} · {label}</Text>;
 }
 

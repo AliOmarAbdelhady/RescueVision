@@ -26,7 +26,7 @@ export function Iris() {
         const from = getComputedStyle(image).transform;
         motion?.cancel();
         motion = image.animate([{ transform: from }, { transform }], {
-          duration: parseFloat(getComputedStyle(image).getPropertyValue("--duration-enter")), easing: "ease-out", fill: "forwards",
+          duration: parseFloat(getComputedStyle(image).getPropertyValue("--duration-enter")), easing: getComputedStyle(image).getPropertyValue("--ease-settle").trim(), fill: "forwards",
         });
       });
     }

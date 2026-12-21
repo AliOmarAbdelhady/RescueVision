@@ -1,9 +1,8 @@
+import { coordinates } from "@rescuevision/i18n";
 import { MapPin, Navigation, Route, X } from "lucide-react";
 import { Action } from "@rescuevision/ui";
 import type { Locale, Place } from "./model";
 import type { End } from "./planner";
-
-const spot = ([lon, lat]: Place["at"]) => lat.toFixed(5) + ", " + lon.toFixed(5);
 
 export function PlaceCard({ place, locale, plan, close, route }: {
   place: Place; locale: Locale; plan?: (end: End) => void; close: () => void; route?: () => void;
@@ -17,7 +16,7 @@ export function PlaceCard({ place, locale, plan, close, route }: {
     </div>
     {place.detail.length > 0 && <ul className="flex flex-wrap gap-1.5">{place.detail.map((line, index) =>
       <li key={index} className="rounded-full bg-field px-2.5 py-1 text-xs font-medium"><bdi>{line}</bdi></li>)}</ul>}
-    <p className="flex items-center gap-2 text-sm text-fg-muted tabular-nums"><MapPin aria-hidden className="block-4 inline-4 shrink-0" /><bdi dir="ltr">{spot(place.at)}</bdi></p>
+    <p className="flex items-center gap-2 text-sm text-fg-muted tabular-nums"><MapPin aria-hidden className="block-4 inline-4 shrink-0" /><bdi>{coordinates(locale, { lon: place.at[0], lat: place.at[1] })}</bdi></p>
     {(plan ?? route) && <div className="flex flex-wrap gap-2">
       {plan && <>
         <Action icon={Navigation} label={t("mapToHere")} onPress={() => { plan("end"); }} />

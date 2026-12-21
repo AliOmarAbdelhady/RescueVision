@@ -2,15 +2,11 @@ import { ChevronDown, ChevronUp, History } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import type { Cases } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { coordinates, type language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
 
 interface Props { api: Cases; id: string; locale: ReturnType<typeof language> }
-
-function coordinates(locale: Props["locale"], point: { lat: number; lon: number }) {
-  return locale.t("zonePoint").replace("{lat}", String(point.lat)).replace("{lon}", String(point.lon));
-}
 
 function Events({ api, id, locale }: Props) {
   const { t } = locale;

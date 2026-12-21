@@ -1,3 +1,4 @@
+import { category } from "../map/category";
 import type { LatestPosition } from "@rescuevision/api";
 import type { BoardFeature, BoardGeometry } from "@rescuevision/api/src/board";
 import type { language } from "@rescuevision/i18n";
@@ -52,12 +53,7 @@ export function anchor(geometry: BoardGeometry): Point {
   return [(west + east) / 2, (south + north) / 2];
 }
 
-const known = (t: T, code: string | null | undefined) => {
-  if (!code) return [];
-  // Codes come from the contract's fixed lists, and each has a catalogue entry under its own name.
-  const text = t(code as Parameters<T>[0]) as string | undefined;
-  return [text ?? code];
-};
+const known = (t: T, code: string | null | undefined) => code ? [category(t, code)] : [];
 export function describePlace({ locale, t }: Locale, { id, geometry, properties: row }: BoardFeature): Place {
   const number = (value: number) => value.toLocaleString(locale);
   const layer = row.layer === "area" ? "zone" : row.layer;
@@ -93,8 +89,4 @@ export function pinPriority(layer: Place["layer"], selected: boolean) {
   if (selected) return 3;
   if (layer === "sos" || layer === "alert") return 2;
   return layer === "unit" ? 1 : 0;
-}
-
-export function stillMap() {
-  return document.documentElement.dataset.motion === "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }

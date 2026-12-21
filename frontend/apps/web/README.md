@@ -30,6 +30,9 @@ Production builds require VITE_STORAGE_ORIGIN to match the public HTTPS
 console origin, without credentials or a trailing slash. Caddy proxies
 signed uploads on that origin. See [Signed objects](../../../docs/DEPLOY.md#signed-objects).
 Development and test builds still show the unavailable state when unset.
+For the public site use `pnpm --filter web build`. Its final step installs the
+[verified street map and fonts](../../../docs/DEPLOY.md#public-basemap).
+Running Vite alone omits that step.
 
 Use a GeoJSON FeatureCollection of 1–100000 pre-split LineStrings, each with
 2–4096 coordinate pairs and properties.speed_kmh from 1 to 160. The worker

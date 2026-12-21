@@ -24,7 +24,7 @@ afterEach(async () => {
   mockPhotos.clear();
 });
 
-async function setup() {
+async function setup(user = person) {
   const changes: Request[] = [];
   const complete = jest.fn();
   const client = gateway({ baseUrl: "https://api.example", send: request => {
@@ -32,10 +32,16 @@ async function setup() {
     return Promise.resolve(Response.json({ me: { ...person, phone: "+20123" }, signed_out: false }));
   } });
   const view = await render(<QueryClientProvider client={cache}>
-    <ProfileEditor user={person} locale={locale} session={{ client }} complete={complete} />
+    <ProfileEditor user={user} locale={locale} session={{ client }} complete={complete} />
   </QueryClientProvider>);
   return { view, changes, complete };
 }
+
+test("unrecognized staff roles get an Arabic fallback", async () => {
+  const { view } = await setup({ ...person, role_code: "NEW_ROLE" });
+  expect(view.getByText(t("UNKNOWN"))).toBeTruthy();
+  expect(view.queryByText("NEW_ROLE")).toBeNull();
+});
 
 test("a localized phone is validated, then saved through the staff session", async () => {
   const { view, changes, complete } = await setup();

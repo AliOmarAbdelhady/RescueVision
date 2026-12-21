@@ -61,7 +61,7 @@ export function PriceTable({ row, locale }: { row: Profile; locale: Locale }) {
     <div className="flex flex-wrap items-baseline gap-2 text-sm">
       <bdi className="font-semibold">{row.region}</bdi>
       <bdi className="rounded-md bg-field px-2 py-0.5 font-mono text-xs">{row.currency}</bdi>
-      <bdi className="tabular-nums">{row.valid_from}</bdi>
+      <bdi className="tabular-nums">{new Date(row.valid_from).toLocaleDateString(locale.locale, { timeZone: "UTC" })}</bdi>
       <bdi className="text-fg-muted">{row.source}</bdi>
     </div>
     <div className="grid min-inline-0 gap-2">

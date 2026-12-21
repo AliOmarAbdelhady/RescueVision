@@ -27,7 +27,7 @@ export function Identity({ user, session, locale, editable, hidden, complete }: 
         {user.agency && <Text className="font-sans text-sm font-medium text-fg-muted">{user.agency.name}</Text>}
       </View>
       {editable && <Pressable accessibilityRole="button" accessibilityLabel={t("edit")} onPress={() => { edit(true); }}
-        className="min-block-12 min-inline-12 items-center justify-center rounded-full border border-accent/30 bg-field/80 active:opacity-60">
+        className="min-block-14 min-inline-14 items-center justify-center rounded-full border border-accent/30 bg-field/80 active:opacity-60">
         <UserRoundPen accessible={false} color={typeof accent === "string" ? accent : undefined} />
       </Pressable>}
     </View>

@@ -25,7 +25,7 @@ function focus() {
 function SettingsButton({ label, open }: { label: string; open: () => void }) {
   const ink = useNativeVariable("--rs-accent");
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open}
-    className="min-block-12 min-inline-12 items-center justify-center rounded-full border border-accent/30 bg-field/80 active:opacity-60">
+    className="min-block-14 min-inline-14 items-center justify-center rounded-full border border-accent/30 bg-field/80 active:opacity-60">
     <Settings2 color={typeof ink === "string" ? ink : undefined} />
   </Pressable>;
 }

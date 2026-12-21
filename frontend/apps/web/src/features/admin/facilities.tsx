@@ -1,3 +1,4 @@
+import { coordinates } from "@rescuevision/i18n";
 import { RecordRow } from "../record";
 import { Pencil, Plus, Building2 } from "lucide-react";
 import { useState } from "react";
@@ -61,7 +62,7 @@ export default function Facilities({ client, user, locale }: Props) {
         meta={t(row.facility_type)}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && <>
-          <bdi dir="ltr" className="font-mono text-sm text-fg-muted">{row.geom.lat} · {row.geom.lon}</bdi>
+          <bdi className="font-mono text-sm text-fg-muted">{coordinates(locale, row.geom)}</bdi>
           <dl className="grid gap-3 tabular-nums @sm:grid-cols-2">
             {row.capacity_total !== null && <div><dt className="text-sm text-fg-muted">{t("capacityTotal")}</dt>
               <dd className="text-xl font-semibold">{row.capacity_total.toLocaleString(locale.locale)}</dd></div>}

@@ -89,14 +89,27 @@ export function Agencies(props: AdminProps) {
   </>;
 }
 
-const actions: Partial<Record<string, "auditInsert" | "auditUpdate" | "auditDelete" | "auditLogin" | "auditMfa">> = {
+type Labels = Partial<Record<string, Parameters<AdminProps["locale"]["t"]>[0]>>;
+const actions: Labels = {
   INSERT: "auditInsert", UPDATE: "auditUpdate", DELETE: "auditDelete", LOGIN_SUCCEEDED: "auditLogin", MFA_ENABLED: "auditMfa",
+  LOGIN_FAILED: "auditLoginFailed", LOCKED_OUT: "auditLocked", LOGGED_OUT: "auditLogout", SESSIONS_REVOKED: "auditRevoked",
+  REFRESH_REUSED: "auditReuse", PASSWORD_RESET_REQUESTED: "auditResetRequested", PASSWORD_RESET: "auditReset",
+  INVITATION_SENT: "auditInviteSent", INVITATION_ACCEPTED: "auditInviteAccepted", MFA_DISABLED: "auditMfaOff",
+  MFA_FAILED: "auditMfaFailed", PERMISSION_DENIED: "auditDenied", CITIZEN_BLOCKED: "citizenBlockedStatus", CITIZEN_UNBLOCKED: "citizenUnblockedStatus",
 };
-const tables: Partial<Record<string, Parameters<AdminProps["locale"]["t"]>[0]>> = {
+const tables: Labels = {
+  role_permissions: "auditPermissions", team_members: "auditMembers", incident_agencies: "participants", mission_assignments: "assignments",
+  building_assessments: "auditAssessments", cost_profile_unit_rates: "estimateRates", cost_profile_repair_ratios: "estimateRatios",
+  compound_alerts: "compoundAlerts", infrastructure_assets: "assets", citizen_requests: "auditCitizenRequests", citizens: "auditCitizens",
+  report_shares: "auditShares", routes: "auditRoutes", incident_assignments: "roster",
   security: "auditSecurity", users: "users", teams: "teams", vehicles: "vehicles", incidents: "incidents", missions: "missions",
   reports: "reports", hazards: "hazards", zones: "zones", facilities: "facilities", agencies: "agencies", cost_profiles: "costProfiles",
   ai_models: "aiModels", hazard_rules: "hazardRules", assistance_cases: "cases", sos_alerts: "sosAlerts", buildings: "buildings",
 };
+
+function auditKey(labels: Labels, code: string) {
+  return Object.hasOwn(labels, code) ? labels[code] ?? "UNKNOWN" : "UNKNOWN";
+}
 
 export function Audit({ locale, api }: AdminProps) {
   const query = api.useAudit();
@@ -112,16 +125,16 @@ export function Audit({ locale, api }: AdminProps) {
           </tr>
         </thead>
         <tbody>
-          {rows?.map(row => { const action = actions[row.action], table = tables[row.entity_table]; return <tr key={row.id} className="border-bs border-border hover:bg-field">
+          {rows?.map(row => <tr key={row.id} className="border-bs border-border hover:bg-field">
             <td><div className="flex min-inline-0 items-center gap-2 font-medium">
               <History aria-hidden className="hidden block-4 inline-4 shrink-0 text-accent @xl:block" />
-              <bdi className="min-inline-0 wrap-anywhere">{action ? locale.t(action) : row.action}</bdi>
+              <bdi className="min-inline-0 wrap-anywhere">{locale.t(auditKey(actions, row.action))}</bdi>
             </div></td>
-            <td><bdi>{table ? locale.t(table) : row.entity_table.replaceAll("_", " ")}</bdi>
+            <td><bdi>{locale.t(auditKey(tables, row.entity_table))}</bdi>
               {row.entity_id && <bdi title={row.entity_id} className="block font-mono text-xs text-fg-muted">{row.entity_id.slice(-8)}</bdi>}
             </td>
             <td><time className="tabular-nums text-fg-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}</time></td>
-          </tr>; })}
+          </tr>)}
         </tbody>
       </table>
     </div>

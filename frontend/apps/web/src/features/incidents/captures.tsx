@@ -1,3 +1,4 @@
+import { coordinates } from "@rescuevision/i18n";
 import { Camera, ImageOff, ListFilter, MapPin, Images as ImagesIcon } from "lucide-react";
 import { Similar } from "./similar";
 import { JobList, Submit } from "./analysis";
@@ -48,11 +49,11 @@ function ImageDetail({ analyst, uploader, api, locale, session, id }: Panel & { 
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
   return <Results query={query} locale={locale}>
     {row && <>
-      <p>{t(row.media_kind)} · {t(row.spectral_band)} · <bdi>{row.width_px} × {row.height_px}</bdi></p>
+      <p>{t(row.media_kind)} · {t(row.spectral_band)} · <bdi>{row.width_px.toLocaleString(locale.locale)} × {row.height_px.toLocaleString(locale.locale)}</bdi></p>
       {row.captured_at && <time className="text-sm text-fg-muted tabular-nums" dateTime={row.captured_at}>{new Date(row.captured_at).toLocaleString(locale.locale)}</time>}
-      {row.camera_position ? <bdi>{row.camera_position.lat} · {row.camera_position.lon}</bdi> : <p>{t("captureMissing")}</p>}
+      {row.camera_position ? <bdi>{coordinates(locale, row.camera_position)}</bdi> : <p>{t("captureMissing")}</p>}
       {analyst && !row.excluded && <Similar key={row.id} api={api} locale={locale} image={row.id} />}
-      {row.excluded && <p>{t("captureExcludedOne")} · <bdi>{row.excluded_reason}</bdi></p>}
+      {row.excluded && <p>{t("captureExcludedOne")} · <bdi>{t(row.excluded_reason === "BY_UPLOADER" ? "imageByUploader" : row.excluded_reason === "BLURRY" ? "imageBlurry" : "UNKNOWN")}</bdi></p>}
       {uploader && !row.excluded && !row.camera_position && !query.isFetching && <Command icon={MapPin} {...command} label={t("imageSetLocation")} inputs={[
         ...pointFields(t),
         { key: "altitude", label: t("imageAltitude"), limit: 12, schema: altitude },
@@ -103,11 +104,11 @@ function Summary({ analyst, api, locale, id, upload, registration }: Panel & { i
   return <Results query={query} locale={locale}>
     {row && <>
       <div className="grid gap-x-4 gap-y-2 rounded-lg bg-field p-4 text-sm tabular-nums @sm:grid-cols-2 @2xl:grid-cols-3">
-        <p className="font-semibold">{t("captureValid")} · {row.valid}</p>
-        <p>{t("captureMissing")} · {row.missing_gps}</p>
-        <p>{t("captureExcluded")} · {row.excluded}</p>
-        <p>{t("captureDuplicates")} · {row.own_duplicates}</p>
-        <p>{t("captureRasters")} · {row.raster_count}</p>
+        <p className="font-semibold">{t("captureValid")} · {row.valid.toLocaleString(locale.locale)}</p>
+        <p>{t("captureMissing")} · {row.missing_gps.toLocaleString(locale.locale)}</p>
+        <p>{t("captureExcluded")} · {row.excluded.toLocaleString(locale.locale)}</p>
+        <p>{t("captureDuplicates")} · {row.own_duplicates.toLocaleString(locale.locale)}</p>
+        <p>{t("captureRasters")} · {row.raster_count.toLocaleString(locale.locale)}</p>
       </div>
       {row.provider && <bdi>{row.provider}</bdi>}
       {row.mission_id && <bdi>{row.mission_id}</bdi>}

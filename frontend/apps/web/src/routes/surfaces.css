@@ -113,7 +113,7 @@
   [data-body]:not(:has(nav,[data-services])) > p:first-child { @apply font-sans font-medium text-gold; }
   [data-access]:not(#profile) [data-options] { @apply gap-0; }
   [data-access]:not(#profile) [data-options] button { @apply justify-center text-fg-muted hover:text-accent; }
-  @media (width >= 64rem) {
+  @media (width >= theme(--breakpoint-lg)) {
     [data-console]:has(nav) { @apply pbs-1 pe-5; }
     [data-body] > nav { @apply inset-bs-20 inset-be-5 gap-1; max-block-size: calc(100dvh - --spacing(25)); }
     [data-body]:has(nav) { @apply gap-3 ps-9; }
@@ -127,7 +127,7 @@
       scrollbar-width: thin;
     }
   }
-  @media (width < 64rem) {
+  @media (width < theme(--breakpoint-lg)) {
     main > header { @apply pbe-1; }
     [data-console]:has(nav) { @apply pbs-2; }
     [data-body] > nav { @apply flex min-inline-0 flex-nowrap items-center justify-start gap-1 overflow-x-auto rounded-xl p-1; }
@@ -136,7 +136,7 @@
     [data-body] > nav [data-identity] { @apply ms-auto inline-auto shrink-0 border-none bg-transparent p-0; }
     [data-body] > nav [data-identity] button { @apply px-2; }
   }
-  @media (width < 40rem) {
+  @media (width < theme(--breakpoint-sm)) {
     [data-body] > nav a { @apply flex-col justify-center gap-1 text-xs; }
     [data-body] > nav [data-identity] button { @apply flex-col gap-1 bg-transparent py-0 text-xs; }
     [data-body] > nav { @apply justify-between; }
@@ -189,7 +189,7 @@
     }
     [data-metrics] > div, [data-command], #profile { @apply relative isolate; }
     [data-body] > nav { @apply isolate; }
-    @media (width < 64rem) { [data-body] > nav { @apply relative; } }
+    @media (width < theme(--breakpoint-lg)) { [data-body] > nav { @apply relative; } }
     [data-metrics] > div:nth-child(even), #administration, [data-widget="users"], [data-widget="teams"], [data-command] {
       --ink-art: url(/relay.svg);
       --ink-tint: var(--rs-accent);
@@ -227,7 +227,7 @@
     }
     &[dir=rtl] :is([data-metrics] > div,[data-appearance],[data-widget],[data-incident],[data-panel],#profile,
       [data-command],[data-body]:not(:has(nav,[data-services])))::after { transform: scaleX(-1); }
-    @media (width < 48rem) {
+    @media (width < theme(--breakpoint-md)) {
       [data-incident]::after { opacity: .4; }
       [data-incident], #profile > form > div:has(a[href="#workspace"]) {
         background-image: linear-gradient(to bottom, --alpha(var(--rs-field) / 80%), var(--rs-field)),var(--scene);

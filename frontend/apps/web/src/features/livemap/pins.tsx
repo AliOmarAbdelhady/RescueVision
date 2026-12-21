@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Marker } from "maplibre-gl";
 import type { Surface } from "./stage";
-import { stillMap, type Point } from "./model";
+import { mapDuration } from "../map/layout";
+import type { Point } from "./model";
 
-const glide = 1200;
 const levels = ["z-0", "z-5", "z-10", "z-15"] as const;
 
 // A marker that slides to a new position instead of jumping, unless the person prefers less motion.
@@ -28,7 +28,8 @@ export function Pin({ surface, at, tip = false, priority = 0, children }: { surf
     if (!item) return;
     first.current = [lon, lat];
     const from = item.getLngLat();
-    if (stillMap() || (from.lng === lon && from.lat === lat)) {
+    const glide = mapDuration("unit");
+    if (!glide || (from.lng === lon && from.lat === lat)) {
       item.setLngLat([lon, lat]);
       return;
     }

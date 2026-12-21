@@ -6,7 +6,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "dev": "vite",
-    "build": "vite build"
+    "build": "vite build && tsx ../../tooling/scripts/install-public-map.ts"
   },
   "name": "web",
   "type": "module",

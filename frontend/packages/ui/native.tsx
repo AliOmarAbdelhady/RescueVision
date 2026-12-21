@@ -6,12 +6,12 @@ import { Pressable, Text, TextInput, View } from "react-native";
 import { Boundary, freshness, type ActionProps, type BoundaryProps, type FieldProps } from "./shared";
 
 const actions = {
-  primary: "min-block-12 min-inline-12 justify-center rounded-xl border border-accent/40 bg-accent px-4 py-3 motion-safe:transition-transform motion-safe:active:scale-95 active:opacity-75 disabled:opacity-60",
-  urgent: "min-block-12 min-inline-12 justify-center rounded-xl border border-severity-critical bg-severity-critical px-4 py-3 active:opacity-75 disabled:opacity-60",
-  selected: "min-block-12 min-inline-12 justify-center rounded-lg border border-accent bg-accent/10 px-3 py-2 active:opacity-75 disabled:opacity-60",
-  secondary: "min-block-12 min-inline-12 justify-center rounded-lg border border-border bg-field/70 px-3 py-2 active:opacity-75 disabled:opacity-60",
-  disclosure: "min-block-12 min-inline-12 justify-center rounded-lg py-2 active:opacity-60 disabled:opacity-60",
-  quiet: "min-block-12 min-inline-12 justify-center rounded-full px-2 active:opacity-60 disabled:opacity-60",
+  primary: "min-block-14 min-inline-14 justify-center rounded-xl border border-accent/40 bg-accent px-4 py-3 motion-safe:transition-transform motion-safe:active:scale-95 active:opacity-75 disabled:opacity-60",
+  urgent: "min-block-14 min-inline-14 justify-center rounded-xl border border-severity-critical bg-severity-critical px-4 py-3 active:opacity-75 disabled:opacity-60",
+  selected: "min-block-14 min-inline-14 justify-center rounded-lg border border-accent bg-accent/10 px-3 py-2 active:opacity-75 disabled:opacity-60",
+  secondary: "min-block-14 min-inline-14 justify-center rounded-lg border border-border bg-field/70 px-3 py-2 active:opacity-75 disabled:opacity-60",
+  disclosure: "min-block-14 min-inline-14 justify-center rounded-lg py-2 active:opacity-60 disabled:opacity-60",
+  quiet: "min-block-14 min-inline-14 justify-center rounded-full px-2 active:opacity-60 disabled:opacity-60",
 };
 const words = {
   primary: "shrink text-center font-sans text-base font-semibold text-surface",
@@ -67,7 +67,7 @@ export function Field({ label, value, onChange, maxLength, error, secret, readOn
         {secret && passwordLocale && <Pressable accessibilityRole="button"
           accessibilityLabel={passwordLocale.t(visible ? "hidePassword" : "showPassword")}
           onPress={() => { reveal(!visible); }}
-          className="min-block-12 min-inline-12 items-center justify-center rounded-full active:opacity-60 motion-safe:transition-transform motion-safe:active:scale-90">
+          className="min-block-14 min-inline-14 items-center justify-center rounded-full active:opacity-60 motion-safe:transition-transform motion-safe:active:scale-90">
           <Icon color={typeof tint === "string" ? tint : undefined} />
         </Pressable>}
         <View pointerEvents="none" className={lifted
