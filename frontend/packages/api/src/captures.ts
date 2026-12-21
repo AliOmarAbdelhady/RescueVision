@@ -4,7 +4,7 @@ import { useIncident } from "./pages";
 import { z } from "zod";
 import type { Gateway } from "./client";
 import type { components } from "./generated/openapi";
-import { captureImage, captureSession, captureSummary, imageDetail } from "./generated/imagery.gen";
+import { captureImage, captureSession, captureSummary, imageDetail, imageLocation } from "./generated/imagery.gen";
 import { checked, scoped, uuid } from "./rows";
 import { useScopeChanges } from "./lifecycle";
 import type { Scope } from "./pages";
@@ -51,6 +51,24 @@ export function captures(client: Gateway, scope: Scope, incident: string) {
       imageDetail.and(image(sessionId)).and(z.object({ download_url: z.null().optional() })), (image_id, signal) =>
         client.GET("/api/v1/incidents/{incident_id}/images/{image_id}", { params: { path: { ...path, image_id },
           query: { include_download_url: false } }, signal })),
+    async setLocation(sessionId: string, id: string, input: components["schemas"]["Correction"]) {
+      const body = checked(imageLocation.and(z.object({
+        camera_position: z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180),
+          altitude: z.number().min(-1000).max(100000) }),
+        gps_accuracy_m: z.number().min(0).max(10000),
+        altitude_agl_m: z.number().min(0).max(99999).nullable().optional(),
+      })), input);
+      const { data } = await client.PATCH("/api/v1/incidents/{incident_id}/images/{image_id}/location", {
+        params: { path: { ...path, image_id: uuid(id) } }, body,
+      });
+      return checked(captureImage.and(image(sessionId)).and(z.object({ id: z.literal(id) })), data);
+    },
+    async exclude(sessionId: string, id: string) {
+      const { data } = await client.DELETE("/api/v1/incidents/{incident_id}/images/{image_id}", {
+        params: { path: { ...path, image_id: uuid(id) } },
+      });
+      return checked(captureImage.and(image(sessionId)).and(z.object({ id: z.literal(id), excluded: z.literal(true) })), data);
+    },
   };
 }
 export type Captures = ReturnType<typeof captures>;

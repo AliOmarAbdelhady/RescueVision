@@ -5,6 +5,7 @@ import { captureUpload } from "@rescuevision/api/src/imagery";
 import { Action, Command, FileField, Invalid, type Input } from "@rescuevision/ui";
 import { ascii, describe, fill, Results } from "../common";
 import { pick, type Locale, type Props } from "./manage";
+import { rejection } from "@rescuevision/i18n";
 
 const states = { PENDING: "uploadPending", UPLOADED: "uploadReceived", VERIFYING: "uploadChecking",
   ACCEPTED: "uploadAccepted", REJECTED: "uploadRejected", EXPIRED: "uploadExpired" } as const;
@@ -24,7 +25,7 @@ function Status({ api, id, locale, retry, accepted, lock }: { api: Pick<Api, "us
     {row && <>
       <p role="status">{t(states[row.status])}</p>
       {row.status === "PENDING" && <Action disabled={query.isFetching} label={t("retry")} onPress={retry} />}
-      {row.status === "REJECTED" && <bdi className="wrap-anywhere">{row.reject_code}</bdi>}
+      {row.status === "REJECTED" && <p className="wrap-anywhere">{rejection(t, row.reject_code)}</p>}
       {row.status === "ACCEPTED" && row.result_id && <bdi className="wrap-anywhere">{row.result_id}</bdi>}
       {row.status === "ACCEPTED" && row.result_id && accepted?.(id, lock)}
     </>}

@@ -102,6 +102,9 @@ No application role writes them except as listed; the read-only role sees none.
 | `idempotency_keys` | API (an active user's own keys) and citizen channel (an unblocked citizen's own keys); the answer is written once | the same; worker deletes expired keys |
 | `staff_sessions` | sign-in functions only | API: the user's own sessions, never a token hash |
 | `user_security`, `user_action_tokens` | sign-in functions only | nobody |
+| `incident_scope`, `incident_assignments` | owner rollout / assignment functions | API: own agency roster or own offers; worker expires due rows |
+| `hazard_media` | API (reporter of accepted `HAZARD_PHOTO`) | API: users who may see the hazard |
+| `utility_operators`, `utility_operator_assets`, `utility_feed_replays` | owner provisioning; `apply_utility_power_states` records replays | worker deletes replays older than 10 minutes |
 
 ## Test image for the backend
 

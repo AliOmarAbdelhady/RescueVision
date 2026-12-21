@@ -19,17 +19,20 @@ INSERT INTO permissions (code, description) VALUES
   ('incident.create',      'Declare a new incident'),
   ('incident.invite',      'Invite other agencies to an incident'),
   ('incident.view',        'View incidents the agency has joined'),
+  ('incident.assign',      'Assign agency staff to an incident'),
   ('mission.create',       'Create missions'),
   ('mission.assign',       'Assign missions to teams or responders'),
   ('mission.update_status','Update the status of an assigned mission'),
   ('imagery.upload',       'Upload drone or satellite imagery'),
   ('analysis.run',         'Run AI analysis jobs'),
   ('assessment.review',    'Confirm or correct AI damage assessments'),
+  ('assessment.propose',   'Propose a damage grade from the field'),
   ('cost.edit_profile',    'Edit cost profiles and unit rates'),
   ('route.plan',           'Plan rescue routes'),
   ('case.verify',          'Verify AI detections and citizen requests'),
   ('case.triage',          'Set START triage on assistance cases'),
   ('case.update',          'Update case status in the field'),
+  ('citizen.block',        'Block and unblock a citizen account'),
   ('hazard.report',        'Report a hazard from the field'),
   ('alert.resolve',        'Acknowledge and resolve compound alerts'),
   ('sos.raise',            'Raise an SOS'),
@@ -43,11 +46,11 @@ INSERT INTO role_permissions (role_code, permission_code)
 SELECT 'PLATFORM_ADMIN', code FROM permissions;
 
 INSERT INTO role_permissions (role_code, permission_code)
-SELECT 'AGENCY_ADMIN', unnest(ARRAY['user.manage','team.manage','incident.view','report.generate']);
+SELECT 'AGENCY_ADMIN', unnest(ARRAY['user.manage','team.manage','incident.view','incident.assign','report.generate']);
 
 INSERT INTO role_permissions (role_code, permission_code)
 SELECT 'COMMANDER', unnest(ARRAY[
-  'incident.create','incident.invite','incident.view','mission.create','mission.assign',
+  'incident.create','incident.invite','incident.view','incident.assign','mission.create','mission.assign',
   'mission.update_status','assessment.review','route.plan','case.verify','case.triage',
   'alert.resolve','sos.respond','report.generate','report.approve','report.share']);
 
@@ -58,7 +61,7 @@ SELECT 'ANALYST', unnest(ARRAY[
 
 INSERT INTO role_permissions (role_code, permission_code)
 SELECT 'FIELD_RESPONDER', unnest(ARRAY[
-  'incident.view','mission.update_status','case.update','case.triage','hazard.report',
+  'incident.view','mission.update_status','assessment.propose','case.update','case.triage','hazard.report',
   'sos.raise','position.share']);
 
 -- Compound hazard rules (F5) ---------------------------------------------------

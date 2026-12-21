@@ -67,8 +67,9 @@ current incident. Load the case, road and hazard modules on incident entry.
 
 Open the IMG-07 original on demand from the selected detection. Match
 the incident, session, image and box before downloading. Show the pixel
-box on JPEG and PNG originals. TIFF uses a file download and the numeric
-box. Release the preview on close, denial or selection change.
+box on JPEG, PNG and 8-bit RGB TIFF originals. TIFF up to 64 MiB and 16
+million pixels is drawn as a reduced copy. Other TIFF files keep the file
+download and the numeric box. Release the preview on close, denial or selection change.
 
 CS-06 requires a current, eligible track and an active verifier. Compare all pages of existing cases, enter the observed count and confirm creation of a verified case. A conflict refreshes the comparison before a separate override decision. Existing links remain blocked. Both decisions recheck the selected evidence. The server enforces eligibility and duplicates at write time. No automated retry, detection review or mission assignment is implied.
 
@@ -189,3 +190,11 @@ The cross-incident warning feed remains independent of detail loading.
 The cross-incident review button exposes its expanded state to assistive
 technology. Enter and Space toggle the same focused button. Expanded rows
 wrap long names and isolate incident and warning text in either direction.
+
+Access follows the capabilities the server returns with each incident. Without
+`operations` the workspace shows the header, the participants and, for a roster
+manager, the agency's own roster, and it sends no operational reads. A responder
+also sees their own missions and SOS. Revoking keeps the number of unfinished
+missions on screen. Offers come from the account inbox and never name an
+incident before the person accepts. Assigning a mission gives missing access
+only when the assigner chooses it and holds `incident.assign`.

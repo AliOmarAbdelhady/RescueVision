@@ -41,7 +41,7 @@ test("only the citizen bearer and expiry persist and proof never travels on a pr
   expect(calls.every(call => call.credentials === "omit" && !call.url.includes(phone))).toBe(true);
 });
 
-test.each([[403, "citizen_registration_owner_required"], [403, "citizen_blocked"], [401, "invalid_token"],
+test.each([[403, "citizen_blocked"], [401, "invalid_token"],
   [503, "otp_unavailable"]] as const)("preserve the server refusal %s %s", async (status, code) => {
   const { api, store } = setup(path => path === (status === 503 ? "request" : "verify") ? problem(status, code) : undefined);
   await expect(api.request(phone, "en").then(verify => verify("123456"))).rejects.toMatchObject({ code, status });

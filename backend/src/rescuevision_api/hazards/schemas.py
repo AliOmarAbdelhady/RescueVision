@@ -143,6 +143,24 @@ class Hazard(BaseModel):
 
 class Detail(Hazard):
     alert_ids: list[UUID]
+    media_ids: list[UUID] = Field(
+        description="Photos: open one through /media/{media_id}/download-url."
+    )
+
+
+class PowerState(StrictInput):
+    asset_id: UUID
+    power_state: Power
+    observed_at: AwareDatetime
+
+
+class PowerStates(StrictInput):
+    updates: Annotated[list[PowerState], Field(min_length=1, max_length=100)]
+
+
+class PowerStatesApplied(BaseModel):
+    accepted: int = Field(description="Assets changed. An older reading changes nothing.")
+    alert_ids: list[UUID]
 
 
 AlertStatus = Literal["ACTIVE", "ACKNOWLEDGED", "RESOLVED", "FALSE_ALARM"]

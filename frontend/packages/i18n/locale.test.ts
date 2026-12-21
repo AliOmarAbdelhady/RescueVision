@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { language } from "./index";
+import { jobFailure, language, rejection } from "./index";
 import en from "./en.json";
 import ar from "./ar.json";
 
@@ -21,4 +21,14 @@ test("regional Arabic mirrors and unsupported languages fall back", () => {
 test.each(["en", "ar"])("the jurisdiction map has a distinct landmark in %s", locale => {
   const { t } = language(locale);
   expect(t("jurisdictionMap")).not.toBe(t("jurisdiction"));
+});
+
+test("refused uploads and failed jobs never show a raw code", () => {
+  for (const tag of ["en", "ar"]) {
+    const { t } = language(tag);
+    expect(rejection(t, "duplicate")).toBe(t("rejectDuplicate"));
+    for (const code of ["scanner_v9", "constructor", null]) expect(rejection(t, code)).toBe(t("rejectOther"));
+    expect(jobFailure(t, "ai_unavailable")).toBe(t("failureModel"));
+    expect(jobFailure(t, "toString")).toBe(t("failureOther"));
+  }
 });

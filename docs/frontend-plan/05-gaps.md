@@ -1,29 +1,27 @@
 # 05 · Refusals, missing capabilities and backend answers
 
-Checked with the backend worker on 14 December 2026. The worker confirmed the OD list and replay limits in reply `msg_07daf281a6d2`. [Source key](README.md) and [operation register](01-operations.md) apply. P lines identify the exact problem in `contracts/problems.json`.
+Updated on 19 December 2026 after Contract 2 (`6287c1a`) implemented the owner-approved decisions (OD-01..07, 09..12, 25, 26, 30, 31, 33, 36, 37, 43) and Contract 3 (`06ed93e`) published the 18 bulk ingest routes. [Source key](README.md) and [operation register](01-operations.md) apply.
 
-For each R condition, explain the restriction next to the action using the translated catalogue key. If a request fails, display the actual returned code's translation, status and recovery advice. Preserve safe drafts and current server state. Stop retries and never synthesize a receipt. Authorization can fail earlier with a different code. Do not send a prohibited request to discover a permission.
+The fourteen `*_owner_required` and `agency_team_manager_required` refusals were removed in `6287c1a` and replaced with real client workflows (`8c2284e`, `1890ee2`, `7e583d3`, `7cbe25b`, `2497e15`, `b6b1ed9`):
+- **OD-01, OD-12**: `hazard.report` holders report hazards with optional verified `HAZARD_PHOTO` uploads on web and mobile and view hazard photos in web detail.
+- **OD-03, OD-06**: `report.generate` holders edit draft commentary (without title when lacking `report.approve`), submit drafts, and queue PDF exports.
+- **OD-04, OD-05**: Platform admins with `citizen.block` triage unmatched citizen requests, inspect citizen request history, and block/unblock citizens in the Administration panel.
+- **OD-07**: `case.verify` holders review person detections (`CONFIRMED`/`REJECTED` with optional note).
+- **OD-09**: Unregistered phones sign in through citizen OTP; blocked accounts remain denied (`citizen_blocked`).
+- **OD-10**: Platform admins filter teams and vehicles by `agency_id` and create them with a required `agency_id` picker.
+- **OD-11**: Active support commanders withdraw their own agency from an incident; the lead agency cannot withdraw itself (`incident_lead_cannot_withdraw`).
+- **OD-25**: `imagery.upload` holders fill missing image positions and exclude images before analysis.
+- **OD-26**: `assessment.propose` holders propose building damage grades on web and mobile (pending manual review).
+- **OD-30**: `hazard.report` holders submit road observations on non-hazard-closed segments on web and mobile.
+- **OD-31**: `case.verify` holders convert citizen requests into `HAZARD` or `ROAD_OBSERVATION` outcomes.
 
-| OD | Affected action and available path | Expected code and evidence in S |
+Remaining non-frontend or enforcement-only OD items:
+
+| OD | Status and client rule | Expected code |
 |---|---|---|
-| 01 | HZ-02 responder evaluation. Participating analyst can report | `hazard_engine_owner_required` P:395, `hazards/service.py:42–47` |
-| 03 | RP-04/05 analyst draft edit or submit. Authoring commander handles these | `report_draft_owner_required` P:819, `reports/service.py:144`, catalogue:683 |
-| 04 | CIT-19/20 unmatched staff queue and triage. Retain citizen's own status | `unmatched_owner_required` P:1022, `citizens/service.py:244` |
-| 05 | CIT-21–23 citizen history, block and unblock. No local moderation | `citizen_moderation_owner_required` P:269, `citizens/service.py:330` |
-| 06 | RP-10 commander or agency admin queueing without analysis.run. Eligible analyst can export | `report_queue_owner_required` P:840, `reports/service.py:104`, catalogue:679 |
-| 07 | CS-03 detection review. Inspect evidence and keep CS-06 a separate decision | `detection_review_owner_required` P:325, `cases/service.py:84` |
-| 09 | CIT-02 registration after proof for a new number. Existing unblocked accounts only | `citizen_registration_owner_required` P:276, `citizens/service.py:79–93` |
-| 10 | ID-26/27/29–31/33–34 platform team, membership and vehicle writes. Agency managers only | `agency_team_manager_required` P:80, `identity/service/teams.py:65–69` |
-| 11 | INC-08 support agency self-withdrawal. Lead controls withdrawal | `incident_lead_required` P:504, `incidents/service/__init__.py:41–44,173–179` |
-| 12 | HZ-02 photo link. Never silently drop evidence and resubmit | `hazard_media_owner_required` P:402, `hazards/service.py:108` |
-| 25 | IMG-08/09 location correction and exclusion | `image_update_owner_required` P:490, `imagery/service/__init__.py:225` |
-| 26 | BLD-09 field proposal even though keyed | `assessment_proposal_owner_required` P:129, `buildings/service.py:174` |
-| 30 | RD-04 responder observation effects. Requires hazard.report, analysis.run and route.plan | `road_effects_owner_required` P:875, `roads/service.py:103`, catalogue:539–544 |
-| 31 | CIT-16 hazard or road conversion. Review case creation or linking separately | `citizen_conversion_owner_required` P:255, `citizens/service.py:285–296` |
-| 37 | HZ-09 utility integration. No utility credentials or simulator in frontend | `utility_owner_required` P:1099, `hazards/router.py:92–95` |
-| 43 | Historical or nonparticipating writes and declined/released assignment access wherever scoped, including INC-18 and assigned case actions. Re-read scope and stop queued work | `incident_read_only` P:525 or scoped 404 such as `mission_not_found` P:644, `core/access.py:25–29,51–53,70–80,134–157`, `cases/service.py:203–206`. No dedicated OD-43 code |
-
-OD-33 and OD-36 are database enforcement concerns. Keep building choices incident-scoped and recheck report authorship and published status after mutations. Neither creates a new frontend grant (S `cases/service.py:337–345`, `reports/service.py:125–165`, catalogue:683).
+| 33, 36 | Database enforcement only (`cases` building-incident check, report authorship/sharing guards). Keep building choices incident-scoped and recheck report snapshots before mutations. | — |
+| 37 | Utility power feed (`HZ-09`) is server-side only with HMAC-signed operator keys. No utility credentials or simulator in frontend. | `utility_signature_invalid`, `utility_asset_not_owned` |
+| 43 | Historical or nonparticipating writes and declined/released assignment access remain refused by database and API scope. Re-read scope and stop queued work. | `incident_read_only` or scoped 404 (`mission_not_found`) |
 
 ## Replies on missing operations
 

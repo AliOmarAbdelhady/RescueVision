@@ -24,3 +24,46 @@ export const requestStates = {
   RECEIVED: "citizenReceived", VERIFYING: "citizenVerifying", VERIFIED: "citizenVerifiedRequest",
   DUPLICATE: "citizenDuplicate", REJECTED: "citizenRejected", CONVERTED: "citizenConverted",
 } as const;
+
+// Reasons a verified upload was refused. An unknown code stays generic instead of reaching the screen.
+const rejections = {
+  duplicate: "rejectDuplicate", size_mismatch: "rejectSize", hash_mismatch: "rejectHash", mime_mismatch: "rejectType",
+  decoded_size: "rejectDecoded", invalid_image: "rejectImage", invalid_raster: "rejectRaster", missing_crs: "rejectCrs",
+  invalid_tileset: "rejectTileset", invalid_geojson: "rejectGeojson",
+  authority_revoked: "rejectAuthority",
+} as const;
+export function rejection(t: Locale["t"], code: string | null) {
+  return t(code && Object.hasOwn(rejections, code) ? rejections[code as keyof typeof rejections] : "rejectOther");
+}
+
+// Why access ended. A manager's own words are shown as written.
+export function accessClosed(t: Locale["t"], reason: string) {
+  return reason === "participation_ended" ? t("closedParticipation") : reason === "account_changed" ? t("closedAccount") : reason;
+}
+
+const failures = {
+  ai_unavailable: "failureModel", attempts_exhausted: "failureAttempts", invalid_analysis: "failureAnalysis",
+  handler_unavailable: "failureHandler", report_changed: "failureReport", invalid_road_network: "failureRoads",
+  invalid_building_map: "failureBuildings", invalid_raster: "rejectRaster",
+  authority_revoked: "failureAuthority",
+} as const;
+export function jobFailure(t: Locale["t"], code: string) {
+  return t(Object.hasOwn(failures, code) ? failures[code as keyof typeof failures] : "failureOther");
+}
+
+const knownStepReasons = new Set(["preflight_failed", "worker_timeout", "model_unapproved", "capability_disabled", "missing_input"]);
+export function stepReason(t: Locale["t"], code: string) {
+  if (knownStepReasons.has(code)) {
+    return t(`stepReason_${code as "preflight_failed" | "worker_timeout" | "model_unapproved" | "capability_disabled" | "missing_input"}`);
+  }
+  return t("stepReason_unknown");
+}
+
+export function groupLabel(locale: Locale, index: number, kind: string, count: number) {
+  return locale.t("ingestGroup").replace("{number}", (index + 1).toLocaleString(locale.locale))
+    .replace("{kind}", kind).replace("{count}", count.toLocaleString(locale.locale));
+}
+
+export function groupReason(t: Locale["t"], reason: string) {
+  return t(reason === "missing_gps" ? "skip_missing_gps" : reason === "conflicting_thermal_tags" ? "ingestThermalConflict" : "ingestGroupReview");
+}

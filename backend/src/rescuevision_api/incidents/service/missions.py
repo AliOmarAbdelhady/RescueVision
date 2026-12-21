@@ -14,6 +14,7 @@ from rescuevision_api.core.errors import (
 )
 from rescuevision_api.core.idempotency import Answer, claim, run_once
 from rescuevision_api.core.pagination import Page, PageQuery, Position, page_of, position
+from rescuevision_api.core.refusals import refusals
 from rescuevision_api.events.schemas import (
     AssignmentCreated,
     AssignmentResponded,
@@ -27,6 +28,7 @@ from rescuevision_api.events.service import append
 from rescuevision_api.incidents import mission_models as m
 from rescuevision_api.incidents import repository as incidents
 from rescuevision_api.incidents.repository import missions as repo
+from rescuevision_api.incidents.repository import roster
 from rescuevision_api.incidents.service import Operations, _writable
 
 
@@ -190,7 +192,15 @@ class Missions:
             item = await self._owned(session, target)
             if item.status not in ("PLANNED", "ASSIGNED"):
                 raise ConflictError("mission_transition")
-            added = await repo.assign(session, item.id, body)
+            missing = await roster.without_access(
+                session, target.incident, body.team_id, body.user_id
+            )
+            if missing and not body.grant_access:
+                raise ConflictError("assignee_access_missing")
+            with refusals():
+                if missing:
+                    await roster.grant_all(session, target.incident, missing)
+                added = await repo.assign(session, item.id, body)
             if added is None:
                 raise ConflictError("assignment_unavailable")
             await repo.notify(session, added.id, self.ops.correlation, declined=False)
@@ -262,9 +272,15 @@ class Missions:
                     raise ConflictError("assignment_not_pending")
                 if body.response == "DECLINED":
                     await repo.notify(session, assignment, self.ops.correlation, declined=True)
-                    if not await repo.remaining(session, item.id):
-                        await _status(session, self.ops, item, "PLANNED")
+                    # The person who declined no longer reaches the mission (OD-43).
+                    if await repo.reopen_declined(session, assignment):
                         item.status = "PLANNED"
+                        await _publish(
+                            session,
+                            self.ops,
+                            item,
+                            MissionUpdated(mission_id=item.id, status="PLANNED"),
+                        )
                 await _publish(
                     session,
                     self.ops,

@@ -96,7 +96,10 @@ async def expand(conn: Connection) -> int:
                      'notifications.'||lower(t.kind)||'.body',
                      CASE WHEN t.kind='SOS' THEN 5 ELSE 3 END,t.sos_id,t.mission_id,now()
               FROM targets t JOIN users u ON u.id=t.recipient
-              WHERE u.status='ACTIVE' AND u.deleted_at IS NULL RETURNING 1
+              WHERE u.status='ACTIVE' AND u.deleted_at IS NULL
+                AND (t.kind='INVITATION'
+                     OR platform.may_notify(t.recipient,t.incident_id,t.mission_id))
+              RETURNING 1
             )
             UPDATE platform.outbox SET dispatched_at=clock_timestamp(),attempts=attempts+1
             FROM pending p WHERE platform.outbox.id=p.id
@@ -110,7 +113,9 @@ async def push_one(conn: Connection, sender: Sender) -> bool:
         row = await (
             await conn.execute("""
             SELECT n.id,n.kind,n.delivery_attempts,
-                   ARRAY(SELECT d.push_token FROM user_devices d WHERE d.user_id=u.id)
+                   ARRAY(SELECT d.push_token FROM user_devices d WHERE d.user_id=u.id),
+                   (n.kind='INVITATION'::notification_kind
+                    OR platform.may_notify(n.user_id,n.incident_id,n.mission_id))
             FROM notifications n JOIN users u ON u.id=n.user_id
             WHERE n.delivered_at IS NULL AND n.next_delivery_at<=now()
               AND u.status='ACTIVE' AND u.deleted_at IS NULL
@@ -119,7 +124,13 @@ async def push_one(conn: Connection, sender: Sender) -> bool:
         ).fetchone()
         if row is None:
             return False
-        identifier, kind, attempts, tokens = row
+        identifier, kind, attempts, tokens, allowed = row
+        if not allowed:
+            await conn.execute(
+                "UPDATE notifications SET delivered_at=now(),next_delivery_at=NULL WHERE id=%s",
+                (identifier,),
+            )
+            return True
         try:
             async with asyncio.timeout(5):
                 for token in tokens:

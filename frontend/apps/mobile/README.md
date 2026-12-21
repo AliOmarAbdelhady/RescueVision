@@ -30,3 +30,11 @@ The signed-in staff list keeps its shortcuts in reach while scrolling. The first
 shortcut returns to the SOS area for responders with SOS access, or to the
 account area otherwise. The cases shortcut appears with the assigned case list.
 Missions and inbox shortcuts scroll within the same list, preserving pending work.
+
+## Store builds
+
+Run EAS from this folder with the production profile. The profile sets both public origins to https://rescuevision.app and disables push registration. The inbox still refreshes when the app returns to the foreground. Enable push only after configuring the platform credentials and rebuilding with EXPO_PUBLIC_PUSH_ENABLED=true.
+
+The app uses local version numbers. Before each subsequent submission, increment Android versionCode and iOS buildNumber in app.json. The store icon and adaptive foreground use the existing iris artwork. The adaptive background follows the splash background.
+
+To check the JavaScript bundles locally, set the production profile environment variables from eas.json and run `pnpm exec expo export --platform ios --platform android`. Native signing and device checks require separate release builds.

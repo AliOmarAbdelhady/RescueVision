@@ -85,6 +85,27 @@ async def detection(
     return m.DetectionDetail.model_validate(row) if row else None
 
 
+async def review(
+    session: AsyncSession, incident: UUID, identifier: int, body: m.DetectionReview
+) -> bool:
+    return (
+        await session.scalar(
+            text("""
+        UPDATE person_detections SET review_status=:decision,review_note=:note,
+               reviewed_by=app.current_user_id(),reviewed_at=now()
+        WHERE incident_id=:incident AND id=:id RETURNING id
+    """),
+            {
+                "incident": incident,
+                "id": identifier,
+                "decision": body.decision,
+                "note": body.note,
+            },
+        )
+        is not None
+    )
+
+
 async def tracks(
     session: AsyncSession, incident: UUID, q: m.TrackQuery, after: Position | None
 ) -> list[m.Track]:

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import type { CitizenSession, Gateway, PhotoDraft, Scope, StaffMedia } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { rejection, type language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
 import { helpPhotoService, photoService } from "../services";
 import { message, Status } from "../status";
@@ -12,7 +12,7 @@ export interface CasePhoto {
   stage: (draft?: PhotoDraft) => void;
 }
 type Props = { locale: Locale; attach: (id?: string) => void } & (
-  { client: Gateway; scope: Scope; incident: string; casePhoto?: CasePhoto } | { requests: ReturnType<CitizenSession["requests"]>; paused: boolean }
+  { client: Gateway; scope: Scope; incident: string; casePhoto?: CasePhoto; purpose?: "SOS_PHOTO" | "CASE_PHOTO" | "HAZARD_PHOTO" } | { requests: ReturnType<CitizenSession["requests"]>; paused: boolean }
 );
 const states = {
   PENDING: "uploadPending", UPLOADED: "uploadReceived", VERIFYING: "uploadChecking",
@@ -31,14 +31,15 @@ function Verification(props: Props & {
   const enabled = active && !("requests" in props && props.paused);
   const query = api.useStatus(id, enabled);
   const row = query.isSuccess && !query.isFetching && enabled ? query.data : undefined;
+  const purpose = "requests" in props ? undefined : (props.purpose ?? (props.casePhoto ? "CASE_PHOTO" : "SOS_PHOTO"));
   const accepted = row && ("requests" in props ? draft.accepted(row) :
-    draft.accepted(row, props.scope.actor, props.incident, props.casePhoto ? "CASE_PHOTO" : "SOS_PHOTO"));
+    draft.accepted(row, props.scope.actor, props.incident, purpose));
   return <>
     <Status query={query} locale={locale} />
     {row && <Text className="font-sans text-base text-fg">{locale.t(states[row.status])}</Text>}
-    {row?.status === "REJECTED" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{row.reject_code}</Text>}
+    {row?.status === "REJECTED" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{rejection(locale.t, row.reject_code)}</Text>}
     {row?.status === "PENDING" && <Action label={locale.t("retry")} onPress={retry} />}
-    {accepted && <Action label={locale.t("requests" in props ? "helpPhotoAttach" : props.casePhoto ? "casePhotoAttach" : "sosPhotoAttach")} onPress={() => { attach(accepted); }} />}
+    {accepted && <Action label={locale.t("requests" in props ? "helpPhotoAttach" : props.casePhoto ? "casePhotoAttach" : purpose === "HAZARD_PHOTO" ? "helpPhotoAttach" : "sosPhotoAttach")} onPress={() => { attach(accepted); }} />}
   </>;
 }
 
@@ -46,8 +47,9 @@ export function Photo(props: Props) {
   const { locale } = props;
   const { t } = locale;
   const staged = "casePhoto" in props ? props.casePhoto : undefined;
+  const purpose = "requests" in props ? undefined : (props.purpose ?? (staged ? "CASE_PHOTO" : "SOS_PHOTO"));
   const [service] = useState(() => "requests" in props ? helpPhotoService(props.requests) :
-    photoService(props.client, props.scope, props.incident, staged ? "CASE_PHOTO" : "SOS_PHOTO"));
+    photoService(props.client, props.scope, props.incident, purpose));
   const paused = useRef(false);
   useLayoutEffect(() => { paused.current = "requests" in props && props.paused; }, [props]);
   const [draft, save] = useState<PhotoDraft | undefined>(staged?.draft);

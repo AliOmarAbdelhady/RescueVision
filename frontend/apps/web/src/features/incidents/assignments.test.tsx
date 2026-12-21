@@ -27,7 +27,7 @@ const rows = [row("01939a00-0000-7000-8000-0000000000a1", "PENDING"), row("01939
   row("01939a00-0000-7000-8000-0000000000a3", "ACCEPTED", "2026-12-15T10:00:00Z")];
 const scope = { channel: "web" as const, actor: commander.id, agency: own };
 
-function setup(manage: boolean, write: () => Response) {
+function setup(manage: boolean, write: () => Response, actor = commander) {
   const writes: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     const path = new URL(request.url).pathname;
@@ -35,12 +35,14 @@ function setup(manage: boolean, write: () => Response) {
       writes.push(request);
       return Promise.resolve(write());
     }
+    if (path.endsWith("/assignment-candidates")) return Promise.resolve(Response.json({ next_cursor: null, items: [
+      { user_id: responder, full_name: "مستجيب بلا وصول", role_code: "FIELD_RESPONDER", access: "NONE", assignment_id: null }] }));
     return Promise.resolve(Response.json({ next_cursor: null, items: path.endsWith("/teams")
       ? [{ id: teamId, agency_id: own, name: "فرقة ١", team_type: "RESCUE_SQUAD", status: "AVAILABLE", home_base: null, created_at: "2026-12-15T09:00:00Z" }]
       : [{ id: vehicleId, agency_id: own, team_id: null, vehicle_type: "BOAT", call_sign: "B-1", plate_number: null, max_water_depth_cm: null, status: "AVAILABLE" }] }));
   } });
   const view = render(<QueryClientProvider client={new QueryClient()}>
-    <Assignments client={client} scope={scope} user={commander} locale={locale} api={missions(client, scope, incident)}
+    <Assignments client={client} scope={scope} user={actor} locale={locale} api={missions(client, scope, incident)}
       mission={mission} rows={rows} manage={manage} />
   </QueryClientProvider>);
   return { view, writes };
@@ -65,7 +67,7 @@ test("assigning needs exactly one team or responder and names the team", async (
   await user.selectOptions(view.getByRole("combobox", { name: t("vehicle") }), vehicleId);
   await confirm(user, view);
   expect(await view.findByText(t("done"))).toBeTruthy();
-  expect(await writes[0]?.json()).toEqual({ team_id: teamId, user_id: null, vehicle_id: vehicleId });
+  expect(await writes[0]?.json()).toEqual({ team_id: teamId, user_id: null, vehicle_id: vehicleId, grant_access: false });
 });
 
 test("only open assignments can be released, after confirmation", async () => {
@@ -85,4 +87,34 @@ test("people who do not own the mission only read its assignments", async () => 
   expect(await view.findByText(t("DECLINED"), { exact: false })).toBeTruthy();
   expect(view.queryByRole("button", { name: t("assign") })).toBeNull();
   expect(view.queryByRole("button", { name: t("releaseAssignment") })).toBeNull();
+});
+
+test("a refused assignment names who lacks access, and giving access is a deliberate choice", async () => {
+  const user = userEvent.setup();
+  let refuse = true;
+  const { view, writes } = setup(true, () => refuse ? Response.json({ code: "assignee_access_missing",
+    message_key: "errors.assignee_access_missing", status: 409 }, { status: 409, headers: { "content-type": "application/problem+json" } })
+    : Response.json({ ...row("01939a00-0000-7000-8000-0000000000a4", "PENDING"), mission_id: missionId,
+      assigned_at: "2026-12-15T10:00:00Z", responded_at: null }, { status: 201 }),
+  { ...commander, permissions: [...commander.permissions, "incident.assign"] });
+  await view.findAllByText("فرقة ١", { exact: false });
+  await user.click(view.getByRole("button", { name: t("assign") }));
+  await user.selectOptions(view.getByRole("combobox", { name: t("team") }), teamId);
+  await confirm(user, view);
+  expect(await view.findByText(t("errors.assignee_access_missing"))).toBeTruthy();
+  expect(await view.findByText("مستجيب بلا وصول")).toBeTruthy();
+  expect(await writes[0]?.json()).toMatchObject({ grant_access: false });
+  refuse = false;
+  await user.selectOptions(view.getByRole("combobox", { name: t("grantMissing") }), "yes");
+  await confirm(user, view);
+  expect(await view.findByText(t("done"))).toBeTruthy();
+  expect(await writes[1]?.json()).toMatchObject({ team_id: teamId, grant_access: true });
+  expect(view.queryByText("مستجيب بلا وصول")).toBeNull();
+});
+
+test("without the assign permission nobody is offered to give access", async () => {
+  const user = userEvent.setup();
+  const { view } = setup(true, () => Response.json({}));
+  await user.click(view.getByRole("button", { name: t("assign") }));
+  expect(view.queryByRole("combobox", { name: t("grantMissing") })).toBeNull();
 });

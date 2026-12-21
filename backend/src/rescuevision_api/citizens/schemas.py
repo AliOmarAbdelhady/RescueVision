@@ -1,15 +1,17 @@
 """Minimal citizen sign-in and language preference."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from rescuevision_api.core.idempotency import StorableAnswer
 from rescuevision_api.core.inputs import BBoxParam, Point, StrictInput
 from rescuevision_api.core.pagination import PageQuery
 from rescuevision_api.core.upload_models import Declaration
+from rescuevision_api.hazards.schemas import HazardType, Severity
+from rescuevision_api.roads.schemas import Condition
 
 E164 = Annotated[str, Field(pattern=r"^\+[1-9][0-9]{6,14}$")]
 Language = Literal["ar", "en"]
@@ -95,6 +97,7 @@ class Intake(HelpRequest):
 
 
 class IntakeDetail(Intake):
+    citizen_id: UUID = Field(description="For the platform admin, if the account is abusive.")
     media_ids: list[UUID]
     candidates: list[UUID]
 
@@ -118,25 +121,68 @@ class LinkCase(StrictInput):
     existing_case_id: UUID
 
 
-class OtherTarget(StrictInput):
-    outcome: Literal["HAZARD", "ROAD_OBSERVATION"]
-    hazard_type: Annotated[str, Field(max_length=40)] | None = None
-    severity: Annotated[int, Field(ge=1, le=5)] | None = None
-    segment_id: Annotated[int, Field(gt=0, le=9223372036854775807)] | None = None
-    road_condition: Annotated[str, Field(max_length=40)] | None = None
-    water_depth_cm: Annotated[int, Field(ge=0, le=2000)] | None = None
+Depth = Annotated[int, Field(ge=0, le=2000)]
+
+
+class AsHazard(StrictInput):
+    outcome: Literal["HAZARD"]
+    hazard_type: HazardType
+    severity: Severity
+    water_depth_cm: Depth | None = None
+
+
+class AsRoadObservation(StrictInput):
+    outcome: Literal["ROAD_OBSERVATION"]
+    segment_id: Annotated[int, Field(gt=0, le=9223372036854775807)]
+    road_condition: Condition
+    water_depth_cm: Depth | None = None
+
+    @model_validator(mode="after")
+    def depth(self) -> Self:
+        if self.road_condition == "FLOODED" and self.water_depth_cm is None:
+            msg = "Flooded roads require a water depth"
+            raise ValueError(msg)
+        return self
 
 
 class Decision(BaseModel):
     request_id: UUID
     status: Status
     case_id: UUID | None = None
+    hazard_id: UUID | None = None
+    observation_id: int | None = None
 
 
-class Triage(StrictInput):
-    action: Literal["ASSIGN_INCIDENT", "REJECT"]
-    incident_id: UUID | None = None
-    reason: Annotated[str, Field(min_length=3, max_length=500)] | None = None
+class UnmatchedQuery(PageQuery):
+    request_type: RequestType | None = None
+
+
+class Unmatched(Intake):
+    citizen_id: UUID
+
+
+class AssignIncident(StrictInput):
+    action: Literal["ASSIGN_INCIDENT"]
+    incident_id: UUID
+
+
+class RejectUnmatched(StrictInput):
+    action: Literal["REJECT"]
+    reason: Annotated[str, Field(min_length=3, max_length=500, pattern=r"\S")]
+
+
+class Triaged(BaseModel):
+    request_id: UUID
+    status: Status
+    incident_id: UUID | None
+
+
+class Standing(BaseModel):
+    """Whether a citizen account may send requests."""
+
+    citizen_id: UUID
+    is_blocked: bool
+    blocked_at: datetime | None
 
 
 class MediaDownload(BaseModel):

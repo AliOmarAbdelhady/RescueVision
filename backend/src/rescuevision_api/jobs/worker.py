@@ -27,6 +27,7 @@ from rescuevision_api.jobs import (
     delivery,
     embedding,
     footprints,
+    ingest_worker,
     pdf,
     products,
     roads,
@@ -95,12 +96,24 @@ async def claim(conn: Connection, identifier: UUID) -> Job | None:
                 started_at=now(),heartbeat_at=now(),lease_token=%s,error_code=NULL,
                 lease_expires_at=now()+interval '60 seconds'
             WHERE id=%s AND status='QUEUED' AND attempts<max_attempts
+              AND platform.job_authorized(id)
             RETURNING job_type,payload,incident_id
         """,
                 (token, identifier),
             )
         ).fetchone()
-        return Job(identifier, token, *row) if row else None
+        if row is not None:
+            return Job(identifier, token, *row)
+        # If the requester lost incident access while queued, fail without running.
+        await conn.execute(
+            """
+            UPDATE public.processing_jobs
+               SET status='FAILED',error_code='access_revoked',finished_at=now()
+             WHERE id=%s AND status='QUEUED' AND NOT platform.job_authorized(id)
+        """,
+            (identifier,),
+        )
+        return None
 
 
 async def heartbeat(conn: Connection, job: Job) -> bool:
@@ -263,12 +276,47 @@ async def expire_receipts(conn: Connection) -> int:
         return result.rowcount
 
 
-async def maintain(app: procrastinate.App, pool: Pool, stop: asyncio.Event) -> None:
+async def expire_assignments(conn: Connection) -> int:
+    async with conn.transaction():
+        row = await (await conn.execute("SELECT platform.expire_incident_assignments()")).fetchone()
+        return int(row[0]) if row else 0
+
+
+async def purge_utility_replays(conn: Connection) -> int:
+    async with conn.transaction():
+        result = await conn.execute("""
+            DELETE FROM platform.utility_feed_replays
+            WHERE (key_id, signature) IN (
+              SELECT key_id, signature FROM platform.utility_feed_replays
+              WHERE seen_at < now() - interval '10 minutes'
+              ORDER BY seen_at LIMIT 100
+            )
+        """)
+        return result.rowcount
+
+
+async def purge_expired_data(conn: Connection) -> dict[str, int]:
+    async with conn.transaction():
+        row = await (await conn.execute("SELECT platform.purge_expired_data()")).fetchone()
+        return dict(row[0]) if row and isinstance(row[0], dict) else {}
+
+
+async def maintain(
+    app: procrastinate.App,
+    pool: Pool,
+    stop: asyncio.Event,
+    *,
+    retention_enabled: bool = False,
+) -> None:
     while not stop.is_set():
         async with pool.connection() as conn:
             await relay(app, conn)
             await reclaim(app, conn)
             await expire_receipts(conn)
+            await expire_assignments(conn)
+            await purge_utility_replays(conn)
+            if retention_enabled:
+                await purge_expired_data(conn)
         try:
             await asyncio.wait_for(stop.wait(), 1)
         except TimeoutError:
@@ -329,7 +377,10 @@ def _raster_handler(pool: Pool, storage: Quarantine) -> Handler:
     async def register_raster(job: Job) -> None:
         async with pool.connection() as conn:
             try:
-                await products.register(conn, storage, job)
+                if "ingest_step_id" in job.payload:
+                    await ingest_worker.execute_step(conn, storage, job)
+                else:
+                    await products.register(conn, storage, job)
             except products.InvalidProductError:
                 await finish(conn, job, "invalid_raster")
             except products.StorageError as exc:
@@ -338,20 +389,30 @@ def _raster_handler(pool: Pool, storage: Quarantine) -> Handler:
     return register_raster
 
 
+def _analyze_handler(
+    pool: Pool, client: ai.Client, settings: Settings, storage: Quarantine
+) -> Handler:
+    async def analyze(job: Job) -> None:
+        if "ingest_step_id" in job.payload:
+            async with pool.connection() as conn:
+                await ingest_worker.execute_step(conn, storage, job)
+            return
+        if job.payload.get("tasks") == ["PERSON_DETECTION"]:
+            if not VISION.enabled(settings.vision_enabled, datetime.now(UTC).date()):
+                raise damage.InvalidAnalysisError
+            await vision.detect(pool, client, job, policy=settings.stationary_policy)
+        else:
+            await damage.analyze(pool, storage, client, job)
+
+    return analyze
+
+
 async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Quarantine) -> None:
     async with (
         worker_pool(settings.database_url_worker.get_secret_value()) as pool,
         httpx.AsyncClient(trust_env=False, follow_redirects=False) as http,
     ):
         client = ai.Client(http)
-
-        async def analyze(job: Job) -> None:
-            if job.payload.get("tasks") == ["PERSON_DETECTION"]:
-                if not VISION.enabled(settings.vision_enabled, datetime.now(UTC).date()):
-                    raise damage.InvalidAnalysisError
-                await vision.detect(pool, client, job, policy=settings.stationary_policy)
-            else:
-                await damage.analyze(pool, storage, client, job)
 
         async def import_roads(job: Job) -> None:
             async with pool.connection() as conn:
@@ -379,14 +440,17 @@ async def _run(handlers: Mapping[str, Handler], settings: Settings, storage: Qua
                 "REGISTER_RASTER": _raster_handler(pool, storage),
                 "IMPORT_BUILDINGS": import_buildings,
                 "IMPORT_ROADS": import_roads,
-                "ANALYZE": analyze,
+                "ANALYZE": _analyze_handler(pool, client, settings, storage),
                 **handlers,
             },
         )
         async with app.open_async(pool=pool), asyncio.TaskGroup() as group:
             stop = asyncio.Event()
-            group.create_task(maintain(app, pool, stop))
+            group.create_task(
+                maintain(app, pool, stop, retention_enabled=settings.retention_purge_enabled)
+            )
             group.create_task(uploads.process(pool, storage, stop))
+            group.create_task(ingest_worker.process(pool, storage, stop))
             sender = (
                 delivery.UnconfiguredSender()
                 if settings.environment == "production"

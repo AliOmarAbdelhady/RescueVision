@@ -88,10 +88,9 @@ async def test_citizen_request_and_verification_keep_phone_and_code_private(
     sms = Messages()
     async with channel(database, fakes, sms) as client:
         proof = await challenge(client, sms, PHONE)
-        # The fresh database has no registered citizen for this synthetic number (OD-09).
+        # The fresh database registers this synthetic number on verified OTP (OD-09).
         response = await client.post(AUTH + "/otp/verify", json=proof)
-        assert response.status_code == 403
-        assert response.json()["code"] == "citizen_registration_owner_required"
+        assert response.status_code == 200, response.text
         _private_values_absent(log_stream, response, PHONE, proof["code"])
 
 

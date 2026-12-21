@@ -76,10 +76,28 @@ _ENTRIES: dict[str, Problem] = {
     ),
     # Authorization and scope (step 2.3). Outsiders get 404 so ids do not leak.
     "permission_denied": Problem((403,), "Your role does not have this permission."),
-    "incident_lead_required": Problem(
-        (403,), "Lead agency required. Support withdrawal awaits owner decision OD-11."
-    ),
+    "incident_lead_required": Problem((403,), "Only a commander of the lead agency may do this."),
     "incident_closed": Problem((409,), "This incident is closed."),
+    "incident_lead_cannot_withdraw": Problem(
+        (409,), "The lead agency cannot leave its own incident. Close it instead."
+    ),
+    "incident_overlap_undisclosed": Problem(
+        (409,),
+        "Another live operation, which you may not see, covers part of this area. Ask your "
+        "control room to coordinate, or confirm the overlap.",
+    ),
+    "staff_not_assignable": Problem(
+        (409,), "Only an active analyst or responder of your own agency can be assigned."
+    ),
+    "assignment_expiry_past": Problem((422,), "The end of access must be in the future."),
+    "assignment_exists": Problem((409,), "This person already has access or an open offer."),
+    "assignment_not_found": Problem((404,), "No such assignment in your agency's roster."),
+    "assignment_changed": Problem((409,), "The assignment changed: reload it and try again."),
+    "assignment_closed": Problem((409,), "This assignment has already ended."),
+    "assignee_access_missing": Problem(
+        (409,), "Someone this mission would reach has no access to the incident."
+    ),
+    "invitation_not_found": Problem((404,), "No such invitation for you or your agency."),
     "incident_overlap": Problem((409,), "Confirm the overlap with a visible incident."),
     "incident_status_unchanged": Problem((409,), "This incident already has the requested status."),
     "agency_not_invitable": Problem((409,), "The agency cannot be invited to this incident."),
@@ -119,9 +137,6 @@ _ENTRIES: dict[str, Problem] = {
     "building_missing": Problem((404,), "Building not found."),
     "invalid_footprint": Problem((422,), "A valid footprint within the incident is required."),
     "assessment_not_pending": Problem((409,), "No pending assessment matches this building."),
-    "assessment_proposal_owner_required": Problem(
-        (403,), "Field proposals await owner approval under OD-26."
-    ),
     "estimate_unavailable": Problem(
         (409,), "Check the confirmed grade, floors and matching price inputs."
     ),
@@ -135,21 +150,20 @@ _ENTRIES: dict[str, Problem] = {
     ),
     "capture_missing": Problem((404,), "The capture session was not found."),
     "image_missing": Problem((404,), "The image was not found."),
-    "image_update_owner_required": Problem(
-        (403,), "Image changes await owner approval under OD-25."
-    ),
+    "image_in_analysis": Problem((409,), "An analysis already uses this image."),
+    "image_position_known": Problem((409,), "This image already has a position."),
+    "image_excluded": Problem((409,), "This image is already left out."),
     "upload_not_found": Problem((404,), "No matching upload or open capture session."),
     "upload_parts_invalid": Problem((422,), "Supply the complete ordered list of parts."),
     "upload_incomplete": Problem((409,), "The object is missing or incomplete."),
     "upload_closed": Problem((409,), "This upload has expired or already completed."),
     "device_not_found": Problem((404,), "No registered device with this ID."),
-    "hazard_engine_owner_required": Problem(
-        (403,), "Responder hazard evaluation awaits owner approval under OD-01."
+    "utility_signature_invalid": Problem(
+        (401,), "The feed signature is missing, wrong, too old or already used."
     ),
-    "hazard_media_owner_required": Problem(
-        (403,), "Hazard photos await owner approval under OD-12."
+    "utility_asset_not_owned": Problem(
+        (403,), "The operator does not own every asset in this update. Nothing changed."
     ),
-    "utility_owner_required": Problem((403,), "Utility updates await owner approval under OD-37."),
     "hazard_rule_exists": Problem((409,), "This hazard rule code is in use."),
     "hazard_rule_missing": Problem((404,), "The hazard rule was not found."),
     "detection_not_found": Problem((404,), "The detection was not found."),
@@ -161,27 +175,14 @@ _ENTRIES: dict[str, Problem] = {
     "facility_missing": Problem((404,), "The facility was not found."),
     "facility_capacity_invalid": Problem((422,), "Available capacity exceeds total capacity."),
     "track_not_found": Problem((404,), "The track was not found."),
-    "detection_review_owner_required": Problem(
-        (403,), "Detection review awaits owner approval under OD-07."
-    ),
-    "citizen_registration_owner_required": Problem(
-        (403,), "New citizen registration awaits owner approval under OD-09."
-    ),
     "media_missing": Problem((404,), "The media file was not found."),
     "citizen_request_missing": Problem((404,), "The help request was not found."),
     "citizen_request_decided": Problem((409,), "This request already has an outcome."),
     "citizen_link_invalid": Problem(
         (409,), "The selected case or original request cannot be linked."
     ),
-    "citizen_conversion_owner_required": Problem(
-        (403,), "Hazard and road conversion await owner approval under OD-31."
-    ),
-    "unmatched_owner_required": Problem(
-        (403,), "Unmatched request handling awaits owner approval under OD-04."
-    ),
-    "citizen_moderation_owner_required": Problem(
-        (403,), "Citizen history and blocking await owner approval under OD-05."
-    ),
+    "citizen_missing": Problem((404,), "The citizen account was not found."),
+    "citizen_block_unchanged": Problem((409,), "The account is already in that state."),
     "citizen_blocked": Problem((403,), "This account cannot submit requests."),
     "otp_unavailable": Problem((503,), "The SMS provider is unavailable."),
     "alert_not_found": Problem((404,), "The alert was not found."),
@@ -193,9 +194,6 @@ _ENTRIES: dict[str, Problem] = {
     "route_context_missing": Problem((404,), "No eligible vehicle, mission or nearby road node."),
     "route_changed": Problem((409,), "The proposed route is no longer available."),
     "routing_busy": Problem((503,), "Route planning exceeded its time budget."),
-    "road_effects_owner_required": Problem(
-        (403,), "Responder road changes await an owner decision under OD-30."
-    ),
     "road_not_found": Problem((404,), "The road segment was not found."),
     "road_hazard_closed": Problem((409,), "An active hazard controls this segment."),
     "road_import_missing": Problem((409,), "An accepted base map is required."),
@@ -208,8 +206,8 @@ _ENTRIES: dict[str, Problem] = {
         (409,), "The report is in the wrong state for this operation."
     ),
     "report_recipient_missing": Problem((404,), "A receiving agency is missing or inactive."),
-    "report_draft_owner_required": Problem(
-        (403,), "Draft changes for this role await owner decision OD-03."
+    "report_title_restricted": Problem(
+        (403,), "Only someone who may approve reports changes the title of a draft."
     ),
     "embedding_missing": Problem((404,), "An eligible embedding was not found."),
     "mfa_code_invalid": Problem((409,), "The authenticator code is not current."),
@@ -218,9 +216,6 @@ _ENTRIES: dict[str, Problem] = {
     "report_missing": Problem((404,), "The report was not found."),
     "report_pdf_missing": Problem((404,), "The report PDF is unavailable."),
     "report_scope_missing": Problem((404,), "The zone or mission was not found."),
-    "report_queue_owner_required": Problem(
-        (403,), "PDF queueing for this role awaits owner decision OD-06."
-    ),
     "job_missing": Problem((404,), "The processing job was not found."),
     "job_type_disabled": Problem((409,), "This job type is unavailable."),
     "task_disabled": Problem((409,), "The requested model or task is unavailable."),
@@ -234,9 +229,6 @@ _ENTRIES: dict[str, Problem] = {
     "team_not_found": Problem((404,), "No visible team with this ID."),
     "vehicle_not_found": Problem((404,), "No visible vehicle with this ID."),
     "responder_not_found": Problem((404,), "No active responder in your agency with this ID."),
-    "agency_team_manager_required": Problem(
-        (403,), "Platform management of team resources awaits owner decision OD-10."
-    ),
     "team_name_taken": Problem((409,), "This agency already has a team with this name."),
     "call_sign_taken": Problem((409,), "This agency already has a vehicle with this call sign."),
     "already_on_team": Problem((409,), "The responder already belongs to an active team."),
@@ -252,7 +244,7 @@ _ENTRIES: dict[str, Problem] = {
     "agency_parent_loop": Problem((409,), "That parent agency would make a loop."),
     "agency_unknown": Problem((422,), "The agency does not exist."),
     "agency_inactive": Problem((409,), "The agency is turned off: nobody can be invited to it."),
-    "agency_required": Problem((422,), "Name the agency the new user belongs to."),
+    "agency_required": Problem((422,), "Name the agency the new user, team or vehicle belongs to."),
     "invalid_geometry": Problem((422,), "The area's rings cross themselves or are not valid."),
     "user_not_found": Problem((404,), "No such user, or one you may not see."),
     "user_not_managed": Problem((403,), "You may not manage this user."),
@@ -269,6 +261,31 @@ _ENTRIES: dict[str, Problem] = {
     "user_already_suspended": Problem((409,), "The user is already suspended."),
     "user_not_suspended": Problem((409,), "Only a suspended user can be reactivated."),
     "user_not_invited": Problem((409,), "The user has already accepted the invitation."),
+    # Bulk ingest (docs/ingest-plan/06-api-and-events.md).
+    "batch_not_found": Problem((404,), "No visible ingest batch with this ID."),
+    "batch_revision_conflict": Problem(
+        (409,), "The ingest batch changed meanwhile; reload and retry."
+    ),
+    "batch_state_invalid": Problem(
+        (409,), "This action is not allowed in the batch's current state."
+    ),
+    "batch_limit_exceeded": Problem(
+        (422,), "The request exceeds the batch file or byte admission limit."
+    ),
+    "file_not_found": Problem((404,), "No file with this ID in this batch."),
+    "file_generation_mismatch": Problem(
+        (409,), "The upload generation is stale; refresh the file state."
+    ),
+    "step_not_retryable": Problem(
+        (409,), "Only a failed step at its current attempt may be retried."
+    ),
+    "batch_resume_blocked": Problem(
+        (409,), "No waiting step is unblocked yet; required models or inputs are still missing."
+    ),
+    "proposal_not_found": Problem((404,), "No proposal with this ID in this batch."),
+    "proposal_version_conflict": Problem(
+        (409,), "The proposal was reviewed meanwhile; reload and retry."
+    ),
     # Lists (step 2.4).
     "invalid_cursor": Problem(
         (422,), "The page cursor was altered, or belongs to another list or filter."

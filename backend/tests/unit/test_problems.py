@@ -11,6 +11,7 @@ from. Every use's HTTP status must be one the catalogue lists for its code.
 from __future__ import annotations
 
 import ast
+import re
 import textwrap
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -18,10 +19,13 @@ from http import HTTPStatus
 from pathlib import Path
 
 import pytest
-from rescuevision_api.core import errors, problems
+from rescuevision_api.core import errors, problems, refusals
 
 SOURCE = Path(problems.__file__).resolve().parents[1]
-CONTRACT = SOURCE.parents[2] / "contracts" / "problems.json"
+REPO = SOURCE.parents[2]
+CONTRACT = REPO / "contracts" / "problems.json"
+MIGRATIONS = REPO / "database" / "migrations"
+DB_RAISE = re.compile(r"ERRCODE\s*=\s*'RV(\d{3})'\s*,\s*MESSAGE\s*=\s*'([a-z0-9_]+)'")
 
 
 def _subclasses(base: type[errors.AppError]) -> Iterator[type[errors.AppError]]:
@@ -300,11 +304,26 @@ def _scan_source() -> tuple[list[Use], list[Dynamic]]:
         Use(code, frozenset({status}), "_HTTP_CODES") for status, code in errors._HTTP_CODES.items()
     ]
     uses.append(Use("http_error", frozenset(), "_http_error fallback"))
+    uses += _scan_migrations()
     return uses, dynamic
+
+
+def _scan_migrations() -> list[Use]:
+    found: list[Use] = []
+    for path in sorted(MIGRATIONS.glob("*.sql")):
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            for status, code in DB_RAISE.findall(line):
+                found.append(Use(code, frozenset({int(status)}), f"{path.name}:{lineno}"))
+    return found
 
 
 def _all_codes() -> set[str]:
     return {use.code for use in _scan_source()[0]}
+
+
+def test_database_refusal_codes_match_migrations() -> None:
+    migration_codes = {use.code for use in _scan_migrations()}
+    assert migration_codes == refusals.DATABASE_CODES
 
 
 def test_every_raised_code_is_in_the_catalogue() -> None:

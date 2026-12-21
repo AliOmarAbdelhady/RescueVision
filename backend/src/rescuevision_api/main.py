@@ -53,10 +53,12 @@ from rescuevision_api.identity.router.admin import router as admin_router
 from rescuevision_api.identity.router.devices import router as devices_router
 from rescuevision_api.identity.router.teams import router as team_router
 from rescuevision_api.imagery.router import router as upload_router
+from rescuevision_api.imagery.router.ingest import router as ingest_router
 from rescuevision_api.incidents.router import router as incident_router
 from rescuevision_api.incidents.router.field import router as field_router
 from rescuevision_api.incidents.router.inbox import router as inbox_router
 from rescuevision_api.incidents.router.missions import router as mission_router
+from rescuevision_api.incidents.router.roster import router as roster_router
 from rescuevision_api.reports.router import router as report_router
 from rescuevision_api.roads.router import router as roads_router
 from rescuevision_api.routing.router import router as routing_router
@@ -98,6 +100,7 @@ def create_app(
         signer = create_s3_client(settings, signing=True)
         app.state.quarantine = Quarantine(s3, settings.s3_bucket, signer=signer)
         timeout = settings.readiness_timeout_s
+        app.state.utility_feed_keys = settings.utility_feed_keys
         app.state.vision_enabled = settings.vision_enabled
         app.state.embeddings_enabled = settings.embeddings_enabled
         app.state.engines = engines
@@ -214,9 +217,11 @@ def build_routes(
     app.include_router(inbox_router, prefix=API_PREFIX)
     app.include_router(admin_router, prefix=API_PREFIX)
     app.include_router(upload_router, prefix=API_PREFIX)
+    app.include_router(ingest_router, prefix=API_PREFIX)
     app.include_router(team_router, prefix=API_PREFIX)
     app.include_router(incident_router, prefix=API_PREFIX)
     app.include_router(mission_router, prefix=API_PREFIX)
+    app.include_router(roster_router, prefix=API_PREFIX)
     app.include_router(hazard_router, prefix=API_PREFIX)
     app.include_router(routing_router, prefix=API_PREFIX)
     app.include_router(intake_router, prefix=API_PREFIX)

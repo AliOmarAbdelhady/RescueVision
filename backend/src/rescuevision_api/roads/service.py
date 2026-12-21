@@ -9,7 +9,6 @@ from rescuevision_api.core import access
 from rescuevision_api.core.auth import AuthServices, Principal
 from rescuevision_api.core.errors import (
     ConflictError,
-    ForbiddenError,
     InvalidInputError,
     NotFoundError,
 )
@@ -22,8 +21,7 @@ from rescuevision_api.core.pagination import (
     page_of,
     position,
 )
-from rescuevision_api.events.schemas import NewEvent, RoadConditionChanged, ToEveryone
-from rescuevision_api.events.service import append
+from rescuevision_api.core.refusals import refusals
 from rescuevision_api.jobs.service import Submission, submit
 from rescuevision_api.roads import repository as repo
 from rescuevision_api.roads import schemas as m
@@ -99,31 +97,19 @@ class Roads:
         )
         async with self.ops.services.db.as_user(self.ops.actor.user_id) as session:
             await self._active(session)
-            if not {"analysis.run", "route.plan"} <= self.ops.actor.permissions:
-                raise ForbiddenError("road_effects_owner_required")
 
             async def effect() -> tuple[int, m.Reported]:
-                state = await repo.lock(session, self.incident, segment)
+                state = await repo.state(session, self.incident, segment)
                 if state is None:
                     raise NotFoundError("road_not_found")
                 if state == "HAZARD_CLOSED":
                     raise ConflictError("road_hazard_closed")
-                result = await repo.record(session, segment, body)
-                if result is None:
+                identifier = await repo.record(session, segment, body)
+                if identifier is None:
                     raise InvalidInputError
-                identifier, changed = result
-                if changed:
-                    if body.condition in ("BLOCKED", "FLOODED"):
-                        await repo.invalidate(session, self.incident, segment, self.ops.correlation)
-                    await append(
-                        session,
-                        NewEvent(
-                            incident_id=self.incident,
-                            payload=RoadConditionChanged(segment_id=segment),
-                            audience=(ToEveryone(),),
-                            correlation_id=self.ops.correlation,
-                        ),
-                    )
+                # Routing, route warnings and events, as the owner (OD-30).
+                with refusals():
+                    await repo.apply(session, identifier, self.ops.correlation)
                 return 201, m.Reported(observation_id=identifier)
 
             return await run_once(session, request, effect)

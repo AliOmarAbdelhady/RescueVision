@@ -104,12 +104,13 @@ export function Manage(props: Props & { item: Detail; agencies: Participant[] })
       }} />
     </>}
     {lead && inviter && <Invite {...props} id={item.id} taken={new Set(agencies.map(row => row.agency_id))} />}
-    {agencies.filter(row => row.participation === "SUPPORT" && row.status !== "WITHDRAWN").map(row => lead && inviter
-      ? <Command key={row.agency_id} {...command} label={withdrawLabel(t, row.agency_id)} run={async () => {
-          await api.withdraw(item.id, row.agency_id);
-          return t("done");
-        }} />
-      : row.agency_id === user.agency?.id && <p key={row.agency_id} className="text-sm text-fg-muted">{t("errors.incident_lead_required")}</p>)}
+    {agencies.filter(row => row.participation === "SUPPORT" && row.status !== "WITHDRAWN").map(row =>
+      ((lead && inviter) || (row.agency_id === user.agency?.id && row.status === "ACTIVE" && user.role_code === "COMMANDER"))
+        ? <Command key={row.agency_id} {...command} label={withdrawLabel(t, row.agency_name)} run={async () => {
+            await api.withdraw(item.id, row.agency_id);
+            return t("done");
+          }} />
+        : null)}
   </section>;
 }
 

@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { browserGateway } from "@rescuevision/api";
 import { roleLabel } from "../features/common";
 import { Account } from "../features/account/account";
+import { UploadsProvider } from "../features/ingest/tray";
 import { lazy, Suspense, useState } from "react";
 import { language } from "@rescuevision/i18n";
 import { Bearing, Action, RecoveryBoundary } from "@rescuevision/ui";
@@ -60,6 +61,7 @@ export function Home() {
               <Citizen locale={locale} leave={() => { visit(false); }} />
             </Suspense> : <Account citizen={() => { visit(true); }} client={client} locale={locale}>
               {(user, identity) => <RecoveryBoundary key={user.id} locale={locale}>
+                <UploadsProvider locale={locale}>
                 <nav aria-label={locale.t("consoleName")} className="flex flex-wrap gap-1 rounded-xl border border-border bg-glass p-2 backdrop-blur-panel">
                   <strong>{locale.t("operationsGroup")}</strong>
                   <a href="#workspace"><LayoutDashboard aria-hidden />{locale.t("consoleName")}</a>
@@ -103,6 +105,7 @@ export function Home() {
                     } />
                   </Suspense>
                 </div>
+                </UploadsProvider>
               </RecoveryBoundary>}
             </Account>}
           </div>

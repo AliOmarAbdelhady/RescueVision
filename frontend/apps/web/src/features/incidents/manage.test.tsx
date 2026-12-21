@@ -18,11 +18,11 @@ const commander: Profile = {
   id: "01939a00-0000-7000-8000-000000000001", email: "c@example.org", full_name: "Commander", phone: null,
   role_code: "COMMANDER", agency: { id: lead, name: "Lead" }, mfa_enabled: false, permissions: ["incident.create", "incident.invite", "incident.view"],
 };
-const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: lead, is_historical: false,
+const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: lead, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
   participation_status: "ACTIVE" as const };
 const summary = { ...item, code: "INC-1", disaster_type: "FLOOD", started_at: "2026-12-15T09:00:00Z", closed_at: null };
 const participant = (agency_id: string, participation: "LEAD" | "SUPPORT", status: "ACTIVE" | "INVITED" | "WITHDRAWN") =>
-  ({ agency_id, participation, status, invited_at: "2026-12-15T09:00:00Z", joined_at: null });
+  ({ agency_id, agency_name: "Agency " + agency_id.slice(-2), participation, status, invited_at: "2026-12-15T09:00:00Z", joined_at: null });
 const agencies = [participant(lead, "LEAD", "ACTIVE"), participant(support, "SUPPORT", "ACTIVE")];
 const agency = (row: string, name: string, is_active = true) => ({ id: row, name, agency_type: "EMS", parent_agency_id: null,
   phone: null, is_active, created_at: "2026-12-15T09:00:00Z" });
@@ -92,23 +92,37 @@ test("the lead closes, invites only absent active agencies and withdraws support
   await user.selectOptions(view.getByRole("combobox", { name: t("agencies") }), spare);
   await press(user, view, t("continueAction"));
   expect(await writes[0]?.json()).toEqual({ agency_id: spare });
-  await press(user, view, t("withdrawAgency").replace("{agency}", support));
+  await press(user, view, t("withdrawAgency").replace("{agency}", "Agency " + support.slice(-2)));
   await press(user, view, t("continueAction"));
   expect(await view.findAllByText(t("done"))).toBeTruthy();
   expect(new URL(writes[1]?.url ?? "").pathname).toBe("/api/v1/incidents/" + id + "/agencies/" + support + "/withdraw");
 });
 
-test("a support commander sees the OD-11 refusal, and an invited agency can answer", async () => {
+test("an active support commander can withdraw its own agency, a lead cannot withdraw itself, and an invited agency can answer", async () => {
   const user = userEvent.setup();
   const helper = { ...commander, agency: { id: support, name: "Support" } };
-  const { view, writes } = setup(() => Response.json(participant(support, "SUPPORT", "ACTIVE")),
+  const active = setup(() => Response.json(participant(support, "SUPPORT", "WITHDRAWN")),
+    ({ client }) => <Manage client={client} scope={scope} user={helper} locale={locale}
+      item={{ ...item, participation_status: "ACTIVE" }} agencies={agencies} />);
+  expect(active.view.queryByRole("button", { name: t("editIncident") })).toBeNull();
+  await press(user, active.view, t("withdrawAgency").replace("{agency}", "Agency " + support.slice(-2)));
+  await press(user, active.view, t("continueAction"));
+  expect(await active.view.findByText(t("done"))).toBeTruthy();
+  expect(new URL(active.writes[0]?.url ?? "").pathname).toBe("/api/v1/incidents/" + id + "/agencies/" + support + "/withdraw");
+  active.view.unmount();
+
+  const nonCommander = setup(() => Response.json(participant(support, "SUPPORT", "WITHDRAWN")),
+    ({ client }) => <Manage client={client} scope={scope} user={{ ...helper, role_code: "ANALYST", permissions: ["incident.view"] }} locale={locale}
+      item={{ ...item, participation_status: "ACTIVE" }} agencies={agencies} />);
+  expect(nonCommander.view.queryByRole("button", { name: t("withdrawAgency").replace("{agency}", "Agency " + support.slice(-2)) })).toBeNull();
+  nonCommander.view.unmount();
+
+  const invited = setup(() => Response.json(participant(support, "SUPPORT", "ACTIVE")),
     ({ client }) => <Manage client={client} scope={scope} user={helper} locale={locale}
       item={{ ...item, participation_status: "INVITED" }} agencies={agencies} />);
-  expect(view.getByText(t("errors.incident_lead_required"))).toBeTruthy();
-  expect(view.queryByRole("button", { name: t("editIncident") })).toBeNull();
-  await press(user, view, t("acceptInvitation"));
-  await press(user, view, t("continueAction"));
-  expect(await writes[0]?.json()).toEqual({ accept: true });
+  await press(user, invited.view, t("acceptInvitation"));
+  await press(user, invited.view, t("continueAction"));
+  expect(await invited.writes[0]?.json()).toEqual({ accept: true });
 });
 
 test("a historical incident offers no commands", () => {

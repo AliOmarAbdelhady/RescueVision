@@ -16,8 +16,9 @@ const locale = language("ar");
 const { t } = locale;
 const viewer: Profile = { id, email: "v@example.org", full_name: "Viewer", phone: null, role_code: "ANALYST",
   agency: null, mfa_enabled: false, permissions: ["incident.view", "case.verify"] };
+const citizenId = "01939a00-0000-7000-8000-0000000000c9";
 const row = {
-  id, request_type: "TRAPPED", status: "RECEIVED", created_at: "2026-12-15T09:00:00Z",
+  id, citizen_id: citizenId, request_type: "TRAPPED", status: "RECEIVED", created_at: "2026-12-15T09:00:00Z",
   location: { lat: 30, lon: 31 }, location_accuracy_m: 5, people_count: 2, rejection_reason: null,
   description: "عند الجسر", media_ids: [], candidates: [incident],
 };
@@ -163,7 +164,7 @@ test.each(["intakeNew", "intakeReject", "intakeDuplicate", "intakeLink"] as cons
     if (url.pathname.endsWith(incident)) return Response.json({ ...row, id: incident, candidates: [] });
     return Response.json(writes.length ? { ...row, status, description: "تمت المراجعة" } : row);
   }, id);
-  await view.findByText(t("errors.citizen_conversion_owner_required"));
+  await view.findByText(citizenId);
   if (action === "intakeDuplicate") await actions.click(view.getByText(incident));
   if (action === "intakeLink") {
     await actions.click(view.getByText(t("compareCases")));
@@ -225,18 +226,38 @@ test("another reviewer wins and the stale report cannot be submitted again", asy
   expect(writes).toBe(1);
 });
 
-test.each(["ar", "en"])("owner refusals are localized with no admin calls in %s", async tag => {
+test.each(["ar", "en"] as const)("OD-31 converts a citizen request to a hazard or road observation in %s", async tag => {
   const active = language(tag);
-  const { view, actions, hits } = setup(() => page([]), undefined, { ...viewer, role_code: "PLATFORM_ADMIN" },
-    new QueryClient(), true, active);
-  await actions.click(view.getByText(active.t("intakeQueue")));
-  await view.findByText(active.t("noRecords"));
-  expect(view.getByText(active.t("errors.unmatched_owner_required")).textContent).toContain("OD-04");
-  expect(view.getByText(active.t("errors.citizen_moderation_owner_required")).textContent).toContain("OD-05");
-  expect(hits).toHaveLength(1);
-  expect(hits[0]?.pathname).toBe("/api/v1/incidents/" + incident + "/citizen-requests");
-  view.unmount();
-  const report = setup(() => Response.json(row), id, viewer, new QueryClient(), true, active);
-  await report.view.findByText(active.t("errors.citizen_conversion_owner_required"));
-  expect(report.hits).toHaveLength(1);
+  const hazardWrites: Request[] = [];
+  const hazardView = setup((_, request) => {
+    if (request.method === "POST") {
+      hazardWrites.push(request);
+      return Response.json({ request_id: id, status: "CONVERTED", hazard_id: incident });
+    }
+    return Response.json(hazardWrites.length ? { ...row, status: "CONVERTED" } : row);
+  }, id, viewer, new QueryClient(), true, active);
+  await hazardView.actions.click(await hazardView.view.findByText(active.t("intakeHazard")));
+  await hazardView.actions.selectOptions(hazardView.view.getByRole("combobox", { name: active.t("hazardKind") }), "FLOOD_WATER");
+  await hazardView.actions.selectOptions(hazardView.view.getByRole("combobox", { name: active.t("severity") }), "4");
+  await hazardView.actions.type(hazardView.view.getByLabelText(active.t("hazardWater")), "30");
+  await hazardView.actions.click(hazardView.view.getByText(active.t("continueAction")));
+  await hazardView.view.findByText(new RegExp(active.t("citizenConverted")));
+  expect(await hazardWrites[0]?.json()).toEqual({ outcome: "HAZARD", hazard_type: "FLOOD_WATER", severity: 4, water_depth_cm: 30 });
+  hazardView.view.unmount();
+
+  const roadWrites: Request[] = [];
+  const roadView = setup((_, request) => {
+    if (request.method === "POST") {
+      roadWrites.push(request);
+      return Response.json({ request_id: id, status: "CONVERTED", observation_id: 77 });
+    }
+    return Response.json(roadWrites.length ? { ...row, status: "CONVERTED" } : row);
+  }, id, viewer, new QueryClient(), true, active);
+  await roadView.actions.click(await roadView.view.findByText(active.t("intakeRoad")));
+  await roadView.actions.type(roadView.view.getByLabelText(active.t("roadSegmentId")), "91");
+  await roadView.actions.selectOptions(roadView.view.getByRole("combobox", { name: active.t("roadCondition") }), "FLOODED");
+  await roadView.actions.type(roadView.view.getByLabelText(active.t("roadDepth")), "40");
+  await roadView.actions.click(roadView.view.getByText(active.t("continueAction")));
+  await roadView.view.findByText(new RegExp(active.t("citizenConverted")));
+  expect(await roadWrites[0]?.json()).toEqual({ outcome: "ROAD_OBSERVATION", segment_id: 91, road_condition: "FLOODED", water_depth_cm: 40 });
 });

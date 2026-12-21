@@ -22,6 +22,31 @@ The owner accepted these recommendations on 2026-12-14 (roadmap steps 0.1 and 0.
 | OD-41 | Decided while building step 2.2. ID-02 (MFA verify) needs an enrolled TOTP secret, which only ID-10 and ID-11 create, so all three move to step 10.1 together. Until then sign-in never issues an MFA challenge. | Step 10.1 |
 | OD-42 | Decided while building step 2.2 under the owner's standing instruction. The demo seed's users have placeholder password hashes, so nobody can sign in to the demo, and the API has no way to create the first platform admin. Step 3.1 adds an owner-run command (`rescuevision-admin invite-platform-admin`, not an HTTP route) that issues an INVITE token for a seeded or new platform admin and prints the link once to the terminal; every other account is invited through the API from there. | Step 3.1 |
 
+The owner approved the following twenty recommendations on 2026-12-19 as recommended (where an OD overlaps ingest-plan I1–I3, the narrower access wins; OD-18 and A6 still hold; locked `15_security.sql` changes are held in the owner-held patch for the owner to apply):
+
+| ID | Answer | Where it is done |
+|---|---|---|
+| OD-01 | Accepted as recommended. Field responders' own hazard reports evaluate via `SECURITY DEFINER` function; AI-detected hazards still wait for human confirmation (OD-18, A6). | `20261219000400_approved_decisions.sql`, `hazards/service.py` |
+| OD-02 | Accepted as recommended. Split `compound_alerts` policies and stop analysts reopening hazard-closed roads. | `20261219000400_approved_decisions.sql`, `15_security.patch` |
+| OD-03 | Accepted as recommended. Authoring agency `report.generate` holders edit commentary and submit `DRAFT` reports; title changes still require `report.approve`. | `20261219000400_approved_decisions.sql`, `reports/service.py` |
+| OD-04 | Accepted as recommended. Platform admin reads and triages unmatched (`incident_id IS NULL`) citizen requests. | `20261219000400_approved_decisions.sql`, `citizens/service.py` |
+| OD-05 | Accepted as recommended. Added `citizen.block` permission for `PLATFORM_ADMIN` only; history, block and unblock implemented. | `20261219000400_approved_decisions.sql`, `citizens/service.py` |
+| OD-06 | Accepted as recommended. `processing_jobs` insert checks permission per `job_type` (`REPORT` needs `report.generate`). | `20261219000400_approved_decisions.sql`, `reports/service.py` |
+| OD-07 | Accepted as recommended. `case.verify` holders confirm or reject `person_detections` and emit `detection.reviewed`. | `20261219000400_approved_decisions.sql`, `cases/service.py` |
+| OD-09 | Accepted as recommended (narrower: `platform.register_citizen` is called internally by `verify_citizen_otp` after OTP proof and granted to no role). | `20261219000400_approved_decisions.sql`, `citizens/service.py` |
+| OD-10 | Accepted as recommended. Platform admin manages teams, members and vehicles with explicit `agency_id`. | `20261219000400_approved_decisions.sql`, `identity/service/teams.py` |
+| OD-11 | Accepted as recommended. Support agency commander may withdraw own agency (`app.withdraw_from_incident`); lead agency cannot self-withdraw. | `20261219000400_approved_decisions.sql`, `incidents/service/__init__.py` |
+| OD-12 | Accepted as recommended. `platform.hazard_media` links accepted `HAZARD_PHOTO` uploads to hazards and extends visibility. | `20261219000400_approved_decisions.sql`, `hazards/service.py` |
+| OD-25 | Accepted as recommended. `imagery.upload` holders fill a missing image position or exclude an image before analysis. | `20261219000400_approved_decisions.sql`, `imagery/service/__init__.py` |
+| OD-26 | Accepted as recommended. Added `assessment.propose` for `FIELD_RESPONDER`; inserts non-current `PENDING` assessment and emits `assessment.created`. | `20261219000400_approved_decisions.sql`, `buildings/service.py` |
+| OD-30 | Accepted as recommended. `hazard.report` holders record road observations that update routing, invalidate routes and notify via `SECURITY DEFINER` function. | `20261219000400_approved_decisions.sql`, `roads/service.py` |
+| OD-31 | Accepted as recommended. `case.verify` holders convert citizen requests to hazards or road observations in one atomic function. | `20261219000400_approved_decisions.sql`, `citizens/service.py` |
+| OD-33 | Accepted as recommended. Trigger/constraint ensures `assistance_cases.building_id` belongs to the same incident. | `20261219000400_approved_decisions.sql` |
+| OD-35 | Accepted as recommended. Retention schedule (positions/events 31d after close, citizen requests/media 90d after close, OTP/sessions/idempotency 7d, audit log kept) via `platform.purge_expired_data`. | `20261219000700_retention_od35.sql`, `jobs/worker.py` |
+| OD-36 | Accepted as recommended. Tightened `agencies`, `reports`, `report_shares` and `notifications` policies/guards. | `20261219000400_approved_decisions.sql`, `15_security.patch` |
+| OD-37 | Accepted as recommended. Server-side signed utility feed (`RV-Signature` HMAC-SHA256, `rv_utility_feed_keys` secret file, replay guard, asset ownership). | `20261219000500_utility_feed.sql`, `hazards/service.py` |
+| OD-43 | Accepted as recommended. Write policies exclude historical incidents and `app.my_mission_ids()` excludes declined assignments. | `20261219000300_incident_scope_policies.sql`, `20261219000400_approved_decisions.sql`, `15_security.patch` |
+
 ## A. Gates and tooling (needed first)
 
 | ID | Decision | Why | Recommendation | Blocks |

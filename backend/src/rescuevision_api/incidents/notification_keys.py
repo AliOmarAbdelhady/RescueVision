@@ -43,7 +43,11 @@ _ENTRIES: dict[str, NotificationKind] = {
     "HAZARD_ALERT": NotificationKind(
         False, "A hazard rule fired: the title is the rule's name and the body its warning."
     ),
-    "INVITATION": NotificationKind(True, "The recipient's agency was invited to an incident."),
+    "INVITATION": NotificationKind(
+        True,
+        "The recipient or their agency was offered or given access to an incident. It never "
+        "names the incident; GET /me/invitations and the incident list show what changed.",
+    ),
     "ROUTE_CHANGED": NotificationKind(
         True,
         "A new route was created for the mission or a road closure invalidated an active route. "

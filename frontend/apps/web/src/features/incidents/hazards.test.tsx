@@ -4,7 +4,7 @@ import { cleanup, render, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { gateway, type Profile } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { HazardPanel } from "./hazards";
 
 const locale = language("ar");
@@ -36,12 +36,12 @@ function setup(reply: (url: URL, request: Request) => Response, user = viewer, l
   const open = () => actions.click(view.getByRole("button", { name: lang.t("hazardArea") }));
   return { view, actions, hits, open };
 }
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
 test("paginated incident lists preserve uncertainty and only an explicit selection reads linked alerts", async () => {
   const { view, actions, hits, open } = setup(url => {
     if (url.pathname.endsWith("/infrastructure-assets")) return page([asset]);
-    if (url.pathname.endsWith("/" + actor)) return Response.json({ ...hazard, alert_ids: [incident] });
+    if (url.pathname.endsWith("/" + actor)) return Response.json({ ...hazard, alert_ids: [incident], media_ids: [] });
     return url.searchParams.has("cursor") ? page([]) : page([hazard], "one.two");
   });
   expect(hits).toHaveLength(0);
@@ -82,17 +82,67 @@ test("malformed geographic data fails the affected page and no permission preven
 });
 
 const analyst = { ...viewer, role_code: "ANALYST", permissions: ["incident.view", "hazard.report", "analysis.run", "case.verify"] };
-test.each(["ar", "en"])("OD-01 and OD-12 remain explicit without a photo submission path in %s", async tag => {
+const responder = { ...viewer, role_code: "FIELD_RESPONDER", permissions: ["incident.view", "hazard.report"] };
+const photoId = "01939a00-0000-7000-8000-0000000000b1";
+const intentId = "01939a00-0000-7000-8000-0000000000b2";
+
+test.each(["ar", "en"])("a responder with hazard.report can submit a hazard with a photo and open hazard media in %s", async tag => {
+  const origin = "https://storage.example";
+  vi.stubEnv("VITE_STORAGE_ORIGIN", origin);
+  vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => {
+    const href = input instanceof URL ? input.href : typeof input === "string" ? input : input.url;
+    if (href.includes("/quarantine/")) return Promise.resolve(new Response(null, { status: 200 }));
+    const bytes = new Uint8Array([1, 2, 3]);
+    return Promise.resolve(new Response(bytes, { status: 200, headers: { "content-type": "image/jpeg", "content-length": "3" } }));
+  }));
+  const createUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:hazard-photo");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
   const lang = language(tag);
-  const responder = setup(() => page([]), { ...viewer, role_code: "FIELD_RESPONDER", permissions: ["incident.view", "hazard.report"] }, lang);
-  await responder.open();
-  expect(responder.view.getByText(lang.t("errors.hazard_engine_owner_required"))).toBeTruthy();
-  expect(responder.view.queryByText(lang.t("hazardPoint"))).toBeNull();
-  responder.view.unmount();
-  const permitted = setup(() => page([]), analyst, lang);
-  await permitted.open();
-  expect(permitted.view.getByText(lang.t("errors.hazard_media_owner_required"))).toBeTruthy();
-  expect(permitted.view.getByText(lang.t("hazardPoint"))).toBeTruthy();
+  const writes: Request[] = [];
+  const { view, actions, open } = setup((url, request) => {
+    if (url.pathname === "/api/v1/media/upload-intents" && request.method === "POST") {
+      writes.push(request);
+      return Response.json({ intent_id: intentId, expires_at: "2099-01-01T00:00:00Z", part_size: null, put_urls: [`${origin}/bucket/quarantine/${intentId}?X-Amz-Signature=test`] }, { status: 201 });
+    }
+    if (url.pathname === `/api/v1/media/upload-intents/${intentId}/complete`) {
+      return Response.json({ intent_id: intentId, status_url: `/api/v1/media/upload-intents/${intentId}` });
+    }
+    if (url.pathname === `/api/v1/media/upload-intents/${intentId}`) {
+      return Response.json({ intent_id: intentId, expires_at: "2099-01-01T00:00:00Z", status: "ACCEPTED", result_id: photoId, reject_code: null });
+    }
+    if (url.pathname === `/api/v1/media/${photoId}/download-url`) {
+      return Response.json({ url: `${origin}/bucket/incidents/${incident}/media/${photoId}?X-Amz-Signature=test`, expires_in: 30 });
+    }
+    if (url.pathname.endsWith("/hazards") && request.method === "POST") {
+      writes.push(request);
+      return Response.json({ hazard_id: actor }, { status: 201 });
+    }
+    if (url.pathname.endsWith("/" + actor)) return Response.json({ ...hazard, alert_ids: [], media_ids: [photoId] });
+    return page(url.pathname.endsWith("/hazards") ? [hazard] : []);
+  }, responder, lang);
+  await open();
+  const file = new File([new Uint8Array([1, 2, 3])], "flood.jpg", { type: "image/jpeg" });
+  await actions.upload(view.getByLabelText(lang.t("sosPhotoPick")), file);
+  await actions.click(await view.findByText(lang.t("helpPhotoAttach")));
+  await actions.click(view.getByText(lang.t("hazardPoint")));
+  await actions.selectOptions(view.getByRole("combobox", { name: lang.t("hazardKind") }), "FLOOD_WATER");
+  await actions.selectOptions(view.getByRole("combobox", { name: lang.t("severity") }), "4");
+  await actions.type(view.getByLabelText(lang.t("latitude")), "30");
+  await actions.type(view.getByLabelText(lang.t("longitude")), "31");
+  await actions.type(view.getByLabelText(lang.t("hazardAccuracy")), "5");
+  await actions.click(view.getByText(lang.t("continueAction")));
+  await view.findByText(lang.t("done"));
+  expect(await writes[0]?.json()).toMatchObject({ incident_id: incident, purpose: "HAZARD_PHOTO", declared_mime: "image/jpeg" });
+  expect(await writes[1]?.json()).toMatchObject({ hazard_type: "FLOOD_WATER", severity: 4, media_id: photoId });
+  await actions.click(await view.findByText(lang.t("FLOOD_WATER")));
+  await actions.click(await view.findByText(lang.t("intakePhoto").replace("{number}", (1).toLocaleString(lang.locale))));
+  expect(await view.findByAltText(lang.t("intakePhotoAlt"))).toBeTruthy();
+  expect(createUrl).toHaveBeenCalled();
+  expect(view.queryByText(lang.t("hazardChange"))).toBeNull();
+  view.unmount();
+  const deniedView = setup(() => page([]), viewer, lang);
+  await deniedView.open();
+  expect(deniedView.view.queryByText(lang.t("hazardPoint"))).toBeNull();
 });
 
 test("an analyst submits an explicit point after checking coordinate and accuracy bounds", async () => {
@@ -130,7 +180,7 @@ test("an AI suspicion remains unchanged until a person selects and confirms the 
       writes.push(request);
       return Response.json({ hazard_id: actor });
     }
-    if (url.pathname.endsWith("/" + actor)) return Response.json({ ...hazard, alert_ids: [] });
+    if (url.pathname.endsWith("/" + actor)) return Response.json({ ...hazard, alert_ids: [], media_ids: [] });
     return page(url.pathname.endsWith("/hazards") ? [hazard] : []);
   }, analyst);
   await open();
@@ -153,7 +203,7 @@ test("historical incidents hide report controls even with the analyst role", asy
 test.each([["en", "Proposed by AI"], ["ar", "مقترح من الذكاء الاصطناعي"]])("AI provenance stays a proposal in list and detail in %s", async (tag, proposal) => {
   const lang = language(tag);
   const { view, actions, open } = setup(url => {
-    if (url.pathname.endsWith("/" + actor)) return Response.json({ ...hazard, alert_ids: [incident] });
+    if (url.pathname.endsWith("/" + actor)) return Response.json({ ...hazard, alert_ids: [incident], media_ids: [] });
     return page(url.pathname.endsWith("/hazards") ? [hazard] : []);
   }, viewer, lang);
   await open();

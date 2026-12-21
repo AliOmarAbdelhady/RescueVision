@@ -12,7 +12,18 @@ from rescuevision_api.incidents import schemas as m
 
 _LIST = text("""
     SELECT i.id,i.code,i.name,i.disaster_type,i.status,i.severity,i.lead_agency_id,
-           i.is_historical,i.started_at,i.closed_at,a.status AS participation_status
+           i.is_historical,i.started_at,i.closed_at,a.status AS participation_status,
+           jsonb_build_object(
+             'operations',i.id=ANY((SELECT app.operational_incident_ids())::uuid[]),
+             'manage_roster',a.status IS NOT DISTINCT FROM 'ACTIVE'
+               AND (SELECT app.has_permission('incident.assign')),
+             'upload',a.status IS NOT DISTINCT FROM 'ACTIVE' AND i.status<>'CLOSED'
+               AND NOT i.is_historical AND (SELECT app.has_permission('imagery.upload')),
+             'analyze',a.status IS NOT DISTINCT FROM 'ACTIVE' AND i.status<>'CLOSED'
+               AND NOT i.is_historical AND (SELECT app.has_permission('analysis.run'))
+           ) AS capabilities,
+           (SELECT g.expires_at FROM platform.incident_assignments g WHERE g.incident_id=i.id
+             AND g.user_id=app.current_user_id() AND g.state='ACTIVE') AS access_expires_at
       FROM incidents i LEFT JOIN incident_agencies a ON a.incident_id=i.id
        AND a.agency_id=app.current_agency_id()
      WHERE (CAST(:after AS uuid) IS NULL OR i.id < :after)
@@ -21,20 +32,34 @@ _LIST = text("""
        AND (CAST(:is_historical AS boolean) IS NULL OR i.is_historical=:is_historical)
        AND (CAST(:participation_status AS participation_status) IS NULL
             OR a.status=:participation_status)
+       AND (CAST(:q AS text) IS NULL OR strpos(lower(i.name),lower(:q))>0
+            OR strpos(lower(i.code),lower(:q))>0)
      ORDER BY i.id DESC LIMIT :size
 """)
 _DETAIL = text("""
     SELECT i.id,i.code,i.name,i.disaster_type,i.status,i.severity,i.lead_agency_id,
            i.is_historical,i.started_at,i.closed_at,a.status AS participation_status,
+           jsonb_build_object(
+             'operations',i.id=ANY((SELECT app.operational_incident_ids())::uuid[]),
+             'manage_roster',a.status IS NOT DISTINCT FROM 'ACTIVE'
+               AND (SELECT app.has_permission('incident.assign')),
+             'upload',a.status IS NOT DISTINCT FROM 'ACTIVE' AND i.status<>'CLOSED'
+               AND NOT i.is_historical AND (SELECT app.has_permission('imagery.upload')),
+             'analyze',a.status IS NOT DISTINCT FROM 'ACTIVE' AND i.status<>'CLOSED'
+               AND NOT i.is_historical AND (SELECT app.has_permission('analysis.run'))
+           ) AS capabilities,
+           (SELECT g.expires_at FROM platform.incident_assignments g WHERE g.incident_id=i.id
+             AND g.user_id=app.current_user_id() AND g.state='ACTIVE') AS access_expires_at,
            ST_AsGeoJSON(i.area,15)::jsonb AS area
       FROM incidents i LEFT JOIN incident_agencies a ON a.incident_id=i.id
        AND a.agency_id=app.current_agency_id()
      WHERE i.id=:id
 """)
 _PARTICIPANTS = text("""
-    SELECT agency_id,participation,status,invited_at,joined_at FROM incident_agencies
-     WHERE incident_id=:id AND (CAST(:after AS uuid) IS NULL OR agency_id>:after)
-     ORDER BY agency_id LIMIT :size
+    SELECT p.agency_id,a.name AS agency_name,p.participation,p.status,p.invited_at,p.joined_at
+      FROM incident_agencies p JOIN agencies a ON a.id=p.agency_id
+     WHERE p.incident_id=:id AND (CAST(:after AS uuid) IS NULL OR p.agency_id>:after)
+     ORDER BY p.agency_id LIMIT :size
 """)
 
 
@@ -79,46 +104,34 @@ async def valid_area(session: AsyncSession, area: str) -> bool:
     )
 
 
-async def overlaps(session: AsyncSession, area: str) -> bool:
-    return (
+async def overlap(session: AsyncSession, area: str) -> str:
+    """NONE, VISIBLE, or HIDDEN: a live incident here that the caller may not see."""
+    return cast(
+        "str",
         await session.scalar(
-            text("""
-        SELECT EXISTS (SELECT 1 FROM incidents WHERE status <> 'CLOSED' AND NOT is_historical
-          AND ST_Intersects(area, ST_GeomFromGeoJSON(CAST(:area AS text))))
-    """),
+            text("SELECT platform.incident_overlap(ST_GeomFromGeoJSON(CAST(:area AS text)))"),
             {"area": area},
-        )
-        is True
+        ),
     )
 
 
 async def declare(session: AsyncSession, body: m.IncidentCreate, code: str) -> UUID:
-    row = await session.execute(
-        text("""
-        INSERT INTO incidents(code,name,disaster_type,severity,lead_agency_id,area,created_by)
-        VALUES (:code,:name,:kind,:severity,app.current_agency_id(),
-                ST_GeomFromGeoJSON(CAST(:area AS text)),
-                    app.current_user_id())
-        RETURNING id
+    return cast(
+        "UUID",
+        await session.scalar(
+            text("""
+        SELECT platform.declare_incident(:code,:name,CAST(:kind AS disaster_type),
+               CAST(:severity AS smallint),ST_GeomFromGeoJSON(CAST(:area AS text)))
     """),
-        {
-            "code": code,
-            "name": body.name,
-            "kind": body.disaster_type,
-            "severity": body.severity,
-            "area": body.area.geojson(),
-        },
+            {
+                "code": code,
+                "name": body.name,
+                "kind": body.disaster_type,
+                "severity": body.severity,
+                "area": body.area.geojson(),
+            },
+        ),
     )
-    incident = cast("UUID", row.scalar_one())
-    await session.execute(
-        text("""
-        INSERT INTO incident_agencies(incident_id,agency_id,participation,status,
-                                      joined_at,invited_by)
-        VALUES (:id,app.current_agency_id(),'LEAD','ACTIVE',now(),app.current_user_id())
-    """),
-        {"id": incident},
-    )
-    return incident
 
 
 async def edit(session: AsyncSession, incident: UUID, body: m.IncidentEdit) -> None:
@@ -159,7 +172,8 @@ async def invite(
         INSERT INTO incident_agencies(incident_id,agency_id,invited_by)
         SELECT :id,id,app.current_user_id() FROM agencies WHERE id=:agency AND is_active
         ON CONFLICT (incident_id,agency_id) DO NOTHING
-        RETURNING agency_id,participation,status,invited_at,joined_at
+        RETURNING agency_id,participation,status,invited_at,joined_at,
+                  (SELECT name FROM agencies a WHERE a.id=agency_id) AS agency_name
     """),
                 args,
             )
@@ -180,29 +194,6 @@ async def invite(
     return m.Participant.model_validate(row)
 
 
-async def invitation(session: AsyncSession, incident: UUID) -> m.Participant | None:
-    row = (
-        (
-            await session.execute(
-                text("""
-        SELECT agency_id,participation,status,invited_at,joined_at FROM incident_agencies
-        WHERE incident_id=:id AND agency_id=app.current_agency_id()
-    """),
-                {"id": incident},
-            )
-        )
-        .mappings()
-        .one_or_none()
-    )
-    return m.Participant.model_validate(row) if row else None
-
-
-async def respond(session: AsyncSession, incident: UUID, *, accept: bool) -> None:
-    await session.execute(
-        text("SELECT app.respond_to_invitation(:id,:accept)"), {"id": incident, "accept": accept}
-    )
-
-
 async def withdraw(session: AsyncSession, incident: UUID, agency: UUID) -> m.Participant | None:
     row = (
         (
@@ -211,7 +202,8 @@ async def withdraw(session: AsyncSession, incident: UUID, agency: UUID) -> m.Par
         UPDATE incident_agencies SET status='WITHDRAWN'
         WHERE incident_id=:id AND agency_id=:agency AND participation='SUPPORT'
           AND status IN ('ACTIVE','INVITED')
-        RETURNING agency_id,participation,status,invited_at,joined_at
+        RETURNING agency_id,participation,status,invited_at,joined_at,
+                  (SELECT name FROM agencies a WHERE a.id=agency_id) AS agency_name
     """),
                 {"id": incident, "agency": agency},
             )
@@ -220,6 +212,23 @@ async def withdraw(session: AsyncSession, incident: UUID, agency: UUID) -> m.Par
         .one_or_none()
     )
     return m.Participant.model_validate(row) if row else None
+
+
+async def leave(session: AsyncSession, incident: UUID) -> m.Participant:
+    row = (
+        (
+            await session.execute(
+                text("""
+        SELECT p.agency_id,p.participation,p.status,p.invited_at,p.joined_at,a.name AS agency_name
+        FROM app.withdraw_from_incident(:id) p JOIN agencies a ON a.id=p.agency_id
+    """),
+                {"id": incident},
+            )
+        )
+        .mappings()
+        .one()
+    )
+    return m.Participant.model_validate(row)
 
 
 async def list_zones(

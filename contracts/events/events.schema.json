@@ -211,6 +211,32 @@
       "schema_version": 1,
       "type": "alert.resolved"
     },
+    "assessment.created@1": {
+      "schema": {
+        "additionalProperties": false,
+        "description": "A responder proposed a grade for a reviewer to decide (OD-26).",
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          },
+          "building_id": {
+            "format": "uuid",
+            "title": "Building Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "building_id",
+          "assessment_id"
+        ],
+        "title": "AssessmentCreated",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "assessment.created"
+    },
     "assessment.reviewed@1": {
       "schema": {
         "additionalProperties": false,
@@ -444,6 +470,33 @@
       "schema_version": 1,
       "type": "cost.estimated"
     },
+    "detection.reviewed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "properties": {
+          "detection_id": {
+            "title": "Detection Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "CONFIRMED",
+              "REJECTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detection_id",
+          "status"
+        ],
+        "title": "DetectionReviewed",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "detection.reviewed"
+    },
     "hazard.reported@1": {
       "schema": {
         "additionalProperties": false,
@@ -482,6 +535,43 @@
       "schema_version": 1,
       "type": "hazard.updated"
     },
+    "incident.assignment.changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "description": "For the roster managers of one agency. Written by the database (07, 3).",
+        "properties": {
+          "assignment_id": {
+            "format": "uuid",
+            "title": "Assignment Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "DECLINED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "version",
+          "state"
+        ],
+        "title": "IncidentAssignmentChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "incident.assignment.changed"
+    },
     "incident.updated@1": {
       "schema": {
         "additionalProperties": false,
@@ -504,6 +594,203 @@
       },
       "schema_version": 1,
       "type": "incident.updated"
+    },
+    "ingest.artifact.ready@1": {
+      "schema": {
+        "additionalProperties": false,
+        "description": "A derived map or preview artifact is ready to fetch through authorized APIs.",
+        "properties": {
+          "artifact_id": {
+            "format": "uuid",
+            "title": "Artifact Id",
+            "type": "string"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ORTHOMOSAIC",
+              "MESH_3D_TILES",
+              "PREVIEW",
+              "DETECTIONS",
+              "BUILDINGS"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layer_revision": {
+            "title": "Layer Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "artifact_id",
+          "kind",
+          "layer_revision"
+        ],
+        "title": "IngestArtifactReady",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "ingest.artifact.ready"
+    },
+    "ingest.batch.changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "description": "Bulk ingest batch state or counts changed; never carries links or filenames.",
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "DRAFT",
+              "UPLOADING",
+              "PREFLIGHT",
+              "READY",
+              "RUNNING",
+              "WAITING",
+              "COMPLETED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "revision",
+          "state",
+          "counts"
+        ],
+        "title": "IngestBatchChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "ingest.batch.changed"
+    },
+    "ingest.proposal.changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "description": "A person reviewed a proposal produced by an ingest batch.",
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "review_state": {
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "CORRECTED",
+              "REJECTED"
+            ],
+            "title": "Review State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "proposal_id",
+          "review_state"
+        ],
+        "title": "IngestProposalChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "ingest.proposal.changed"
+    },
+    "ingest.step.changed@1": {
+      "schema": {
+        "additionalProperties": false,
+        "description": "One pipeline step moved state or progress.",
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reason Code"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED",
+              "CANCELLED",
+              "WAITING_MODEL",
+              "WAITING_CAPABILITY",
+              "WAITING_INPUT"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "step_id": {
+            "format": "uuid",
+            "title": "Step Id",
+            "type": "string"
+          },
+          "units_done": {
+            "title": "Units Done",
+            "type": "integer"
+          },
+          "units_total": {
+            "title": "Units Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "step_id",
+          "attempt",
+          "units_done",
+          "units_total",
+          "state"
+        ],
+        "title": "IngestStepChanged",
+        "type": "object"
+      },
+      "schema_version": 1,
+      "type": "ingest.step.changed"
     },
     "job.finished@1": {
       "schema": {

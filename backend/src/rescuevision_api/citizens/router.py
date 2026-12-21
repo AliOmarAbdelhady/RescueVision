@@ -5,6 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import Field
 
 from rescuevision_api.citizens import schemas as m
 from rescuevision_api.citizens.service import Actor, Citizens, Intake
@@ -12,7 +13,7 @@ from rescuevision_api.core import upload_models as uploads
 from rescuevision_api.core.auth import Principal, current_principal, require
 from rescuevision_api.core.errors import CORRELATION_STATE_KEY
 from rescuevision_api.core.idempotency import idempotency_key
-from rescuevision_api.core.pagination import CursorCodec, Page, cursor_codec
+from rescuevision_api.core.pagination import CursorCodec, Page, PageQuery, cursor_codec
 from rescuevision_api.core.ratelimit import (
     HOUR,
     MINUTE,
@@ -165,7 +166,9 @@ async def inspect_request(incident_id: UUID, request_id: UUID, service: Staff) -
 async def verify_request(
     incident_id: UUID,
     request_id: UUID,
-    body: m.NewCase | m.LinkCase | m.OtherTarget,
+    body: Annotated[
+        m.NewCase | m.LinkCase | m.AsHazard | m.AsRoadObservation, Field(discriminator="outcome")
+    ],
     service: Staff,
 ) -> m.Decision:
     return await service.decide(incident_id, request_id, body)
@@ -185,14 +188,20 @@ async def reject_request(
     return await service.decide(incident_id, request_id, body)
 
 
-@staff.get("/admin/citizen-requests/unmatched", dependencies=ADMIN, status_code=403)
-async def unmatched_requests(service: Staff) -> None:
-    service.unmatched()
+@staff.get("/admin/citizen-requests/unmatched", dependencies=ADMIN)
+async def unmatched_requests(
+    query: Annotated[m.UnmatchedQuery, Query()], service: Staff
+) -> Page[m.Unmatched]:
+    return await service.unmatched(query)
 
 
-@staff.post("/admin/citizen-requests/{request_id}/triage", dependencies=ADMIN, status_code=403)
-async def triage_request(request_id: UUID, body: m.Triage, service: Staff) -> None:
-    service.unmatched()
+@staff.post("/admin/citizen-requests/{request_id}/triage", dependencies=ADMIN)
+async def triage_request(
+    request_id: UUID,
+    body: Annotated[m.AssignIncident | m.RejectUnmatched, Field(discriminator="action")],
+    service: Staff,
+) -> m.Triaged:
+    return await service.triage(request_id, body)
 
 
 @staff.get("/media/{media_id}/download-url", dependencies=limited("read"))
@@ -204,16 +213,21 @@ async def download_media(media_id: UUID, response: Response, service: Staff) -> 
 MODERATION = "/admin/citizens/{citizen_id}"
 
 
-@staff.get(MODERATION + "/requests", dependencies=limited("admin"), status_code=403)
-async def citizen_history(citizen_id: UUID, service: Staff) -> None:
-    service.moderation()
+MODERATE = [*limited("admin"), Depends(require("citizen.block"))]
 
 
-@staff.post(MODERATION + "/block", dependencies=limited("admin"), status_code=403)
-async def block_citizen(citizen_id: UUID, body: m.Reject, service: Staff) -> None:
-    service.moderation()
+@staff.get(MODERATION + "/requests", dependencies=MODERATE)
+async def citizen_history(
+    citizen_id: UUID, query: Annotated[PageQuery, Query()], service: Staff
+) -> Page[m.HelpRequest]:
+    return await service.history(citizen_id, query)
 
 
-@staff.post(MODERATION + "/unblock", dependencies=limited("admin"), status_code=403)
-async def unblock_citizen(citizen_id: UUID, body: m.Unblock, service: Staff) -> None:
-    service.moderation()
+@staff.post(MODERATION + "/block", dependencies=MODERATE)
+async def block_citizen(citizen_id: UUID, body: m.Reject, service: Staff) -> m.Standing:
+    return await service.set_blocked(citizen_id, body.reason, blocked=True)
+
+
+@staff.post(MODERATION + "/unblock", dependencies=MODERATE)
+async def unblock_citizen(citizen_id: UUID, body: m.Unblock, service: Staff) -> m.Standing:
+    return await service.set_blocked(citizen_id, body.reason, blocked=False)

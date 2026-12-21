@@ -5,6 +5,7 @@ import { imports, intent, storageOrigin, type Imports } from "@rescuevision/api"
 import { Action, Command, FileField } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { pick, type Locale, type Props } from "./manage";
+import { rejection } from "@rescuevision/i18n";
 
 const accept = ".geojson,.json,application/geo+json";
 const states = {
@@ -21,7 +22,7 @@ function Verification({ buildings, api, locale, id, retry, lock }: { buildings: 
   return <Results locale={locale} query={query}>
     {row && <>
       <p role="status">{t(states[row.status])}</p>
-      {row.status === "REJECTED" && <bdi className="wrap-anywhere">{row.reject_code}</bdi>}
+      {row.status === "REJECTED" && <p className="wrap-anywhere">{rejection(t, row.reject_code)}</p>}
       {query.isSuccess && row.status === "PENDING" && <Action label={t("retry")} disabled={query.isFetching} onPress={retry} />}
       {job ? <ImportJob kind={buildings ? "IMPORT_BUILDINGS" : "IMPORT_ROADS"} api={api.jobs} initial={job} lock={lock} locale={locale} /> :
         query.isSuccess && query.isFetchedAfterMount && !query.isFetching && row.status === "ACCEPTED" && row.result_id && <Command locale={locale} label={t(buildings ? "buildingImport" : "roadImport")}

@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StrictBool, model_validator
 
 from rescuevision_api.core.idempotency import StorableAnswer
 from rescuevision_api.core.inputs import LongText, StrictInput
@@ -70,6 +70,11 @@ class Assign(StrictInput):
     team_id: UUID | None = None
     user_id: UUID | None = None
     vehicle_id: UUID | None = None
+    grant_access: StrictBool = Field(
+        default=False,
+        description="Also give the people who need it access to this incident. Without it, "
+        "missing access is refused with assignee_access_missing.",
+    )
 
     @model_validator(mode="after")
     def one_target(self) -> Self:

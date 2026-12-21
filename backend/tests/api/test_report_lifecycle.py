@@ -6,6 +6,34 @@ from tests.fixtures.factories import Factory
 from tests.fixtures.staff import signed_in
 
 
+async def test_analyst_edits_commentary_and_submits_own_draft(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    home = await factory.agency()
+    incident = await factory.incident(lead_agency_id=home)
+    analyst = await signed_in(db_client, factory, agency_id=home, role="ANALYST")
+    root = f"/api/v1/incidents/{incident}/reports"
+    created = await db_client.post(
+        root, headers=analyst.headers, json={"report_type": "SITUATION_REPORT", "title": "Initial"}
+    )
+    assert created.status_code == 201, created.text
+    path = root + "/" + created.json()["id"]
+    title_denied = await db_client.patch(path, headers=analyst.headers, json={"title": "Revised"})
+    assert title_denied.status_code == 403, title_denied.text
+    assert title_denied.json()["code"] == "report_title_restricted"
+    draft_edit = await db_client.patch(
+        path, headers=analyst.headers, json={"commentary": "Initial analyst notes."}
+    )
+    assert draft_edit.status_code == 200, draft_edit.text
+    assert draft_edit.json()["commentary"] == "Initial analyst notes."
+    submitted = await db_client.post(path + "/submit", headers=analyst.headers)
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["status"] == "PENDING_APPROVAL"
+    assert (
+        await db_client.post(path + "/approve", headers=analyst.headers, json={})
+    ).status_code == 403
+
+
 async def test_only_authoring_commanders_publish_and_share(
     db_client: httpx.AsyncClient, factory: Factory
 ) -> None:
@@ -24,16 +52,10 @@ async def test_only_authoring_commanders_publish_and_share(
     )
     assert created.status_code == 201, created.text
     path = root + "/" + created.json()["id"]
-    for response in (
-        await db_client.patch(path, headers=analyst.headers, json={"title": "Revised"}),
-        await db_client.post(path + "/submit", headers=analyst.headers),
-    ):
-        assert response.status_code == 403, response.text
-        assert response.json()["code"] == "report_draft_owner_required"
+    assert (await db_client.post(path + "/submit", headers=analyst.headers)).status_code == 200
     db_client.headers.update(commander.headers)
     targets = {"agency_ids": [str(recipient)]}
     assert (await db_client.post(path + "/shares", json=targets)).status_code == 409
-    assert (await db_client.post(path + "/submit")).status_code == 200
     assert (await db_client.post(path + "/return", json={})).status_code == 422
     returned = await db_client.post(path + "/return", json={"review_note": "Clarify the cause"})
     assert returned.status_code == 200, returned.text
@@ -59,8 +81,10 @@ async def test_only_authoring_commanders_publish_and_share(
     received = await db_client.get(inbox, headers=reader.headers)
     assert received.status_code == 200, received.text
     (item,) = received.json()["items"]
-    assert item["incident_id"] == str(incident) and item["id"] == created.json()["id"]
-    assert item["status"] == "PUBLISHED" and "commentary" not in item
+    assert item["incident_id"] == str(incident)
+    assert item["id"] == created.json()["id"]
+    assert item["status"] == "PUBLISHED"
+    assert "commentary" not in item
     assert (await db_client.get(path, headers=reader.headers)).status_code == 200
     assert (await db_client.patch(path, json={"title": "Changed"})).status_code == 409
 
@@ -86,7 +110,8 @@ async def test_stale_report_revision_cannot_overwrite_or_submit(
         await db_client.patch(path, headers=old, json={"title": "Lost update"}),
         await db_client.post(path + "/submit", headers=old),
     ):
-        assert stale.status_code == 409 and stale.json()["code"] == "conflict"
+        assert stale.status_code == 409
+        assert stale.json()["code"] == "conflict"
     assert (await db_client.get(path)).json() == edited.json()
     fresh = {"X-Report-Revision": edited.json()["revision"]}
     assert (await db_client.post(path + "/submit", headers=fresh)).status_code == 200

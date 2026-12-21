@@ -25,7 +25,15 @@ from rescuevision_api.core.errors import (
     UnavailableError,
 )
 from rescuevision_api.core.idempotency import Answer, claim, run_once
-from rescuevision_api.core.pagination import CursorCodec, Page, Position, page_of, position
+from rescuevision_api.core.pagination import (
+    CursorCodec,
+    Page,
+    PageQuery,
+    Position,
+    page_of,
+    position,
+)
+from rescuevision_api.core.refusals import refusals
 from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.core.uow import Database
 from rescuevision_api.events.schemas import (
@@ -82,8 +90,6 @@ class Citizens:
         async with self.db.citizen_login() as session:
             result = await repo.verify(session, body, proof, self.credentials.hash(secret))
         # Failures are raised after commit so the attempt counter cannot roll back.
-        if result.outcome == "registration_required":
-            raise ForbiddenError("citizen_registration_owner_required")
         if result.outcome == "blocked":
             raise ForbiddenError("citizen_blocked")
         if result.outcome != "ok" or not result.session_id or not result.valid_until:
@@ -240,10 +246,32 @@ class Intake:
         except (ClientError, BotoCoreError, OSError) as exc:
             raise UnavailableError from exc
 
-    def unmatched(self) -> None:
-        if self.actor.role_code != "PLATFORM_ADMIN":
+    def _platform(self) -> None:
+        if not self.actor.is_platform_admin:
             raise ForbiddenError("permission_denied")
-        raise ForbiddenError("unmatched_owner_required")
+
+    async def unmatched(self, query: m.UnmatchedQuery) -> Page[m.Unmatched]:
+        """Requests outside every incident area, for the platform admin only (OD-04)."""
+        self._platform()
+        scope = query.scope("citizens.unmatched", actor=self.actor.user_id)
+        async with self.db.as_user(self.actor.user_id) as session:
+            rows = await repo.unmatched(session, query, position(query, scope, self.codec))
+        return page_of(
+            rows,
+            query=query,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda r: Position(r.created_at, r.id),
+        )
+
+    async def triage(self, request: UUID, body: m.AssignIncident | m.RejectUnmatched) -> m.Triaged:
+        self._platform()
+        incident = body.incident_id if isinstance(body, m.AssignIncident) else None
+        reason = body.reason if isinstance(body, m.RejectUnmatched) else None
+        async with self.db.as_user(self.actor.user_id) as session:
+            with refusals():
+                status = await repo.triage(session, request, incident, reason, self.correlation)
+        return m.Triaged(request_id=request, status=status, incident_id=incident)
 
     async def requests(self, incident: UUID, query: m.StaffQuery) -> Page[m.Intake]:
         scope = query.scope(
@@ -272,7 +300,7 @@ class Intake:
         self,
         incident: UUID,
         request: UUID,
-        body: m.Reject | m.Duplicate | m.NewCase | m.LinkCase | m.OtherTarget,
+        body: m.Reject | m.Duplicate | m.NewCase | m.LinkCase | m.AsHazard | m.AsRoadObservation,
     ) -> m.Decision:
         async with self.db.as_user(self.actor.user_id) as session:
             scope = await access.participating_agency(session, self.actor, incident)
@@ -283,8 +311,13 @@ class Intake:
                 raise NotFoundError("citizen_request_missing")
             if current not in ("RECEIVED", "VERIFYING"):
                 raise ConflictError("citizen_request_decided")
-            if isinstance(body, m.OtherTarget):
-                raise ForbiddenError("citizen_conversion_owner_required")
+            if isinstance(body, m.AsHazard | m.AsRoadObservation):
+                # One step in the database: the target, its effects and the
+                # decision; no staff role may write a citizen's source (OD-31).
+                with refusals():
+                    result = await repo.convert_to_target(session, request, body, self.correlation)
+                await self._decided(session, incident, result)
+                return result
             if isinstance(body, m.Reject):
                 result = m.Decision(request_id=request, status="REJECTED")
             elif isinstance(body, m.Duplicate):
@@ -314,19 +347,40 @@ class Intake:
                 )
             if not await repo.decide(session, result, body):
                 raise ConflictError("citizen_link_invalid")
-            await append(
-                session,
-                NewEvent(
-                    incident_id=incident,
-                    payload=CitizenRequestUpdated(citizen_request_id=request, status=result.status),
-                    audience=(ToPermission(permission="case.verify"),),
-                    correlation_id=self.correlation,
-                ),
-            )
+            await self._decided(session, incident, result)
             return result
 
-    def moderation(self) -> None:
-        """Do not disclose the existence of a citizen pending OD-05."""
-        if not self.actor.is_platform_admin:
-            raise ForbiddenError("permission_denied")
-        raise ForbiddenError("citizen_moderation_owner_required")
+    async def _decided(self, session: AsyncSession, incident: UUID, result: m.Decision) -> None:
+        await append(
+            session,
+            NewEvent(
+                incident_id=incident,
+                payload=CitizenRequestUpdated(
+                    citizen_request_id=result.request_id, status=result.status
+                ),
+                audience=(ToPermission(permission="case.verify"),),
+                correlation_id=self.correlation,
+            ),
+        )
+
+    async def history(self, citizen: UUID, query: PageQuery) -> Page[m.HelpRequest]:
+        """What a citizen asked and how it ended; no place, text or photos (OD-05)."""
+        scope = query.scope("citizens.history", actor=self.actor.user_id, path={"citizen": citizen})
+        async with self.db.as_user(self.actor.user_id) as session:
+            with refusals():
+                rows = await repo.history(
+                    session, citizen, position(query, scope, self.codec), query.limit + 1
+                )
+        return page_of(
+            rows,
+            query=query,
+            scope=scope,
+            codec=self.codec,
+            position_of=lambda r: Position(r.created_at, r.id),
+        )
+
+    async def set_blocked(self, citizen: UUID, reason: str | None, *, blocked: bool) -> m.Standing:
+        async with self.db.as_user(self.actor.user_id) as session:
+            with refusals():
+                since = await repo.set_blocked(session, citizen, reason, blocked=blocked)
+        return m.Standing(citizen_id=citizen, is_blocked=blocked, blocked_at=since)

@@ -229,7 +229,7 @@ The other buckets (refresh, OTP, position, upload, citizen, admin) are in `core/
 
 ## Logging, audit and privacy
 
-`core/logging.py` writes structlog JSON with `correlation_id`, operation, duration, outcome and IDs only. A redaction processor removes tokens, passwords, MFA proofs, phone numbers, names, exact coordinates, object keys, query strings and pre-signed URLs (X3). `tests/unit/test_logging.py` sends sentinel values through every package and module logger name, including nested modules. `tests/api/test_edge_privacy.py` sends a query sentinel through the real Caddy on success, refusal and missing-path responses. Caddy has no raw access log. Database triggers audit the audited tables with actor and before and after values, and no application role can change the audit log (NFR-SC-05, NFR-SC-06). Expired idempotency receipts are deleted in batches of 100 per worker cycle. Abandoned multipart uploads are aborted after ten minutes. Other retention periods wait for OD-35. Do not treat a proposed schedule as deployed.
+`core/logging.py` writes structlog JSON with `correlation_id`, operation, duration, outcome and IDs only. A redaction processor removes tokens, passwords, MFA proofs, phone numbers, names, exact coordinates, object keys, query strings and pre-signed URLs (X3). `tests/unit/test_logging.py` sends sentinel values through every package and module logger name, including nested modules. `tests/api/test_edge_privacy.py` sends a query sentinel through the real Caddy on success, refusal and missing-path responses. Caddy has no raw access log. Database triggers audit the audited tables with actor and before and after values, and no application role can change the audit log (NFR-SC-05, NFR-SC-06). Worker maintenance expires incident assignments, removes utility replay rows older than 10 minutes, aborts abandoned multipart uploads after ten minutes, and runs `platform.purge_expired_data()` for the owner-approved OD-35 schedule (positions/position events 31 days after incident close, citizen requests and queued media 90 days after close, one-time codes, expired/revoked sessions and idempotency keys after 7 days; `audit_log` retained).
 
 ## Tests and evidence
 
@@ -322,3 +322,19 @@ RP-01 records coverage_map in stats_snapshot for nonempty building inventories. 
 Leave RV_STATIONARY_POLICY unset until the detector supplies persistent track IDs within each run and the observation policy has been validated. With vision enabled the worker accepts a JSON object containing duration_s (1–86400), max_gap_s (1–300) and radius_m (positive, at most 1000). A candidate needs at least three distinct observation times with no duplicate timestamps, a sufficient span, no excessive gap and a last sighting within the previous five minutes. Every distance to the final fix plus both location uncertainties must fit the radius. Otherwise movement stays UNKNOWN.
 
 The worker records STATIONARY and track.stationary@1 with only track_id in the same transaction. Fetch CS-05 under current membership, check freshness again and review the imagery. This flag is a prompt to review a possible sighting. Detection review stays pending and case creation remains a separate human decision.
+
+### Bulk ingest queues
+
+The worker registers each batch step attempt and its job in the same transaction
+as the outbox entry. A reclaimed job keeps its step until it fails permanently.
+Migration 20261219001000 grants the worker insert access to the outbox kind and
+payload. An uploader can queue cleanup only for their own active incident batch
+and only for keys outside its artifacts. Batch list queries aggregate file and
+step counts separately for the requested page to avoid multiplying counts.
+
+Bulk scheduling shares the queue capacity trigger's transaction lock, then
+counts queued jobs before allocating at most three slots in total. Raster
+publication locks the current batch, step and job together after storage reads.
+If an archive upload fails partway through, the worker queues the promoted
+members for cleanup before retrying. Retry a failed preflight through the
+batch preflight endpoint. Only processing steps can be retried as jobs.

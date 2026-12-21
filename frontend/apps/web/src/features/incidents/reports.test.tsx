@@ -58,12 +58,39 @@ test("a shared reference opens just the requested report", async () => {
 });
 
 const commander = { ...admin, role_code: "COMMANDER", permissions: ["report.generate", "report.approve"] };
-test.each(["ar", "en"] as const)("OD-03 prevents analyst edits in %s", async code => {
-  const { click, view, t, seen } = setup(undefined, false, language(code), { ...admin, role_code: "ANALYST", permissions: ["report.generate"] });
+test.each(["ar", "en"] as const)("OD-03 lets an analyst edit commentary without title and submit a draft, while denying without report.generate in %s", async code => {
+  let current = { ...report, status: "DRAFT" };
+  const { click, view, t, seen, person } = setup(req => {
+    if (req.method === "GET") return req.url.endsWith(id) ? Response.json(current) : undefined;
+    current = req.method === "PATCH" ? { ...current, commentary: "Updated notes" } : { ...current, status: "PENDING_APPROVAL" };
+    return Response.json(current);
+  }, false, language(code), { ...admin, role_code: "ANALYST", permissions: ["report.generate"] });
   await click(summary.title);
-  await view.findByText(t("errors.report_draft_owner_required"));
-  expect(view.queryByText(t("reportSubmit"))).toBeNull();
-  expect(seen.every(r => r.method === "GET")).toBe(true);
+  await click(t("reportEdit"));
+  expect(view.queryByLabelText(t("reportTitle"))).toBeNull();
+  const field = view.getByLabelText(t("reportCommentary"));
+  await person.clear(field);
+  await person.type(field, "Updated notes");
+  await click(t("continueAction"));
+  const patch = seen.find(r => r.method === "PATCH");
+  expect(await patch?.json()).toEqual({ commentary: "Updated notes" });
+  view.unmount();
+
+  const submitView = setup(req => {
+    if (req.method === "GET") return req.url.endsWith(id) ? Response.json(report) : undefined;
+    return Response.json({ ...report, status: "PENDING_APPROVAL" });
+  }, false, language(code), { ...admin, role_code: "ANALYST", permissions: ["report.generate"] });
+  await submitView.click(summary.title);
+  await submitView.click(submitView.t("reportSubmit"));
+  await submitView.click(submitView.t("continueAction"));
+  expect(submitView.seen.some(r => r.method === "POST" && r.url.endsWith("/submit"))).toBe(true);
+  submitView.view.unmount();
+
+  const deniedView = setup(undefined, false, language(code), { ...admin, role_code: "ANALYST", permissions: ["incident.view"] });
+  await deniedView.click(summary.title);
+  await deniedView.view.findByText(report.disclaimer);
+  expect(deniedView.view.queryByText(deniedView.t("reportEdit"))).toBeNull();
+  expect(deniedView.view.queryByText(deniedView.t("reportSubmit"))).toBeNull();
 });
 test("mission report requires a mission before creating a single draft", async () => {
   const { click, view, t, seen, person } = setup(req => req.method === "POST" ?
@@ -157,12 +184,26 @@ test("confirm only the selected active agencies, cap at twenty and exclude exist
   expect(await seen.find(req => req.method === "POST")?.json()).toEqual({ agency_ids: agencies.slice(0, 20).map(item => item.id) });
 });
 
-test.each(["en", "ar"] as const)("OD-06 keeps queueing blocked for a commander without analysis (%s)", async code => {
-  const { click, view, t, seen } = setup(undefined, false, language(code), commander);
+test.each(["en", "ar"] as const)("OD-06 lets a commander with report.generate queue a PDF and hides export without report.generate (%s)", async code => {
+  const { click, view, t, seen } = setup(req => {
+    if (req.url.endsWith("/export-pdf")) return Response.json({ job_id: incident, status_url: "/job" }, { status: 202 });
+    if (req.url.endsWith("/jobs/" + incident)) return Response.json({ id: incident, incident_id: incident, job_type: "REPORT",
+      status: "SUCCEEDED", progress_pct: 100, queued_at: summary.created_at, finished_at: summary.created_at,
+      session_id: null, started_at: summary.created_at, inference_run_ids: [], skipped_low_resolution: 0,
+      retried_from_job_id: null, error_code: null });
+    return undefined;
+  }, false, language(code), commander);
   await click(summary.title);
-  await view.findByText(t("errors.report_queue_owner_required"));
-  expect(view.queryByText(t("reportExport"))).toBeNull();
-  expect(seen.every(req => req.method === "GET")).toBe(true);
+  await click(t("reportExport"));
+  await click(t("continueAction"));
+  await view.findByText(new RegExp(t("jobSucceeded")));
+  expect(seen.filter(req => req.method === "POST")).toHaveLength(1);
+  view.unmount();
+
+  const deniedView = setup(undefined, false, language(code), { ...commander, permissions: ["incident.view"] });
+  await deniedView.click(summary.title);
+  await deniedView.view.findByText(report.disclaimer);
+  expect(deniedView.view.queryByText(deniedView.t("reportExport"))).toBeNull();
 });
 test("keyed PDF queue follows the report job without publishing or claiming download readiness", async () => {
   const { click, t, view, seen } = setup(req => {

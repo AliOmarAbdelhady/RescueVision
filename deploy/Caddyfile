@@ -2,6 +2,10 @@
 	admin off
 	http_port 8080
 	https_port 8443
+	# UDP is not published, so do not advertise HTTP/3 on the internal port.
+	servers {
+		protocols h1 h2
+	}
 	skip_install_trust
 	log default {
 		exclude http

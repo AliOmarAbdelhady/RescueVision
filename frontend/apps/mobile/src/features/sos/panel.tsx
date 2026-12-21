@@ -1,5 +1,6 @@
 import { Radio, Siren } from "lucide-react-native";
 import { FieldReports } from "./reports";
+import { IngestStatus } from "../ingest/batches";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { ApiError, limits, savedProblem, sos, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
@@ -64,7 +65,9 @@ function SelectedSos({ client, scope, locale, queue, incident, receipt }: Pick<P
 
 export function SosPanel({ client, user, locale, queue, saving }: Props) {
   const { t } = locale;
-  const reports = user.permissions.includes("incident.view") && user.permissions.includes("hazard.report");
+  const canReportHazard = user.permissions.includes("hazard.report");
+  const canPropose = user.permissions.includes("assessment.propose");
+  const reports = user.permissions.includes("incident.view") && (canReportHazard || canPropose);
   const alerts = user.permissions.includes("sos.raise");
   const positions = user.permissions.includes("position.share");
   const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
@@ -79,6 +82,7 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
   const lastReceipt = saved?.find(row => row.state === "confirmed" && row.incident === selected);
   const pending = saved?.filter(row => row.state !== "confirmed" && row.state !== "expired");
   const known = new Map(!denied ? rows?.map(row => [row.id, row.name]) : []);
+  const unassigned = user.role_code === "ANALYST" || user.role_code === "FIELD_RESPONDER";
   return <View className="gap-4">
     {alerts && <FieldPanel tone="critical">
       <SectionHeading icon={Siren} label={t("sosAlerts")} />
@@ -111,7 +115,8 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
     <FieldPanel>
       <Text className="font-sans text-base font-medium text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
       <Status query={query} locale={locale} />
-      {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noIncidents")}</Text>}
+      {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t(unassigned && !query.data.pages[0]?.items.length ? "unassigned" : "noIncidents")}</Text>}
+      {query.isSuccess && unassigned && !query.data.pages[0]?.items.length && <Text className="text-center font-sans text-base text-fg-muted">{t("unassignedHelp")}</Text>}
       {!denied && rows?.map(row => <Action key={row.id} label={row.name} pressed={selected === row.id}
         onPress={() => { select(row.id); }} />)}
       {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
@@ -126,7 +131,13 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
       client={client} locale={locale} queue={queue} receipt={lastReceipt?.id} />}
     {reports && query.isSuccess && query.isFetchedAfterMount && incident && incident.participation_status === "ACTIVE" &&
       <RecoveryBoundary locale={locale}>
-        <FieldReports key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving} />
+        <FieldReports key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving}
+          canReportHazard={canReportHazard} canPropose={canPropose} />
+      </RecoveryBoundary>}
+    {user.permissions.includes("incident.view") && query.isSuccess && query.isFetchedAfterMount && incident &&
+      <RecoveryBoundary locale={locale}>
+        <IngestStatus key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving}
+          canUpload={incident.capabilities.upload && incident.participation_status === "ACTIVE" && user.permissions.includes("imagery.upload")} />
       </RecoveryBoundary>}
   </View>;
 }

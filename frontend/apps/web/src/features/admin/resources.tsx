@@ -2,12 +2,12 @@ import { AdminRecord } from "./record";
 import { UsersRound, Truck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
-import type { components, Profile, Teams } from "@rescuevision/api";
+import type { components, Directory, Profile, Teams } from "@rescuevision/api";
 import { Action, Command, type Input } from "@rescuevision/ui";
 import { type AdminProps, ascii, Results, roleLabel, text, useCommand, value } from "../common";
 
 type Team = components["schemas"]["Team"];
-interface Props { api: Teams; user: Profile; locale: AdminProps["locale"] }
+interface Props { api: Teams; directory?: Directory; user: Profile; locale: AdminProps["locale"] }
 type Key = Parameters<Props["locale"]["t"]>[0];
 
 const teamTypes = ["AMBULANCE_UNIT", "FIRE_ENGINE", "RESCUE_SQUAD", "POLICE_PATROL", "DRONE_CREW", "COMMAND_UNIT"] as const;
@@ -22,10 +22,30 @@ function choice(t: Props["locale"]["t"], key: string, label: string, codes: read
 const optional = (schema: z.ZodType) => z.union([z.literal(""), schema]);
 const depth = z.preprocess(ascii, optional(z.string().regex(/^\d{1,3}$/).refine(digits => Number(digits) <= 500)));
 
-// OD-10: only an agency's own manager writes teams and vehicles. Others see why, and nothing is sent.
-function Writer({ user, locale, children }: Pick<Props, "user" | "locale"> & { children: ReactNode }) {
-  if (user.agency && user.permissions.includes("team.manage")) return <>{children}</>;
-  return <p className="text-sm text-fg-muted">{locale.t("errors.agency_team_manager_required")}</p>;
+function Writer({ user, children }: Pick<Props, "user"> & { children: ReactNode }) {
+  if (user.permissions.includes("team.manage") && (user.agency || user.role_code === "PLATFORM_ADMIN")) return <>{children}</>;
+  return null;
+}
+
+function AgencyFilter({ agencies, locale, selected, select }: {
+  agencies: { id: string; name: string }[]; locale: Props["locale"]; selected?: string; select: (id?: string) => void;
+}) {
+  const { t } = locale;
+  return <label className="grid gap-1 text-sm">
+    <span>{t("agencyChoice")}</span>
+    <select className="min-block-11 rounded-lg border border-border bg-surface px-3 py-2 text-base text-fg"
+      value={selected ?? ""} onChange={event => { select(event.target.value || undefined); }}>
+      <option value="">{t("allAgencies")}</option>
+      {agencies.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+    </select>
+  </label>;
+}
+
+function agencyInput(t: Props["locale"]["t"], agencies: { id: string; name: string }[], initial = ""): Input {
+  return {
+    key: "agency_id", label: t("agencyChoice"), initial, limit: 36, schema: z.uuid(),
+    choices: agencies.map(row => ({ value: row.id, label: row.name })),
+  };
 }
 
 type Roster = Props & { team: Team };
@@ -61,7 +81,7 @@ function Members(props: Roster) {
     <h3 className="font-semibold">{t("members")}</h3>
     <Writer {...props}>
       <AddResponder {...props} />
-      {team.agency_id === props.user.agency?.id && <>
+      {(props.user.role_code === "PLATFORM_ADMIN" || team.agency_id === props.user.agency?.id) && <>
         <Action variant="secondary" label={t(open ? "hideResponders" : "availableResponders")} onPress={() => { toggle(!open); }} />
         {open && <Responders {...props} />}
       </>}
@@ -87,18 +107,33 @@ function Members(props: Roster) {
   </section>;
 }
 
+function useAgencyList(user: Profile, directory?: Directory) {
+  const query = directory?.useAgencies();
+  const rows = user.agency ? [] : (query?.data?.pages.flatMap(page => page.items).filter(row => row.is_active) ?? []);
+  return rows;
+}
+
 export function TeamsPanel(props: Props) {
-  const { api, locale } = props;
+  const { api, locale, user, directory } = props;
   const { t } = locale;
   const [selected, select] = useState<string>();
+  const [agencyFilter, setAgencyFilter] = useState<string>();
+  const agencies = useAgencyList(user, directory);
   const command = useCommand(props);
-  const query = api.useTeams();
+  const query = api.useTeams(agencyFilter);
   const rows = query.data?.pages.flatMap(page => page.items);
   return <>
+    {!user.agency && agencies.length > 0 && <AgencyFilter agencies={agencies} locale={locale} selected={agencyFilter} select={setAgencyFilter} />}
     <Writer {...props}>
-      <Command {...command} primary label={t("addTeam")} inputs={[text("name", t("name")), choice(t, "team_type", t("teamType"), teamTypes)]}
+      <Command {...command} primary label={t("addTeam")} inputs={[
+        ...(!user.agency ? [agencyInput(t, agencies, agencyFilter ?? "")] : []),
+        text("name", t("name")), choice(t, "team_type", t("teamType"), teamTypes),
+      ]}
         run={async values => {
-          await api.createTeam({ name: value(values, "name"), team_type: z.enum(teamTypes).parse(values.team_type) });
+          await api.createTeam({
+            name: value(values, "name"), team_type: z.enum(teamTypes).parse(values.team_type),
+            ...(!user.agency ? { agency_id: z.uuid().parse(values.agency_id) } : {}),
+          });
           return t("done");
         }} />
     </Writer>
@@ -123,11 +158,13 @@ export function TeamsPanel(props: Props) {
 }
 
 export function VehiclesPanel(props: Props) {
-  const { api, locale } = props;
+  const { api, locale, user, directory } = props;
   const { t } = locale;
+  const [agencyFilter, setAgencyFilter] = useState<string>();
+  const agencies = useAgencyList(user, directory);
   const command = useCommand(props);
-  const query = api.useVehicles();
-  const teams = api.useTeams();
+  const query = api.useVehicles(agencyFilter);
+  const teams = api.useTeams(agencyFilter);
   const rows = query.data?.pages.flatMap(page => page.items);
   const known = teams.data?.pages.flatMap(page => page.items) ?? [];
   const team = (initial = ""): Input => ({
@@ -136,8 +173,10 @@ export function VehiclesPanel(props: Props) {
   });
   const teamOf = (values: Record<string, string>) => values.team_id ? z.uuid().parse(values.team_id) : null;
   return <>
+    {!user.agency && agencies.length > 0 && <AgencyFilter agencies={agencies} locale={locale} selected={agencyFilter} select={setAgencyFilter} />}
     <Writer {...props}>
       <Command {...command} label={t("addVehicle")} inputs={[
+        ...(!user.agency ? [agencyInput(t, agencies, agencyFilter ?? "")] : []),
         text("call_sign", t("callSign"), "", 40), choice(t, "vehicle_type", t("vehicleType"), vehicleTypes),
         { key: "plate_number", label: t("plateNumber"), limit: 32, schema: optional(z.string().trim().min(1).max(32)) },
         { key: "max_water_depth_cm", label: t("waterDepth"), limit: 3, schema: depth },
@@ -149,6 +188,7 @@ export function VehiclesPanel(props: Props) {
           call_sign: value(values, "call_sign"), vehicle_type: z.enum(vehicleTypes).parse(values.vehicle_type),
           plate_number: plate === "" ? null : plate, max_water_depth_cm: cm ? Number(cm) : null,
           team_id: teamOf(values),
+          ...(!user.agency ? { agency_id: z.uuid().parse(values.agency_id) } : {}),
         });
         return t("done");
       }} />

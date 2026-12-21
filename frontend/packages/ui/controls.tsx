@@ -80,3 +80,19 @@ export function FileField({ label, accept, disabled, choose }: {
       onChange={event => { choose(event.currentTarget.files?.[0]); }} />}
   </LabeledControl>;
 }
+
+// The folder picker has no standard attribute. Browsers without it fall back to choosing files.
+export function FilesField({ label, accept, disabled, folder, choose }: {
+  label: string; accept?: string; disabled?: boolean; folder?: boolean; choose: (files: File[]) => void;
+}) {
+  return <LabeledControl label={label}>
+    {control => <input {...control} type="file" multiple accept={accept} disabled={disabled}
+      ref={element => { element?.toggleAttribute("webkitdirectory", Boolean(folder)); }}
+      onChange={event => {
+        const files = Array.from(event.currentTarget.files ?? []);
+        // Let the same folder be chosen again.
+        event.currentTarget.value = "";
+        if (files.length) choose(files);
+      }} />}
+  </LabeledControl>;
+}

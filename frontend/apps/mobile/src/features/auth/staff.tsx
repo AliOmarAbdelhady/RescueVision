@@ -7,7 +7,7 @@ import { z } from "zod";
 import { FieldNavigation } from "./field-navigation";
 import { Proof, Setup } from "./mfa";
 import { AgencyScene } from "../agency-scene";
-import { usePreset, needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
+import { usePreset, receivesOffers, needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
 import { Action, Field, FieldPanel, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
@@ -15,6 +15,7 @@ import { deviceQueue } from "../services";
 import { Loading, report as reportFailure } from "../status";
 import { useQueue } from "../sos/queue";
 import { useInboxRows } from "../inbox/list";
+import { OffersPanel } from "../inbox/offers";
 import { Device } from "../inbox/device";
 import { useCaseRows } from "../missions/cases";
 import { useMissionRows } from "../missions/mine";
@@ -55,7 +56,8 @@ function FieldList({ session, locale, user, header, saving, footer, sos }: Props
   const inbox = useInboxRows(props);
   const [caseHeader, ...assigned] = useCaseRows({ ...props, saving });
   // Jump within the existing virtualized list. Keep pending work and SOS mounted in its header.
-  const rows = [...(caseHeader ? [caseHeader] : []), ...assigned, ...missions, ...inbox];
+  const rows = [...(caseHeader ? [caseHeader] : []), ...assigned, ...missions,
+    ...(receivesOffers(user.role_code) ? [<OffersPanel key="offers" {...props} />] : []), ...inbox];
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const attempts = useRef(0);
   useEffect(() => () => { clearTimeout(retry.current); }, []);
@@ -74,7 +76,7 @@ function FieldList({ session, locale, user, header, saving, footer, sos }: Props
     <FieldNavigation locale={locale} sos={sos} cases={!!caseHeader} jump={jump} />
     <FlatList ref={ref} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets className="flex-1 px-4"
       ListHeaderComponent={header} ListFooterComponent={footer}
-      data={rows} keyExtractor={row => String(row.key)} windowSize={5} initialNumToRender={caseHeader ? 7 : 6}
+      data={rows} keyExtractor={row => String(row.key)} windowSize={5} initialNumToRender={(caseHeader ? 7 : 6) + (receivesOffers(user.role_code) ? 1 : 0)}
       onScrollBeginDrag={() => { clearTimeout(retry.current); }}
       onScrollToIndexFailed={({ index, averageItemLength }) => {
         ref.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });

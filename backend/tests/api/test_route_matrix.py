@@ -65,7 +65,7 @@ pytestmark = pytest.mark.authz
 # Reachable without a session, by design.
 PUBLIC: frozenset[tuple[str, str]] = frozenset(
     {
-        # Refused before body parsing until the signed utility feed is approved (OD-37).
+        # Authenticated by RV-Signature HMAC header instead of a user session (OD-37).
         ("POST", "/api/v1/integrations/utility/power-states"),
         ("POST", "/api/v1/citizen/auth/otp/request"),
         ("POST", "/api/v1/citizen/auth/otp/verify"),
@@ -221,7 +221,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("POST", "/api/v1/teams"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call("/api/v1/teams", {"name": "Unit A", "team_type": "POLICE_PATROL"}),
         ok_status=201,
         role="AGENCY_ADMIN",
@@ -230,7 +230,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("PATCH", "/api/v1/teams/{team_id}"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/teams/{w.team}", {"status": "OFF_DUTY"}),
         ok_status=200,
         role="AGENCY_ADMIN",
@@ -245,7 +245,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("POST", "/api/v1/teams/{team_id}/members"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/teams/{w.team}/members", {"user_id": str(w.colleague)}),
         ok_status=201,
         role="AGENCY_ADMIN",
@@ -254,7 +254,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("PATCH", "/api/v1/teams/{team_id}/members/{user_id}"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/teams/{w.team}/members/{w.member}", {"is_leader": True}),
         ok_status=200,
         role="AGENCY_ADMIN",
@@ -263,7 +263,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("POST", "/api/v1/teams/{team_id}/members/{user_id}/remove"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/teams/{w.team}/members/{w.member}/remove"),
         ok_status=200,
         role="AGENCY_ADMIN",
@@ -278,7 +278,7 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("POST", "/api/v1/vehicles"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call("/api/v1/vehicles", {"call_sign": "Alpha", "vehicle_type": "BOAT"}),
         ok_status=201,
         role="AGENCY_ADMIN",
@@ -287,12 +287,81 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
     ),
     ("PATCH", "/api/v1/vehicles/{vehicle_id}"): RouteCases(
         allowed=("own agency administrator",),
-        denied=("platform admin pending OD-10",),
+        denied=("caller without team.manage",),
         call=lambda w: Call(f"/api/v1/vehicles/{w.vehicle}", {"team_id": str(w.team)}),
         ok_status=200,
         role="AGENCY_ADMIN",
         permission="team.manage",
         denied_role="COMMANDER",
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/assignments"): RouteCases(
+        allowed=("incident manager in scope",),
+        denied=("caller without incident.assign",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/assignments"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.assign",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/assignment-candidates"): RouteCases(
+        allowed=("incident manager in scope",),
+        denied=("caller without incident.assign",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/assignment-candidates"),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.assign",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/assignments"): RouteCases(
+        allowed=("incident manager assigns own agency staff",),
+        denied=("caller without incident.assign",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/assignments",
+            {"user_id": str(w.colleague), "mode": "DIRECT"},
+        ),
+        ok_status=201,
+        role="COMMANDER",
+        permission="incident.assign",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/assignments/{assignment_id}/revoke"): RouteCases(
+        allowed=("incident manager revokes own agency staff",),
+        denied=("caller without incident.assign",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/assignments/{w.assignment}/revoke",
+            {"version": 1, "reason": "Shift ended"},
+        ),
+        ok_status=200,
+        role="COMMANDER",
+        permission="incident.assign",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/me/invitations"): RouteCases(
+        allowed=("signed-in staff with incident.view",),
+        denied=("caller without incident.view",),
+        call=lambda w: Call("/api/v1/me/invitations"),
+        ok_status=200,
+        role="FIELD_RESPONDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=False,
+    ),
+    ("POST", "/api/v1/me/invitations/{invitation_id}/response"): RouteCases(
+        allowed=("invited staff answers own offer",),
+        denied=("caller without incident.view",),
+        call=lambda w: Call(
+            f"/api/v1/me/invitations/{w.assignment}/response",
+            {"accept": True, "version": 1},
+        ),
+        ok_status=200,
+        role="FIELD_RESPONDER",
+        permission="incident.view",
+        denied_role="AGENCY_ADMIN",
+        incident_scoped=False,
     ),
     ("GET", "/api/v1/incidents"): RouteCases(
         allowed=("commander in scope",),
@@ -1102,13 +1171,13 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         incident_scoped=True,
     ),
     ("POST", "/api/v1/incidents/{incident_id}/detections/{detection_id}/review"): RouteCases(
-        allowed=("eligible verifier reaches OD-07",),
+        allowed=("eligible verifier confirms or rejects detection",),
         denied=("wrong agency or role",),
         call=lambda w: Call(
             f"/api/v1/incidents/{w.incident}/detections/{w.detection}/review",
             {"decision": "CONFIRMED"},
         ),
-        ok_status=403,
+        ok_status=200,
         role="ANALYST",
         permission="case.verify",
         denied_role="FIELD_RESPONDER",
@@ -1194,23 +1263,23 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         incident_scoped=True,
     ),
     ("GET", "/api/v1/admin/citizen-requests/unmatched"): RouteCases(
-        allowed=("platform reaches OD-04",),
+        allowed=("platform admin reads unmatched requests",),
         denied=("wrong agency or role",),
         call=lambda w: Call("/api/v1/admin/citizen-requests/unmatched"),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
         permission="case.verify",
         denied_role="FIELD_RESPONDER",
         incident_scoped=False,
     ),
     ("POST", "/api/v1/admin/citizen-requests/{request_id}/triage"): RouteCases(
-        allowed=("platform reaches OD-04",),
+        allowed=("platform admin triages unmatched request",),
         denied=("wrong agency or role",),
         call=lambda w: Call(
             f"/api/v1/admin/citizen-requests/{w.request}/triage",
             {"action": "REJECT", "reason": "invalid"},
         ),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
         permission="case.verify",
         denied_role="FIELD_RESPONDER",
@@ -1223,25 +1292,31 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         ok_status=200,
     ),
     ("GET", "/api/v1/admin/citizens/{citizen_id}/requests"): RouteCases(
-        allowed=("platform reaches OD-05",),
+        allowed=("platform admin reads citizen history",),
         denied=("agency admin cannot moderate citizens",),
         call=lambda w: Call(f"/api/v1/admin/citizens/{w.citizen}/requests"),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
+        permission="citizen.block",
+        denied_role="AGENCY_ADMIN",
     ),
     ("POST", "/api/v1/admin/citizens/{citizen_id}/block"): RouteCases(
-        allowed=("platform reaches OD-05",),
+        allowed=("platform admin blocks citizen",),
         denied=("agency admin cannot moderate citizens",),
         call=lambda w: Call(f"/api/v1/admin/citizens/{w.citizen}/block", {"reason": "Abuse"}),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
+        permission="citizen.block",
+        denied_role="AGENCY_ADMIN",
     ),
     ("POST", "/api/v1/admin/citizens/{citizen_id}/unblock"): RouteCases(
-        allowed=("platform reaches OD-05",),
+        allowed=("platform admin unblocks citizen",),
         denied=("agency admin cannot moderate citizens",),
         call=lambda w: Call(f"/api/v1/admin/citizens/{w.citizen}/unblock", {"reason": "Abuse"}),
-        ok_status=403,
+        ok_status=200,
         role="PLATFORM_ADMIN",
+        permission="citizen.block",
+        denied_role="AGENCY_ADMIN",
     ),
     ("POST", "/api/v1/incidents/{incident_id}/tracks/{track_id}/convert-to-case"): RouteCases(
         allowed=("authorized staff",),
@@ -1464,25 +1539,295 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         incident_scoped=True,
     ),
     ("PATCH", "/api/v1/incidents/{incident_id}/images/{image_id}/location"): RouteCases(
-        allowed=("analyst reaches OD-25",),
+        allowed=("analyst fills missing image position",),
         denied=("wrong role or agency",),
         call=lambda w: Call(
             f"/api/v1/incidents/{w.incident}/images/{w.image}/location",
             {"camera_position": {"lon": 31, "lat": 30, "altitude": 5}, "gps_accuracy_m": 2},
         ),
-        ok_status=403,
+        ok_status=200,
         role="ANALYST",
         permission="imagery.upload",
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
     ("DELETE", "/api/v1/incidents/{incident_id}/images/{image_id}"): RouteCases(
-        allowed=("analyst reaches OD-25",),
+        allowed=("analyst excludes image before analysis",),
         denied=("wrong role or agency",),
         call=lambda w: Call(f"/api/v1/incidents/{w.incident}/images/{w.image}"),
-        ok_status=403,
+        ok_status=200,
         role="ANALYST",
         permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/ingest-batches"): RouteCases(
+        allowed=("incident member reads ingest batches",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/ingest-batches"): RouteCases(
+        allowed=("uploader creates ingest batch",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches", {"name": "Flight 1"}),
+        ok_status=201,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}"): RouteCases(
+        allowed=("incident member reads ingest batch",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("PATCH", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}"): RouteCases(
+        allowed=("uploader renames ingest batch",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}",
+            {"name": "Flight 1B", "revision": 1},
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files"): RouteCases(
+        allowed=("uploader declares batch files",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files",
+            {
+                "revision": 1,
+                "entries": [
+                    {
+                        "client_id": "f1",
+                        "relative_path": "flight/img_001.jpg",
+                        "size_bytes": 1024,
+                        "sha256": "a" * 64,
+                        "mime_type": "image/jpeg",
+                    }
+                ],
+            },
+        ),
+        ok_status=201,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files"): RouteCases(
+        allowed=("incident member lists batch files",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "PATCH",
+        "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}",
+    ): RouteCases(
+        allowed=("uploader corrects batch file",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}",
+            {"revision": 1, "exclude": True, "reason": "Blurry frame"},
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "GET",
+        "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/download",
+    ): RouteCases(
+        allowed=("incident member downloads verified proposal source file",),
+        denied=("non-member or missing permission",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}/download"
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "GET",
+        "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/parts",
+    ): RouteCases(
+        allowed=("uploader checks confirmed parts",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}/parts"
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/sign",
+    ): RouteCases(
+        allowed=("uploader signs missing parts",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}/sign",
+            {"upload_generation": 1, "part_numbers": [1]},
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/complete",
+    ): RouteCases(
+        allowed=("uploader completes file upload",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/files/{w.image}/complete",
+            {"upload_generation": 1, "manifest_sha256": "a" * 64},
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/preflight"): RouteCases(
+        allowed=("uploader runs preflight",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/preflight",
+            {"revision": 1},
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/analyze"): RouteCases(
+        allowed=("analyst starts batch analysis",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/analyze",
+            {"revision": 1, "plan_digest": "a" * 64},
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps"): RouteCases(
+        allowed=("incident member lists batch steps",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/steps"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/artifacts"): RouteCases(
+        allowed=("incident member lists batch artifacts",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/artifacts"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps/{step_id}/retry",
+    ): RouteCases(
+        allowed=("analyst retries failed step",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/steps/{w.job}/retry",
+            {"attempt": 1},
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/resume"): RouteCases(
+        allowed=("analyst resumes waiting batch",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/resume",
+            {"revision": 1},
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="analysis.run",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("POST", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/cancel"): RouteCases(
+        allowed=("uploader cancels batch",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/cancel",
+            {"generation": 1},
+        ),
+        ok_status=202,
+        role="ANALYST",
+        permission="imagery.upload",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    ("GET", "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals"): RouteCases(
+        allowed=("incident member lists batch proposals",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}/proposals"),
+        ok_status=200,
+        role="ANALYST",
+        permission="incident.view",
+        denied_role="FIELD_RESPONDER",
+        incident_scoped=True,
+    ),
+    (
+        "POST",
+        "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals/{proposal_id}/review",
+    ): RouteCases(
+        allowed=("reviewer decides batch proposal",),
+        denied=("wrong role or agency",),
+        call=lambda w: Call(
+            f"/api/v1/incidents/{w.incident}/ingest-batches/{w.capture}"
+            f"/proposals/{w.assessment}/review",
+            {"version": 1, "decision": "CONFIRMED"},
+        ),
+        ok_status=200,
+        role="ANALYST",
+        permission="assessment.review",
         denied_role="FIELD_RESPONDER",
         incident_scoped=True,
     ),
@@ -1676,15 +2021,15 @@ MATRIX: dict[tuple[str, str], RouteCases] = {
         "POST",
         "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/propose",
     ): RouteCases(
-        allowed=("responder reaches OD-26",),
+        allowed=("responder proposes pending damage grade",),
         denied=("wrong role or identity",),
         call=lambda w: Call(
             f"/api/v1/incidents/{w.incident}/buildings/{w.building}/assessments/propose",
             {"damage_grade": "MINOR", "reason": "Field observation"},
         ),
-        ok_status=403,
+        ok_status=201,
         role="FIELD_RESPONDER",
-        permission="incident.view",
+        permission="assessment.propose",
         denied_role="AGENCY_ADMIN",
         incident_scoped=True,
     ),
@@ -2377,10 +2722,15 @@ def _check_call(operation: tuple[str, str], call: Call, world: World) -> None:
         "media_id": {str(world.intent)},
         "intent_id": {str(world.intent)},
         "session_id": {str(world.capture)},
+        "batch_id": {str(world.capture)},
+        "file_id": {str(world.image)},
+        "step_id": {str(world.job)},
+        "proposal_id": {str(world.assessment)},
         "device_id": {str(world.device)},
         "sos_id": {str(world.sos)},
         "mission_id": {str(world.mission)},
         "assignment_id": {str(world.assignment)},
+        "invitation_id": {str(world.assignment)},
         "zone_id": {str(world.zone)},
         "team_id": {str(world.team)},
         "vehicle_id": {str(world.vehicle)},
@@ -2576,9 +2926,166 @@ async def _media(owner: AsyncEngine, world: World, user: UUID) -> None:
 async def _reports(
     owner: AsyncEngine, incident: UUID, operation: tuple[str, str]
 ) -> tuple[UUID, UUID]:
+    if operation[1].startswith("/api/v1/admin/citizen-requests"):
+        async with owner.begin() as conn:
+            citizen = await conn.scalar(
+                text(
+                    "INSERT INTO citizens(phone) VALUES ('+201234567898') "
+                    "ON CONFLICT (phone) DO UPDATE SET phone=EXCLUDED.phone RETURNING id"
+                )
+            )
+            unmatched = await conn.scalar(
+                text("""
+                INSERT INTO citizen_requests(citizen_id,request_type,location,description)
+                VALUES (:c,'TRAPPED',ST_SetSRID(ST_Point(31.5,30.5),4326),'Unmatched')
+                RETURNING id
+            """),
+                {"c": citizen},
+            )
+        return uuid4(), unmatched
     if "citizen-requests" in operation[1]:
         return await reports(owner, incident)
     return uuid4(), uuid4()
+
+
+async def _prepare_citizens(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
+    if "{citizen_id}" not in operation[1]:
+        return
+    blocked = operation[1].endswith("/unblock")
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+            INSERT INTO citizens(id,phone,is_blocked,blocked_at,blocked_reason)
+            VALUES (:id,'+201234567897',:blocked,
+                    CASE WHEN :blocked THEN now() ELSE NULL END,
+                    CASE WHEN :blocked THEN 'Fixture' ELSE NULL END)
+        """),
+            {"id": world.citizen, "blocked": blocked},
+        )
+
+
+async def _prepare_ingest(
+    owner: AsyncEngine, operation: tuple[str, str], world: World, actor: UUID
+) -> None:
+    state = (
+        "READY"
+        if operation[1].endswith("/analyze")
+        else "WAITING"
+        if operation[1].endswith("/resume")
+        else "UPLOADING"
+    )
+    digest = "a" * 64 if state == "READY" else None
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+            INSERT INTO platform.ingest_batches(
+                id,incident_id,owner_user_id,name,state,plan_digest
+            ) VALUES (:id,:incident,:owner,'Matrix Batch',:state,:digest)
+        """),
+            {
+                "id": world.capture,
+                "incident": world.incident,
+                "owner": actor,
+                "state": state,
+                "digest": digest,
+            },
+        )
+        if "{file_id}" in operation[1]:
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_files(
+                    id,batch_id,incident_id,client_id,relative_path,
+                    quarantine_key,size_bytes,sha256,mime_type,media_kind,state
+                ) VALUES (
+                    :id,:batch,:incident,'f0','flight/f0.jpg',
+                    'quarantine/'||CAST(CAST(:id AS uuid) AS text),1024,:sha,'image/jpeg','PHOTO',:file_state
+                )
+            """),
+                {
+                    "id": world.image,
+                    "file_state": "VERIFIED" if operation[1].endswith("/download") else "DECLARED",
+                    "batch": world.capture,
+                    "incident": world.incident,
+                    "sha": "a" * 64,
+                },
+            )
+        if operation[1].endswith("/parts"):
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_file_parts
+                    (file_id,upload_generation,part_number,size_bytes,etag)
+                VALUES (:id,1,1,1024,repeat('b',32))
+                """),
+                {"id": world.image},
+            )
+        if "{step_id}" in operation[1] or "{proposal_id}" in operation[1]:
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_steps(
+                    id,batch_id,incident_id,logical_key,stage,state
+                ) VALUES (:id,:batch,:incident,'matrix_step','ORTHOMOSAIC','FAILED')
+            """),
+                {"id": world.job, "batch": world.capture, "incident": world.incident},
+            )
+        if operation[1].endswith("/resume"):
+            await conn.execute(
+                text("""
+                INSERT INTO ai_models(
+                    id,name,version,task,architecture,weights_uri,weights_sha256,
+                    metrics,is_active
+                ) VALUES (
+                    uuidv7(),'MatrixDamage','1','DAMAGE_CLASSIFICATION','Test',
+                    'models/test.onnx',repeat('a',64),jsonb_build_object('f1',0.8),true
+                )
+            """)
+            )
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_steps(
+                    id,batch_id,incident_id,logical_key,stage,state,blocker_codes
+                ) VALUES (
+                    :id,:batch,:incident,'damage_step','BUILDING_DAMAGE',
+                    'WAITING_MODEL',ARRAY['model_unapproved']
+                )
+            """),
+                {"id": world.job, "batch": world.capture, "incident": world.incident},
+            )
+        if "{proposal_id}" in operation[1]:
+            await conn.execute(
+                text("""
+                INSERT INTO platform.ingest_proposals(
+                    id,batch_id,incident_id,step_id,proposal_kind
+                ) VALUES (:id,:batch,:incident,:step,'DAMAGE')
+            """),
+                {
+                    "id": world.assessment,
+                    "batch": world.capture,
+                    "incident": world.incident,
+                    "step": world.job,
+                },
+            )
+
+
+async def _prepare_roster(operation: tuple[str, str], world: World, owner: AsyncEngine) -> None:
+    if not operation[1].endswith("/assignments/{assignment_id}/revoke"):
+        return
+    async with owner.begin() as conn:
+        await conn.execute(
+            text("""
+            INSERT INTO platform.incident_assignments(
+                id,incident_id,agency_id,user_id,role_code,issued_by,state,accepted_at
+            ) VALUES (
+                :id,:incident,:agency,:user,'FIELD_RESPONDER',:by,'ACTIVE',now()
+            )
+        """),
+            {
+                "id": world.assignment,
+                "incident": world.incident,
+                "agency": world.home_agency,
+                "user": world.colleague,
+                "by": world.member,
+            },
+        )
 
 
 async def _sample(
@@ -2662,6 +3169,32 @@ async def _credentials(
              VALUES (:id,:actor,'IOS','fake')
             """),
                 {"id": world.device, "actor": actor.user_id},
+            )
+    elif denial is None and "{batch_id}" in operation[1]:
+        participant = await signed_in(client, factory, agency_id=home, role=cases.role)
+        headers = participant.headers
+        await _prepare_ingest(matrix_data.owner, operation, world, participant.user_id)
+    elif denial is None and operation[1].endswith("/me/invitations/{invitation_id}/response"):
+        responder = await signed_in(client, factory, agency_id=home, role="FIELD_RESPONDER")
+        issuer = await factory.user(agency_id=home, role="COMMANDER")
+        headers = responder.headers
+        async with matrix_data.owner.begin() as conn:
+            await conn.execute(
+                text("""
+                INSERT INTO platform.incident_assignments(
+                    id,incident_id,agency_id,user_id,role_code,issued_by,state,expires_at
+                ) VALUES (
+                    :id,:incident,:agency,:user,'FIELD_RESPONDER',:by,'PENDING',
+                    now() + interval '1 day'
+                )
+            """),
+                {
+                    "id": world.assignment,
+                    "incident": incident,
+                    "agency": home,
+                    "user": responder.user_id,
+                    "by": issuer,
+                },
             )
     elif denial is None and operation[1].endswith(
         ("/assignments/{assignment_id}/respond", "/route")
@@ -2876,6 +3409,8 @@ async def _run(
     await _prepare_route(operation, world, matrix_data.owner)
     await _prepare_hazards(operation, world, matrix_data.owner)
     await _prepare_sos(operation, world, matrix_data.owner)
+    await _prepare_citizens(operation, world, matrix_data.owner)
+    await _prepare_roster(operation, world, matrix_data.owner)
     if operation[0] in {"POST", "PATCH"} and (
         "/export-pdf" in operation[1]
         or "/rasters/register" in operation[1]
@@ -2885,10 +3420,13 @@ async def _run(
         or operation[1].endswith("/hazards")
         or "/roads/" in operation[1]
         or "upload-intents" in operation[1]
-        or operation[1].endswith(("/positions", "/sos", "/devices"))
+        or "/ingest-batches" in operation[1]
+        or operation[1].endswith(
+            ("/positions", "/sos", "/devices", "/assignments", "/revoke", "/response")
+        )
     ):
         headers["Idempotency-Key"] = str(uuid4())
-    if "{assignment_id}" in operation[1]:
+    if "/missions/{mission_id}/assignments/{assignment_id}" in operation[1]:
         await _prepare_assignment(matrix_data.owner, world)
     if "{mission_id}" in operation[1] and operation[1].endswith(("/status", "/respond")):
         headers["Idempotency-Key"] = str(uuid4())
@@ -2902,6 +3440,14 @@ def _object_head(_client: object, operation: str, _params: object) -> dict[str, 
     return {"ContentLength": 4}
 
 
+def _s3_stub(_client: object, operation: str, _params: object) -> dict[str, object]:
+    if operation == "HeadObject":
+        return {"ContentLength": 1024, "ETag": '"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"'}
+    if operation == "ListParts":
+        return {"Parts": [], "IsTruncated": False}
+    return {}
+
+
 @pytest.mark.parametrize(("operation", "denial"), _cases())
 async def test_matrix_case(
     operation: tuple[str, str],
@@ -2910,13 +3456,21 @@ async def test_matrix_case(
     matrix_data: MatrixData,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    if "upload-intents" in operation[1] and operation[1].endswith("/complete"):
+    if ("upload-intents" in operation[1] and operation[1].endswith("/complete")) or (
+        "ingest-batches" in operation[1] and operation[1].endswith(("/complete", "/parts"))
+    ):
         # Only stub the object-store boundary. Real SeaweedFS is covered separately.
-        monkeypatch.setattr("botocore.client.BaseClient._make_api_call", _object_head)
+        monkeypatch.setattr(
+            "botocore.client.BaseClient._make_api_call",
+            _object_head if "upload-intents" in operation[1] else _s3_stub,
+        )
     cases = MATRIX[operation]
     response = await _run(operation, cases, denial, db_client, matrix_data)
     expected = cases.ok_status if denial is None else EXPECTED[denial]
     assert response.status_code == expected, response.text
+    if denial is None and "ingest-batches" in operation[1] and operation[1].endswith("/parts"):
+        # Resume rechecks the same storage-confirmed part after a page reload.
+        assert len(response.json()["confirmed"]) == 1
 
 
 # --- The runner itself: every denial branch, against guarded and unguarded routes ----

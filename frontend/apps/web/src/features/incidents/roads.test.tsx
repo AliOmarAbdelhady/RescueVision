@@ -111,16 +111,27 @@ function reportSetup(write: (request: Request) => Response, user = analyst, writ
   }, user, writable, lang);
 }
 
-test.each(["ar", "en"])("OD-30 remains a translated refusal with no write in %s", async tag => {
+test.each(["ar", "en"])("a responder with hazard.report can submit road observations while a viewer cannot in %s", async tag => {
   const lang = language(tag);
-  const { view, actions, search, hits } = reportSetup(denied, {
-    ...viewer, role_code: "FIELD_RESPONDER", permissions: ["incident.view", "hazard.report"],
-  }, true, lang);
+  const writes: Request[] = [];
+  const { view, actions, search } = reportSetup(request => {
+    writes.push(request);
+    return Response.json({ observation_id: 2 }, { status: 201 });
+  }, { ...viewer, role_code: "FIELD_RESPONDER", permissions: ["incident.view", "hazard.report"] }, true, lang);
   await search();
   await actions.click(await view.findByText(lang.t("roadId").replace("{id}", "91")));
-  await view.findByText(lang.t("errors.road_effects_owner_required"));
-  expect(view.queryByText(lang.t("roadReport"))).toBeNull();
-  expect(hits).toHaveLength(3);
+  await actions.click(await view.findByText(lang.t("roadReport")));
+  await actions.selectOptions(view.getByRole("combobox"), "DEBRIS");
+  await actions.click(view.getByText(lang.t("continueAction")));
+  await view.findByText(lang.t("roadRecorded"));
+  expect(writes).toHaveLength(1);
+  expect(await writes[0]?.json()).toEqual({ condition: "DEBRIS", water_depth_cm: null });
+  view.unmount();
+  const deniedView = reportSetup(denied, viewer, true, lang);
+  await deniedView.search();
+  await deniedView.actions.click(await deniedView.view.findByText(lang.t("roadId").replace("{id}", "91")));
+  await deniedView.view.findByText(lang.t("roadHistory"));
+  expect(deniedView.view.queryByText(lang.t("roadReport"))).toBeNull();
 });
 
 test("flood depth is bounded, retries reuse the key and only the server refresh changes conditions", async () => {

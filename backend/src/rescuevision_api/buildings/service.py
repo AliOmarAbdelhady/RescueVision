@@ -12,11 +12,10 @@ from rescuevision_api.core import access
 from rescuevision_api.core.auth import Principal
 from rescuevision_api.core.errors import (
     ConflictError,
-    ForbiddenError,
     InvalidInputError,
     NotFoundError,
 )
-from rescuevision_api.core.idempotency import claim, run_once
+from rescuevision_api.core.idempotency import Answer, claim, run_once
 from rescuevision_api.core.pagination import (
     CursorCodec,
     Page,
@@ -26,7 +25,13 @@ from rescuevision_api.core.pagination import (
     position,
 )
 from rescuevision_api.core.uow import Database
-from rescuevision_api.events.schemas import AssessmentReviewed, CostEstimated, NewEvent, ToEveryone
+from rescuevision_api.events.schemas import (
+    AssessmentCreated,
+    AssessmentReviewed,
+    CostEstimated,
+    NewEvent,
+    ToEveryone,
+)
 from rescuevision_api.events.service import append
 from rescuevision_api.jobs import service as jobs
 
@@ -133,7 +138,10 @@ class Inventory:
         )
 
     async def _emit(
-        self, session: AsyncSession, incident: UUID, event: AssessmentReviewed | CostEstimated
+        self,
+        session: AsyncSession,
+        incident: UUID,
+        event: AssessmentCreated | AssessmentReviewed | CostEstimated,
     ) -> None:
         await append(
             session,
@@ -172,11 +180,25 @@ class Inventory:
                     )
             return m.ReviewResult(assessment=row, estimate=estimate)
 
-    async def proposal(self, incident: UUID, identifier: UUID) -> None:
+    async def propose(self, incident: UUID, identifier: UUID, body: m.Proposal, key: str) -> Answer:
+        """A responder's grade waits for a reviewer and is never current by itself (OD-26)."""
+        request = claim(
+            "buildings.propose", key, path={"incident": incident, "building": identifier}, body=body
+        )
         async with self.db.as_user(self.actor.user_id) as session:
             await self._write(session, incident)
-            await _building(session, incident, identifier)
-            raise ForbiddenError("assessment_proposal_owner_required")
+
+            async def effect() -> tuple[int, m.Proposed]:
+                await _building(session, incident, identifier)
+                assessment = await repo.propose(session, identifier, body)
+                await self._emit(
+                    session,
+                    incident,
+                    AssessmentCreated(building_id=identifier, assessment_id=assessment),
+                )
+                return 201, m.Proposed(assessment_id=assessment)
+
+            return await run_once(session, request, effect)
 
     async def costs(self, incident: UUID, identifier: UUID, q: PageQuery) -> Page[m.Cost]:
         scope = q.scope(

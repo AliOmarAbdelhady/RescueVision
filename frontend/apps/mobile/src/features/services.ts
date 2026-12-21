@@ -2,5 +2,5 @@
 export { foregroundFix, mayShare } from "../services/location";
 export { deviceQueue } from "../services/outbox";
 export { requestDevice, watchInbox } from "../services/notifications";
-export { photoService, helpPhotoService } from "../services/photos";
+export { photoService, helpPhotoService, ingestPhotoService } from "../services/photos";
 export type { Credentials } from "../services/credentials";

@@ -105,87 +105,40 @@ async def history(
     return [m.Observation.model_validate(row) for row in visible if row["id"] is not None]
 
 
-async def lock(session: AsyncSession, incident: UUID, segment: int) -> str | None:
-    state: str | None = await session.scalar(
+async def state(session: AsyncSession, incident: UUID, segment: int) -> str | None:
+    condition: str | None = await session.scalar(
         text("""
-       SELECT condition FROM road_segments WHERE incident_id=:incident AND id=:id FOR UPDATE
+       SELECT condition FROM road_segments WHERE incident_id=:incident AND id=:id
     """),
         {"incident": incident, "id": segment},
     )
-    return state
+    return condition
 
 
-async def record(
-    session: AsyncSession, segment: int, body: m.ObservationInput
-) -> tuple[int, bool] | None:
-    row = (
-        await session.execute(
-            text("""
+async def record(session: AsyncSession, segment: int, body: m.ObservationInput) -> int | None:
+    identifier: int | None = await session.scalar(
+        text("""
         INSERT INTO road_condition_observations(segment_id,condition,water_depth_cm,
                                                  reported_by,observed_at)
         SELECT :segment,CAST(:condition AS road_condition),:depth,app.current_user_id(),
                coalesce(CAST(:at AS timestamptz),clock_timestamp())
         WHERE CAST(:at AS timestamptz) IS NULL OR :at<=clock_timestamp()
-        RETURNING id,observed_at
-    """),
-            {
-                "segment": segment,
-                "condition": body.condition,
-                "depth": body.water_depth_cm,
-                "at": body.observed_at,
-            },
-        )
-    ).one_or_none()
-    if not row:
-        return None
-    changed = await session.scalar(
-        text("""
-        UPDATE road_segments SET cost=CASE WHEN :blocked THEN -1 ELSE base_travel_s END,
-            reverse_cost=CASE WHEN :blocked OR oneway THEN -1 ELSE base_travel_s END
-        WHERE id=:id AND condition_updated_at=:stamp AND condition<>'HAZARD_CLOSED'
         RETURNING id
     """),
         {
-            "id": segment,
-            "stamp": row.observed_at,
-            "blocked": body.condition in ("BLOCKED", "FLOODED"),
+            "segment": segment,
+            "condition": body.condition,
+            "depth": body.water_depth_cm,
+            "at": body.observed_at,
         },
     )
-    return row.id, changed is not None
+    return identifier
 
 
-async def invalidate(
-    session: AsyncSession, incident: UUID, segment: int, correlation: UUID
-) -> None:
+async def apply(session: AsyncSession, observation: int, correlation: UUID) -> None:
     await session.execute(
-        text("""
-        WITH cut AS (
-           UPDATE routes r SET status='INVALIDATED'
-           WHERE r.incident_id=:incident AND r.status='ACTIVE'
-            AND EXISTS (SELECT FROM route_segments rs WHERE rs.route_id=r.id
-                        AND rs.segment_id=:segment)
-           RETURNING r.id,r.mission_id,r.requested_by
-        ), warned AS (
-           INSERT INTO notifications(user_id,incident_id,kind,title,body,route_id,next_delivery_at)
-           SELECT DISTINCT coalesce(a.user_id,t.user_id),:incident,
-               'ROUTE_CHANGED'::notification_kind,
-               'notifications.route_changed.title','notifications.route_changed.body',c.id,now()
-           FROM cut c JOIN mission_assignments a ON a.mission_id=c.mission_id
-           LEFT JOIN team_members t ON t.team_id=a.team_id AND t.left_at IS NULL
-           WHERE a.released_at IS NULL AND a.response<>'DECLINED'
-             AND coalesce(a.user_id,t.user_id) IS NOT NULL
-        )
-        SELECT platform.append_event(:incident,'route.invalidated',1,
-          CASE WHEN m.id IS NOT NULL THEN
-                   jsonb_build_array(jsonb_build_object('agency',m.agency_id))
-               ELSE
-                   jsonb_build_array(jsonb_build_object('users',jsonb_build_array(c.requested_by)))
-          END,
-          jsonb_build_object('route_id',c.id),:correlation,NULL)
-        FROM cut c LEFT JOIN missions m ON m.id=c.mission_id
-        WHERE m.id IS NOT NULL OR c.requested_by IS NOT NULL
-    """),
-        {"incident": incident, "segment": segment, "correlation": correlation},
+        text("SELECT app.apply_road_observation(:id,:correlation)"),
+        {"id": observation, "correlation": correlation},
     )
 
 

@@ -121,8 +121,9 @@ const Prices = lazy(() => import("./prices"));
 const Models = lazy(() => import("./models"));
 const Rules = lazy(() => import("./rules"));
 const Facilities = lazy(() => import("./facilities"));
+const Citizens = lazy(() => import("./citizens"));
 
-type Panel = "costProfiles" | "aiModels" | "hazardRules" | "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
+type Panel = "costProfiles" | "aiModels" | "hazardRules" | "citizenModeration" | "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
 export function Administration({ user, locale, client, supplemental = false }: Omit<AdminProps, "api"> & { client: Gateway; supplemental?: boolean }) {
   const { t } = locale;
   const [panel, select] = useState<Panel>();
@@ -134,10 +135,11 @@ export function Administration({ user, locale, client, supplemental = false }: O
   const platform = user.permissions.includes("agency.manage");
   const rules = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("rule.manage");
   const models = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("model.manage");
+  const moderation = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("citizen.block");
   const pricing = user.permissions.includes("cost.edit_profile");
-  const permitted: Panel[] = [...(pricing ? ["costProfiles"] as const : []), ...(models ? ["aiModels"] as const : []), ...(rules ? ["hazardRules"] as const : []), ...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
+  const permitted: Panel[] = [...(pricing ? ["costProfiles"] as const : []), ...(models ? ["aiModels"] as const : []), ...(rules ? ["hazardRules"] as const : []), ...(moderation ? ["citizenModeration"] as const : []), ...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
     ...(teamsAllowed ? ["teams", "vehicles", "facilities"] as const : [])];
-  const panels = permitted.filter(name => !supplemental || name === "costProfiles" || name === "facilities" || name === "hazardRules" || name === "aiModels");
+  const panels = permitted.filter(name => !supplemental || name === "costProfiles" || name === "facilities" || name === "hazardRules" || name === "aiModels" || name === "citizenModeration");
   if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
     <section id="administration" tabIndex={-1} data-panel="" className="grid min-inline-0 gap-4 border-bs border-border pbs-6" aria-label={t("administration")}>
@@ -149,8 +151,8 @@ export function Administration({ user, locale, client, supplemental = false }: O
       {panel === "agencies" && people && <Agencies {...props} />}
       {panel === "users" && people && <People {...props} />}
       {panel === "audit" && platform && <Audit {...props} />}
-      {panel === "teams" && teamsAllowed && <TeamsPanel user={user} locale={locale} api={resources} />}
-      {panel === "vehicles" && teamsAllowed && <VehiclesPanel user={user} locale={locale} api={resources} />}
+      {panel === "teams" && teamsAllowed && <TeamsPanel user={user} locale={locale} api={resources} directory={api} />}
+      {panel === "vehicles" && teamsAllowed && <VehiclesPanel user={user} locale={locale} api={resources} directory={api} />}
       {panel === "facilities" && teamsAllowed && <Suspense fallback={<p role="status">{t("loading")}</p>}>
         <Facilities client={client} locale={locale} user={user} />
       </Suspense>}
@@ -162,6 +164,9 @@ export function Administration({ user, locale, client, supplemental = false }: O
       </Suspense>}
       {panel === "aiModels" && models && <Suspense fallback={<p role="status">{t("loading")}</p>}>
         <Models client={client} user={user} locale={locale} />
+      </Suspense>}
+      {panel === "citizenModeration" && moderation && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Citizens client={client} user={user} locale={locale} />
       </Suspense>}
     </section>
   </RecoveryBoundary>;

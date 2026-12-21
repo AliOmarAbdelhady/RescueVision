@@ -1,6 +1,6 @@
 import { computeCost, costRow } from "./generated/pricing.gen";
 import { currency, prices, ratio } from "./prices";
-import { assessmentReview, assessmentResult } from "./generated/imagery.gen";
+import { assessmentProposal, assessmentProposed, assessmentReview, assessmentResult } from "./generated/imagery.gen";
 import { useScopeChanges } from "./lifecycle";
 import { buildingCreate, buildingEdit } from "./generated/imagery.gen";
 import type { components } from "./generated/openapi";
@@ -66,6 +66,14 @@ export function buildings(client: Gateway, scope: Scope, incident: string) {
         params: { path: { ...path, building_id: uuid(id) } }, body: checked(computeCost, input),
       });
       return checked(cost(id).and(z.object({ cost_profile_id: z.literal(input.cost_profile_id), assessment_id: z.literal(assessment) })), data);
+    },
+    async propose(id: string, input: components["schemas"]["Proposal"], key: string) {
+      const { data } = await client.POST(
+        "/api/v1/incidents/{incident_id}/buildings/{building_id}/assessments/propose", {
+          params: { path: { ...path, building_id: uuid(id) }, header: { "Idempotency-Key": uuid(key) } },
+          body: checked(assessmentProposal, input),
+        });
+      return checked(assessmentProposed, data);
     },
     async review(id: string, assessment: string, input: components["schemas"]["AssessmentReview"]) {
       const { data } = await client.POST(

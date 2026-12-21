@@ -7,7 +7,8 @@ import type { components } from "./generated/openapi";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import type { Gateway } from "./client";
-import { detection, detectionDetail, track, trackDetail } from "./generated/imagery.gen";
+import { detection, detectionDetail, detectionReview, track, trackDetail } from "./generated/imagery.gen";
+import { useScopeChanges } from "./lifecycle";
 import type { Scope } from "./pages";
 import { viewport } from "./positions";
 import { checked, scoped, uuid } from "./rows";
@@ -25,6 +26,18 @@ export function evidence(client: Gateway, scope: Scope, incident: string) {
   const base = [{ ...scope, incident }, "evidence"];
   const path = { incident_id: uuid(incident) };
   return {
+    useChanges: () => useScopeChanges(scope),
+    async review(id: number, input: components["schemas"]["DetectionReview"]) {
+      const body = checked(detectionReview, input);
+      const { data } = await client.POST("/api/v1/incidents/{incident_id}/detections/{detection_id}/review", {
+        params: { path: { ...path, detection_id: identifier.parse(id) } }, body,
+      });
+      return checked(detectionDetail.and(sighting).and(z.object({
+        id: z.literal(id), review_status: z.literal(body.decision),
+        bbox_x: z.int().nonnegative(), bbox_y: z.int().nonnegative(), bbox_w: identifier, bbox_h: identifier,
+        occlusion_ratio: score.nullable(),
+      })), data);
+    },
     async convert(id: string, people_count: number, force_create: boolean) {
       const body = checked(trackConversion, { people_count, force_create });
       const { data } = await client.POST("/api/v1/incidents/{incident_id}/tracks/{track_id}/convert-to-case", {

@@ -969,7 +969,11 @@ DECLARE
     'platform.issue_citizen_otp(uuid,text,inet,bytea)',
     'platform.verify_citizen_otp(uuid,text,bytea,text)',
     'platform.resolve_citizen_session(uuid,text)'];
-  granted constant text[] := citizen_grants || ARRAY[
+  worker_grants constant text[] := ARRAY[
+    'platform.expire_incident_assignments()', 'platform.job_authorized(uuid)',
+    'platform.may_notify(uuid,uuid,uuid)',
+    'platform.purge_expired_data(timestamp with time zone)'];
+  granted constant text[] := citizen_grants || worker_grants || ARRAY[
     'platform.mfa_enabled(uuid)', 'platform.mfa_setup(uuid,bytea)',
     'platform.mfa_enable(uuid,bigint,text[])', 'platform.mfa_open(uuid,text)',
     'platform.mfa_advance(uuid,text,bigint,text)',
@@ -980,7 +984,18 @@ DECLARE
     'platform.issue_action_token(uuid,text,text)', 'platform.accept_invitation(uuid,text,text)',
     'platform.reset_password(uuid,text,text)', 'platform.session_is_live(uuid)',
     'platform.suspend_user(uuid)', 'platform.reactivate_user(uuid)',
-    'platform.set_change_note(text)'];
+    'platform.set_change_note(text)',
+    'platform.assign_to_incident(uuid,uuid,boolean,timestamp with time zone)',
+    'platform.revoke_incident_assignment(uuid,uuid,bigint,text)',
+    'platform.answer_incident_assignment(uuid,bigint,boolean)', 'platform.my_invitations()',
+    'platform.answer_agency_invitation(uuid,uuid,bigint,boolean)',
+    'platform.staff_without_access(uuid,uuid,uuid)',
+    'platform.declare_incident(text,text,disaster_type,smallint,geometry)',
+    'platform.incident_overlap(geometry)', 'platform.reopen_declined_mission(uuid)',
+    'platform.triage_unmatched_request(uuid,uuid,text,uuid)',
+    'platform.citizen_history(uuid,timestamp with time zone,uuid,integer)',
+    'platform.set_citizen_blocked(uuid,boolean,text)',
+    'platform.apply_utility_power_states(text,text,uuid,jsonb)'];
 BEGIN
   EXECUTE 'RESET ROLE';
   INSERT INTO agencies (name, agency_type) VALUES ('MIG04 Agency', 'EMS') RETURNING id INTO ag;
@@ -1006,11 +1021,13 @@ BEGIN
            WHERE p.pronamespace = 'platform'::regnamespace
              AND p.proname NOT IN ('append_event', 'append_event_worker', 'append_event_system',
                                    'is_valid_audience', 'can_receive_event',
+                                   'notice_readable', 'event_subject_readable',
                                    'citizen_request_incident_from_location') LOOP
     FOREACH r IN ARRAY ARRAY['rescuevision_app', 'rescuevision_worker', 'rescuevision_citizen',
                              'rescuevision_readonly'] LOOP
       IF has_function_privilege(r, f, 'EXECUTE') <> (f = ANY (granted) AND
-        r = CASE WHEN f = ANY (citizen_grants) THEN 'rescuevision_citizen' ELSE 'rescuevision_app' END) THEN
+        r = CASE WHEN f = ANY (citizen_grants) THEN 'rescuevision_citizen'
+                 WHEN f = ANY (worker_grants) THEN 'rescuevision_worker' ELSE 'rescuevision_app' END) THEN
         RAISE EXCEPTION 'MIG-04: wrong EXECUTE privilege on % for %', f, r;
       END IF;
       IF has_function_privilege(r, f, 'EXECUTE WITH GRANT OPTION') IS DISTINCT FROM false THEN
@@ -1490,9 +1507,6 @@ BEGIN
 
   -- OD-34: the assignee may now answer with a time and a reason, still nothing else.
   PERFORM pg_temp.act_as('rescuevision_app', resp);
-  UPDATE mission_assignments SET response = 'DECLINED', response_note = 'vehicle broken'
-  WHERE id = a;
-  IF NOT FOUND THEN RAISE EXCEPTION 'OD-34: the assignee cannot decline with a reason'; END IF;
   BEGIN
     UPDATE mission_assignments SET vehicle_id = NULL, released_at = now() WHERE id = a;
     RAISE EXCEPTION 'OD-34: the assignee changed a column outside the answer';
@@ -1503,6 +1517,14 @@ BEGIN
     RAISE EXCEPTION 'OD-34: the assignee backdated their answer';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
+  UPDATE mission_assignments SET response = 'DECLINED', response_note = 'vehicle broken'
+  WHERE id = a;
+  IF NOT FOUND THEN RAISE EXCEPTION 'OD-34: the assignee cannot decline with a reason'; END IF;
+  -- OD-43 (b): after declining, the mission is no longer theirs to touch.
+  UPDATE mission_assignments SET response = 'ACCEPTED' WHERE id = a;
+  IF FOUND THEN RAISE EXCEPTION 'OD-43: a responder who declined still writes to the assignment'; END IF;
+  UPDATE missions SET status = 'IN_PROGRESS' WHERE id = m;
+  IF FOUND THEN RAISE EXCEPTION 'OD-43: a responder who declined still updates the mission'; END IF;
   EXECUTE 'RESET ROLE';
 
   -- MIG-16: the server dates every answer and ignores a time sent with it,
@@ -2249,16 +2271,12 @@ BEGIN
 END $$;
 ROLLBACK;
 
--- MIG-08. OD-07 remains pending. No update policy was introduced for the API.
+-- MIG-08. Review fields are complete or absent (who may write them: OD-07 below).
 DO $$
 BEGIN
   IF (SELECT count(*) FROM pg_constraint WHERE conrelid='public.person_detections'::regclass
       AND conname IN ('detection_review_actor','detection_review_fields') AND convalidated)<>2 THEN
     RAISE EXCEPTION 'MIG-08: unvalidated detection review fields';
-  END IF;
-  IF EXISTS (SELECT FROM pg_policies WHERE schemaname='public' AND tablename='person_detections'
-      AND 'rescuevision_app'=ANY(roles) AND cmd IN ('UPDATE','ALL')) THEN
-    RAISE EXCEPTION 'MIG-08: review write requires owner approval under OD-07';
   END IF;
 END $$;
 
@@ -2447,3 +2465,374 @@ BEGIN
     END LOOP;
   END LOOP;
 END $$;
+
+-- The decisions approved on 19 December 2026, each both ways: the person it is
+-- for succeeds and the person it is not for is refused.
+BEGIN;
+CREATE FUNCTION pg_temp.act(p_user uuid) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  PERFORM set_config('app.user_id', coalesce(p_user::text, ''), true);
+  IF p_user IS NOT NULL THEN SET LOCAL ROLE rescuevision_app; END IF;
+END $$;
+-- 'ok N' with the rows touched, or the refusal. A refused statement changes nothing.
+CREATE FUNCTION pg_temp.try(p_user uuid, p_sql text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE n bigint; state text; msg text;
+BEGIN
+  PERFORM pg_temp.act(p_user);
+  BEGIN
+    EXECUTE p_sql; GET DIAGNOSTICS n = ROW_COUNT;
+  EXCEPTION WHEN OTHERS THEN
+    GET STACKED DIAGNOSTICS state = RETURNED_SQLSTATE, msg = MESSAGE_TEXT;
+    RESET ROLE; PERFORM pg_temp.act(NULL);
+    RETURN CASE WHEN state LIKE 'RV%' THEN msg ELSE state END;
+  END;
+  RESET ROLE; PERFORM pg_temp.act(NULL);
+  RETURN 'ok ' || n;
+END $$;
+CREATE FUNCTION pg_temp.want(p_name text, p_got text, p_want text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF p_got IS DISTINCT FROM p_want THEN RAISE EXCEPTION '%: got %, want %', p_name, p_got, p_want; END IF;
+END $$;
+
+DO $$
+DECLARE
+  ag uuid; ag2 uuid; plat uuid; adm uuid; cmd uuid; ana uuid; res uuid; cmd2 uuid; ana2 uuid;
+  inc uuid; other uuid; done uuid; c uuid := uuidv7(); corr text;
+  zone text := 'ST_SetSRID(ST_MakePoint(10.5,10.5),4326)';
+  hz uuid; line uuid; alert uuid; seg bigint; seg2 bigint; n1 bigint; n2 bigint; obs bigint;
+  bld uuid; bld2 uuid; cas uuid; cap uuid; img uuid; med uuid; det bigint; model uuid; job uuid; run uuid; ras uuid;
+  rep uuid; rep2 uuid; cit uuid; req uuid; req2 uuid; req3 uuid; ses uuid; mis uuid; rte uuid; n bigint; x text;
+BEGIN
+  INSERT INTO agencies (name, agency_type) VALUES ('Approved A', 'FIRE') RETURNING id INTO ag;
+  INSERT INTO agencies (name, agency_type) VALUES ('Approved B', 'EMS') RETURNING id INTO ag2;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status) VALUES
+    (NULL, 'PLATFORM_ADMIN', 'P', 'p@od.test', 'x', 'ACTIVE') RETURNING id INTO plat;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status) VALUES
+    (ag, 'AGENCY_ADMIN', 'M', 'm@od.test', 'x', 'ACTIVE') RETURNING id INTO adm;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status) VALUES
+    (ag, 'COMMANDER', 'C', 'c@od.test', 'x', 'ACTIVE') RETURNING id INTO cmd;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status) VALUES
+    (ag, 'ANALYST', 'A', 'a@od.test', 'x', 'ACTIVE') RETURNING id INTO ana;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status) VALUES
+    (ag, 'FIELD_RESPONDER', 'R', 'r@od.test', 'x', 'ACTIVE') RETURNING id INTO res;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status) VALUES
+    (ag2, 'COMMANDER', 'C2', 'c2@od.test', 'x', 'ACTIVE') RETURNING id INTO cmd2;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status) VALUES
+    (ag2, 'ANALYST', 'A2', 'a2@od.test', 'x', 'ACTIVE') RETURNING id INTO ana2;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area) VALUES
+    ('OD-LIVE', 'live', 'FLOOD', 2, ag, ST_Multi(ST_MakeEnvelope(10, 10, 11, 11, 4326))) RETURNING id INTO inc;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area) VALUES
+    ('OD-OTHER', 'other', 'FLOOD', 2, ag2, ST_Multi(ST_MakeEnvelope(20, 20, 21, 21, 4326))) RETURNING id INTO other;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area, status, closed_at) VALUES
+    ('OD-CLOSED', 'closed', 'FLOOD', 2, ag, ST_Multi(ST_MakeEnvelope(30, 30, 31, 31, 4326)), 'CLOSED', now())
+    RETURNING id INTO done;
+  INSERT INTO incident_agencies (incident_id, agency_id, participation, status, joined_at) VALUES
+    (inc, ag, 'LEAD', 'ACTIVE', now()), (inc, ag2, 'SUPPORT', 'ACTIVE', now()),
+    (other, ag2, 'LEAD', 'ACTIVE', now()), (done, ag, 'LEAD', 'ACTIVE', now());
+  corr := quote_literal(c) || '::uuid';
+
+  -- OD-01, OD-02 and OD-12: a responder's flood next to a live line.
+  INSERT INTO infrastructure_assets (incident_id, asset_type, geom, power_state) VALUES
+    (inc, 'POWER_LINE', ST_SetSRID(ST_MakePoint(10.5, 10.5), 4326), 'ENERGIZED') RETURNING id INTO line;
+  INSERT INTO road_nodes (incident_id, geom) VALUES (inc, ST_SetSRID(ST_MakePoint(10.4999, 10.5), 4326)) RETURNING id INTO n1;
+  INSERT INTO road_nodes (incident_id, geom) VALUES (inc, ST_SetSRID(ST_MakePoint(10.5001, 10.5), 4326)) RETURNING id INTO n2;
+  INSERT INTO road_segments (incident_id, source, target, geom, length_m, base_travel_s, cost, reverse_cost) VALUES
+    (inc, n1, n2, ST_SetSRID(ST_MakeLine(ST_MakePoint(10.4999, 10.5), ST_MakePoint(10.5001, 10.5)), 4326), 20, 2, 2, 2)
+    RETURNING id INTO seg;
+  PERFORM pg_temp.want('OD-01 report', pg_temp.try(res, format(
+    'INSERT INTO hazards (incident_id, hazard_type, geom, origin, severity, reported_by) VALUES (%L, ''FLOOD_WATER'', %s, ''RESPONDER_REPORTED'', 4, %L)',
+    inc, zone, res)), 'ok 1');
+  SELECT id INTO hz FROM hazards WHERE incident_id = inc;
+  PERFORM pg_temp.want('OD-01 outsider', pg_temp.try(ana2, format('SELECT app.evaluate_hazards_for(%L, %s)', uuidv7(), corr)), 'hazard_not_found');
+  PERFORM pg_temp.want('OD-01 agency admin', pg_temp.try(adm, format('SELECT app.evaluate_hazards_for(%L, %s)', hz, corr)), 'hazard_not_found');
+  PERFORM pg_temp.want('OD-01 responder', pg_temp.try(res, format('SELECT app.evaluate_hazards_for(%L, %s)', hz, corr)), 'ok 1');
+  SELECT id INTO alert FROM compound_alerts WHERE incident_id = inc;
+  IF alert IS NULL OR (SELECT condition FROM road_segments WHERE id = seg) <> 'HAZARD_CLOSED'
+     OR (SELECT count(*) FROM platform.incident_events WHERE incident_id = inc AND type IN ('alert.raised', 'roads.closed')) <> 2 THEN
+    RAISE EXCEPTION 'OD-01: the responder''s flood raised no alert, closure or events';
+  END IF;
+  PERFORM pg_temp.want('OD-02 analyst ends', pg_temp.try(ana, format('UPDATE compound_alerts SET status = ''RESOLVED'' WHERE id = %L', alert)), 'ok 0');
+  PERFORM pg_temp.want('OD-02 analyst deletes', pg_temp.try(ana, format('DELETE FROM compound_alerts WHERE id = %L', alert)), 'ok 0');
+  PERFORM pg_temp.want('OD-02 analyst reopens', pg_temp.try(ana, format('UPDATE road_segments SET condition = ''CLEAR'' WHERE id = %s', seg)), 'ok 0');
+  PERFORM pg_temp.want('OD-01 asset analyst', pg_temp.try(ana, format('SELECT app.evaluate_hazards_near_asset(%L, %s)', line, corr)), 'ok 1');
+  PERFORM pg_temp.want('OD-01 asset responder', pg_temp.try(res, format('SELECT app.evaluate_hazards_near_asset(%L, %s)', line, corr)), 'asset_not_found');
+
+  INSERT INTO media_files (storage_key, mime_type, sha256, uploaded_by_user) VALUES ('k', 'image/jpeg', repeat('a', 64), res) RETURNING id INTO med;
+  INSERT INTO platform.upload_intents (purpose, incident_id, owner_user_id, quarantine_key, declared_size, declared_mime, status, result_id)
+    VALUES ('HAZARD_PHOTO', inc, res, 'quarantine/' || uuidv7(), 1, 'image/jpeg', 'ACCEPTED', med);
+  x := format('INSERT INTO platform.hazard_media VALUES (%L, %L)', hz, med);
+  PERFORM pg_temp.want('OD-12 unreadable before', pg_temp.try(cmd2, format('SELECT FROM media_files WHERE id = %L', med)), 'ok 0');
+  PERFORM pg_temp.want('OD-12 someone else', pg_temp.try(ana, x), '42501');
+  PERFORM pg_temp.want('OD-12 reporter', pg_temp.try(res, x), 'ok 1');
+  PERFORM pg_temp.want('OD-12 colleague reads', pg_temp.try(cmd2, format('SELECT FROM media_files WHERE id = %L', med)), 'ok 1');
+
+  -- OD-30: a responder blocks a road a route uses.
+  INSERT INTO road_segments (incident_id, source, target, geom, length_m, base_travel_s, cost, reverse_cost) VALUES
+    (inc, n1, n2, ST_SetSRID(ST_MakeLine(ST_MakePoint(10.1, 10.1), ST_MakePoint(10.2, 10.1)), 4326), 20, 2, 2, 2) RETURNING id INTO seg2;
+  INSERT INTO routes (incident_id, requested_by, vehicle_type, origin, destination, geom, length_m, est_travel_s)
+    SELECT inc, ana, 'AMBULANCE', g, g, ST_MakeLine(g, ST_SetSRID(ST_MakePoint(10.2, 10.1), 4326)), 1, 1
+      FROM (SELECT ST_SetSRID(ST_MakePoint(10.1, 10.1), 4326) AS g) p RETURNING id INTO rte;
+  INSERT INTO route_segments (route_id, seq, segment_id) VALUES (rte, 1, seg2);
+  PERFORM pg_temp.want('OD-30 observe', pg_temp.try(res, format(
+    'INSERT INTO road_condition_observations (segment_id, condition, reported_by) VALUES (%s, ''BLOCKED'', %L)', seg2, res)), 'ok 1');
+  SELECT id INTO obs FROM road_condition_observations WHERE segment_id = seg2;
+  PERFORM pg_temp.want('OD-30 not theirs', pg_temp.try(ana, format('SELECT app.apply_road_observation(%s, %s)', obs, corr)), 'road_not_found');
+  PERFORM pg_temp.want('OD-30 internal', pg_temp.try(res, format('SELECT platform.road_effects(%s, %s, NULL)', obs, corr)), '42501');
+  PERFORM pg_temp.want('OD-30 reporter', pg_temp.try(res, format('SELECT app.apply_road_observation(%s, %s)', obs, corr)), 'ok 1');
+  IF (SELECT cost FROM road_segments WHERE id = seg2) <> -1 OR (SELECT status FROM routes WHERE id = rte) <> 'INVALIDATED' THEN
+    RAISE EXCEPTION 'OD-30: the blocked road did not change routing';
+  END IF;
+
+  -- OD-03 and OD-36: the authoring agency drafts, its approver decides.
+  INSERT INTO reports (incident_id, report_type, title, generated_by) VALUES (inc, 'SITUATION_REPORT', 'draft', ana) RETURNING id INTO rep;
+  PERFORM pg_temp.want('OD-03 title', pg_temp.try(ana, format('UPDATE reports SET title = ''other'' WHERE id = %L', rep)), '42501');
+  PERFORM pg_temp.want('OD-03 approve', pg_temp.try(ana, format('UPDATE reports SET status = ''APPROVED'', approved_by = %L, approved_at = now() WHERE id = %L', ana, rep)), '42501');
+  PERFORM pg_temp.want('OD-03 other agency', pg_temp.try(ana2, format('UPDATE reports SET commentary = ''x'' WHERE id = %L', rep)), 'ok 0');
+  PERFORM pg_temp.want('OD-36 other approver', pg_temp.try(cmd2, format('UPDATE reports SET commentary = ''x'' WHERE id = %L', rep)), 'ok 0');
+  PERFORM pg_temp.want('OD-03 submit', pg_temp.try(ana, format('UPDATE reports SET commentary = ''x'', status = ''PENDING_APPROVAL'' WHERE id = %L', rep)), 'ok 1');
+  PERFORM pg_temp.want('OD-03 after submit', pg_temp.try(ana, format('UPDATE reports SET commentary = ''y'' WHERE id = %L', rep)), 'ok 0');
+  x := format('INSERT INTO report_shares (report_id, agency_id, shared_by) VALUES (%L, %L, %L)', rep, ag2, cmd);
+  PERFORM pg_temp.want('OD-36 unpublished', pg_temp.try(cmd, x), '42501');
+  PERFORM pg_temp.want('OD-36 approver', pg_temp.try(cmd, format('UPDATE reports SET status = ''APPROVED'', approved_by = %L, approved_at = now() WHERE id = %L', cmd, rep)), 'ok 1');
+  PERFORM pg_temp.want('OD-36 publish', pg_temp.try(cmd, format('UPDATE reports SET status = ''PUBLISHED'' WHERE id = %L', rep)), 'ok 1');
+  PERFORM pg_temp.want('OD-36 published', pg_temp.try(cmd, x), 'ok 1');
+
+  -- OD-06: the permission follows the job.
+  x := 'INSERT INTO processing_jobs (incident_id, job_type, requested_by) VALUES (%L, %L, %L)';
+  PERFORM pg_temp.want('OD-06 report by commander', pg_temp.try(cmd, format(x, inc, 'REPORT', cmd)), 'ok 1');
+  PERFORM pg_temp.want('OD-06 analysis by commander', pg_temp.try(cmd, format(x, inc, 'ANALYZE', cmd)), '42501');
+  PERFORM pg_temp.want('OD-06 analysis by analyst', pg_temp.try(ana, format(x, inc, 'ANALYZE', ana)), 'ok 1');
+  PERFORM pg_temp.want('OD-06 report by responder', pg_temp.try(res, format(x, inc, 'REPORT', res)), '42501');
+
+  -- OD-07 and OD-25.
+  INSERT INTO capture_sessions (incident_id, source_type, phase) VALUES (inc, 'DRONE', 'POST_EVENT') RETURNING id INTO cap;
+  INSERT INTO images (session_id, storage_key, sha256, width_px, height_px) VALUES (cap, 'i', repeat('b', 64), 10, 10) RETURNING id INTO img;
+  PERFORM pg_temp.want('OD-25 position', pg_temp.try(ana, format('UPDATE images SET camera_position = ST_SetSRID(ST_MakePoint(10.5, 10.5, 80), 4326), gps_accuracy_m = 5 WHERE id = %L', img)), 'ok 1');
+  PERFORM pg_temp.want('OD-25 other column', pg_temp.try(ana, format('UPDATE images SET sha256 = repeat(''c'', 64) WHERE id = %L', img)), '42501');
+  PERFORM pg_temp.want('OD-25 responder', pg_temp.try(res, format('UPDATE images SET excluded = true, excluded_reason = ''x'' WHERE id = %L', img)), 'ok 0');
+  INSERT INTO raster_products (session_id, product_type, storage_key, bounds) SELECT cap, 'ORTHOMOSAIC', 'o',
+    ST_MakeEnvelope(10, 10, 11, 11, 4326) RETURNING id INTO ras;
+  INSERT INTO ai_models (name, version, task, architecture) VALUES ('od', '1', 'PERSON_DETECTION', 'x') RETURNING id INTO model;
+  SELECT id INTO job FROM processing_jobs WHERE incident_id = inc AND job_type = 'ANALYZE';
+  INSERT INTO inference_runs (job_id, model_id, post_raster_id) VALUES (job, model, ras) RETURNING id INTO run;
+  INSERT INTO person_detections (incident_id, inference_run_id, image_id, bbox_x, bbox_y, bbox_w, bbox_h, confidence, visibility, location, location_error_m, detected_at)
+    VALUES (inc, run, img, 0, 0, 1, 1, 0.9, 'FULL', ST_SetSRID(ST_MakePoint(10.5, 10.5), 4326), 2, now()) RETURNING id INTO det;
+  x := 'UPDATE person_detections SET review_status = ''CONFIRMED'', reviewed_by = %L, reviewed_at = now() WHERE id = %s';
+  PERFORM pg_temp.want('OD-07 responder', pg_temp.try(res, format(x, res, det)), 'ok 0');
+  PERFORM pg_temp.want('OD-07 in another name', pg_temp.try(cmd, format(x, ana, det)), '42501');
+  PERFORM pg_temp.want('OD-07 evidence', pg_temp.try(cmd, format('UPDATE person_detections SET confidence = 1, review_status = ''CONFIRMED'', reviewed_by = %L, reviewed_at = now() WHERE id = %s', cmd, det)), '42501');
+  PERFORM pg_temp.want('OD-07 reviewer', pg_temp.try(cmd, format(x, cmd, det)), 'ok 1');
+
+  -- OD-26 and OD-33.
+  INSERT INTO buildings (incident_id, footprint, source) VALUES (inc, ST_MakeEnvelope(10.5, 10.5, 10.501, 10.501, 4326), 'OSM') RETURNING id INTO bld;
+  INSERT INTO buildings (incident_id, footprint, source) VALUES (other, ST_MakeEnvelope(20.5, 20.5, 20.501, 20.501, 4326), 'OSM') RETURNING id INTO bld2;
+  x := 'INSERT INTO building_assessments (building_id, assessed_by, method, damage_grade, is_current) VALUES (%L, %L, ''FIELD_INSPECTION'', ''MAJOR'', %L)';
+  PERFORM pg_temp.want('OD-26 current', pg_temp.try(res, format(x, bld, res, true)), '42501');
+  PERFORM pg_temp.want('OD-26 in another name', pg_temp.try(res, format(x, bld, ana, false)), '42501');
+  PERFORM pg_temp.want('OD-26 elsewhere', pg_temp.try(res, format(x, bld2, res, false)), '42501');
+  PERFORM pg_temp.want('OD-26 propose', pg_temp.try(res, format(x, bld, res, false)), 'ok 1');
+  x := 'INSERT INTO assistance_cases (incident_id, code, source, reported_by, location, building_id) VALUES (%L, ''OD-C'', ''RESPONDER_REPORT'', %L, ' || zone || ', %L)';
+  PERFORM pg_temp.want('OD-33 other incident', pg_temp.try(cmd, format(x, inc, cmd, bld2)), '23514');
+  PERFORM pg_temp.want('OD-33 same incident', pg_temp.try(cmd, format(x, inc, cmd, bld)), 'ok 1');
+
+  -- OD-04, OD-31, OD-05 and OD-09.
+  INSERT INTO citizens (phone) VALUES ('+201000009901') RETURNING id INTO cit;
+  INSERT INTO platform.citizen_sessions (citizen_id, token_hash) VALUES (cit, repeat('9', 64)) RETURNING id INTO ses;
+  INSERT INTO citizen_requests (citizen_id, request_type, location, location_accuracy_m) VALUES
+    (cit, 'FIRE', ST_SetSRID(ST_MakePoint(50, 50), 4326), 5) RETURNING id INTO req;
+  INSERT INTO citizen_requests (citizen_id, request_type, location, location_accuracy_m) VALUES
+    (cit, 'HAZARD', ST_SetSRID(ST_MakePoint(10.9, 10.9), 4326), 5) RETURNING id INTO req2;
+  INSERT INTO citizen_requests (citizen_id, request_type, location, location_accuracy_m) VALUES
+    (cit, 'OTHER', ST_SetSRID(ST_MakePoint(50, 51), 4326), 5) RETURNING id INTO req3;
+  x := format('SELECT FROM citizen_requests WHERE id = %L', req);
+  PERFORM pg_temp.want('OD-04 commander', pg_temp.try(cmd, x), 'ok 0');
+  PERFORM pg_temp.want('OD-04 admin', pg_temp.try(plat, x), 'ok 1');
+  x := 'SELECT platform.triage_unmatched_request(%L, %L, %L, %s)';
+  PERFORM pg_temp.want('OD-04 commander triage', pg_temp.try(cmd, format(x, req, inc, NULL, corr)), 'citizen_request_missing');
+  PERFORM pg_temp.want('OD-04 closed', pg_temp.try(plat, format(x, req, done, NULL, corr)), 'incident_closed');
+  PERFORM pg_temp.want('OD-04 attach', pg_temp.try(plat, format(x, req, inc, NULL, corr)), 'ok 1');
+  PERFORM pg_temp.want('OD-04 twice', pg_temp.try(plat, format(x, req, inc, NULL, corr)), 'citizen_request_decided');
+  PERFORM pg_temp.want('OD-04 reject', pg_temp.try(plat, format(x, req3, NULL, 'no emergency', corr)), 'ok 1');
+
+  x := 'SELECT app.convert_citizen_request(%L, %L, %s, %L, %L, NULL, %L, %L)';
+  PERFORM pg_temp.want('OD-31 responder', pg_temp.try(res, format(x, req2, 'HAZARD', corr, 'FIRE', 3, NULL, NULL)), 'citizen_request_missing');
+  PERFORM pg_temp.want('OD-31 hazard', pg_temp.try(cmd, format(x, req2, 'HAZARD', corr, 'FIRE', 3, NULL, NULL)), 'ok 1');
+  PERFORM pg_temp.want('OD-31 twice', pg_temp.try(cmd, format(x, req2, 'HAZARD', corr, 'FIRE', 3, NULL, NULL)), 'citizen_request_decided');
+  PERFORM pg_temp.want('OD-31 closed road', pg_temp.try(cmd, format(x, req, 'ROAD_OBSERVATION', corr, NULL, NULL, seg, 'DEBRIS')), 'road_hazard_closed');
+  PERFORM pg_temp.want('OD-31 road', pg_temp.try(cmd, format(x, req, 'ROAD_OBSERVATION', corr, NULL, NULL, seg2, 'DEBRIS')), 'ok 1');
+  IF NOT EXISTS (SELECT FROM hazards h JOIN citizen_requests r ON r.id = h.citizen_request_id
+                  WHERE r.id = req2 AND h.origin = 'CITIZEN_REPORTED' AND h.reported_by IS NULL
+                    AND r.status = 'CONVERTED' AND r.verified_by = cmd) THEN
+    RAISE EXCEPTION 'OD-31: the hazard does not name its citizen request and verifier';
+  END IF;
+
+  PERFORM pg_temp.want('OD-05 agency admin', pg_temp.try(adm, format('SELECT platform.set_citizen_blocked(%L, true, ''abuse'')', cit)), 'citizen_missing');
+  PERFORM pg_temp.want('OD-05 agency admin history', pg_temp.try(adm, format('SELECT platform.citizen_history(%L, NULL, NULL, 10)', cit)), 'citizen_missing');
+  PERFORM pg_temp.want('OD-05 history', pg_temp.try(plat, format('SELECT platform.citizen_history(%L, NULL, NULL, 2)', cit)), 'ok 2');
+  PERFORM pg_temp.want('OD-05 block', pg_temp.try(plat, format('SELECT platform.set_citizen_blocked(%L, true, ''abuse'')', cit)), 'ok 1');
+  PERFORM pg_temp.want('OD-05 again', pg_temp.try(plat, format('SELECT platform.set_citizen_blocked(%L, true, ''abuse'')', cit)), 'citizen_block_unchanged');
+  IF EXISTS (SELECT FROM platform.citizen_sessions WHERE id = ses AND revoked_at IS NULL)
+     OR NOT EXISTS (SELECT FROM audit_log WHERE action = 'CITIZEN_BLOCKED' AND entity_id = cit::text
+                       AND actor_user_id = plat AND after ->> 'reason' = 'abuse') THEN
+    RAISE EXCEPTION 'OD-05: the block left a session open or no audit row';
+  END IF;
+  IF platform.register_citizen('+201000009901') IS NOT NULL THEN RAISE EXCEPTION 'OD-09: a blocked citizen registered'; END IF;
+  IF platform.register_citizen('+201000009902') IS DISTINCT FROM platform.register_citizen('+201000009902') THEN
+    RAISE EXCEPTION 'OD-09: the same number has two accounts';
+  END IF;
+  IF has_function_privilege('rescuevision_citizen', 'platform.register_citizen(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'OD-09: an account could be opened without a code';
+  END IF;
+
+  -- OD-10 and OD-11.
+  x := format('INSERT INTO teams (agency_id, name, team_type) VALUES (%L, ''OD team'', ''RESCUE_SQUAD'')', ag);
+  PERFORM pg_temp.want('OD-10 other agency', pg_temp.try(cmd2, x), '42501');
+  PERFORM pg_temp.want('OD-10 platform admin', pg_temp.try(plat, x), 'ok 1');
+  PERFORM pg_temp.want('OD-11 lead', pg_temp.try(cmd, format('SELECT app.withdraw_from_incident(%L)', inc)), 'incident_lead_cannot_withdraw');
+  PERFORM pg_temp.want('OD-11 analyst', pg_temp.try(ana2, format('SELECT app.withdraw_from_incident(%L)', inc)), 'incident_not_found');
+  PERFORM pg_temp.want('OD-11 support', pg_temp.try(cmd2, format('SELECT app.withdraw_from_incident(%L)', inc)), 'ok 1');
+  PERFORM pg_temp.want('OD-11 gone', pg_temp.try(cmd2, format('SELECT FROM incidents WHERE id = %L', inc)), 'ok 0');
+
+  -- OD-37: the operator's own assets, once, newest state wins.
+  INSERT INTO platform.utility_operators (key_id, name) VALUES ('grid', 'Grid');
+  UPDATE infrastructure_assets SET power_state = 'UNKNOWN', state_updated_at = now() - interval '1 hour' WHERE id = line;
+  x := 'SELECT platform.apply_utility_power_states(%L, repeat(%L, 64), ' || corr || ', %L)';
+  PERFORM pg_temp.want('OD-37 unknown key', pg_temp.try(plat, format(x, 'nobody', '1', '[]')), 'utility_signature_invalid');
+  corr := format('[{"asset_id": "%s", "power_state": "DE_ENERGIZED", "observed_at": "%s"}]', line, now());
+  PERFORM pg_temp.want('OD-37 not owned', pg_temp.try(plat, format(x, 'grid', '1', corr)), 'utility_asset_not_owned');
+  INSERT INTO platform.utility_operator_assets VALUES ('grid', line);
+  PERFORM pg_temp.want('OD-37 owned', pg_temp.try(plat, format(x, 'grid', '1', corr)), 'ok 1');
+  PERFORM pg_temp.want('OD-37 replay', pg_temp.try(plat, format(x, 'grid', '1', corr)), 'utility_signature_invalid');
+  PERFORM pg_temp.want('OD-37 older', pg_temp.try(plat, format(x, 'grid', '2',
+    format('[{"asset_id": "%s", "power_state": "ENERGIZED", "observed_at": "%s"}]', line, now() - interval '2 hours'))), 'ok 1');
+  IF (SELECT power_state FROM infrastructure_assets WHERE id = line) <> 'DE_ENERGIZED' THEN
+    RAISE EXCEPTION 'OD-37: an older reading replaced a newer one';
+  END IF;
+  UPDATE platform.utility_operators SET is_active = false;
+  PERFORM pg_temp.want('OD-37 inactive', pg_temp.try(plat, format(x, 'grid', '3', corr)), 'utility_signature_invalid');
+  PERFORM pg_temp.want('OD-37 tables', pg_temp.try(plat, 'SELECT FROM platform.utility_operators'), '42501');
+  RAISE NOTICE 'Approved decisions hold both ways: OD-01 to 07, 09 to 12, 25, 26, 30, 31, 33, 36, 37';
+END $$;
+ROLLBACK;
+
+BEGIN;
+DO $$
+DECLARE
+  ag uuid; inc uuid; cmd uuid; resp uuid; m uuid; gaps bigint; imported bigint; activated timestamptz;
+BEGIN
+  EXECUTE 'RESET ROLE';
+  -- Activation checks every incident. Resolve any demo gaps before introducing
+  -- the one missing grant under test. This transaction rolls all grants back.
+  PERFORM platform.import_incident_roster(jsonb_agg(to_jsonb(g)))
+    FROM platform.preview_incident_scope_gaps() g;
+  IF EXISTS (SELECT FROM platform.preview_incident_scope_gaps()) THEN
+    RAISE EXCEPTION 'Rollout: seeded roster gaps remain after import';
+  END IF;
+  INSERT INTO agencies (name, agency_type) VALUES ('Rollout Agency', 'EMS') RETURNING id INTO ag;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'COMMANDER', 'Rollout Cmd', 'cmd@rollout.test', 'x', 'ACTIVE') RETURNING id INTO cmd;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Rollout Resp', 'resp@rollout.test', 'x', 'ACTIVE') RETURNING id INTO resp;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area)
+  VALUES ('ROLLOUT-1', 'Rollout Incident', 'FLOOD', 3, ag, ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.22, 30.02, 4326)))
+  RETURNING id INTO inc;
+  INSERT INTO incident_agencies (incident_id, agency_id, participation, status, joined_at)
+  VALUES (inc, ag, 'LEAD', 'ACTIVE', now()) ON CONFLICT (incident_id, agency_id) DO UPDATE SET status = 'ACTIVE';
+  INSERT INTO missions (incident_id, agency_id, code, title, mission_type, status)
+  VALUES (inc, ag, 'ROLLOUT-M1', 'Active mission', 'SEARCH_RESCUE', 'IN_PROGRESS') RETURNING id INTO m;
+  INSERT INTO mission_assignments (mission_id, user_id, assigned_by, response)
+  VALUES (m, resp, cmd, 'ACCEPTED');
+
+  SELECT count(*) INTO gaps FROM platform.preview_incident_scope_gaps() WHERE incident_id = inc AND user_id = resp;
+  IF gaps <> 1 THEN
+    RAISE EXCEPTION 'Rollout: preview_incident_scope_gaps missed active responder without grant';
+  END IF;
+  BEGIN
+    PERFORM platform.activate_incident_scope('owner');
+    RAISE EXCEPTION 'Rollout: activate_incident_scope succeeded while active responder lacked a grant';
+  EXCEPTION WHEN raise_exception THEN
+    IF position('active_mission_without_grant' IN SQLERRM) = 0 THEN RAISE; END IF;
+  END;
+
+  SELECT platform.import_incident_roster(
+    jsonb_build_array(jsonb_build_object('incident_id', inc, 'user_id', resp)), cmd
+  ) INTO imported;
+  IF imported <> 1 THEN
+    RAISE EXCEPTION 'Rollout: import_incident_roster inserted % rows, expected 1', imported;
+  END IF;
+  SELECT count(*) INTO gaps FROM platform.preview_incident_scope_gaps() WHERE incident_id = inc;
+  IF gaps <> 0 THEN
+    RAISE EXCEPTION 'Rollout: preview_incident_scope_gaps still reported % gaps after import', gaps;
+  END IF;
+  SELECT platform.activate_incident_scope('owner') INTO activated;
+  IF activated IS NULL OR NOT app.scope_enforced() THEN
+    RAISE EXCEPTION 'Rollout: activate_incident_scope did not enable scope enforcement';
+  END IF;
+  RAISE NOTICE 'Incident scope rollout helpers verified both ways';
+END $$;
+ROLLBACK;
+
+BEGIN;
+DO $$
+DECLARE
+  ag uuid; inc uuid; resp uuid; cit uuid; req uuid; mf uuid;
+  res jsonb; audit_before bigint; audit_after bigint;
+BEGIN
+  EXECUTE 'RESET ROLE';
+  INSERT INTO agencies (name, agency_type) VALUES ('Retention Agency', 'EMS') RETURNING id INTO ag;
+  INSERT INTO users (agency_id, role_code, full_name, email, password_hash, status)
+  VALUES (ag, 'FIELD_RESPONDER', 'Ret Resp', 'resp@ret.test', 'x', 'ACTIVE') RETURNING id INTO resp;
+  INSERT INTO incidents (code, name, disaster_type, severity, lead_agency_id, area, status, started_at, closed_at)
+  VALUES ('RET-1', 'Retention Closed', 'FLOOD', 2, ag,
+          ST_Multi(ST_MakeEnvelope(31.20, 30.00, 31.22, 30.02, 4326)),
+          'CLOSED', now() - interval '10 days', now() - interval '1 day')
+  RETURNING id INTO inc;
+  INSERT INTO responder_positions (user_id, incident_id, recorded_at, geom, accuracy_m)
+  VALUES (resp, inc, now() - interval '2 days', ST_SetSRID(ST_MakePoint(31.21, 30.01), 4326), 5);
+  INSERT INTO citizens (phone) VALUES ('+201000009988') RETURNING id INTO cit;
+  INSERT INTO citizen_requests (citizen_id, incident_id, request_type, location)
+  VALUES (cit, inc, 'TRAPPED', ST_SetSRID(ST_MakePoint(31.21, 30.01), 4326)) RETURNING id INTO req;
+  INSERT INTO media_files (storage_key, mime_type, sha256, uploaded_by_citizen)
+  VALUES ('incidents/' || inc::text || '/media/ret-photo.jpg', 'image/jpeg', repeat('d', 64), cit)
+  RETURNING id INTO mf;
+  INSERT INTO citizen_request_media (request_id, media_id) VALUES (req, mf);
+  INSERT INTO platform.citizen_otp_challenges (id, phone, code_hmac, requester_ip, expires_at)
+  VALUES (uuidv7(), '+201000009988', decode(repeat('e', 64), 'hex'), '127.0.0.1'::inet, now() + interval '5 minutes');
+
+  SELECT count(*) INTO audit_before FROM audit_log;
+
+  -- Before boundaries: nothing deleted.
+  EXECUTE 'SET LOCAL ROLE rescuevision_worker';
+  SELECT platform.purge_expired_data(now() + interval '5 days') INTO res;
+  IF (res->>'positions')::bigint <> 0 OR (res->>'citizen_requests')::bigint <> 0 OR (res->>'otp_challenges')::bigint <> 0 THEN
+    RAISE EXCEPTION 'OD-35: deleted data before retention period elapsed: %', res;
+  END IF;
+
+  -- At +8 days: OTP deleted, positions and citizen requests kept.
+  SELECT platform.purge_expired_data(now() + interval '8 days') INTO res;
+  IF (res->>'otp_challenges')::bigint < 1 OR (res->>'positions')::bigint <> 0 THEN
+    RAISE EXCEPTION 'OD-35: unexpected 8-day purge result: %', res;
+  END IF;
+
+  -- At +35 days: positions deleted, citizen requests kept.
+  SELECT platform.purge_expired_data(now() + interval '35 days') INTO res;
+  IF (res->>'positions')::bigint < 1 OR (res->>'citizen_requests')::bigint <> 0 THEN
+    RAISE EXCEPTION 'OD-35: unexpected 35-day purge result: %', res;
+  END IF;
+
+  -- At +95 days: citizen requests deleted and media queued in platform.deleted_objects.
+  SELECT platform.purge_expired_data(now() + interval '95 days') INTO res;
+  IF (res->>'citizen_requests')::bigint < 1 OR (res->>'media_queued')::bigint < 1 THEN
+    RAISE EXCEPTION 'OD-35: unexpected 95-day purge result: %', res;
+  END IF;
+  EXECUTE 'RESET ROLE';
+  IF NOT EXISTS (SELECT 1 FROM platform.deleted_objects WHERE key = 'incidents/' || inc::text || '/media/ret-photo.jpg' AND reason = 'retention_od35') THEN
+    RAISE EXCEPTION 'OD-35: expired citizen media was not queued in platform.deleted_objects';
+  END IF;
+  SELECT count(*) INTO audit_after FROM audit_log;
+  IF audit_after < audit_before THEN
+    RAISE EXCEPTION 'OD-35: audit_log rows were deleted';
+  END IF;
+  RAISE NOTICE 'OD-35 retention verified by moving the clock';
+END $$;
+ROLLBACK;

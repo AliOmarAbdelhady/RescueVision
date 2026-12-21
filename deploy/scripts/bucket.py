@@ -24,6 +24,10 @@ except ClientError as error:
         raise
     client.create_bucket(Bucket=bucket)
 client.head_bucket(Bucket=bucket)
+# The first save into a new bucket takes seconds while storage prepares its files.
+# Do it here, before the API and worker start with their short timeouts.
+client.put_object(Bucket=bucket, Key="provision/ready", Body=b"ready")
+client.delete_object(Bucket=bucket, Key="provision/ready")
 anonymous = boto3.client("s3", endpoint_url=endpoint, config=Config(signature_version=UNSIGNED))
 try:
     anonymous.list_objects_v2(Bucket=bucket, MaxKeys=1)
