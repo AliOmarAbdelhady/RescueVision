@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 210" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round">
+  <defs>
+    <pattern id="windows" patternUnits="userSpaceOnUse" width="7" height="8">
+      <path d="M3 2v4" stroke-width="2"/>
+    </pattern>
+    <pattern id="lattice" width="8" height="16" patternUnits="userSpaceOnUse">
+      <path d="M0 0 8 16M8 0 0 16" stroke-width=".9"/>
+    </pattern>
+    <g id="tower">
+      <path d="M-13 0Q-5-68-16-121H16Q5-68 13 0" fill="url(#lattice)"/>
+      <path d="M-16-121v-6h32v6m-28-6v-6h24v6m-18-6v-7H6v7m-6-7v-26"/>
+      <circle cy="-166" r="2"/>
+    </g>
+    <g id="bridge">
+      <path d="M0 0V-63h6V0M-115-17H96v5h-211M-110-17Q-10-22 0-60M6-60Q33-17 96-17"/>
+      <path d="M-80-17v-3m12 3v-5m12 5v-7m12 7v-10m12 10v-15m12 15v-22m12 22v-32m25 32v-28m12 28v-16m12 16v-9m12 9v-5m12 5v-2"/>
+    </g>
+  </defs>
+  <g opacity=".55"><circle cx="490" cy="136" r="120" stroke-dasharray="4 7"/><circle cx="490" cy="136" r="109"/>
+    <path d="M140 162Q350 0 665 42M104 128Q348 98 572 26M224 36l4 0m-2-2v4m395 32h10m-5-5v10"/>
+    <circle cx="383" cy="71" r="4"/><circle cx="542" cy="36" r="4"/>
+  </g>
+  <g opacity=".64" fill="url(#windows)">
+    <path d="M68 177v-24h53v-16h24v-16h21v42h25v-46h13V98h13v51h24v-34h29v62zm235 0v-42h28V81h28v58h16v-14h31v52zm225 0v-53h19V98h24v48h22v-23h18V91h28v18h23v68z"/>
+  </g>
+  <path d="M0 178h700M118 184h213m39 0h241m-365 6h39m26 0h188m84 0h83m-330 7h56m-253-3h57m302 7h88"/>
+  <use href="#tower" x="490" y="177"/>
+  <use href="#bridge" x="286" y="177"/>
+  <path d="M395 178v-26h10q8-33 24-34 17 1 24 34h11v26m-62-26h54m-27-34v-12m-19 72v-19h37v19m-28-18v18m10-18v18m10-18v18"/>
+</svg>

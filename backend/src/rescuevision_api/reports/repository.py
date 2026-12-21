@@ -157,21 +157,28 @@ async def shared(session: AsyncSession, incident: UUID) -> bool:
     )
 
 
-async def locked(
-    session: AsyncSession, incident: UUID, identifier: UUID
-) -> tuple[m.Status, UUID | None]:
+async def author(session: AsyncSession, incident: UUID, identifier: UUID) -> UUID | None:
+    """The agency that wrote the report; None when its author is gone or not visible."""
     row = (
         await session.execute(
             text("""
-       SELECT r.status,u.agency_id FROM reports r LEFT JOIN users u ON u.id=r.generated_by
-       WHERE r.id=:id AND r.incident_id=:incident FOR UPDATE OF r
+       SELECT u.agency_id FROM reports r LEFT JOIN users u ON u.id=r.generated_by
+       WHERE r.id=:id AND r.incident_id=:incident
     """),
             {"id": identifier, "incident": incident},
         )
     ).one_or_none()
     if row is None:
         raise NotFoundError("report_missing")
-    return row.status, row.agency_id
+    agency: UUID | None = row.agency_id
+    return agency
+
+
+async def locked(session: AsyncSession, identifier: UUID) -> m.Status | None:
+    status: m.Status | None = await session.scalar(
+        text("SELECT status FROM reports WHERE id=:id FOR UPDATE"), {"id": identifier}
+    )
+    return status
 
 
 async def update(

@@ -1,13 +1,16 @@
+import { LogIn, LogOut, RefreshCw, ShieldCheck, Trash2, UserRound, X } from "lucide-react-native";
 import { useContext, useLayoutEffect, useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { AppState, FlatList, ScrollView, Text, View } from "react-native";
 import { useForm } from "@tanstack/react-form";
 import { z } from "zod";
+import { Identity } from "./identity";
+import { clearProfilePhoto } from "../profile";
 import { FieldNavigation } from "./field-navigation";
 import { Proof, Setup } from "./mfa";
 import { AgencyScene } from "../agency-scene";
-import { usePreset, needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
+import { usePreset, receivesOffers, needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
 import { Action, Field, FieldPanel, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
@@ -15,6 +18,7 @@ import { deviceQueue } from "../services";
 import { Loading, report as reportFailure } from "../status";
 import { useQueue } from "../sos/queue";
 import { useInboxRows } from "../inbox/list";
+import { OffersPanel } from "../inbox/offers";
 import { Device } from "../inbox/device";
 import { useCaseRows } from "../missions/cases";
 import { useMissionRows } from "../missions/mine";
@@ -55,7 +59,8 @@ function FieldList({ session, locale, user, header, saving, footer, sos }: Props
   const inbox = useInboxRows(props);
   const [caseHeader, ...assigned] = useCaseRows({ ...props, saving });
   // Jump within the existing virtualized list. Keep pending work and SOS mounted in its header.
-  const rows = [...(caseHeader ? [caseHeader] : []), ...assigned, ...missions, ...inbox];
+  const rows = [...(caseHeader ? [caseHeader] : []), ...assigned, ...missions,
+    ...(receivesOffers(user.role_code) ? [<OffersPanel key="offers" {...props} />] : []), ...inbox];
   const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const attempts = useRef(0);
   useEffect(() => () => { clearTimeout(retry.current); }, []);
@@ -72,9 +77,9 @@ function FieldList({ session, locale, user, header, saving, footer, sos }: Props
   }
   return <View className="flex-1">
     <FieldNavigation locale={locale} sos={sos} cases={!!caseHeader} jump={jump} />
-    <FlatList ref={ref} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets className="flex-1 px-4"
+    <FlatList ref={ref} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets className="flex-1 px-4" contentContainerClassName="pbe-10"
       ListHeaderComponent={header} ListFooterComponent={footer}
-      data={rows} keyExtractor={row => String(row.key)} windowSize={5} initialNumToRender={caseHeader ? 7 : 6}
+      data={rows} keyExtractor={row => String(row.key)} windowSize={5} initialNumToRender={(caseHeader ? 7 : 6) + (receivesOffers(user.role_code) ? 1 : 0)}
       onScrollBeginDrag={() => { clearTimeout(retry.current); }}
       onScrollToIndexFailed={({ index, averageItemLength }) => {
         ref.current?.scrollToOffset({ offset: averageItemLength * index, animated: false });
@@ -105,7 +110,7 @@ function PendingWork({ actor, locale }: Pick<Props, "locale"> & { actor: string 
   if (query.isError) return <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{locale.t("fieldStorage")}</Text>;
   const count = query.isPending || query.isFetching ? locale.t("loading") :
     locale.t("fieldPending").replace("{count}", query.data.toLocaleString(locale.locale));
-  return <Text accessibilityLiveRegion="polite" className="rounded-lg bg-field p-3 font-sans text-sm font-medium text-fg">{count}</Text>;
+  return <Text accessibilityLiveRegion="polite" className="font-sans text-sm font-medium text-fg-muted">{count}</Text>;
 }
 
 // A fresh query cache per signed-in user: switching accounts never shows the previous user's data (M4).
@@ -127,17 +132,19 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
   const header = <View className="gap-4 py-4">
     <FieldPanel tone="identity">
     {account}
-    {user && !busy && !leaving && !queue.warning && !queue.busy && !progress &&
-      (enabled || positions || reports || user.permissions.some(permission =>
-        permission === "case.update" || permission === "case.verify" || permission === "mission.update_status")) &&
-      <RecoveryBoundary locale={locale}><PendingWork actor={actor} locale={locale} /></RecoveryBoundary>}
     {(failed || queue.error) && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(queue.error ?? "sosStorage")}</Text>}
     {queue.warning && <>
       <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t("sosPurgeWarning")}</Text>
-      <Action label={t("cancel")} variant="secondary" onPress={() => { queue.warn(false); }} />
+      <Action icon={X} label={t("cancel")} variant="secondary" onPress={() => { queue.warn(false); }} />
     </>}
-    <Action variant="secondary" label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || progress > 0 || changing || queue.busy}
-      onPress={() => { stopRestore(); leave(true); queue.logout(logout).finally(() => { leave(false); }).catch(() => { fail(true); }); }} />
+    <View className={queue.warning ? "gap-3" : "flex-row items-center justify-end gap-2"}>
+      {user && !busy && !leaving && !queue.warning && !queue.busy && !progress &&
+        (enabled || positions || reports || user.permissions.some(permission =>
+          permission === "case.update" || permission === "case.verify" || permission === "mission.update_status")) &&
+        <View className="flex-1"><RecoveryBoundary locale={locale}><PendingWork actor={actor} locale={locale} /></RecoveryBoundary></View>}
+      <Action icon={queue.warning ? Trash2 : LogOut} variant="secondary" label={t(queue.warning ? "sosPurge" : "logout")} disabled={busy || progress > 0 || changing || queue.busy}
+        onPress={() => { stopRestore(); leave(true); queue.logout(logout).finally(() => { leave(false); }).catch(() => { fail(true); }); }} />
+    </View>
     </FieldPanel>
     {user && (enabled || positions || reports) && !leaving && !queue.warning && !busy && <RecoveryBoundary locale={locale}>
       <SosPanel saving={active => { savingProgress(n => n + (active ? 1 : -1)); }} client={session.client} user={user} locale={locale} queue={queue} />
@@ -230,7 +237,9 @@ export function Staff({ store, session, locale, citizen }: Props) {
     generation.current++;
     restrict(undefined);
     setBusy(true);
-    session.logout().then(() => { warn(false); }).catch(() => { warn(true); }).finally(() => {
+    session.logout().finally(async () => {
+      if (owner) await clearProfilePhoto(owner);
+    }).then(() => { warn(false); }).catch(() => { warn(true); }).finally(() => {
       report(undefined);
       remember(undefined);
       show(null);
@@ -238,7 +247,7 @@ export function Staff({ store, session, locale, citizen }: Props) {
     }).catch(() => { report(new ApiError(0)); });
   }
   if (user === undefined && !problem) return <Loading locale={locale} />;
-  const account = <View className={owner ? "gap-3 border-be border-border pbe-4" : "gap-5 p-1"}>
+  const account = <View className={owner ? "gap-2 border-be border-border pbe-2" : "gap-5 p-1"}>
     {!owner && !challenge && <View className="block-1 inline-8 rounded-full bg-gold" />}
     {!owner && !challenge && <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">
       {t("staffEntry")}
@@ -264,14 +273,12 @@ export function Staff({ store, session, locale, citizen }: Props) {
             error={field.state.meta.errors.length ? t("invalidField") : undefined} />}
         </form.Field>
       ))}
-      <Action label={t(busy ? "loading" : "login")} disabled={busy}
+      <Action icon={LogIn} label={t(busy ? "loading" : "login")} disabled={busy}
         onPress={() => { form.handleSubmit().catch(() => { report(new ApiError(0)); }); }} />
-      {citizen && <Action label={t("citizenEntry")} variant="secondary" disabled={busy} onPress={citizen} />}
+      {citizen && <Action icon={UserRound} label={t("citizenEntry")} variant="secondary" disabled={busy} onPress={citizen} />}
     </> : <>
-      {user && !problem && <View className="gap-1 border-s-2 border-gold bg-glass px-3 py-2">
-        {user.agency && <Text className="font-sans text-sm font-medium text-fg-muted">{user.agency.name}</Text>}
-        <Text className="font-sans text-xl font-semibold text-fg">{user.full_name}</Text>
-      </View>}
+      {user && !problem && <Identity key={user.id} session={session} user={user} locale={locale}
+        editable={!busy && !restricted} hidden={hidden} complete={complete} />}
       {user && problem && <Text className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text>}
       {user && restricted && !busy ? <>
         {(needsEnrollment(user) || setup?.required) &&
@@ -280,10 +287,12 @@ export function Staff({ store, session, locale, citizen }: Props) {
           cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} />
       </> : <>
       {user && store && !busy && !problem && <BiometricSetting store={store} locale={locale} />}
-      {user && !user.mfa_enabled && !busy && <Action variant="secondary" label={t("mfaStart")}
-        onPress={() => { restrict({ actor: user.id, required: false }); }} />}
-      <Action variant="secondary" disabled={busy} label={t(problem ? "retry" : "refresh")}
-        onPress={() => { reload(value => value + 1); }} />
+      <View className="flex-row flex-wrap items-center justify-between">
+        {user && !user.mfa_enabled && !busy && <Action icon={ShieldCheck} variant="quiet" label={t("mfaStart")}
+          onPress={() => { restrict({ actor: user.id, required: false }); }} />}
+        <Action icon={RefreshCw} variant="quiet" disabled={busy} label={t(problem ? "retry" : "refresh")}
+          onPress={() => { reload(value => value + 1); }} />
+      </View>
       </>}
     </>}
   </View>;

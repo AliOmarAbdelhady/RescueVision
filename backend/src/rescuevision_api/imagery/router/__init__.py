@@ -230,16 +230,16 @@ async def image_detail(
     return await catalog.image(incident_id, image_id, download=include_download_url)
 
 
-@router.patch(IMAGE + "/location", dependencies=UPLOAD, status_code=403)
+@router.patch(IMAGE + "/location", dependencies=UPLOAD)
 async def correct_location(
     incident_id: UUID, image_id: UUID, body: c.Correction, catalog: Catalog
-) -> None:
-    await catalog.correction(incident_id, image_id)
+) -> c.CaptureImage:
+    return await catalog.correct(incident_id, image_id, body)
 
 
-@router.delete(IMAGE, dependencies=UPLOAD, status_code=403)
-async def exclude_image(incident_id: UUID, image_id: UUID, catalog: Catalog) -> None:
-    await catalog.correction(incident_id, image_id)
+@router.delete(IMAGE, dependencies=UPLOAD)
+async def exclude_image(incident_id: UUID, image_id: UUID, catalog: Catalog) -> c.CaptureImage:
+    return await catalog.correct(incident_id, image_id, None)
 
 
 MODELS = "/admin/ai-models"
@@ -348,6 +348,20 @@ class GeoJSONResponse(JSONResponse):
 async def export_geojson(query: Annotated[c.Export, Query()], service: AnalysisService) -> Response:
     return Response(
         await Maps(service).export(query),
+        media_type=GeoJSONResponse.media_type,
+        headers={"Cache-Control": "private, no-store"},
+    )
+
+
+@router.get(
+    "/incidents/{incident_id}/map",
+    dependencies=VIEW,
+    response_class=GeoJSONResponse,
+    response_model=c.Board,
+)
+async def map_board(service: AnalysisService) -> Response:
+    return Response(
+        await Maps(service).board(),
         media_type=GeoJSONResponse.media_type,
         headers={"Cache-Control": "private, no-store"},
     )

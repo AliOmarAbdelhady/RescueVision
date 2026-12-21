@@ -20,7 +20,7 @@ from tests.fixtures.database import IsolatedDatabase, point_ryuk_at_the_vm_socke
 
 CONFIG = Path(__file__).resolve().parents[3] / "deploy" / "Caddyfile"
 IMAGE = (
-    "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
+    "caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0"
 )
 
 

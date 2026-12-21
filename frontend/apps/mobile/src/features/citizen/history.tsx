@@ -1,4 +1,4 @@
-import { History } from "lucide-react-native";
+import { ChevronDown, ChevronUp, History, UserRound } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { FlatList, Text, View } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -30,26 +30,24 @@ function Requests({ api, locale }: { api: Api; locale: Locale }) {
   const [selected, select] = useState<string>();
   const query = api.useRequests();
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : [];
-  return <FlatList className="flex-1" data={rows} keyExtractor={row => row.id}
-    ListHeaderComponent={<View className="gap-3">
+  return <FlatList className="flex-1" contentContainerClassName="gap-3 pbe-10" data={rows} keyExtractor={row => row.id}
+    ListHeaderComponent={<FieldPanel motif="reports">
       <SectionHeading icon={History} label={t("citizenRequests")} />
       <Status locale={locale} query={query} />
       {query.isSuccess && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
-      {query.shifted && <Action label={t("firstPage")} disabled={query.isFetching}
+      {query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={query.isFetching}
         onPress={() => { select(undefined); query.restart().catch(report); }} />}
-    </View>}
-    renderItem={({ item }) => <View className="pbe-4">
-      <FieldPanel>
-        <Text className="font-sans text-lg font-semibold text-fg">{t(item.request_type)}</Text>
-        <Text className="font-sans text-sm text-fg-muted">{new Date(item.created_at).toLocaleString(locale.locale)}</Text>
-        <Text className="font-mono text-sm text-fg-muted">{item.id}</Text>
-        {item.id === selected && !query.isFetching ? <Detail api={api} locale={locale} id={item.id} /> :
-          <Outcome row={item} locale={locale} />}
-        <Action label={t("citizenDetails")} expanded={selected === item.id} variant={selected === item.id ? "primary" : "secondary"} disabled={query.isFetching}
-          onPress={() => { select(selected === item.id ? undefined : item.id); }} />
-      </FieldPanel>
-    </View>}
-    ListFooterComponent={query.hasNextPage ? <Action label={t("more")} disabled={query.isFetching}
+    </FieldPanel>}
+    renderItem={({ item }) => <FieldPanel motif="reports">
+      <Text className="font-sans text-lg font-semibold text-fg">{t(item.request_type)}</Text>
+      <Text className="font-sans text-sm text-fg-muted">{new Date(item.created_at).toLocaleString(locale.locale)}</Text>
+      <Text className="font-mono text-sm text-fg-muted">{item.id}</Text>
+      {item.id === selected && !query.isFetching ? <Detail api={api} locale={locale} id={item.id} /> :
+        <Outcome row={item} locale={locale} />}
+      <Action icon={History} label={t("citizenDetails")} expanded={selected === item.id} variant={selected === item.id ? "primary" : "secondary"} disabled={query.isFetching}
+        onPress={() => { select(selected === item.id ? undefined : item.id); }} />
+    </FieldPanel>}
+    ListFooterComponent={query.hasNextPage ? <Action icon={ChevronDown} variant="quiet" label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} /> : undefined} />;
 }
 
@@ -59,7 +57,7 @@ export function RequestHistory({ session, locale, close }: { session: CitizenSes
   useEffect(() => () => { cache.clear(); }, [cache]);
   return <QueryClientProvider client={cache}>
     <View className="flex-1 gap-3 px-5">
-      <Action label={locale.t("citizenBack")} variant="secondary" onPress={close} />
+      <Action icon={UserRound} label={locale.t("citizenBack")} variant="secondary" onPress={close} />
       <Requests api={api} locale={locale} />
     </View>
   </QueryClientProvider>;

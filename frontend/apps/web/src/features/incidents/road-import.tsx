@@ -1,3 +1,4 @@
+import { FolderOpen, FolderUp, RefreshCw, Upload } from "lucide-react";
 import { ImportJob } from "./import-job";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -5,6 +6,7 @@ import { imports, intent, storageOrigin, type Imports } from "@rescuevision/api"
 import { Action, Command, FileField } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { pick, type Locale, type Props } from "./manage";
+import { rejection } from "@rescuevision/i18n";
 
 const accept = ".geojson,.json,application/geo+json";
 const states = {
@@ -21,10 +23,10 @@ function Verification({ buildings, api, locale, id, retry, lock }: { buildings: 
   return <Results locale={locale} query={query}>
     {row && <>
       <p role="status">{t(states[row.status])}</p>
-      {row.status === "REJECTED" && <bdi className="wrap-anywhere">{row.reject_code}</bdi>}
-      {query.isSuccess && row.status === "PENDING" && <Action label={t("retry")} disabled={query.isFetching} onPress={retry} />}
+      {row.status === "REJECTED" && <p className="wrap-anywhere">{rejection(t, row.reject_code)}</p>}
+      {query.isSuccess && row.status === "PENDING" && <Action icon={RefreshCw} label={t("retry")} disabled={query.isFetching} onPress={retry} />}
       {job ? <ImportJob kind={buildings ? "IMPORT_BUILDINGS" : "IMPORT_ROADS"} api={api.jobs} initial={job} lock={lock} locale={locale} /> :
-        query.isSuccess && query.isFetchedAfterMount && !query.isFetching && row.status === "ACCEPTED" && row.result_id && <Command locale={locale} label={t(buildings ? "buildingImport" : "roadImport")}
+        query.isSuccess && query.isFetchedAfterMount && !query.isFetching && row.status === "ACCEPTED" && row.result_id && <Command icon={FolderUp} locale={locale} label={t(buildings ? "buildingImport" : "roadImport")}
           inputs={[pick(t, "source", t(buildings ? "buildingSource" : "roadSource"), ["OSM", "OVERTURE"])]}
           after={() => Promise.resolve()} describe={error => describe(locale, error)} run={async values => {
             const source = z.enum(["OSM", "OVERTURE"]).parse(values.source);
@@ -82,11 +84,11 @@ export function MapImport({ buildings = false, client, scope, incident, locale, 
     <h4>{t(buildings ? "buildingImport" : "roadImport")}</h4>
     <p>{t(buildings ? "buildingFileHelp" : "roadFileHelp")}</p>
     <FileField key={version} label={t(buildings ? "buildingFile" : "roadFile")} accept={accept} choose={choose} disabled={busy || submitting} />
-    {id && !busy && <Action variant="secondary" label={t("chooseNewUpload")} disabled={submitting}
+    {id && !busy && <Action icon={FolderOpen} variant="secondary" label={t("chooseNewUpload")} disabled={submitting}
       onPress={() => { choose(); reset(value => value + 1); }} />}
     {failure && <p role="alert">{failure}</p>}
     {busy ? <p role="status">{t("loading")}</p> : id ?
       <Verification buildings={buildings} key={id} api={api} locale={locale} id={id} retry={send} lock={lock} /> :
-      <Action variant="secondary" label={t("roadUpload")} disabled={!draft} onPress={send} />}
+      <Action icon={Upload} variant="secondary" label={t("roadUpload")} disabled={!draft} onPress={send} />}
   </section>;
 }

@@ -11,7 +11,7 @@ C = commander, A = analyst, F = field responder, G = agency admin, P = platform 
 | Screen and audience | UC | Operations | Events |
 |---|---|---|---|
 | w0 Sign in, invite, reset and account · C A G P | staff entry, 16, 18 | ID-01,04–09. ID-02,10–11 with M | – |
-| w1 Incident list and invitations · C A G, C manages | 01,12 | ID-08,14,16, INC-01–08,30–31 | Scope when selected |
+| w1 Incident list and invitations · C A G, C manages | 01,12 | ID-08,14,16, INC-01–08,30–31, ACC-01–06 | Scope when selected |
 | w2 Incident map, zone editor and accessible list · C A G | 12 | INC-03,09–13,24–25,27, IMG-10,24, BLD-01,12, RD-01, CS-01,04,07, HZ-01,05,10, RT-03, RP-13 | Scope, Field, Mission, Cases, Danger, Routes, Analysis |
 | w2 Capture, imports and jobs · A | 02 | IMG-01–16,20–24, RD-05, BLD-03 | Analysis |
 | w2 Building evidence and cost · A C, imports and edits by authorized staff | 03 | BLD-01–08,10–14, IMG-07,10 | Analysis |

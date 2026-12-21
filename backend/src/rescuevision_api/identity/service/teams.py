@@ -1,4 +1,4 @@
-"""Agency team administration. OD-10 limits writes to agency managers."""
+"""Team administration by an agency's manager, or by the platform admin for any agency (OD-10)."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -8,7 +8,12 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from rescuevision_api.core.auth import AuthServices, Principal
-from rescuevision_api.core.errors import ConflictError, ForbiddenError, NotFoundError
+from rescuevision_api.core.errors import (
+    ConflictError,
+    ForbiddenError,
+    InvalidInputError,
+    NotFoundError,
+)
 from rescuevision_api.core.pagination import (
     CursorCodec,
     Page,
@@ -47,15 +52,17 @@ class MemberQuery(PageQuery):
 
 
 async def _owned(
-    session: AsyncSession, kind: type[Team] | type[Vehicle], row_id: UUID, agency_id: UUID
-) -> None:
+    session: AsyncSession, kind: type[Team] | type[Vehicle], row_id: UUID, agency_id: UUID | None
+) -> UUID:
+    """The owning agency; refused unless it is ``agency_id`` (None: any agency)."""
     actual = await repo.agency(session, kind, row_id)
     if actual is None:
         if kind is Team:
             raise NotFoundError("team_not_found")
         raise NotFoundError("vehicle_not_found")
-    if actual != agency_id:
+    if agency_id is not None and actual != agency_id:
         raise ForbiddenError("agency_not_managed")
+    return actual
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,10 +70,9 @@ class Resources:
     services: AuthServices
     actor: Principal
 
-    def _agency(self) -> UUID:
-        if self.actor.agency_id is None or not self.actor.can("team.manage"):
-            raise ForbiddenError("agency_team_manager_required")
-        return self.actor.agency_id
+    def _agency(self) -> UUID | None:
+        """The only agency this person manages; None means any."""
+        return None if self.actor.is_platform_admin else self.actor.agency_id
 
     async def list_page[T: (Team, Vehicle, Member)](
         self, kind: type[T], query: PageQuery, codec: CursorCodec, team_id: UUID | None = None
@@ -96,11 +102,18 @@ class Resources:
         agency = self._agency()
         async with self.services.db.as_user(self.actor.user_id) as session:
             if row_id is None:
-                values = {**values, "agency_id": agency}
+                owner = values.pop("agency_id") or agency
+                if owner is None:
+                    raise InvalidInputError("agency_required")
+                if agency is not None and owner != agency:
+                    raise ForbiddenError("agency_not_managed")
+                if not await repo.has_agency(session, owner):
+                    raise NotFoundError("agency_not_found")
+                values = {**values, "agency_id": owner}
             else:
-                await _owned(session, kind, row_id, agency)
+                owner = await _owned(session, kind, row_id, agency)
             if values.get("team_id") is not None:
-                await _owned(session, Team, values["team_id"], agency)
+                await _owned(session, Team, values["team_id"], owner)
             try:
                 saved = await repo.save(session, kind, values, row_id)
             except DuplicateError:
@@ -114,9 +127,8 @@ class Resources:
             return saved
 
     async def add(self, team_id: UUID, user_id: UUID, *, leader: bool) -> Member:
-        agency = self._agency()
         async with self.services.db.as_user(self.actor.user_id) as session:
-            await _owned(session, Team, team_id, agency)
+            agency = await _owned(session, Team, team_id, self._agency())
             if not await repo.lock_responder(session, user_id, agency):
                 raise NotFoundError("responder_not_found")
             current = await repo.current_team(session, user_id)

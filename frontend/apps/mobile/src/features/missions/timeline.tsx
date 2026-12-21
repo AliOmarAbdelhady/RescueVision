@@ -1,15 +1,12 @@
+import { ChevronDown, ChevronUp, History } from "lucide-react-native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import type { Cases } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { coordinates, type language } from "@rescuevision/i18n";
 import { Action } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
 
 interface Props { api: Cases; id: string; locale: ReturnType<typeof language> }
-
-function coordinates(locale: Props["locale"], point: { lat: number; lon: number }) {
-  return locale.t("zonePoint").replace("{lat}", String(point.lat)).replace("{lon}", String(point.lon));
-}
 
 function Events({ api, id, locale }: Props) {
   const { t } = locale;
@@ -31,9 +28,9 @@ function Events({ api, id, locale }: Props) {
         {event.media_id && <Text className="font-mono text-sm text-fg">{event.media_id}</Text>}
       </View>;
     })}
-    {query.hasNextPage && !query.error && <Action label={t("more")} disabled={query.isFetching}
+    {query.hasNextPage && !query.error && <Action icon={ChevronDown} variant="quiet" label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
-    {(query.shifted || (query.data?.pages.length ?? 0) > 1) && <Action label={t("firstPage")} disabled={query.isFetching}
+    {(query.shifted || (query.data?.pages.length ?? 0) > 1) && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={query.isFetching}
       onPress={() => { query.restart().catch(report); }} />}
   </View>;
 }
@@ -41,7 +38,7 @@ function Events({ api, id, locale }: Props) {
 export function Timeline(props: Props) {
   const [open, toggle] = useState(false);
   return <>
-    <Action expanded={open} variant="secondary" label={props.locale.t(open ? "caseTimelineHide" : "caseTimeline")}
+    <Action icon={History} expanded={open} variant="secondary" label={props.locale.t(open ? "caseTimelineHide" : "caseTimeline")}
       onPress={() => { toggle(!open); }} />
     {open && <Events {...props} />}
   </>;

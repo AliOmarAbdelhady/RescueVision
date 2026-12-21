@@ -15,7 +15,7 @@ const building = { id, incident_id: incident, address: "Chosen address", source:
   floors: 2, height_m: null, est_occupants: 0, assessment_id: id, damage_grade: "MAJOR", review_status: "PENDING" };
 const cache = new QueryClient();
 afterEach(() => { cleanup(); cache.clear(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
-function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined, writable = false, reviewer = false) {
+function setup(locale = language("ar"), reply?: (url: URL) => Response | undefined, writable = false, reviewer = false, proposer = false) {
   const seen: Request[] = [];
   const client = gateway({ baseUrl: "https://console.example", send: request => {
     seen.push(request);
@@ -25,10 +25,13 @@ function setup(locale = language("ar"), reply?: (url: URL) => Response | undefin
       url.pathname.endsWith(id) ? Response.json(building) : Response.json({ items: [building], next_cursor: null })));
   } });
   const view = render(<QueryClientProvider client={cache}>
-    <BuildingPanel reviewer={reviewer} writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
+    <BuildingPanel reviewer={reviewer} proposer={proposer} writable={writable} client={client} locale={locale} incident={incident} scope={{ actor: id, channel: "web" }} />
   </QueryClientProvider>);
   const person = userEvent.setup();
-  return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
+  return { view, seen, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", {
+    // A building row is named by the short end of its identifier.
+    name: name === id ? locale.t("buildingName").replace("{ref}", id.slice(-6).toUpperCase()) : name,
+  })) };
 }
 
 test.each(["en", "ar"] as const)("summary and paged inventory keep proposals distinct in %s", async code => {
@@ -136,15 +139,33 @@ test("only entered building attributes are patched", async () => {
   expect(await seen.find(r => r.method === "PATCH")?.json()).toEqual({ est_occupants: 0 });
 });
 
-test.each(["ar", "en"] as const)("BLD-09 shows the translated refusal without writing (%s)", async code => {
-  const { view, seen, click, t } = setup(language(code), url => url.pathname.endsWith("/imagery") ? Response.json([]) :
+test.each(["ar", "en"] as const)("BLD-09 allows assessment.propose holders to propose a grade and hides it without the permission (%s)", async code => {
+  const denied = setup(language(code), url => url.pathname.endsWith("/imagery") ? Response.json([]) :
     url.pathname.endsWith("/assessments") ? Response.json({ items: [assessment], next_cursor: null }) : undefined);
+  await denied.click(id);
+  await denied.click(denied.t("buildingEvidence"));
+  await denied.view.findByText(denied.t("AI_POST_ONLY"));
+  expect(denied.view.queryByText(denied.t("gradePropose"))).toBeNull();
+  expect(denied.view.queryByText(denied.t("gradeConfirm"))).toBeNull();
+  expect(denied.seen.every(request => request.method === "GET")).toBe(true);
+  denied.view.unmount();
+
+  const { view, seen, click, t } = setup(language(code), url => {
+    if (url.pathname.endsWith("/imagery")) return Response.json([]);
+    if (url.pathname.endsWith("/assessments")) return Response.json({ items: [assessment], next_cursor: null });
+    if (url.pathname.endsWith("/assessments/propose")) return Response.json({ assessment_id: id }, { status: 201 });
+    return undefined;
+  }, false, false, true);
   await click(id);
   await click(t("buildingEvidence"));
-  await view.findByText(t("AI_POST_ONLY"));
-  expect(view.getByText(t("errors.assessment_proposal_owner_required"))).toBeTruthy();
-  expect(view.queryByText(t("gradeConfirm"))).toBeNull();
-  expect(seen.every(request => request.method === "GET")).toBe(true);
+  await click(t("gradePropose"));
+  await userEvent.selectOptions(view.getByLabelText(t("damageGrade")), "DESTROYED");
+  await userEvent.type(view.getByLabelText(t("gradeReason")), "Collapsed roof");
+  await click(t("continueAction"));
+  await view.findByText(t("gradeProposed"));
+  const post = seen.find(request => request.method === "POST");
+  expect(post?.headers.get("Idempotency-Key")).toBeTruthy();
+  expect(await post?.json()).toEqual({ damage_grade: "DESTROYED", reason: "Collapsed roof" });
 });
 
 test.each([["CONFIRMED", "gradeConfirm"], ["CORRECTED", "gradeCorrect"], ["REJECTED", "gradeReject"]] as const)(
@@ -217,8 +238,12 @@ test.each(["saved", "unavailable", "denied", "pending", "malformed"])("estimate 
   await userEvent.type(view.getByLabelText(t("estimateDefault")), "٢");
   await click(t("continueAction"));
   if (mode === "saved") {
-    await view.findByText("900.00 – 3000.00 EGP");
-    expect(view.getByText("Survey · 2026-12-01 · " + id)).toBeTruthy();
+    const amount = new Intl.NumberFormat("ar", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    await view.findByText(amount.format(900) + " – " + amount.format(3000) + " EGP");
+    const date = new Date("2026-12-01").toLocaleDateString("ar", { timeZone: "UTC" });
+    expect(view.getByText("Survey · " + date + " · " + id)).toBeTruthy();
+    expect(view.getByText(t("OSM"))).toBeTruthy();
+    expect(view.queryByText("OSM")).toBeNull();
   } else await view.findByText(t("errors.estimate_unavailable"));
   expect(view.getByText(t("CORRECTED"))).toBeTruthy();
   expect(await seen.find(req => req.method === "POST")?.json()).toEqual({ cost_profile_id: id, default_floors: 2 });

@@ -68,6 +68,8 @@ STAFF_PRE_IDENTITY_FUNCTIONS: Final = frozenset(
         # A password reset or MFA challenge is requested before sign-in; the
         # function itself refuses an invitation without a manager's identity.
         "platform.issue_action_token",
+        # A utility operator signs its requests and has no user (OD-37).
+        "platform.apply_utility_power_states",
     }
 )
 # Ordinary citizen transactions cannot call a function before setting identity.

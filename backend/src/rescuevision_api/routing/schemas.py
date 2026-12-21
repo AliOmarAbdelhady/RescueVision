@@ -11,6 +11,17 @@ from rescuevision_api.core.pagination import PageQuery
 
 Algorithm = Literal["ASTAR", "DIJKSTRA"]
 Status = Literal["ACTIVE", "INVALIDATED", "SUPERSEDED"]
+Turn = Literal[
+    "DEPART",
+    "CONTINUE",
+    "SLIGHT_LEFT",
+    "LEFT",
+    "SHARP_LEFT",
+    "SLIGHT_RIGHT",
+    "RIGHT",
+    "SHARP_RIGHT",
+    "UTURN",
+]
 SegmentId = Annotated[int, Field(gt=0, le=9223372036854775807)]
 
 
@@ -56,6 +67,23 @@ class Endpoints(BaseModel):
     destination: Point
 
 
+class Leg(BaseModel):
+    """One directed edge of a path, before edges are joined into steps."""
+
+    street: str | None
+    length_m: float
+    start: Point
+    heading_start: float
+    heading_end: float
+
+
+class Step(BaseModel):
+    turn: Turn
+    street: str | None
+    length_m: float
+    at: Point
+
+
 class Option(BaseModel):
     rank: int
     segment_ids: list[int]
@@ -64,6 +92,7 @@ class Option(BaseModel):
     length_m: float
     est_travel_s: float
     coordinates: list[tuple[float, float]]
+    steps: list[Step] = []
 
 
 class Plan(BaseModel):
@@ -94,4 +123,5 @@ class Detail(Summary):
     coordinates: list[tuple[float, float]]
     segment_ids: list[int]
     unverified: list[int]
+    steps: list[Step] = []
     alert_title: str | None

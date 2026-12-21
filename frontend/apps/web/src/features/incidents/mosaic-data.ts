@@ -41,8 +41,26 @@ export async function decodeMosaic(source: Source, signal: AbortSignal) {
       data[j + 2] = pixels[i + 2] ?? 0;
       data[j + 3] = alpha ? pixels[i + 3] ?? 0 : 255;
     }
-    return { w, h, data, coordinates: corners(image) };
+    return { w, h, data, width, height, coordinates: corners(image) };
   } finally {
     await tiff.close();
   }
+}
+
+// Browsers cannot draw TIFF. Render a bounded copy for inspection and keep the original bytes for saving.
+export async function previewTiff(file: Blob, width: number, height: number, signal: AbortSignal) {
+  const source = { size: file.size, read: () => file.arrayBuffer() };
+  const image = await decodeMosaic(source, signal);
+  // A box drawn over a page of another size would point at the wrong place.
+  if (image.width !== width || image.height !== height) throw new Error("Unexpected image size");
+  const canvas = document.createElement("canvas");
+  canvas.width = image.w;
+  canvas.height = image.h;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Missing canvas");
+  context.putImageData(new ImageData(image.data, image.w, image.h), 0, 0);
+  const preview = await new Promise<Blob | null>(resolve => { canvas.toBlob(resolve, "image/png"); });
+  signal.throwIfAborted();
+  if (!preview) throw new Error("Missing preview");
+  return preview;
 }

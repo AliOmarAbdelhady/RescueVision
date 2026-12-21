@@ -144,6 +144,21 @@ async def assessments(
     return [m.Assessment.model_validate(row) for row in visible if row["id"] is not None]
 
 
+async def propose(session: AsyncSession, building_id: UUID, body: m.Proposal) -> UUID:
+    identifier: UUID = (
+        await session.execute(
+            text("""
+        INSERT INTO building_assessments(building_id,assessed_by,method,damage_grade,
+                                         is_current,review_note)
+        VALUES(:building,app.current_user_id(),'FIELD_INSPECTION',:grade,false,:reason)
+        RETURNING id
+    """),
+            {"building": building_id, "grade": body.damage_grade, "reason": body.reason},
+        )
+    ).scalar_one()
+    return identifier
+
+
 async def review(
     session: AsyncSession, building_id: UUID, identifier: UUID, body: m.AssessmentReview
 ) -> m.Assessment | None:

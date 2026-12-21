@@ -1,6 +1,8 @@
+import { History, Languages, LifeBuoy, LogOut, RefreshCw, ShieldCheck, Trash2, X } from "lucide-react-native";
 import { Help } from "../citizen/help";
 import { RequestHistory } from "../citizen/history";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AgencyScene } from "../agency-scene";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, ScrollView, Text, View } from "react-native";
 import { ApiError, type citizenStore, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
@@ -14,6 +16,11 @@ interface Props { store?: Credentials; onLocaleChange?: (locale: ReturnType<type
 
 export function Citizen({ store, session, locale, leave, local, onLocaleChange }: Props) {
   const [history, browse] = useState<"help" | "requests">();
+  const scene = useContext(AgencyScene);
+  useEffect(() => {
+    scene(history === "help" ? "ems" : history === "requests" ? "drone" : "marine");
+    return () => { scene(); };
+  }, [history, scene]);
   const [tag, choose] = useState(locale.locale);
   const selected = useMemo(() => language(tag), [tag]);
   useEffect(() => { onLocaleChange?.(selected); }, [onLocaleChange, selected]);
@@ -131,32 +138,32 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
       {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(logoutFailed ? "citizenLogoutFailure" : problem.key)}</Text>}
       {discard ? <>
         <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t("helpPurgeWarning")}</Text>
-        <Action label={t("helpPurge")} disabled={busy} onPress={signOut} />
-        {abandoned ? <Action variant="secondary" disabled={busy} label={t("staffEntry")} onPress={leave} /> :
-          <Action variant="secondary" disabled={busy} label={t("cancel")} onPress={() => { confirm(undefined); }} />}
+        <Action icon={Trash2} label={t("helpPurge")} disabled={busy} onPress={signOut} />
+        {abandoned ? <Action icon={ShieldCheck} variant="secondary" disabled={busy} label={t("staffEntry")} onPress={leave} /> :
+          <Action icon={X} variant="secondary" disabled={busy} label={t("cancel")} onPress={() => { confirm(undefined); }} />}
       </> : profile === null ? <>
         <PhoneProof key={String(Boolean(verify))} locale={selected} sent={Boolean(verify)} busy={busy} fail={fail}
           invalid={Boolean(problem?.validationFor(["phone", "code"]).fields.size)}
           submit={text => run(() => verify ? verify(text) : session.request(text, tag))} />
-        {verify ? <Action label={t("cancel")} disabled={busy} variant="secondary" onPress={() => {
+        {verify ? <Action icon={X} label={t("cancel")} disabled={busy} variant="secondary" onPress={() => {
           proof(undefined); report(undefined);
         }} /> : <>
-          <Action disabled={busy} variant="secondary" label={t("language")} onPress={() => { choose(next); }} />
-          <Action disabled={busy} variant="secondary" label={t("staffEntry")} onPress={leave} />
+          <Action icon={Languages} disabled={busy} variant="secondary" label={t("language")} onPress={() => { choose(next); }} />
+          <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("staffEntry")} onPress={leave} />
         </>}
       </> : !busy && <>
         {profile && <>
           <Text className="font-sans text-base text-fg">{t(profile.phone_verified_at ? "citizenVerified" : "citizenUnverified")}</Text>
           {store && <BiometricSetting store={store} locale={selected} />}
-          <Action label={t("helpStart")} onPress={() => { browse("help"); }} />
-          <Action label={t("citizenRequests")} onPress={() => { browse("requests"); }} />
-          <Action variant="secondary" label={t("language")} onPress={() => { void run(() => session.preference(next)); }} />
+          <Action icon={LifeBuoy} label={t("helpStart")} onPress={() => { browse("help"); }} />
+          <Action icon={History} variant="secondary" label={t("citizenRequests")} onPress={() => { browse("requests"); }} />
         </>}
-        {!logoutFailed && <>
-          {!profile && <Text className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text>}
-          <Action variant="secondary" label={t(profile ? "refresh" : "retry")} onPress={() => { void run(() => session.restore()); }} />
-        </>}
-        <Action label={t("logout")} variant="secondary" onPress={signOut} />
+        {!logoutFailed && !profile && <Text className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text>}
+        <View className="flex-row flex-wrap items-center justify-between">
+          {profile && <Action icon={Languages} variant="quiet" label={t("language")} onPress={() => { void run(() => session.preference(next)); }} />}
+          {!logoutFailed && <Action icon={RefreshCw} variant="quiet" label={t(profile ? "refresh" : "retry")} onPress={() => { void run(() => session.restore()); }} />}
+          <Action icon={LogOut} label={t("logout")} variant="secondary" onPress={signOut} />
+        </View>
       </>}
     </FieldPanel></View>
   </ScrollView>;

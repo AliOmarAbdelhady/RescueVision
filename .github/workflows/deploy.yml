@@ -1,0 +1,83 @@
+# Builds and releases main after its CI run is green. The owner runs it again
+# from the Actions tab if a release must be repeated.
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha }}
+  REGISTRY: ghcr.io/aliomarabdelhady/rescuevision
+
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+      - name: Sign in to the registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push the images
+        run: |
+          push() { docker push -q "$1" >/dev/null; docker inspect -f '{{index .RepoDigests 0}}' "$1"; }
+          docker build -q -t "$REGISTRY/backend:$SHA" backend
+          docker build -q -f deploy/Caddy.Dockerfile -t "$REGISTRY/edge:$SHA" deploy
+          # The database image changes only with its Dockerfile, so a normal release keeps it.
+          db="$REGISTRY/database:$(sha256sum deploy/Postgres.Dockerfile | cut -c1-16)"
+          if ! docker pull -q "$db"; then
+            docker build -q -f deploy/Postgres.Dockerfile -t "$db" deploy
+            docker push -q "$db"
+          fi
+          {
+            echo "BACKEND=$(push "$REGISTRY/backend:$SHA")"
+            echo "EDGE=$(push "$REGISTRY/edge:$SHA")"
+            echo "DATABASE=$(docker inspect -f '{{index .RepoDigests 0}}' "$db")"
+            echo "STORAGE=$(sed -n 's/^ *image: \(chrislusf.*\)$/\1/p' deploy/compose.backend.yaml)"
+          } >> "$GITHUB_ENV"
+      - name: Build the web console
+        working-directory: frontend
+        env:
+          VITE_STORAGE_ORIGIN: https://rescuevision.app
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm --filter web build
+      - name: Send the release to the server
+        env:
+          DEPLOY_KEY: ${{ secrets.RV_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ vars.RV_KNOWN_HOSTS }}
+          TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh bundle
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cp -r frontend/apps/web/dist bundle/web
+          jq -n '{sha: env.SHA, backend: env.BACKEND, edge: env.EDGE, database: env.DATABASE, storage: env.STORAGE}' > bundle/release.json
+          jq -n '{user: env.GITHUB_ACTOR, token: env.TOKEN}' > bundle/registry.json
+          tar -C bundle -czf - . | ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@161.97.90.86
+      - name: Check the public site
+        run: curl -fsS --retry 5 --retry-all-errors --max-time 15 https://rescuevision.app/readyz

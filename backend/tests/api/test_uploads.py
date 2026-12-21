@@ -1,21 +1,16 @@
 """Direct upload, completion, validation and deletion against Docker SeaweedFS."""
 
 import asyncio
-from collections.abc import AsyncIterator
 from io import BytesIO
 from uuid import uuid4
 
 import httpx
-import pytest
-from asgi_lifespan import LifespanManager
 from PIL import Image
 from rescuevision_api.core.storage import Quarantine
 from rescuevision_api.jobs import uploads, worker
-from rescuevision_api.main import Replacements
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from tests.fixtures.app import build_app, ok_probe
 from tests.fixtures.database import IsolatedDatabase
 from tests.fixtures.factories import Factory
 from tests.fixtures.staff import SignedIn, signed_in
@@ -25,25 +20,6 @@ BASE = "/api/v1/media/upload-intents"
 
 def _headers(user: SignedIn) -> dict[str, str]:
     return {**user.headers, "Idempotency-Key": str(uuid4())}
-
-
-@pytest.fixture
-async def upload_api(
-    database: IsolatedDatabase, fakes: Replacements, store: Quarantine
-) -> AsyncIterator[httpx.AsyncClient]:
-    settings = database.settings(
-        s3_endpoint_url=store.client.meta.endpoint_url,
-        console_origin=store.client.meta.endpoint_url.replace("127.0.0.1", "localhost"),
-        readiness_timeout_s=5.0,
-    )
-    app = build_app(settings, {"database": ok_probe, "storage": ok_probe}, fakes=fakes)
-    async with (
-        LifespanManager(app) as manager,
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=manager.app), base_url="https://test"
-        ) as client,
-    ):
-        yield client
 
 
 async def test_upload_replay_owner_validation_and_promotion(

@@ -1,11 +1,11 @@
-import { Users } from "lucide-react-native";
+import { ChevronDown, ChevronUp, ClipboardPlus, Users } from "lucide-react-native";
 import type { CasePhoto } from "../sos/photo";
 import { Changes } from "./changes";
 import { Timeline } from "./timeline";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { useLiveIncident, assignedCases, cases, type AssistanceCase, type Gateway, type Profile, type Scope } from "@rescuevision/api";
-import type { language } from "@rescuevision/i18n";
+import { coordinates, localizedNumber, type language } from "@rescuevision/i18n";
 import { FieldPanel, SectionHeading, Action } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
 
@@ -17,9 +17,9 @@ function Inspect({ client, scope, row, locale, user, saving, photo }: Props & { 
   const query = api.useCase(row.id);
   const current = query.isSuccess && query.isFetchedAfterMount && !query.isFetching ? query.data : undefined;
   const count = current && t("caseCount").replace("{count}", current.people_count.toLocaleString(locale.locale));
-  const location = current && t("zonePoint").replace("{lat}", String(current.location.lat)).replace("{lon}", String(current.location.lon));
+  const location = current && coordinates(locale, current.location);
   const accuracy = current && current.location_error_m !== null
-    ? t("caseAccuracy").replace("{distance}", current.location_error_m.toLocaleString(locale.locale)) : undefined;
+    ? t("caseAccuracy").replace("{distance}", localizedNumber(locale, current.location_error_m)) : undefined;
   const seen = current?.last_seen_at && t("caseSeen").replace("{time}", new Date(current.last_seen_at).toLocaleString(locale.locale));
   return <View className="gap-3">
     <Status query={query} locale={locale} />
@@ -62,16 +62,16 @@ export function useCaseRows(props: Props) {
   }, []);
   if (!allowed) return [];
   const rows = live !== "denied" && !query.isFetching ? current : undefined;
-  return [<View key="case-header" className="gap-3">
+  return [<FieldPanel motif="signals" key="case-header">
     {open && <SectionHeading icon={Users} label={t("myCases")} />}
-    <Action expanded={open} variant="secondary" label={t(open ? "caseHide" : "myCases")} onPress={() => { select(undefined); toggle(!open); }} />
+    <Action icon={Users} expanded={open} variant="secondary" label={t(open ? "caseHide" : "myCases")} onPress={() => { select(undefined); toggle(!open); }} />
     {target && <Text className="font-sans text-base text-fg">{t(live)}</Text>}
     {open && <Status locale={locale} query={query} />}
     {rows && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
-    {open && query.shifted && <Action variant="secondary" label={t("firstPage")} disabled={query.isFetching}
+    {open && query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={query.isFetching}
       onPress={() => { select(undefined); query.restart().catch(report); }} />}
-  </View>, ...(rows ?? []).map(row => <FieldPanel key={"case-" + row.id}>
-    <Action expanded={selected === row.id} variant={selected === row.id ? "primary" : "secondary"} label={row.code} onPress={() => {
+  </FieldPanel>, ...(rows ?? []).map(row => <FieldPanel motif="signals" key={"case-" + row.id}>
+    <Action icon={ClipboardPlus} expanded={selected === row.id} variant={selected === row.id ? "primary" : "secondary"} label={row.code} onPress={() => {
       if (selected === row.id) select(undefined);
       else { select(row.id); query.refetch().catch(report); }
     }} />
@@ -81,7 +81,7 @@ export function useCaseRows(props: Props) {
     }} /> :
       <Text className="font-sans text-base font-semibold text-accent">{t(row.status)} · {t(row.triage)}</Text>}
   </FieldPanel>), ...(open && query.hasNextPage && !query.error ? [<View key="case-footer">
-    <Action label={t("more")} disabled={query.isFetching}
+    <Action icon={ChevronDown} variant="quiet" label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />
   </View>] : [])];
 }

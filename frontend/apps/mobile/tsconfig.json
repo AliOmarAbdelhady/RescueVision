@@ -16,6 +16,7 @@
     "src",
     "tests",
     "metro.config.mjs",
+    "app.config.ts",
     "nativewind-env.d.ts"
   ],
   "exclude": [

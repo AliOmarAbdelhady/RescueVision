@@ -37,7 +37,7 @@ test("widgets render in preset order with the agency accent, and unbuilt ones sa
   const { view } = setup(() => Response.json(preset([{ key: "incident_map", row: 1, column: 2 }, { key: "dispatch", row: 1, column: 1 },
     { key: "my_missions", row: 2, column: 1 }])));
   const headings = await view.findAllByRole("heading", { level: 2 });
-  expect(headings.map(heading => heading.textContent)).toEqual([t("incidents"), t("incidentMap"), t("myMissions")]);
+  expect(headings.map(heading => heading.textContent)).toEqual([t("myIncidents"), t("incidentMap"), t("myMissions")]);
   expect(view.getByText(t("widgetMobile"))).toBeTruthy();
   expect(view.container.querySelector("[data-agency='police']")).not.toBeNull();
 });
@@ -52,13 +52,13 @@ test("a widget the user lacks permission for is skipped and never requested", as
 test("a missing preset shows the catalogued message and keeps the standard console", async () => {
   const { view } = setup(() => problem("preset_not_found", 404));
   expect(await view.findByText(t("errors.preset_not_found"))).toBeTruthy();
-  expect(view.getByRole("heading", { name: t("incidents") })).toBeTruthy();
+  expect(view.getByRole("heading", { name: t("myIncidents") })).toBeTruthy();
 });
 
 test("an unsafe layout is refused with the standard console, and no permitted widget shows a notice", async () => {
   const unsafe = setup(() => Response.json(preset([{ key: "dispatch", row: 1, column: 1 }], { "a b": "x" })));
   expect(await unsafe.view.findByText(t("presetInvalid"))).toBeTruthy();
-  expect(unsafe.view.getByRole("heading", { name: t("incidents") })).toBeTruthy();
+  expect(unsafe.view.getByRole("heading", { name: t("myIncidents") })).toBeTruthy();
   cleanup();
   const none = setup(() => Response.json(preset([{ key: "users", row: 1, column: 1 }])));
   expect(await none.view.findByText(t("noWidgets"))).toBeTruthy();

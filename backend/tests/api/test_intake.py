@@ -22,10 +22,14 @@ async def test_decisions_require_live_membership_and_are_final(
     assert detail.status_code == 200, detail.text
     assert detail.json()["candidates"] == [str(first)]
     assert "phone" not in detail.text
-    for target in ("HAZARD", "ROAD_OBSERVATION"):
-        refusal = await db_client.post(f"{root}/{last}/verify", json={"outcome": target})
-        assert refusal.status_code == 403, refusal.text
-        assert refusal.json()["code"] == "citizen_conversion_owner_required"
+    responder = await signed_in(db_client, factory, agency_id=agency, role="FIELD_RESPONDER")
+    denied = await db_client.post(
+        f"{root}/{last}/verify",
+        headers=responder.headers,
+        json={"outcome": "HAZARD", "hazard_type": "FLOOD_WATER", "severity": 4},
+    )
+    assert denied.status_code == 403, denied.text
+    assert denied.json()["code"] == "permission_denied"
     wrong = await db_client.post(f"{root}/{first}/duplicate", json={"duplicate_of_id": str(last)})
     assert wrong.status_code == 409, wrong.text
     case = await db_client.post(f"{root}/{first}/verify", json={"outcome": "NEW_CASE"})
@@ -80,23 +84,101 @@ async def test_existing_case_link_and_rejection(
     assert (await db_client.get(f"{root}/{last}")).json()["rejection_reason"] == "No emergency"
 
 
-async def test_od04_unmatched_requires_owner(
+async def test_od31_citizen_request_converts_to_hazard_or_road_observation(
     db_client: httpx.AsyncClient, owner: AsyncEngine, factory: Factory
 ) -> None:
-    actor = await signed_in(db_client, factory, agency_id=None, role="PLATFORM_ADMIN")
-    db_client.headers.update(actor.headers)
-    root = "/api/v1/admin/citizen-requests"
     agency = await factory.agency()
     incident = await factory.incident(lead_agency_id=agency)
-    first, _ = await reports(owner, incident)
-    for result in (
-        await db_client.get(root + "/unmatched"),
+    actor = await signed_in(db_client, factory, agency_id=agency, role="COMMANDER")
+    db_client.headers.update(actor.headers)
+    first, second = await reports(owner, incident)
+    async with owner.begin() as conn:
+        edge = await conn.scalar(
+            text("""
+            WITH nodes AS (
+                INSERT INTO road_nodes(incident_id,geom)
+                SELECT :incident,ST_SetSRID(ST_MakePoint(31.231+i*0.001,30.045),4326)
+                FROM generate_series(0,1) i RETURNING id,geom
+            )
+            INSERT INTO road_segments(incident_id,source,target,geom,length_m,
+                                      base_travel_s,cost,reverse_cost,oneway)
+            SELECT :incident,a.id,b.id,ST_MakeLine(a.geom,b.geom),96,10,10,10,false
+            FROM nodes a JOIN nodes b ON a.id+1=b.id RETURNING id
+        """),
+            {"incident": incident},
+        )
+    root = f"/api/v1/incidents/{incident}/citizen-requests"
+    as_hazard = await db_client.post(
+        f"{root}/{first}/verify",
+        json={"outcome": "HAZARD", "hazard_type": "FLOOD_WATER", "severity": 4},
+    )
+    assert as_hazard.status_code == 200, as_hazard.text
+    assert as_hazard.json()["status"] == "CONVERTED"
+    assert as_hazard.json()["hazard_id"] is not None
+    as_road = await db_client.post(
+        f"{root}/{second}/verify",
+        json={"outcome": "ROAD_OBSERVATION", "segment_id": edge, "road_condition": "BLOCKED"},
+    )
+    assert as_road.status_code == 200, as_road.text
+    assert as_road.json()["status"] == "CONVERTED"
+    assert as_road.json()["observation_id"] is not None
+
+
+async def test_od04_unmatched_queue_and_triage(
+    db_client: httpx.AsyncClient, owner: AsyncEngine, factory: Factory
+) -> None:
+    agency = await factory.agency()
+    incident = await factory.incident(lead_agency_id=agency)
+    commander = await signed_in(db_client, factory, agency_id=agency, role="COMMANDER")
+    actor = await signed_in(db_client, factory, agency_id=None, role="PLATFORM_ADMIN")
+    root = "/api/v1/admin/citizen-requests"
+    async with owner.begin() as conn:
+        citizen_id = await conn.scalar(
+            text("INSERT INTO citizens(phone) VALUES ('+201234567899') RETURNING id")
+        )
+        first, second = (
+            await conn.scalars(
+                text("""
+                INSERT INTO citizen_requests(citizen_id,request_type,location,description)
+                VALUES (:c,'TRAPPED',ST_SetSRID(ST_Point(31.5,30.5),4326),'First'),
+                       (:c,'TRAPPED',ST_SetSRID(ST_Point(31.6,30.6),4326),'Second')
+                RETURNING id
+            """),
+                {"c": citizen_id},
+            )
+        ).all()
+    for denied in (
+        await db_client.get(root + "/unmatched", headers=commander.headers),
         await db_client.post(
-            f"{root}/{first}/triage", json={"action": "REJECT", "reason": "Invalid"}
+            f"{root}/{first}/triage",
+            headers=commander.headers,
+            json={"action": "REJECT", "reason": "Invalid"},
         ),
     ):
-        assert result.status_code == 403, result.text
-        assert result.json()["code"] == "unmatched_owner_required"
+        assert denied.status_code == 403, denied.text
+        assert denied.json()["code"] == "permission_denied"
+    db_client.headers.update(actor.headers)
+    listed = await db_client.get(root + "/unmatched")
+    assert listed.status_code == 200, listed.text
+    assert {item["id"] for item in listed.json()["items"]} == {str(first), str(second)}
+    assigned = await db_client.post(
+        f"{root}/{first}/triage",
+        json={"action": "ASSIGN_INCIDENT", "incident_id": str(incident)},
+    )
+    assert assigned.status_code == 200, assigned.text
+    assert assigned.json()["incident_id"] == str(incident)
+    rejected = await db_client.post(
+        f"{root}/{second}/triage",
+        json={"action": "REJECT", "reason": "Outside scope"},
+    )
+    assert rejected.status_code == 200, rejected.text
+    assert rejected.json()["status"] == "REJECTED"
+    repeat = await db_client.post(
+        f"{root}/{second}/triage",
+        json={"action": "REJECT", "reason": "Again"},
+    )
+    assert repeat.status_code == 409, repeat.text
+    assert repeat.json()["code"] == "citizen_request_decided"
 
 
 async def test_media_link_requires_visibility_and_expires(

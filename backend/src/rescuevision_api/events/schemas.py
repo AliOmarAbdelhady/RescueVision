@@ -136,6 +136,15 @@ class ParticipationChanged(EventPayload):
     status: Literal["ACTIVE", "INVITED", "WITHDRAWN"]
 
 
+class IncidentAssignmentChanged(EventPayload):
+    """For the roster managers of one agency. Written by the database (07, 3)."""
+
+    event_type: ClassVar[str] = "incident.assignment.changed"
+    assignment_id: UUID
+    version: int
+    state: Literal["PENDING", "ACTIVE", "DECLINED", "REVOKED", "EXPIRED"]
+
+
 class ZoneChanged(EventPayload):
     event_type: ClassVar[str] = "zone.changed"
     zone_id: UUID
@@ -294,6 +303,20 @@ class JobFinished(EventPayload):
     status: Literal["SUCCEEDED", "FAILED"]
 
 
+class DetectionReviewed(EventPayload):
+    event_type: ClassVar[str] = "detection.reviewed"
+    detection_id: int
+    status: Literal["CONFIRMED", "REJECTED"]
+
+
+class AssessmentCreated(EventPayload):
+    """A responder proposed a grade for a reviewer to decide (OD-26)."""
+
+    event_type: ClassVar[str] = "assessment.created"
+    building_id: UUID
+    assessment_id: UUID
+
+
 class AssessmentReviewed(EventPayload):
     event_type: ClassVar[str] = "assessment.reviewed"
     building_id: UUID
@@ -310,3 +333,64 @@ class ReportUpdated(EventPayload):
     event_type: ClassVar[str] = "report.updated"
     report_id: UUID
     status: Literal["DRAFT", "PENDING_APPROVAL", "APPROVED", "PUBLISHED"]
+
+
+class IngestBatchChanged(EventPayload):
+    """Bulk ingest batch state or counts changed; never carries links or filenames."""
+
+    event_type: ClassVar[str] = "ingest.batch.changed"
+    batch_id: UUID
+    revision: int
+    state: Literal[
+        "DRAFT",
+        "UPLOADING",
+        "PREFLIGHT",
+        "READY",
+        "RUNNING",
+        "WAITING",
+        "COMPLETED",
+        "FAILED",
+        "CANCELLED",
+    ]
+    counts: dict[str, int]
+
+
+class IngestStepChanged(EventPayload):
+    """One pipeline step moved state or progress."""
+
+    event_type: ClassVar[str] = "ingest.step.changed"
+    batch_id: UUID
+    step_id: UUID
+    attempt: int
+    units_done: int
+    units_total: int
+    state: Literal[
+        "PENDING",
+        "RUNNING",
+        "SUCCEEDED",
+        "FAILED",
+        "CANCELLED",
+        "WAITING_MODEL",
+        "WAITING_CAPABILITY",
+        "WAITING_INPUT",
+    ]
+    reason_code: str | None = None
+
+
+class IngestArtifactReady(EventPayload):
+    """A derived map or preview artifact is ready to fetch through authorized APIs."""
+
+    event_type: ClassVar[str] = "ingest.artifact.ready"
+    batch_id: UUID
+    artifact_id: UUID
+    kind: Literal["ORTHOMOSAIC", "MESH_3D_TILES", "PREVIEW", "DETECTIONS", "BUILDINGS"]
+    layer_revision: int
+
+
+class IngestProposalChanged(EventPayload):
+    """A person reviewed a proposal produced by an ingest batch."""
+
+    event_type: ClassVar[str] = "ingest.proposal.changed"
+    batch_id: UUID
+    proposal_id: UUID
+    review_state: Literal["PENDING", "CONFIRMED", "CORRECTED", "REJECTED"]

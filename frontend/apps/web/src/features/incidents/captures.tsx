@@ -1,4 +1,5 @@
-import { Images as ImagesIcon } from "lucide-react";
+import { coordinates } from "@rescuevision/i18n";
+import { Camera, ImageOff, ListFilter, MapPin, Images as ImagesIcon } from "lucide-react";
 import { Similar } from "./similar";
 import { JobList, Submit } from "./analysis";
 import { RasterRegistration } from "./register";
@@ -7,18 +8,24 @@ import { useState } from "react";
 import { z } from "zod";
 import { captures, type Captures } from "@rescuevision/api/src/imagery";
 import { Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
-import { Results, useCommand, value } from "../common";
-import { pick, type Locale, type Props } from "./manage";
+import { ascii, Results, useCommand, value } from "../common";
+import { pick, point, pointFields, type Locale, type Props } from "./manage";
 
 const sources = ["DRONE", "SATELLITE", "SIMULATION", "FIELD_PHONE"] as const;
 const phases = ["PRE_EVENT", "POST_EVENT"] as const;
 const time = z.union([z.literal(""), z.iso.datetime({ offset: true })]);
-interface Panel { analyst?: boolean; api: Captures; locale: Locale }
+const altitude = z.preprocess(ascii, z.string().regex(/^-?\d{1,6}(\.\d{1,3})?$/)
+  .refine(v => Number(v) >= -1000 && Number(v) <= 100000));
+const agl = z.preprocess(ascii, z.string().regex(/^(\d{1,5}(\.\d{1,3})?)?$/)
+  .refine(v => v === "" || (Number(v) >= 0 && Number(v) <= 99999)));
+const gpsAccuracy = z.preprocess(ascii, z.string().regex(/^\d{1,5}(\.\d{1,3})?$/)
+  .refine(v => Number(v) >= 0 && Number(v) <= 10000));
+interface Panel { analyst?: boolean; uploader?: boolean; api: Captures; locale: Locale }
 
 function Create({ api, locale }: Panel) {
   const { t } = locale;
   const command = useCommand({ api, locale });
-  return <Command {...command} label={t("captureAdd")} inputs={[
+  return <Command icon={Camera} {...command} label={t("captureAdd")} inputs={[
     pick(t, "source_type", t("captureSource"), sources), pick(t, "phase", t("capturePhase"), phases),
     { key: "provider", label: t("captureProvider"), schema: z.string().trim().max(120), limit: 120 },
     { key: "mission_id", label: t("captureMission"), schema: z.union([z.literal(""), z.uuid()]), limit: 36 },
@@ -35,37 +42,56 @@ function Create({ api, locale }: Panel) {
   }} />;
 }
 
-function ImageDetail({ analyst, api, locale, session, id }: Panel & { session: string; id: string }) {
+function ImageDetail({ analyst, uploader, api, locale, session, id }: Panel & { session: string; id: string }) {
   const { t } = locale;
   const query = api.useImage(session, id);
+  const command = useCommand({ api, locale });
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
   return <Results query={query} locale={locale}>
     {row && <>
-      <p>{t(row.media_kind)} · {t(row.spectral_band)} · <bdi>{row.width_px} × {row.height_px}</bdi></p>
+      <p>{t(row.media_kind)} · {t(row.spectral_band)} · <bdi>{row.width_px.toLocaleString(locale.locale)} × {row.height_px.toLocaleString(locale.locale)}</bdi></p>
       {row.captured_at && <time className="text-sm text-fg-muted tabular-nums" dateTime={row.captured_at}>{new Date(row.captured_at).toLocaleString(locale.locale)}</time>}
-      {row.camera_position ? <bdi>{row.camera_position.lat} · {row.camera_position.lon}</bdi> : <p>{t("captureMissing")}</p>}
+      {row.camera_position ? <bdi>{coordinates(locale, row.camera_position)}</bdi> : <p>{t("captureMissing")}</p>}
       {analyst && !row.excluded && <Similar key={row.id} api={api} locale={locale} image={row.id} />}
-      {row.excluded && <p>{t("captureExcludedOne")} · <bdi>{row.excluded_reason}</bdi></p>}
-      <p role="note" className="border-s-2 border-field-edge ps-3 text-sm text-fg-muted">{t("errors.image_update_owner_required")}</p>
+      {row.excluded && <p>{t("captureExcludedOne")} · <bdi>{t(row.excluded_reason === "BY_UPLOADER" ? "imageByUploader" : row.excluded_reason === "BLURRY" ? "imageBlurry" : "UNKNOWN")}</bdi></p>}
+      {uploader && !row.excluded && !row.camera_position && !query.isFetching && <Command icon={MapPin} {...command} label={t("imageSetLocation")} inputs={[
+        ...pointFields(t),
+        { key: "altitude", label: t("imageAltitude"), limit: 12, schema: altitude },
+        { key: "gps_accuracy_m", label: t("imageGpsAccuracy"), limit: 10, schema: gpsAccuracy },
+        { key: "altitude_agl_m", label: t("imageAltitudeAgl"), limit: 10, schema: agl },
+      ]} run={async values => {
+        const [lon, lat] = point(t, values);
+        const aglValue = agl.parse(values.altitude_agl_m);
+        await api.setLocation(session, row.id, {
+          camera_position: { lat, lon, altitude: Number(altitude.parse(values.altitude)) },
+          gps_accuracy_m: Number(gpsAccuracy.parse(values.gps_accuracy_m)),
+          ...(aglValue !== "" ? { altitude_agl_m: Number(aglValue) } : {}),
+        });
+        return t("done");
+      }} />}
+      {uploader && !row.excluded && !query.isFetching && <Command icon={ImageOff} destructive {...command} label={t("imageExclude")} inputs={[]} run={async () => {
+        await api.exclude(session, row.id);
+        return t("imageExcluded");
+      }} />}
     </>}
   </Results>;
 }
 
-function Images({ analyst, api, locale, session }: Panel & { session: string }) {
+function Images({ analyst, uploader, api, locale, session }: Panel & { session: string }) {
   const { t } = locale;
   const [missing, filter] = useState(false);
   const [id, select] = useState<string>();
   const query = api.useImages(session, missing);
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <>
-    <Action variant="secondary" label={t(missing ? "captureAll" : "captureMissing")}
+    <Action icon={ListFilter} variant="secondary" label={t(missing ? "captureAll" : "captureMissing")}
       onPress={() => { select(undefined); filter(!missing); }} />
     <Results query={query} locale={locale} empty={rows?.length === 0}>
       {rows?.map(row => <div className="grid min-inline-0 gap-2 border-bs border-border pbs-3" key={row.id}>
-        <Action expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+        <Action icon={Camera} expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p>{t(row.spectral_band)} · {t(row.media_kind)}</p>
         {row.excluded && <p>{t("captureExcludedOne")}</p>}
-        {row.id === id && <ImageDetail analyst={analyst} api={api} locale={locale} id={id} session={session} />}
+        {row.id === id && <ImageDetail analyst={analyst} uploader={uploader} api={api} locale={locale} id={id} session={session} />}
       </div>)}
     </Results>
   </>;
@@ -78,11 +104,11 @@ function Summary({ analyst, api, locale, id, upload, registration }: Panel & { i
   return <Results query={query} locale={locale}>
     {row && <>
       <div className="grid gap-x-4 gap-y-2 rounded-lg bg-field p-4 text-sm tabular-nums @sm:grid-cols-2 @2xl:grid-cols-3">
-        <p className="font-semibold">{t("captureValid")} · {row.valid}</p>
-        <p>{t("captureMissing")} · {row.missing_gps}</p>
-        <p>{t("captureExcluded")} · {row.excluded}</p>
-        <p>{t("captureDuplicates")} · {row.own_duplicates}</p>
-        <p>{t("captureRasters")} · {row.raster_count}</p>
+        <p className="font-semibold">{t("captureValid")} · {row.valid.toLocaleString(locale.locale)}</p>
+        <p>{t("captureMissing")} · {row.missing_gps.toLocaleString(locale.locale)}</p>
+        <p>{t("captureExcluded")} · {row.excluded.toLocaleString(locale.locale)}</p>
+        <p>{t("captureDuplicates")} · {row.own_duplicates.toLocaleString(locale.locale)}</p>
+        <p>{t("captureRasters")} · {row.raster_count.toLocaleString(locale.locale)}</p>
       </div>
       {row.provider && <bdi>{row.provider}</bdi>}
       {row.mission_id && <bdi>{row.mission_id}</bdi>}
@@ -95,7 +121,7 @@ function Summary({ analyst, api, locale, id, upload, registration }: Panel & { i
       {upload && (row.status === "UPLOADING" || row.status === "READY") && <RecoveryBoundary locale={locale}>
         <CaptureUpload {...upload} session={id} locale={locale} />
       </RecoveryBoundary>}
-      <RecoveryBoundary locale={locale}><Images analyst={analyst} api={api} locale={locale} session={id} /></RecoveryBoundary>
+      <RecoveryBoundary locale={locale}><Images analyst={analyst} uploader={Boolean(upload)} api={api} locale={locale} session={id} /></RecoveryBoundary>
     </>}
   </Results>;
 }
@@ -113,7 +139,7 @@ export default function Inventory({ client, scope, incident, user, locale, writa
     {rows && writable && user.permissions.includes("imagery.upload") && <Create api={api} locale={locale} />}
     <Results query={query} locale={locale} empty={rows?.length === 0}>
       {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-        <Action expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+        <Action icon={Camera} expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p className="flex items-center gap-2 font-medium">
           <ImagesIcon aria-hidden className="block-4 inline-4 shrink-0 text-fg-muted" />
           {t(row.source_type)} · {t(row.phase)} · {t(row.status)}

@@ -23,10 +23,9 @@ historical one, or any incident for the platform admin) is 403
 ``incident_read_only``: its existence is no secret to them. A visible object
 that another agency owns is 403.
 RLS repeats most of these rules in the database (the second wall), so a check
-that races a withdrawal still cannot write into the incident. Two are not yet
-repeated there (OD-43): writes into historical incidents and declined
-assignments; until the owner changes the policies, these checks are the only
-wall, and tests/api/test_authorization.py proves they hold.
+that races a withdrawal still cannot write into the incident. With individual
+access on, RLS also asks for the person's own access to the incident, and a
+closed incident takes no writes (docs/ingest-plan/07-database.md).
 
 Every check runs in the user's own unit of work (``db.as_user``); any other
 session is a programming error and is refused.
@@ -40,7 +39,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from rescuevision_api.core.errors import ForbiddenError, NotFoundError
+from rescuevision_api.core.errors import ConflictError, ForbiddenError, NotFoundError
 from rescuevision_api.core.uow import IDENTITY_KEY, Identity, IdentityNotSetError
 
 if TYPE_CHECKING:
@@ -50,6 +49,7 @@ if TYPE_CHECKING:
 
 INCIDENT_NOT_FOUND: Final = "incident_not_found"
 INCIDENT_READ_ONLY: Final = "incident_read_only"
+INCIDENT_CLOSED: Final = "incident_closed"
 MISSION_NOT_FOUND: Final = "mission_not_found"
 NOT_AUTHORING_AGENCY: Final = "not_authoring_agency"
 
@@ -61,7 +61,9 @@ NOT_AUTHORING_AGENCY: Final = "not_authoring_agency"
 _INCIDENT = text(
     "SELECT i.status::text AS status, i.is_historical,"
     " ia.participation::text AS participation,"
-    " coalesce((SELECT app.is_platform_admin()), false) AS is_platform_admin"
+    " coalesce((SELECT app.is_platform_admin()), false) AS is_platform_admin,"
+    " coalesce((SELECT app.scope_enforced()), true) AS scope_enforced,"
+    " coalesce((SELECT u.role_code FROM users u WHERE u.id = app.current_user_id()), '') AS role"
     " FROM incidents i"
     " LEFT JOIN incident_agencies ia ON ia.incident_id = i.id"
     "  AND ia.agency_id = (SELECT app.current_agency_id()) AND ia.status = 'ACTIVE'"
@@ -90,6 +92,8 @@ class IncidentScope:
     participation: str | None
     # Whether the database, in this transaction, sees the user as platform admin.
     viewer_is_platform_admin: bool
+    scope_enforced: bool = False
+    viewer_role: str = ""
 
     @property
     def is_lead(self) -> bool:
@@ -114,11 +118,17 @@ async def _scope(session: AsyncSession, principal: Principal, incident_id: UUID)
         is_historical=cast("bool", row.is_historical),
         participation=cast("str | None", row.participation),
         viewer_is_platform_admin=cast("bool", row.is_platform_admin),
+        scope_enforced=cast("bool", row.scope_enforced),
+        viewer_role=cast("str", row.role),
     )
 
 
 async def incident_member(
-    session: AsyncSession, principal: Principal, incident_id: UUID
+    session: AsyncSession,
+    principal: Principal,
+    incident_id: UUID,
+    *,
+    operations: bool = False,
 ) -> IncidentScope:
     """The incident if the user may see it, else 404 (an invitation is not enough)."""
     scope = await _scope(session, principal, incident_id)
@@ -128,20 +138,34 @@ async def incident_member(
         and not scope.viewer_is_platform_admin
     ):
         raise NotFoundError(INCIDENT_NOT_FOUND)
+    if (
+        operations
+        and scope.scope_enforced
+        and scope.viewer_role in ("PLATFORM_ADMIN", "AGENCY_ADMIN")
+    ):
+        raise ForbiddenError(INCIDENT_READ_ONLY)
     return scope
 
 
 async def participating_agency(
-    session: AsyncSession, principal: Principal, incident_id: UUID
+    session: AsyncSession,
+    principal: Principal,
+    incident_id: UUID,
+    *,
+    allow_closed: bool = False,
 ) -> IncidentScope:
     """The incident if the user's agency actively takes part in it and it is live.
 
     An incident the user may see but not act in is 403 ``incident_read_only``;
-    one they may not see is 404.
+    a closed incident is 409 ``incident_closed``; one they may not see is 404.
     """
     scope = await incident_member(session, principal, incident_id)
     if scope.participation is None or scope.is_historical:
         raise ForbiddenError(INCIDENT_READ_ONLY)
+    if scope.scope_enforced and scope.viewer_role in ("PLATFORM_ADMIN", "AGENCY_ADMIN"):
+        raise ForbiddenError(INCIDENT_READ_ONLY)
+    if not allow_closed and scope.status == "CLOSED":
+        raise ConflictError(INCIDENT_CLOSED)
     return scope
 
 

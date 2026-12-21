@@ -1,7 +1,7 @@
 import { useNativeVariable } from "react-native-css/native";
 import Svg, { Defs, Pattern, Path, Rect, Circle } from "react-native-svg";
 
-// Decorative survey marks stay behind every screen, including map surfaces.
+// W1 brand artwork. The survey grid uses SVG coordinates and the theme accent.
 export function Survey() {
   const accent = useNativeVariable("--rs-accent");
   if (typeof accent !== "string") return null;

@@ -14,7 +14,7 @@
     background: linear-gradient(135deg, var(--rs-accent), transparent 72%);
     opacity: .04;
   }
-  @media (width >= 64rem) {
+  @media (width >= theme(--breakpoint-lg)) {
     [data-identity] > div > bdi { @apply text-2xl; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -22,11 +22,11 @@
   }
   [data-identity] > div { @apply border-s-2 border-gold ps-4; }
   [data-body] > nav a { @apply text-fg-muted; }
-  [data-body]:not(:has(:target)) > nav a[href="#workspace"],
+  [data-body]:not(:has(:target,#profile[data-open])) > nav a[href="#workspace"],
   [data-body]:has(#workspace:target, [data-destination]:target) > nav a[href="#workspace"],
   [data-body]:has(#notifications:target) > nav a[href="#notifications"],
-  [data-body]:has(#profile:target) > nav a[href="#profile"] {
-    @apply border-s-2 border-gold bg-field/65 text-fg shadow-none;
+  [data-body]:has(#profile:is(:target,[data-open])) > nav a[href="#profile"] {
+    @apply border-s-2 border-accent bg-field/65 text-fg shadow-none;
   }
   [data-body] > nav a:is(:hover,:focus-visible) { @apply text-fg; }
   #workspace { @apply grid min-inline-0 gap-6; }
@@ -41,17 +41,18 @@
   }
   [data-widget="incident_map"] { @apply p-3 sm:p-4; }
   [data-widget] > h2 { @apply border-s-2 border-agency ps-3; }
-  [data-jumps] a { @apply inline-flex min-block-11 items-center rounded-full border border-border bg-surface-raised px-4 text-sm font-medium hover:border-gold; }
+  [data-jumps] a { @apply inline-flex min-block-11 items-center rounded-full border border-border bg-surface-raised px-4 text-sm font-medium hover:border-accent; }
   [data-destination]:empty { display:none; }
   [data-destination]:target > section { @apply border-gold; }
   [data-body] :is(#profile, #workspace, #notifications, [data-destination]) { @apply scroll-mbs-12; }
   [data-segments] { @apply max-inline-full justify-self-start rounded-xl border border-border/70 bg-surface-raised p-1; }
   [data-segments] > [data-action] { @apply rounded-lg border-transparent bg-transparent px-3 text-sm font-medium text-fg-muted shadow-none hover:text-fg; }
   [data-segments] > [data-action][aria-pressed=true] { @apply border-transparent bg-accent/12 font-semibold text-fg shadow-none; }
-  [data-segments] > [data-action="primary"]::before { content:""; @apply me-2 inline-block block-2 inline-2 rounded-full bg-gold; }
+  [data-segments] > [data-action="primary"]::before { content:""; @apply me-2 inline-block block-2 inline-2 rounded-full bg-accent; }
   [data-register] > li { @apply rounded-lg px-3 hover:bg-field focus-within:bg-field; }
   [data-register] [data-action] { @apply grow border-transparent bg-transparent px-0 text-start text-base font-semibold shadow-none hover:text-accent; }
-  [data-unread] { @apply border-s-2 border-gold ps-4; }
+  [data-unread] { @apply relative ps-5; }
+  [data-unread]::before { content:""; @apply absolute start-0 inset-bs-5 block-2 inline-2 rounded-full bg-gold; }
   [data-results] :is(article, ul, li), [data-panel] article { @apply min-inline-0 wrap-anywhere; }
   [data-panel] article.bg-surface-raised, [data-widget] article.bg-surface-raised {
     @apply rounded-none border-bs border-border bg-transparent px-0 py-4;
@@ -64,13 +65,13 @@
   [data-pending] { @apply flex min-block-16 items-center gap-3 rounded-lg bg-field px-4 text-sm; }
   [data-pending]::before { content:""; @apply block-2 inline-2 rounded-full bg-accent motion-safe:animate-pulse; }
   [data-action][aria-expanded] { @apply flex items-center justify-between gap-3 text-start; }
-  [data-action][aria-expanded] svg { transition: transform var(--duration-enter) var(--ease-settle); }
-  [data-action][aria-expanded="true"] svg { @apply text-gold; transform: rotate(180deg); }
-  @container (inline-size >= 40rem) {
+  [data-action][aria-expanded] [data-chevron] { transition: transform var(--duration-enter) var(--ease-settle); }
+  [data-action][aria-expanded="true"] [data-chevron] { @apply text-accent; transform: rotate(180deg); }
+  @container (inline-size >= theme(--container-2xl)) {
     [data-command]:has(> div:nth-of-type(4)) { @apply grid-cols-2; }
     [data-command] > strong, [data-command] > div:last-child { @apply col-span-full; }
   }
-  @media (width >= 64rem) {
+  @media (width >= theme(--breakpoint-lg)) {
     [data-body] > nav { @apply gap-2 p-3; }
     [data-body] > nav a:last-child { @apply mbs-4 border-bs border-border; }
   }
@@ -88,7 +89,8 @@
   [data-services] fieldset { @apply sm:grid-cols-2; }
   [data-services] fieldset > :is(legend,button,p,[data-segments],section) { @apply col-span-full; }
   [data-services] form > button { @apply justify-self-end; }
-  [data-citizen] [data-access] form > button { @apply inline-full; }
+  /* Every sign-in step: full-width actions, centred. */
+  :is([data-access]:not(#profile), [data-proof]) [data-action] { @apply inline-full justify-center text-center; }
   [data-panel], [data-widget]:not([data-widget="dispatch"]), [data-incident], [data-services] > :not([data-identity]) {
     @apply relative isolate;
   }
@@ -124,14 +126,18 @@
   [data-feed] [data-results] > [role=status] { @apply border-none py-0; }
   [data-feed] [data-footer] { @apply ms-auto border-none pbs-0; }
   [data-body] > nav a[data-jump] { @apply hidden; }
+  /* The live map already shows every layer, so an unused map box is not repeated below it. */
+  #workspace:has(#live_map) [data-widget="incident_map"]:has([data-surface]:empty) { @apply hidden; }
+  #live_map { @apply scroll-mbs-4; }
   #workspace :is([data-widget],#administration) { @apply scroll-mbs-12; }
   [data-body] aside { @apply rounded-e-xl; }
   [data-panel] [aria-expanded=false] { @apply border-border bg-field/60 hover:border-accent; }
   [data-panel] [aria-expanded=true] { @apply bg-field; }
   [data-body]:has(#workspace :target) > nav a[href="#workspace"] { @apply border-none bg-transparent shadow-none; }
-  @media (width >= 64rem) {
+  @media (width >= theme(--breakpoint-lg)) {
     [data-body]:has(#incidents) > nav a[href="#incidents"],
-    [data-body]:has(#incident_map) > nav a[href="#incident_map"],
+    [data-body]:has(#incident_map):not(:has(#live_map)) > nav a[href="#incident_map"],
+    [data-body]:has(#live_map) > nav a[href="#live_map"],
     [data-body]:has(#missions) > nav a[href="#missions"],
     [data-body]:has(#cases) > nav a[href="#cases"],
     [data-body]:has(#sos) > nav a[href="#sos"],
@@ -142,6 +148,7 @@
     [data-body]:has(#administration) > nav a[href="#administration"] { @apply flex; }
     [data-body]:has(#incidents:target) > nav a[href="#incidents"],
     [data-body]:has(#incident_map:target) > nav a[href="#incident_map"],
+    [data-body]:has(#live_map:target) > nav a[href="#live_map"],
     [data-body]:has(#missions:target) > nav a[href="#missions"],
     [data-body]:has(#cases:target) > nav a[href="#cases"],
     [data-body]:has(#sos:target) > nav a[href="#sos"],
@@ -149,7 +156,7 @@
     [data-body]:has(#users:target) > nav a[href="#users"],
     [data-body]:has(#teams:target) > nav a[href="#teams"],
     [data-body]:has(#audit_log:target) > nav a[href="#audit_log"],
-    [data-body]:has(#administration:target) > nav a[href="#administration"] { @apply border-s-2 border-gold bg-field/65 text-fg shadow-none; }
+    [data-body]:has(#administration:target) > nav a[href="#administration"] { @apply border-s-2 border-accent bg-field/65 text-fg shadow-none; }
   }
 }
 
@@ -172,10 +179,6 @@
   [data-level="4"] { @apply text-severity-high; }
   [data-level="3"] { @apply text-severity-moderate; }
   [data-alert-group] { @apply rounded-xl border border-border bg-surface/60 p-4; }
-  [data-alert-row] { @apply grid-cols-2 items-center; }
-  [data-alert-row] > time { @apply text-end; }
-  [data-alert-row] > :is(button,div) { @apply col-span-full; }
-  [data-panel] [data-alerts] [data-alert-row] > button { @apply border-transparent bg-field; }
   [data-alerts] [data-footer] { @apply text-sm; }
   [data-panel] [data-assignment]:has([data-command], [aria-expanded=true]) { @apply grid-cols-1; }
   [data-destination] { @apply min-inline-0; }
@@ -185,7 +188,7 @@
   [data-incident] > bdi { @apply font-medium text-accent; }
   [data-jumps] a:is(:focus-visible,:hover) { @apply bg-field text-accent; }
   [data-register] :is([data-level],span) { @apply tabular-nums; }
-  @media (width < 40rem) {
+  @media (width < theme(--breakpoint-sm)) {
     [data-body] > aside > div:first-child,
     [data-panel] > aside { @apply grid grid-cols-1; }
     [data-body] aside [role=alert] { @apply line-clamp-3 text-sm; }
@@ -206,21 +209,66 @@
 }
 
 @layer utilities {
-  [data-results]:has(> article[id^=buildings-]) { @apply grid-cols-1; }
-  [data-results] > article[id^=buildings-] { @apply min-inline-0 content-start text-sm; }
-  [data-results] > article[id^=buildings-] > button { @apply font-mono text-xs; }
-  @container (inline-size >= 48rem) {
-    [data-results]:has(> article[id^=buildings-]) { @apply grid-cols-2 gap-x-5; }
-    [data-results]:has(> article[id^=buildings-]) > :not(article),
-    [data-results] > article[id^=buildings-]:has([aria-expanded=true]) { @apply col-span-full; }
+  /* Buttons share a row beside their title. An opened form or panel takes the full row below. */
+  [data-toolbar] > [data-tool]:has(> [data-command]) { @apply order-1 basis-full; }
+  [data-toolbar] > section:has([data-command], article, [role=alert], [aria-expanded=true]), [data-toolbar] > div:not([data-tool]) { @apply order-1 min-inline-0 basis-full; }
+  /* A size container reports no width of its own, which would crush a button inside a row. */
+  [data-toolbar] > section:not(:has([data-command], article, [aria-expanded=true])) [data-results] { container-type: normal; }
+  #workspace [data-record] > button[aria-expanded="false"] { @apply bg-transparent hover:bg-field; }
+  /* One refresh per opened record. */
+  [data-record] [data-results] [data-results]:not(:has(> [role=alert])) > [data-footer]:not(:has([data-action="primary"])) { @apply hidden; }
+  [data-chips] { @apply flex flex-wrap gap-1.5; }
+  [data-chips] > li { @apply rounded-md bg-field px-2 py-0.5 text-xs tabular-nums; }
+  [data-shelf] > :not(button,h3) { @apply order-1 min-inline-0 basis-full rounded-xl border border-border bg-surface/60 p-4; }
+  /* A folded section reads as a heading, not as a bar of its own. */
+  [data-fold] { @apply pbs-2; }
+  #workspace [data-fold] > [data-action][aria-expanded] { @apply justify-start gap-2 border-transparent bg-transparent px-0 text-lg font-semibold tracking-tight hover:text-accent; }
+  #workspace [data-fold] > [data-action][aria-expanded]::before { content:""; @apply block block-1 inline-4 shrink-0 rounded-full bg-accent; }
+  /* Rows sit tight against each other; the list, not the row, carries the spacing. */
+  [data-results]:has(> [data-record], > [data-row]) { @apply gap-0; }
+  [data-results]:has(> [data-record], > [data-row]) > [data-footer] { @apply mbs-3; }
+  [data-row] { @apply min-block-12 border-bs border-border px-2 py-2 first:border-bs-0; }
+  /* A lone form has nothing to refresh, unless loading it failed. */
+  [data-results]:has(> [data-tool]):not(:has(> :is([data-record],[data-row],[role=alert]))) > [data-footer] { @apply hidden; }
+  /* Names in the other script still start on the reading side. */
+  #workspace :is(li,article) > bdi { @apply justify-self-start; }
+  [data-toolbar] > [data-tool], [data-unread] [data-tool] { @apply max-inline-full shrink-0; }
+  /* Repeated per-row actions stay quiet until the row is used. */
+  #workspace :is([data-row],[data-unread]) [data-tool] > [data-action],
+  #workspace [data-unread] [data-action="secondary"] { @apply border-transparent bg-transparent px-2 text-fg-muted hover:bg-field hover:text-fg pointer-fine:min-block-9; }
+  #workspace [data-unread] div > [data-action="secondary"] { @apply text-accent; }
+  [data-unread] > div { @apply -mx-2; }
+  [data-meta] > [data-level] { @apply px-2 py-0.5 font-semibold; }
+  [data-status] { @apply rounded-md bg-field px-2 py-0.5 font-semibold text-fg; }
+  [data-status="IN_PROGRESS"] { @apply bg-accent/15 text-accent; }
+  [data-status="COMPLETED"] { @apply bg-status-ok/15 text-status-ok; }
+  [data-sos="TRIGGERED"] { @apply border-severity-critical/50 bg-severity-critical/8; }
+  [data-toolbar]:not([data-row]) > p { @apply order-1 basis-full text-sm text-fg-muted; }
+  /* A panel's main action sits beside its title until its form opens. */
+  @media (width >= theme(--breakpoint-sm)) {
+    [data-widget]:has(> h2 + :is([data-tool],[data-results]) > [data-action="primary"], > h2 + [data-results] > [data-tool] > [data-action="primary"]) {
+      grid-template-columns: 1fr auto;
+      > * { @apply col-span-full; }
+      > h2 { @apply col-span-1 self-center; }
+      > h2 + * { @apply col-span-1; container-type: normal; }
+    }
   }
+  #administration:not(:has(> [data-segments] [aria-pressed=true])) { @apply flex flex-wrap items-center justify-between; }
+  #profile h2 { @apply text-xl; }
+  #workspace summary { @apply list-none; }
+  /* Refreshing is a quiet utility; it must not compete with the work. */
+  #workspace [data-footer] > [data-action="primary"] { @apply border-border bg-field text-fg shadow-none hover:bg-surface-raised pointer-fine:min-block-9; }
+  #workspace [data-footer] > [data-action="secondary"] { @apply border-transparent bg-transparent px-2 text-fg-muted pointer-fine:min-block-9 hover:bg-field hover:text-fg; }
+  #workspace [data-footer] { @apply border-none pbs-0 text-xs; }
+  /* The page-level alert already names the danger; one red bar is enough. */
+  [data-body]:has(> aside) #incidents aside:has(> [role=alert]) { @apply hidden; }
   [data-command] > div:has([data-choice]) { @apply self-end; }
   [data-panel] aside [role=alert] { @apply text-sm; }
 }
 
 @layer utilities {
   [data-body]:has(> nav) { @apply gap-4; }
-  @media (width < 64rem) {
+  @media (width < theme(--breakpoint-lg)) {
     [data-body] > [data-greeting] { @apply hidden; }
   }
   [data-widget] [data-results] article button[aria-expanded] {
@@ -249,6 +297,7 @@
   [data-overview] #incident_map > p:has(svg) { @apply gap-2; }
   [data-overview] [data-segments] > [aria-pressed=true]::before { @apply hidden; }
   [data-overview] [data-map-grid] { @apply block-80 rounded-lg; }
+  [data-overview] #live_map { @apply block-128; }
   [data-cartography] [data-map-tools] { @apply flex-nowrap text-xs; }
   [data-map-tools] button { @apply shrink-0; }
   [data-cartography] [data-action] { @apply min-block-9 px-2 text-xs; }
@@ -275,7 +324,7 @@
   #workspace [data-results] table { @apply min-inline-96; }
   [data-results] thead { @apply sticky inset-bs-0 z-10 bg-surface-raised; }
   [data-results] :is(td,th) { @apply px-3 py-2 text-start text-sm; }
-  @media (width >= 64rem) {
+  @media (width >= theme(--breakpoint-lg)) {
     [data-body] > nav { @apply inset-be-4 flex flex-nowrap flex-col gap-1; }
     [data-body] > nav strong { @apply block; }
     [data-body] > nav > * { @apply shrink-0; }
@@ -285,25 +334,19 @@
     [data-overview] [data-activity] { @apply col-span-full; }
     [data-overview]:has(#incidents [data-command]) #dispatch { @apply col-span-full; }
   }
-  @media (width >= 80rem) {
+  @media (width >= theme(--breakpoint-xl)) {
     [data-overview] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, 1fr); }
     [data-overview] [data-activity] { @apply col-span-1; }
     [data-overview]:has(#incidents [data-command]) #incident_map { @apply col-span-2; }
-    [data-overview]:has([data-map-grid]) :is(#incidents, [data-activity], #incident_map) {
+    [data-overview]:has(:is([data-map-grid],#live_map)) :is(#incidents, [data-activity], #incident_map) {
       block-size: max(--spacing(144), calc(100dvh - --spacing(84)));
       @apply overflow-y-auto;
     }
     [data-overview]:has([data-map-grid]) #incidents:has([data-command]) { @apply block-auto; }
-    #workspace [data-overview] #incident_map:has([data-map-grid]) { grid-template-rows: auto auto minmax(0,1fr); }
+    #workspace [data-overview] #incident_map:has(:is([data-map-grid],#live_map)) { grid-template-rows: auto auto minmax(0,1fr); }
+    [data-overview] #live_map { block-size: 100%; }
     [data-overview] [data-cartography] { @apply flex min-block-0 flex-col; }
     [data-overview] [data-map-grid] { @apply min-block-52 flex-1; }
-    [data-agency] > div:has(> #dispatch [data-incident]):has(> #incident_map) {
-      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    }
-    [data-agency] > div:has(> #dispatch [data-incident]) > #incident_map {
-      @apply sticky inset-bs-4 overflow-y-auto;
-      max-block-size: calc(100dvh - --spacing(8));
-    }
     #incident_map [data-cartography] [data-map-grid] { @apply block-96; }
     [data-overview]:not(:has([data-map-grid])) #incident_map { @apply min-block-56; }
   }
@@ -333,7 +376,7 @@
     mask: radial-gradient(closest-side, transparent 90%, currentColor 90.5% 91.5%, transparent 92%);
   }
   /* Cropped dials keep part of the sweep inside the visible quadrant. */
-  :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] > span::after {
+  :is([data-identity],[data-incident],[data-appearance],#profile > form,[data-command],[data-widget]) > [data-bearing] > span::after {
     background: conic-gradient(from 208deg, transparent, var(--rs-gold) 68deg, transparent 69deg 120deg,
       --alpha(var(--rs-gold) / 60%) 188deg, transparent 189deg 240deg,
       --alpha(var(--rs-gold) / 60%) 308deg, transparent 309deg);
@@ -349,21 +392,21 @@
   }
   [data-mark] img { @apply relative; }
   [data-gauge] [data-bearing] > span::after { opacity: .85; }
-  :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] {
+  :is([data-identity],[data-incident],[data-appearance],#profile > form,[data-command],[data-widget]) > [data-bearing] {
     @apply -z-10;
     mask: linear-gradient(to left, currentColor, transparent 85%);
   }
-  [dir=rtl] :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] {
+  [dir=rtl] :is([data-identity],[data-incident],[data-appearance],#profile > form,[data-command],[data-widget]) > [data-bearing] {
     mask: linear-gradient(to right, currentColor, transparent 85%);
   }
-  [dir=rtl] :is([data-identity],[data-incident],[data-appearance],#profile,[data-command],[data-widget]) > [data-bearing] > span {
+  [dir=rtl] :is([data-identity],[data-incident],[data-appearance],#profile > form,[data-command],[data-widget]) > [data-bearing] > span {
     transform: scaleX(-1);
   }
   [data-appearance] { @apply isolate; }
   #profile, [data-command] { @apply relative isolate; }
   :is(#profile,[data-command],[data-widget]) > [data-bearing] { @apply max-block-40; }
   :is(#profile,[data-command],[data-widget]) > [data-bearing] > span { @apply -inset-bs-32 -end-16 block-60 inline-60; }
-  @media (width >= 64rem) {
+  @media (width >= theme(--breakpoint-lg)) {
     main:not(:has(nav,[data-services])) [data-mark] { @apply hidden; }
   }
   [data-identity] > [data-bearing] > span { @apply -end-20 -inset-bs-10 block-52 inline-52; }
@@ -412,3 +455,23 @@
     [data-bearing] { @apply hidden; }
   }
 }
+
+/* The map library ships white buttons in an unlayered sheet, so these rules stay unlayered too.
+   Its icons are dark drawings: the dark theme inverts them. */
+.maplibregl-map.maplibregl-map { font: inherit; }
+.maplibregl-map .maplibregl-ctrl-group:not(:empty) { @apply overflow-hidden rounded-lg border border-border bg-glass shadow-panel; }
+.maplibregl-map .maplibregl-ctrl-group button { @apply block-10 inline-10 bg-transparent; }
+.maplibregl-map .maplibregl-ctrl-group button + button { @apply border-bs border-border; }
+.maplibregl-map .maplibregl-ctrl-group button:not(:disabled):hover { @apply bg-field; }
+.maplibregl-map .maplibregl-ctrl-group button:focus-visible { @apply outline-2 -outline-offset-2 outline-accent; box-shadow: none; }
+[data-theme="dark"] .maplibregl-map .maplibregl-ctrl-group button .maplibregl-ctrl-icon { @apply invert; }
+.maplibregl-map .maplibregl-ctrl-scale { direction: ltr; @apply rounded-sm border-fg bg-glass text-fg; }
+#live_map:fullscreen { @apply rounded-none; }
+/* On a narrow map the search box leaves room for the controls; an opened panel may cover them. */
+[data-dock] { @apply scroll-px-10 scroll-py-18; }
+@container (inline-size >= theme(--container-3xl)) {
+  [data-dock] { @apply scroll-ps-100 scroll-pe-15; }
+}
+[data-dock] { max-inline-size: calc(100% - --spacing(20)); }
+[data-dock="open"] { max-inline-size: calc(100% - --spacing(6)); }
+@container (inline-size < theme(--container-lg)) { .maplibregl-map .maplibregl-ctrl-scale { @apply hidden; } }

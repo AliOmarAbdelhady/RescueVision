@@ -29,7 +29,7 @@ const profile: Profile = {
 const active = {
   id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
   lead_agency_id: incident, started_at: "2026-12-14T09:21:07Z", closed_at: null,
-  is_historical: false, participation_status: "ACTIVE",
+  is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null, participation_status: "ACTIVE",
 };
 const alert = {
   id: incident, user_id: actor, media_id: null, location: { lat: 30, lon: 31 }, location_error_m: 12, message: null,
@@ -328,4 +328,13 @@ test.each(["en", "ar"])("a failed queue read cannot leave an old count visible (
   await fireEvent.press(view.getByText(copy.t("sosSync")));
   await view.findByText(copy.t("fieldStorage"));
   expect(view.queryByText(old)).toBeNull();
+});
+
+test.each(["en", "ar"])("a responder with no incident learns whom to ask (%s)", async code => {
+  const copy = language(code);
+  const { view } = await setup(true, request => new URL(request.url).pathname.endsWith("/incidents")
+    ? Response.json({ items: [], next_cursor: null }) : undefined, copy);
+  expect(await view.findByText(copy.t("unassigned"))).toBeTruthy();
+  expect(view.getByText(copy.t("unassignedHelp"))).toBeTruthy();
+  expect(view.queryByText(copy.t("noIncidents"))).toBeNull();
 });

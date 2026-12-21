@@ -1,3 +1,4 @@
+import { MapPin, Pencil, Spline, VectorSquare, Zap } from "lucide-react";
 import { assetsForRules as kinds } from "@rescuevision/api";
 import { z } from "zod";
 import type { Hazards, components } from "@rescuevision/api";
@@ -45,13 +46,13 @@ export function AssetShape({ api, locale, id }: Props & { id?: string }) {
     return t("done");
   }
   return <>
-    <Command {...command} label={t(id ? "assetMovePoint" : "assetPoint")} inputs={[...fields, ...pointFields(t)]}
+    <Command icon={MapPin} {...command} label={t(id ? "assetMovePoint" : "assetPoint")} inputs={[...fields, ...pointFields(t)]}
       run={values => submit(values, { type: "Point", coordinates: point(t, values) })} />
-    <Command {...command} label={t(id ? "assetMoveLine" : "assetLine")} inputs={[...fields, ...pointFields(t),
+    <Command icon={Spline} {...command} label={t(id ? "assetMoveLine" : "assetLine")} inputs={[...fields, ...pointFields(t),
       { key: "endLat", label: t("endLatitude"), limit: 12, schema: degrees },
       { key: "endLon", label: t("endLongitude"), limit: 12, schema: degrees },
     ]} run={values => submit(values, line(t, values))} />
-    <Command {...command} label={t(id ? "assetMoveArea" : "assetArea")} inputs={[...fields, ...edges(t)]}
+    <Command icon={VectorSquare} {...command} label={t(id ? "assetMoveArea" : "assetArea")} inputs={[...fields, ...edges(t)]}
       run={values => submit(values, { type: "Polygon", coordinates: [ring(t, values)] })} />
   </>;
 }
@@ -60,7 +61,7 @@ export function AssetActions({ api, locale, row }: Props & { row: Row }) {
   const { t } = locale;
   const command = useCommand({ api, locale });
   return <>
-    <Command {...command} label={t("assetEdit")} inputs={details(t, row)} run={async values => {
+    <Command icon={Pencil} {...command} label={t("assetEdit")} inputs={details(t, row)} run={async values => {
       const data = attributes(values);
       const changed = { ...(data.operator !== row.operator ? { operator: data.operator } : {}),
         ...(data.voltage_kv !== row.voltage_kv ? { voltage_kv: data.voltage_kv } : {}) };
@@ -69,7 +70,7 @@ export function AssetActions({ api, locale, row }: Props & { row: Row }) {
       return t("done");
     }} />
     <AssetShape api={api} locale={locale} id={row.id} />
-    <Command {...command} label={t("assetSetPower")} inputs={[
+    <Command icon={Zap} {...command} label={t("assetSetPower")} inputs={[
       pick(t, "power_state", t("assetPower"), power),
       { key: "note", label: t("assetNote"), limit: 300, schema: z.string().trim().max(300) },
     ]} run={async values => {

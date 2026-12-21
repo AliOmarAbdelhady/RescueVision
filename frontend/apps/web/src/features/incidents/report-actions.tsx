@@ -1,3 +1,4 @@
+import { CircleCheck, Globe2, Pencil, Plus, SendHorizontal, Undo2 } from "lucide-react";
 import { Share } from "./share";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
@@ -21,7 +22,7 @@ export function Draft({ api, locale }: Panel) {
   const command = useCommand({ api, locale });
   return <>
     <p>{t("reportPeriod")}</p>
-    <Command {...command} label={t("reportNew")} inputs={[
+    <Command icon={Plus} {...command} label={t("reportNew")} inputs={[
       text("title", t("reportTitle"), "", 200), pick(t, "report_type", t("reportType"), types), reportLanguage(locale),
       { key: "period_from", label: t("reportStart"), limit: 40, schema: optional(date) },
       { key: "period_to", label: t("reportEnd"), limit: 40, schema: optional(date) },
@@ -68,26 +69,28 @@ export function ReportActions({ rejectRead, actor, row, api, locale }: Decision)
   }
   const generate = actor.permissions.includes("report.generate");
   const approve = actor.permissions.includes("report.approve");
-  if (row.status === "DRAFT" && generate && !approve) return <p role="note">{t("errors.report_draft_owner_required")}</p>;
-  if (actor.role_code !== "COMMANDER") return null;
   if (error) return <p role="alert">{error} {t("reportRecheck")}</p>;
   if (busy) return <p role="status">{t("loading")}</p>;
+  if (row.status === "DRAFT" && generate) return <>
+    <Command icon={Pencil} {...command} label={t("reportEdit")} inputs={[
+      ...(approve ? [text("title", t("reportTitle"), row.title, 200)] : []),
+      { key: "commentary", label: t("reportCommentary"), initial: row.commentary ?? "", limit: 10000, schema: z.string().max(10000) },
+    ]} run={values => act(() => api.edit(row, approve
+      ? { title: value(values, "title"), commentary: nullable(values.commentary) }
+      : { commentary: nullable(values.commentary) }))} />
+    <Command icon={SendHorizontal} {...command} label={t("reportSubmit")} run={() => act(() => api.submit(row))} />
+  </>;
+  if (actor.role_code !== "COMMANDER") return null;
   if (row.status === "PUBLISHED" && actor.permissions.includes("report.share")) {
     return <Share api={api} actor={actor} row={row} locale={locale} act={act} />;
   }
   if (!approve) return null;
-  if (row.status === "APPROVED") return <Command {...command} label={t("reportPublish")} run={() => act(() => api.publish(row))} />;
-  if (row.status === "DRAFT" && generate) return <>
-    <Command {...command} label={t("reportEdit")} inputs={[text("title", t("reportTitle"), row.title, 200),
-      { key: "commentary", label: t("reportCommentary"), initial: row.commentary ?? "", limit: 10000, schema: z.string().max(10000) },
-    ]} run={values => act(() => api.edit(row, { title: value(values, "title"), commentary: nullable(values.commentary) }))} />
-    <Command {...command} label={t("reportSubmit")} run={() => act(() => api.submit(row))} />
-  </>;
+  if (row.status === "APPROVED") return <Command icon={Globe2} {...command} label={t("reportPublish")} run={() => act(() => api.publish(row))} />;
   if (row.status === "PENDING_APPROVAL") return <>
-    <Command {...command} label={t("reportReturn")} inputs={[
+    <Command icon={Undo2} {...command} label={t("reportReturn")} inputs={[
       { key: "review_note", label: t("reportReviewNote"), limit: 2000, schema: z.string().trim().min(3).max(2000) },
     ]} run={values => act(() => api.sendBack(row, value(values, "review_note")))} />
-    <Command {...command} label={t("reportApprove")} inputs={[
+    <Command icon={CircleCheck} {...command} label={t("reportApprove")} inputs={[
       { key: "review_note", label: t("reportReviewNote"), limit: 2000, schema: z.string().max(2000) },
     ]} run={values => act(() => api.approve(row, nullable(values.review_note?.trim()) ?? undefined))} />
   </>;

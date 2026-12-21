@@ -19,7 +19,7 @@ const commander: Profile = {
   role_code: "COMMANDER", agency: { id: own, name: "Own" },
   mfa_enabled: false, permissions: ["incident.view", "mission.create", "mission.assign", "mission.update_status"],
 };
-const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: own, is_historical: false,
+const item = { id, name: "فيضان", severity: 3, status: "ACTIVE" as const, lead_agency_id: own, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
   participation_status: "ACTIVE" as const };
 const mission = (status: string, agency_id = own) => ({ id: missionId, incident_id: id, agency_id, code: "MSN-1",
   title: "بحث", mission_type: "SEARCH_RESCUE", priority: 2, status, target_zone_id: null, target_geom: null,
@@ -89,6 +89,22 @@ test("cancelling active work needs a reason, and a retry reuses its idempotency 
   expect(keys[0]).toBeTruthy();
   expect(keys[1]).toBe(keys[0]);
   expect(await writes[1]?.json()).toEqual({ status: "CANCELLED", note: "الطريق مغلق" });
+});
+
+test("an edit refused because the mission moved on keeps the draft and never claims success", async () => {
+  const user = userEvent.setup();
+  const { view, writes } = setup(commander, "ASSIGNED", () => Response.json({ status: 409, code: "mission_transition",
+    message_key: "errors.mission_transition" }, { status: 409, headers: { "content-type": "application/problem+json" } }));
+  await user.click(await view.findByRole("button", { name: "بحث" }));
+  await user.click(await view.findByRole("button", { name: t("editMission") }));
+  const title = view.getByRole("textbox", { name: t("missionTitle") });
+  await user.clear(title);
+  await user.type(title, "بحث ليلي");
+  await confirm(user, view);
+  expect(await view.findByText(t("errors.mission_transition"))).toBeTruthy();
+  expect((title as HTMLInputElement).value).toBe("بحث ليلي");
+  expect(view.queryByText(t("done"))).toBeNull();
+  expect(writes).toHaveLength(1);
 });
 
 test("another agency's mission offers progress only, never edit or cancel", async () => {

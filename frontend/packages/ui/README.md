@@ -29,6 +29,24 @@ The web Bearing decoration is hidden from assistive technology and ignores point
 input. Its parent provides the clipping boundary. Native section headings and
 identity panels receive decorative elements from the field shell through PanelScene.
 
+On native, use the quiet variant for housekeeping such as refresh, filters and
+mark as read, so it never competes with the task. Put every section heading on a
+FieldPanel: text directly on the photograph is not readable.
+
+`streets.ts` builds the street basemap style for both maps from theme colours.
+
 Use the pressed state for choices. Selected and expanded controls use a muted
 surface, with the solid brand fill reserved for primary actions. Keyboard focus
 uses a separate outline so it stays visible independently of selection.
+
+On web, pass a Lucide component as `icon` to `Action` or `Command` in the
+feature that uses it. The translated label stays the accessible name. Use
+`compact` for familiar recurring tools, such as refresh and edit. They show
+a label on touch screens and a tooltip with keyboard focus. Keep destructive
+commands labeled and use `destructive` for the two confirmation steps.
+For a list of people, `subject` displays the person beside the action glyph
+while the complete action label appears in the confirmation.
+
+Use `Toggle` for a binary setting with a known state. In command forms,
+choices with the values `yes` and `no` use a switch only when an initial
+answer is supplied. Unanswered choices retain an explicit blank prompt.

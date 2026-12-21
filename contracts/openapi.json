@@ -24,6 +24,104 @@
         "title": "AcceptInvitationIn",
         "type": "object"
       },
+      "AccessReceipt": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "DECLINED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "state",
+          "version",
+          "expires_at"
+        ],
+        "title": "AccessReceipt",
+        "type": "object"
+      },
+      "AccountInvitation": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invited_at": {
+            "format": "date-time",
+            "title": "Invited At",
+            "type": "string"
+          },
+          "kind": {
+            "description": "STAFF: access offered to you. AGENCY: your agency is asked to join.",
+            "enum": [
+              "STAFF",
+              "AGENCY"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "version",
+          "invited_at",
+          "expires_at"
+        ],
+        "title": "AccountInvitation",
+        "type": "object"
+      },
       "ActiveAlert": {
         "properties": {
           "id": {
@@ -533,6 +631,52 @@
         "title": "Analyze",
         "type": "object"
       },
+      "AnalyzeAccepted": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status_url": {
+            "title": "Status Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "revision",
+          "status_url"
+        ],
+        "title": "AnalyzeAccepted",
+        "type": "object"
+      },
+      "AnalyzeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "plan_digest": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Plan Digest",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "plan_digest"
+        ],
+        "title": "AnalyzeRequest",
+        "type": "object"
+      },
       "Answer": {
         "additionalProperties": false,
         "properties": {
@@ -564,6 +708,105 @@
           }
         },
         "title": "Approval",
+        "type": "object"
+      },
+      "AsHazard": {
+        "additionalProperties": false,
+        "properties": {
+          "hazard_type": {
+            "enum": [
+              "FLOOD_WATER",
+              "FIRE",
+              "SMOKE",
+              "DOWNED_POWER_LINE",
+              "GAS_LEAK",
+              "COLLAPSE_RISK",
+              "DEBRIS",
+              "SINKHOLE",
+              "CHEMICAL_SPILL"
+            ],
+            "title": "Hazard Type",
+            "type": "string"
+          },
+          "outcome": {
+            "const": "HAZARD",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "severity": {
+            "maximum": 5.0,
+            "minimum": 1.0,
+            "title": "Severity",
+            "type": "integer"
+          },
+          "water_depth_cm": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Cm"
+          }
+        },
+        "required": [
+          "outcome",
+          "hazard_type",
+          "severity"
+        ],
+        "title": "AsHazard",
+        "type": "object"
+      },
+      "AsRoadObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "const": "ROAD_OBSERVATION",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "road_condition": {
+            "enum": [
+              "CLEAR",
+              "DAMAGED",
+              "DEBRIS",
+              "FLOODED",
+              "BLOCKED",
+              "UNKNOWN"
+            ],
+            "title": "Road Condition",
+            "type": "string"
+          },
+          "segment_id": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 9.223372036854776e+18,
+            "title": "Segment Id",
+            "type": "integer"
+          },
+          "water_depth_cm": {
+            "anyOf": [
+              {
+                "maximum": 2000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Water Depth Cm"
+          }
+        },
+        "required": [
+          "outcome",
+          "segment_id",
+          "road_condition"
+        ],
+        "title": "AsRoadObservation",
         "type": "object"
       },
       "Assessment": {
@@ -922,6 +1165,12 @@
       "Assign": {
         "additionalProperties": false,
         "properties": {
+          "grant_access": {
+            "default": false,
+            "description": "Also give the people who need it access to this incident. Without it, missing access is refused with assignee_access_missing.",
+            "title": "Grant Access",
+            "type": "boolean"
+          },
           "team_id": {
             "anyOf": [
               {
@@ -960,6 +1209,27 @@
           }
         },
         "title": "Assign",
+        "type": "object"
+      },
+      "AssignIncident": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "ASSIGN_INCIDENT",
+            "title": "Action",
+            "type": "string"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "incident_id"
+        ],
+        "title": "AssignIncident",
         "type": "object"
       },
       "Assignment": {
@@ -1061,6 +1331,58 @@
           "responded_at"
         ],
         "title": "Assignment",
+        "type": "object"
+      },
+      "AssignmentCandidate": {
+        "properties": {
+          "access": {
+            "enum": [
+              "NONE",
+              "PENDING",
+              "ACTIVE"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "assignment_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The open offer or access, if any.",
+            "title": "Assignment Id"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "role_code": {
+            "enum": [
+              "ANALYST",
+              "FIELD_RESPONDER"
+            ],
+            "title": "Role Code",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id",
+          "full_name",
+          "role_code",
+          "access",
+          "assignment_id"
+        ],
+        "title": "AssignmentCandidate",
         "type": "object"
       },
       "Attributes": {
@@ -1218,6 +1540,1328 @@
           "positions"
         ],
         "title": "Batch",
+        "type": "object"
+      },
+      "BatchActionReceipt": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "DRAFT",
+              "UPLOADING",
+              "PREFLIGHT",
+              "READY",
+              "RUNNING",
+              "WAITING",
+              "COMPLETED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status_url": {
+            "title": "Status Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "state",
+          "status_url"
+        ],
+        "title": "BatchActionReceipt",
+        "type": "object"
+      },
+      "BatchArtifact": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "download_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Download Url"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ORTHOMOSAIC",
+              "MESH_3D_TILES",
+              "PREVIEW",
+              "DETECTIONS",
+              "BUILDINGS"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "layer_revision": {
+            "title": "Layer Revision",
+            "type": "integer"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "step_id": {
+            "format": "uuid",
+            "title": "Step Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "layer_revision",
+          "step_id",
+          "sha256",
+          "size_bytes",
+          "download_url",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "BatchArtifact",
+        "type": "object"
+      },
+      "BatchCancelRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "generation": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Generation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "generation"
+        ],
+        "title": "BatchCancelRequest",
+        "type": "object"
+      },
+      "BatchCounts": {
+        "properties": {
+          "by_media_kind": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Media Kind",
+            "type": "object"
+          },
+          "by_skip_reason": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Skip Reason",
+            "type": "object"
+          },
+          "by_stage": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By Stage",
+            "type": "object"
+          },
+          "by_state": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "By State",
+            "type": "object"
+          },
+          "declared_bytes": {
+            "minimum": 0.0,
+            "title": "Declared Bytes",
+            "type": "integer"
+          },
+          "skipped_files": {
+            "minimum": 0.0,
+            "title": "Skipped Files",
+            "type": "integer"
+          },
+          "total_files": {
+            "minimum": 0.0,
+            "title": "Total Files",
+            "type": "integer"
+          },
+          "uploaded_bytes": {
+            "minimum": 0.0,
+            "title": "Uploaded Bytes",
+            "type": "integer"
+          },
+          "uploaded_files": {
+            "minimum": 0.0,
+            "title": "Uploaded Files",
+            "type": "integer"
+          },
+          "verified_files": {
+            "minimum": 0.0,
+            "title": "Verified Files",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_files",
+          "uploaded_files",
+          "verified_files",
+          "skipped_files",
+          "declared_bytes",
+          "uploaded_bytes",
+          "by_stage",
+          "by_state",
+          "by_media_kind",
+          "by_skip_reason"
+        ],
+        "title": "BatchCounts",
+        "type": "object"
+      },
+      "BatchCreate": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 480,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "BatchCreate",
+        "type": "object"
+      },
+      "BatchEdit": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "maxLength": 480,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "revision"
+        ],
+        "title": "BatchEdit",
+        "type": "object"
+      },
+      "BatchFile": {
+        "properties": {
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "media_kind": {
+            "enum": [
+              "PHOTO",
+              "VIDEO",
+              "GEOTIFF",
+              "ARCHIVE",
+              "TILE_ARCHIVE",
+              "UNKNOWN"
+            ],
+            "title": "Media Kind",
+            "type": "string"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "product_target": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ORTHOMOSAIC",
+                  "MESH_3D_TILES"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Target"
+          },
+          "relative_path": {
+            "title": "Relative Path",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "duplicate_file",
+                  "unsupported_type",
+                  "corrupt_media",
+                  "missing_gps",
+                  "outside_incident_area",
+                  "size_limit_exceeded",
+                  "pixel_limit_exceeded",
+                  "archive_invalid",
+                  "excluded_by_user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Reason"
+          },
+          "state": {
+            "enum": [
+              "DECLARED",
+              "UPLOADING",
+              "UPLOADED",
+              "VERIFIED",
+              "SKIPPED",
+              "REJECTED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "upload_generation": {
+            "title": "Upload Generation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "client_id",
+          "relative_path",
+          "size_bytes",
+          "sha256",
+          "mime_type",
+          "media_kind",
+          "state",
+          "skip_reason",
+          "upload_generation",
+          "product_target",
+          "created_at"
+        ],
+        "title": "BatchFile",
+        "type": "object"
+      },
+      "BatchFileCorrected": {
+        "properties": {
+          "batch_revision": {
+            "description": "New batch revision after this correction; pass to the next edit.",
+            "minimum": 1.0,
+            "title": "Batch Revision",
+            "type": "integer"
+          },
+          "client_id": {
+            "title": "Client Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "media_kind": {
+            "enum": [
+              "PHOTO",
+              "VIDEO",
+              "GEOTIFF",
+              "ARCHIVE",
+              "TILE_ARCHIVE",
+              "UNKNOWN"
+            ],
+            "title": "Media Kind",
+            "type": "string"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "product_target": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ORTHOMOSAIC",
+                  "MESH_3D_TILES"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Target"
+          },
+          "relative_path": {
+            "title": "Relative Path",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "skip_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "duplicate_file",
+                  "unsupported_type",
+                  "corrupt_media",
+                  "missing_gps",
+                  "outside_incident_area",
+                  "size_limit_exceeded",
+                  "pixel_limit_exceeded",
+                  "archive_invalid",
+                  "excluded_by_user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Reason"
+          },
+          "state": {
+            "enum": [
+              "DECLARED",
+              "UPLOADING",
+              "UPLOADED",
+              "VERIFIED",
+              "SKIPPED",
+              "REJECTED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "upload_generation": {
+            "title": "Upload Generation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "client_id",
+          "relative_path",
+          "size_bytes",
+          "sha256",
+          "mime_type",
+          "media_kind",
+          "state",
+          "skip_reason",
+          "upload_generation",
+          "product_target",
+          "created_at",
+          "batch_revision"
+        ],
+        "title": "BatchFileCorrected",
+        "type": "object"
+      },
+      "BatchFileCorrection": {
+        "additionalProperties": false,
+        "properties": {
+          "altitude_m": {
+            "anyOf": [
+              {
+                "maximum": 20000.0,
+                "minimum": -500.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altitude M"
+          },
+          "exclude": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclude"
+          },
+          "lat": {
+            "anyOf": [
+              {
+                "maximum": 90.0,
+                "minimum": -90.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "maximum": 180.0,
+                "minimum": -180.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "reason"
+        ],
+        "title": "BatchFileCorrection",
+        "type": "object"
+      },
+      "BatchFileInput": {
+        "additionalProperties": false,
+        "properties": {
+          "client_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "product_target": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ORTHOMOSAIC",
+                  "MESH_3D_TILES"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Target"
+          },
+          "relative_path": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Relative Path",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "maximum": 2147483648.0,
+            "minimum": 1.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "client_id",
+          "relative_path",
+          "size_bytes",
+          "sha256"
+        ],
+        "title": "BatchFileInput",
+        "type": "object"
+      },
+      "BatchFilesAdd": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/BatchFileInput"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Entries",
+            "type": "array"
+          },
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "entries"
+        ],
+        "title": "BatchFilesAdd",
+        "type": "object"
+      },
+      "BatchFilesReceipt": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchFile"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batch_id",
+          "revision",
+          "items"
+        ],
+        "title": "BatchFilesReceipt",
+        "type": "object"
+      },
+      "BatchGroup": {
+        "properties": {
+          "camera_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Camera Model"
+          },
+          "file_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "File Ids",
+            "type": "array"
+          },
+          "group_key": {
+            "title": "Group Key",
+            "type": "string"
+          },
+          "media_kind": {
+            "enum": [
+              "PHOTO",
+              "VIDEO",
+              "GEOTIFF",
+              "ARCHIVE",
+              "TILE_ARCHIVE",
+              "UNKNOWN"
+            ],
+            "title": "Media Kind",
+            "type": "string"
+          },
+          "needs_review_reasons": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Needs Review Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "group_key",
+          "media_kind",
+          "file_ids",
+          "needs_review_reasons"
+        ],
+        "title": "BatchGroup",
+        "type": "object"
+      },
+      "BatchProposal": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "frame_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Frame Index"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProposalLocation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "review_state": {
+            "enum": [
+              "PENDING",
+              "CONFIRMED",
+              "CORRECTED",
+              "REJECTED"
+            ],
+            "title": "Review State",
+            "type": "string"
+          },
+          "source_file_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source File Id"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "kind",
+          "review_state",
+          "source_file_id",
+          "frame_index",
+          "model_name",
+          "model_version",
+          "confidence",
+          "location",
+          "created_at"
+        ],
+        "title": "BatchProposal",
+        "type": "object"
+      },
+      "BatchResumeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "BatchResumeRequest",
+        "type": "object"
+      },
+      "BatchStep": {
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "blocker_codes": {
+            "items": {
+              "enum": [
+                "model_unapproved",
+                "capability_disabled",
+                "missing_orthomosaic",
+                "missing_mesh",
+                "missing_gps",
+                "upstream_failed"
+              ],
+              "type": "string"
+            },
+            "title": "Blocker Codes",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "stage": {
+            "enum": [
+              "VERIFY",
+              "PREFLIGHT",
+              "ORTHOMOSAIC",
+              "MESH_3D_TILES",
+              "PERSON_DETECTION",
+              "BUILDING_DAMAGE",
+              "HAZARD_DETECTION"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "RUNNING",
+              "SUCCEEDED",
+              "FAILED",
+              "CANCELLED",
+              "WAITING_MODEL",
+              "WAITING_CAPABILITY",
+              "WAITING_INPUT"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "units_done": {
+            "title": "Units Done",
+            "type": "integer"
+          },
+          "units_total": {
+            "title": "Units Total",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "state",
+          "attempt",
+          "units_done",
+          "units_total",
+          "blocker_codes",
+          "reason_code",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BatchStep",
+        "type": "object"
+      },
+      "BatchSummary": {
+        "properties": {
+          "allowed_actions": {
+            "items": {
+              "enum": [
+                "EDIT",
+                "ADD_FILES",
+                "PREFLIGHT",
+                "ANALYZE",
+                "RESUME",
+                "CANCEL",
+                "ADD_SUPPLEMENTAL"
+              ],
+              "type": "string"
+            },
+            "title": "Allowed Actions",
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/BatchCounts"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "generation": {
+            "title": "Generation",
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/BatchGroup"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "format": "uuid",
+            "title": "Incident Id",
+            "type": "string"
+          },
+          "max_concurrent_files": {
+            "default": 4,
+            "title": "Max Concurrent Files",
+            "type": "integer"
+          },
+          "max_files_per_request": {
+            "default": 100,
+            "title": "Max Files Per Request",
+            "type": "integer"
+          },
+          "max_page_size": {
+            "default": 100,
+            "title": "Max Page Size",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "part_size": {
+            "default": 8388608,
+            "title": "Part Size",
+            "type": "integer"
+          },
+          "plan_digest": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Digest"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "DRAFT",
+              "UPLOADING",
+              "PREFLIGHT",
+              "READY",
+              "RUNNING",
+              "WAITING",
+              "COMPLETED",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "incident_id",
+          "parent_id",
+          "name",
+          "revision",
+          "generation",
+          "state",
+          "plan_digest",
+          "allowed_actions",
+          "counts",
+          "created_at",
+          "updated_at",
+          "expires_at"
+        ],
+        "title": "BatchSummary",
+        "type": "object"
+      },
+      "Board": {
+        "properties": {
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/BoardFeature"
+            },
+            "maxItems": 5000,
+            "title": "Features",
+            "type": "array"
+          },
+          "type": {
+            "const": "FeatureCollection",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ],
+        "title": "Board",
+        "type": "object"
+      },
+      "BoardFeature": {
+        "properties": {
+          "geometry": {
+            "additionalProperties": true,
+            "title": "Geometry",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/BoardProperties"
+          },
+          "type": {
+            "const": "Feature",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "geometry",
+          "properties"
+        ],
+        "title": "BoardFeature",
+        "type": "object"
+      },
+      "BoardProperties": {
+        "description": "What a map marker says. Category and status are codes the client translates.",
+        "properties": {
+          "agency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency"
+          },
+          "available": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available"
+          },
+          "capacity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "depth_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Depth Cm"
+          },
+          "height_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height M"
+          },
+          "layer": {
+            "enum": [
+              "area",
+              "building",
+              "road",
+              "hazard",
+              "asset",
+              "alert",
+              "zone",
+              "facility",
+              "case",
+              "mission",
+              "route",
+              "sos"
+            ],
+            "title": "Layer",
+            "type": "string"
+          },
+          "mission_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mission Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "people": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People"
+          },
+          "severity": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "use": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Use"
+          }
+        },
+        "required": [
+          "layer",
+          "category"
+        ],
+        "title": "BoardProperties",
         "type": "object"
       },
       "Building": {
@@ -1675,6 +3319,36 @@
           "intent_id"
         ],
         "title": "BuildingImport",
+        "type": "object"
+      },
+      "Capabilities": {
+        "description": "What the reader may do in this incident now.",
+        "properties": {
+          "analyze": {
+            "title": "Analyze",
+            "type": "boolean"
+          },
+          "manage_roster": {
+            "title": "Manage Roster",
+            "type": "boolean"
+          },
+          "operations": {
+            "description": "Read its operational content, not only this header.",
+            "title": "Operations",
+            "type": "boolean"
+          },
+          "upload": {
+            "title": "Upload",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "operations",
+          "manage_roster",
+          "upload",
+          "analyze"
+        ],
+        "title": "Capabilities",
         "type": "object"
       },
       "Capture": {
@@ -2785,6 +4459,44 @@
         "title": "Complete",
         "type": "object"
       },
+      "CompleteFileRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "manifest_sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "title": "Manifest Sha256",
+            "type": "string"
+          },
+          "multipart_etags": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Part"
+                },
+                "maxItems": 256,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multipart Etags"
+          },
+          "upload_generation": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Upload Generation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "upload_generation",
+          "manifest_sha256"
+        ],
+        "title": "CompleteFileRequest",
+        "type": "object"
+      },
       "Compute": {
         "additionalProperties": false,
         "properties": {
@@ -2826,6 +4538,32 @@
           "code"
         ],
         "title": "ConfirmIn",
+        "type": "object"
+      },
+      "ConfirmedPart": {
+        "properties": {
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "part_number": {
+            "maximum": 256.0,
+            "minimum": 1.0,
+            "title": "Part Number",
+            "type": "integer"
+          },
+          "size_bytes": {
+            "minimum": 1.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "part_number",
+          "size_bytes",
+          "etag"
+        ],
+        "title": "ConfirmedPart",
         "type": "object"
       },
       "Convert": {
@@ -3205,6 +4943,29 @@
               }
             ],
             "title": "Case Id"
+          },
+          "hazard_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hazard Id"
+          },
+          "observation_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observation Id"
           },
           "request_id": {
             "format": "uuid",
@@ -4114,6 +5875,117 @@
         "title": "FieldError",
         "type": "object"
       },
+      "FileAccepted": {
+        "properties": {
+          "file_id": {
+            "format": "uuid",
+            "title": "File Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "DECLARED",
+              "UPLOADING",
+              "UPLOADED",
+              "VERIFIED",
+              "SKIPPED",
+              "REJECTED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "status_url": {
+            "title": "Status Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id",
+          "state",
+          "status_url"
+        ],
+        "title": "FileAccepted",
+        "type": "object"
+      },
+      "FileDownload": {
+        "properties": {
+          "download_url": {
+            "title": "Download Url",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "file_id": {
+            "format": "uuid",
+            "title": "File Id",
+            "type": "string"
+          },
+          "mime_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mime Type"
+          },
+          "relative_path": {
+            "title": "Relative Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_id",
+          "relative_path",
+          "mime_type",
+          "download_url",
+          "expires_at"
+        ],
+        "title": "FileDownload",
+        "type": "object"
+      },
+      "FileParts": {
+        "properties": {
+          "confirmed": {
+            "items": {
+              "$ref": "#/components/schemas/ConfirmedPart"
+            },
+            "title": "Confirmed",
+            "type": "array"
+          },
+          "file_id": {
+            "format": "uuid",
+            "title": "File Id",
+            "type": "string"
+          },
+          "part_size": {
+            "title": "Part Size",
+            "type": "integer"
+          },
+          "total_parts": {
+            "title": "Total Parts",
+            "type": "integer"
+          },
+          "upload_generation": {
+            "title": "Upload Generation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_id",
+          "upload_generation",
+          "part_size",
+          "total_parts",
+          "confirmed"
+        ],
+        "title": "FileParts",
+        "type": "object"
+      },
       "Fix": {
         "additionalProperties": false,
         "properties": {
@@ -4233,6 +6105,43 @@
           "coordinates"
         ],
         "title": "Footprint",
+        "type": "object"
+      },
+      "GrantAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "DIRECT: when access ends. INVITE: the deadline to answer, 24 hours if unset.",
+            "title": "Expires At"
+          },
+          "mode": {
+            "default": "DIRECT",
+            "enum": [
+              "DIRECT",
+              "INVITE"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "title": "GrantAccess",
         "type": "object"
       },
       "Hazard": {
@@ -5064,6 +6973,12 @@
             "title": "Candidates",
             "type": "array"
           },
+          "citizen_id": {
+            "description": "For the platform admin, if the account is abusive.",
+            "format": "uuid",
+            "title": "Citizen Id",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -5165,10 +7080,74 @@
           "location_accuracy_m",
           "people_count",
           "description",
+          "citizen_id",
           "media_ids",
           "candidates"
         ],
         "title": "IntakeDetail",
+        "type": "object"
+      },
+      "InvitationAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "accept": {
+            "title": "Accept",
+            "type": "boolean"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accept",
+          "version"
+        ],
+        "title": "InvitationAnswer",
+        "type": "object"
+      },
+      "InvitationReceipt": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only after acceptance.",
+            "title": "Incident Id"
+          },
+          "kind": {
+            "enum": [
+              "STAFF",
+              "AGENCY"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "accepted",
+          "incident_id"
+        ],
+        "title": "InvitationReceipt",
         "type": "object"
       },
       "Invite": {
@@ -5557,6 +7536,45 @@
             "title": "Age Seconds",
             "type": "integer"
           },
+          "agency_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "GOVERNMENT",
+                  "POLICE",
+                  "EMS",
+                  "FIRE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Type"
+          },
+          "call_sign": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Call Sign"
+          },
+          "full_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Full Name"
+          },
           "geom": {
             "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
           },
@@ -5580,6 +7598,17 @@
             "format": "date-time",
             "title": "Recorded At",
             "type": "string"
+          },
+          "team_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Name"
           },
           "user_id": {
             "format": "uuid",
@@ -6964,6 +8993,14 @@
             "title": "Segment Ids",
             "type": "array"
           },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
           "unverified": {
             "items": {
               "type": "integer"
@@ -6984,85 +9021,33 @@
         "title": "Option",
         "type": "object"
       },
-      "OtherTarget": {
-        "additionalProperties": false,
+      "Page_AccountInvitation_": {
         "properties": {
-          "hazard_type": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AccountInvitation"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
             "anyOf": [
               {
-                "maxLength": 40,
                 "type": "string"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Hazard Type"
-          },
-          "outcome": {
-            "enum": [
-              "HAZARD",
-              "ROAD_OBSERVATION"
-            ],
-            "title": "Outcome",
-            "type": "string"
-          },
-          "road_condition": {
-            "anyOf": [
-              {
-                "maxLength": 40,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Road Condition"
-          },
-          "segment_id": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 9.223372036854776e+18,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Segment Id"
-          },
-          "severity": {
-            "anyOf": [
-              {
-                "maximum": 5.0,
-                "minimum": 1.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Severity"
-          },
-          "water_depth_cm": {
-            "anyOf": [
-              {
-                "maximum": 2000.0,
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Water Depth Cm"
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
           }
         },
         "required": [
-          "outcome"
+          "items",
+          "next_cursor"
         ],
-        "title": "OtherTarget",
+        "title": "Page[AccountInvitation]",
         "type": "object"
       },
       "Page_ActiveAlert_": {
@@ -7181,6 +9166,35 @@
         "title": "Page[Asset]",
         "type": "object"
       },
+      "Page_AssignmentCandidate_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssignmentCandidate"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[AssignmentCandidate]",
+        "type": "object"
+      },
       "Page_AuditEntryOut_": {
         "properties": {
           "items": {
@@ -7208,6 +9222,151 @@
           "next_cursor"
         ],
         "title": "Page[AuditEntryOut]",
+        "type": "object"
+      },
+      "Page_BatchArtifact_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchArtifact"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[BatchArtifact]",
+        "type": "object"
+      },
+      "Page_BatchFile_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchFile"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[BatchFile]",
+        "type": "object"
+      },
+      "Page_BatchProposal_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchProposal"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[BatchProposal]",
+        "type": "object"
+      },
+      "Page_BatchStep_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchStep"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[BatchStep]",
+        "type": "object"
+      },
+      "Page_BatchSummary_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[BatchSummary]",
         "type": "object"
       },
       "Page_Building_": {
@@ -7848,6 +10007,35 @@
         "title": "Page[ReportSummary]",
         "type": "object"
       },
+      "Page_RosterEntry_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RosterEntry"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[RosterEntry]",
+        "type": "object"
+      },
       "Page_Rule_": {
         "properties": {
           "items": {
@@ -7993,6 +10181,35 @@
         "title": "Page[Track]",
         "type": "object"
       },
+      "Page_Unmatched_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Unmatched"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pass as ?cursor= for the next page; null on the last.",
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Unmatched]",
+        "type": "object"
+      },
       "Page_UserOut_": {
         "properties": {
           "items": {
@@ -8109,6 +10326,27 @@
             "title": "Agency Id",
             "type": "string"
           },
+          "agency_name": {
+            "title": "Agency Name",
+            "type": "string"
+          },
+          "agency_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "GOVERNMENT",
+                  "POLICE",
+                  "EMS",
+                  "FIRE"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agency Type"
+          },
           "invited_at": {
             "format": "date-time",
             "title": "Invited At",
@@ -8146,6 +10384,7 @@
         },
         "required": [
           "agency_id",
+          "agency_name",
           "participation",
           "status",
           "invited_at",
@@ -8462,6 +10701,79 @@
         "title": "Pose",
         "type": "object"
       },
+      "PowerState": {
+        "additionalProperties": false,
+        "properties": {
+          "asset_id": {
+            "format": "uuid",
+            "title": "Asset Id",
+            "type": "string"
+          },
+          "observed_at": {
+            "format": "date-time",
+            "title": "Observed At",
+            "type": "string"
+          },
+          "power_state": {
+            "enum": [
+              "UNKNOWN",
+              "ENERGIZED",
+              "DE_ENERGIZED"
+            ],
+            "title": "Power State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "asset_id",
+          "power_state",
+          "observed_at"
+        ],
+        "title": "PowerState",
+        "type": "object"
+      },
+      "PowerStates": {
+        "additionalProperties": false,
+        "properties": {
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/PowerState"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Updates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "updates"
+        ],
+        "title": "PowerStates",
+        "type": "object"
+      },
+      "PowerStatesApplied": {
+        "properties": {
+          "accepted": {
+            "description": "Assets changed. An older reading changes nothing.",
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "alert_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Alert Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "accepted",
+          "alert_ids"
+        ],
+        "title": "PowerStatesApplied",
+        "type": "object"
+      },
       "Preference": {
         "additionalProperties": false,
         "properties": {
@@ -8478,6 +10790,46 @@
           "preferred_language"
         ],
         "title": "Preference",
+        "type": "object"
+      },
+      "PreflightAccepted": {
+        "properties": {
+          "batch_id": {
+            "format": "uuid",
+            "title": "Batch Id",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "status_url": {
+            "title": "Status Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "batch_id",
+          "revision",
+          "status_url"
+        ],
+        "title": "PreflightAccepted",
+        "type": "object"
+      },
+      "PreflightRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision"
+        ],
+        "title": "PreflightRequest",
         "type": "object"
       },
       "Preset": {
@@ -8749,6 +11101,140 @@
           "reason"
         ],
         "title": "Proposal",
+        "type": "object"
+      },
+      "ProposalLocation": {
+        "properties": {
+          "lat": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Lat",
+            "type": "number"
+          },
+          "lon": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Lon",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "ProposalLocation",
+        "type": "object"
+      },
+      "ProposalReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "correction": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correction"
+          },
+          "decision": {
+            "enum": [
+              "CONFIRMED",
+              "CORRECTED",
+              "REJECTED"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "minLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "decision"
+        ],
+        "title": "ProposalReviewRequest",
+        "type": "object"
+      },
+      "ProposalReviewed": {
+        "properties": {
+          "proposal_id": {
+            "format": "uuid",
+            "title": "Proposal Id",
+            "type": "string"
+          },
+          "review_state": {
+            "enum": [
+              "CONFIRMED",
+              "CORRECTED",
+              "REJECTED"
+            ],
+            "title": "Review State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "proposal_id",
+          "review_state",
+          "version"
+        ],
+        "title": "ProposalReviewed",
+        "type": "object"
+      },
+      "Proposed": {
+        "properties": {
+          "assessment_id": {
+            "format": "uuid",
+            "title": "Assessment Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assessment_id"
+        ],
+        "title": "Proposed",
         "type": "object"
       },
       "RaiseAlert": {
@@ -9062,6 +11548,29 @@
           "reason"
         ],
         "title": "Reject",
+        "type": "object"
+      },
+      "RejectUnmatched": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "REJECT",
+            "title": "Action",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "pattern": "\\S",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action",
+          "reason"
+        ],
+        "title": "RejectUnmatched",
         "type": "object"
       },
       "Repair-Input": {
@@ -9790,6 +12299,92 @@
         "title": "ReviewResult",
         "type": "object"
       },
+      "RevokeAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Reason",
+            "type": "string"
+          },
+          "version": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "reason"
+        ],
+        "title": "RevokeAccess",
+        "type": "object"
+      },
+      "RevokeReceipt": {
+        "properties": {
+          "closed_at": {
+            "format": "date-time",
+            "title": "Closed At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "open_mission_count": {
+            "description": "Unfinished missions still assigned to the person or their team.",
+            "minimum": 0.0,
+            "title": "Open Mission Count",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "DECLINED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "state",
+          "version",
+          "expires_at",
+          "closed_at",
+          "open_mission_count"
+        ],
+        "title": "RevokeReceipt",
+        "type": "object"
+      },
       "RoleOut": {
         "properties": {
           "code": {
@@ -9847,6 +12442,116 @@
           "permissions"
         ],
         "title": "RolesOut",
+        "type": "object"
+      },
+      "RosterEntry": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "closed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed At"
+          },
+          "closed_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a manager wrote, or participation_ended or account_changed.",
+            "title": "Closed Reason"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the offer or the access ends; null for access without an end.",
+            "title": "Expires At"
+          },
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invited_at": {
+            "format": "date-time",
+            "title": "Invited At",
+            "type": "string"
+          },
+          "role_code": {
+            "enum": [
+              "ANALYST",
+              "FIELD_RESPONDER"
+            ],
+            "title": "Role Code",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "PENDING",
+              "ACTIVE",
+              "DECLINED",
+              "REVOKED",
+              "EXPIRED"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "title": "User Id",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "full_name",
+          "role_code",
+          "state",
+          "version",
+          "invited_at",
+          "accepted_at",
+          "expires_at",
+          "closed_at",
+          "closed_reason"
+        ],
+        "title": "RosterEntry",
         "type": "object"
       },
       "Rule": {
@@ -10703,6 +13408,85 @@
         "title": "Share",
         "type": "object"
       },
+      "SignPartsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "part_numbers": {
+            "items": {
+              "maximum": 256.0,
+              "minimum": 1.0,
+              "type": "integer"
+            },
+            "maxItems": 64,
+            "minItems": 1,
+            "title": "Part Numbers",
+            "type": "array"
+          },
+          "upload_generation": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Upload Generation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "upload_generation",
+          "part_numbers"
+        ],
+        "title": "SignPartsRequest",
+        "type": "object"
+      },
+      "SignedPart": {
+        "properties": {
+          "part_number": {
+            "title": "Part Number",
+            "type": "integer"
+          },
+          "put_url": {
+            "title": "Put Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "part_number",
+          "put_url"
+        ],
+        "title": "SignedPart",
+        "type": "object"
+      },
+      "SignedParts": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "file_id": {
+            "format": "uuid",
+            "title": "File Id",
+            "type": "string"
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/SignedPart"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "upload_generation": {
+            "title": "Upload Generation",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "file_id",
+          "upload_generation",
+          "expires_at",
+          "parts"
+        ],
+        "title": "SignedParts",
+        "type": "object"
+      },
       "Similar": {
         "additionalProperties": false,
         "properties": {
@@ -10739,6 +13523,39 @@
           }
         },
         "title": "Similar",
+        "type": "object"
+      },
+      "Standing": {
+        "description": "Whether a citizen account may send requests.",
+        "properties": {
+          "blocked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked At"
+          },
+          "citizen_id": {
+            "format": "uuid",
+            "title": "Citizen Id",
+            "type": "string"
+          },
+          "is_blocked": {
+            "title": "Is Blocked",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "citizen_id",
+          "is_blocked",
+          "blocked_at"
+        ],
+        "title": "Standing",
         "type": "object"
       },
       "Status": {
@@ -10831,6 +13648,91 @@
         "title": "StatusChange",
         "type": "object"
       },
+      "Step": {
+        "properties": {
+          "at": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "length_m": {
+            "title": "Length M",
+            "type": "number"
+          },
+          "street": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Street"
+          },
+          "turn": {
+            "enum": [
+              "DEPART",
+              "CONTINUE",
+              "SLIGHT_LEFT",
+              "LEFT",
+              "SHARP_LEFT",
+              "SLIGHT_RIGHT",
+              "RIGHT",
+              "SHARP_RIGHT",
+              "UTURN"
+            ],
+            "title": "Turn",
+            "type": "string"
+          }
+        },
+        "required": [
+          "turn",
+          "street",
+          "length_m",
+          "at"
+        ],
+        "title": "Step",
+        "type": "object"
+      },
+      "StepAccepted": {
+        "properties": {
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "status_url": {
+            "title": "Status Url",
+            "type": "string"
+          },
+          "step_id": {
+            "format": "uuid",
+            "title": "Step Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step_id",
+          "attempt",
+          "status_url"
+        ],
+        "title": "StepAccepted",
+        "type": "object"
+      },
+      "StepRetryRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Attempt",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attempt"
+        ],
+        "title": "StepRetryRequest",
+        "type": "object"
+      },
       "SuspendedOut": {
         "properties": {
           "sessions_ended": {
@@ -10916,6 +13818,19 @@
       "TeamCreate": {
         "additionalProperties": false,
         "properties": {
+          "agency_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for the platform admin, who has no agency; else your own.",
+            "title": "Agency Id"
+          },
           "home_base": {
             "anyOf": [
               {
@@ -11248,17 +14163,8 @@
         "title": "Transition",
         "type": "object"
       },
-      "Triage": {
-        "additionalProperties": false,
+      "Triaged": {
         "properties": {
-          "action": {
-            "enum": [
-              "ASSIGN_INCIDENT",
-              "REJECT"
-            ],
-            "title": "Action",
-            "type": "string"
-          },
           "incident_id": {
             "anyOf": [
               {
@@ -11271,24 +14177,30 @@
             ],
             "title": "Incident Id"
           },
-          "reason": {
-            "anyOf": [
-              {
-                "maxLength": 500,
-                "minLength": 3,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RECEIVED",
+              "VERIFYING",
+              "VERIFIED",
+              "DUPLICATE",
+              "REJECTED",
+              "CONVERTED"
             ],
-            "title": "Reason"
+            "title": "Status",
+            "type": "string"
           }
         },
         "required": [
-          "action"
+          "request_id",
+          "status",
+          "incident_id"
         ],
-        "title": "Triage",
+        "title": "Triaged",
         "type": "object"
       },
       "Unblock": {
@@ -11418,6 +14330,111 @@
           "cost_per_m2_high"
         ],
         "title": "UnitRate",
+        "type": "object"
+      },
+      "Unmatched": {
+        "properties": {
+          "citizen_id": {
+            "format": "uuid",
+            "title": "Citizen Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/rescuevision_api__core__inputs__Point"
+          },
+          "location_accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Accuracy M"
+          },
+          "people_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "People Count"
+          },
+          "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rejection Reason"
+          },
+          "request_type": {
+            "enum": [
+              "TRAPPED",
+              "INJURED",
+              "MEDICAL",
+              "FIRE",
+              "HAZARD",
+              "MISSING_PERSON",
+              "OTHER"
+            ],
+            "title": "Request Type",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "RECEIVED",
+              "VERIFYING",
+              "VERIFIED",
+              "DUPLICATE",
+              "REJECTED",
+              "CONVERTED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "request_type",
+          "created_at",
+          "status",
+          "rejection_reason",
+          "location",
+          "location_accuracy_m",
+          "people_count",
+          "description",
+          "citizen_id"
+        ],
+        "title": "Unmatched",
         "type": "object"
       },
       "UpdateProfile": {
@@ -11821,6 +14838,19 @@
       "VehicleCreate": {
         "additionalProperties": false,
         "properties": {
+          "agency_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Required for the platform admin, who has no agency; else your own.",
+            "title": "Agency Id"
+          },
           "call_sign": {
             "maxLength": 40,
             "minLength": 1,
@@ -12489,6 +15519,15 @@
             ],
             "title": "Location Error M"
           },
+          "media_ids": {
+            "description": "Photos: open one through /media/{media_id}/download-url.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Media Ids",
+            "type": "array"
+          },
           "observed_at": {
             "format": "date-time",
             "title": "Observed At",
@@ -12530,7 +15569,8 @@
           "location_error_m",
           "observed_at",
           "expires_at",
-          "alert_ids"
+          "alert_ids",
+          "media_ids"
         ],
         "title": "Detail",
         "type": "object"
@@ -13250,6 +16290,19 @@
       },
       "rescuevision_api__incidents__schemas__Detail": {
         "properties": {
+          "access_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the reader's own assignment ends; null without an end.",
+            "title": "Access Expires At"
+          },
           "agencies": {
             "items": {
               "$ref": "#/components/schemas/Participant"
@@ -13259,6 +16312,9 @@
           },
           "area": {
             "$ref": "#/components/schemas/MultiPolygonIn"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
           },
           "closed_at": {
             "anyOf": [
@@ -13366,6 +16422,8 @@
           "started_at",
           "closed_at",
           "participation_status",
+          "capabilities",
+          "access_expires_at",
           "area",
           "agencies",
           "next_cursor"
@@ -13375,6 +16433,22 @@
       },
       "rescuevision_api__incidents__schemas__Summary": {
         "properties": {
+          "access_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the reader's own assignment ends; null without an end.",
+            "title": "Access Expires At"
+          },
+          "capabilities": {
+            "$ref": "#/components/schemas/Capabilities"
+          },
           "closed_at": {
             "anyOf": [
               {
@@ -13469,7 +16543,9 @@
           "is_historical",
           "started_at",
           "closed_at",
-          "participation_status"
+          "participation_status",
+          "capabilities",
+          "access_expires_at"
         ],
         "title": "Summary",
         "type": "object"
@@ -13778,6 +16854,14 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "steps": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Step"
+            },
+            "title": "Steps",
+            "type": "array"
           },
           "unverified": {
             "items": {
@@ -14322,8 +17406,75 @@
     "/api/v1/admin/citizen-requests/unmatched": {
       "get": {
         "operationId": "unmatched_requests_api_v1_admin_citizen_requests_unmatched_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "request_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "TRAPPED",
+                    "INJURED",
+                    "MEDICAL",
+                    "FIRE",
+                    "HAZARD",
+                    "MISSING_PERSON",
+                    "OTHER"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Request Type"
+            }
+          }
+        ],
         "responses": {
-          "403": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Unmatched_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -14369,22 +17520,37 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Triage"
+                "discriminator": {
+                  "mapping": {
+                    "ASSIGN_INCIDENT": "#/components/schemas/AssignIncident",
+                    "REJECT": "#/components/schemas/RejectUnmatched"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AssignIncident"
+                  },
+                  {
+                    "$ref": "#/components/schemas/RejectUnmatched"
+                  }
+                ],
+                "title": "Body"
               }
             }
           },
           "required": true
         },
         "responses": {
-          "403": {
+          "200": {
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/Triaged"
                 }
               }
             },
-            "description": "Problem details (RFC 9457)."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -14439,15 +17605,15 @@
           "required": true
         },
         "responses": {
-          "403": {
+          "200": {
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/Standing"
                 }
               }
             },
-            "description": "Problem details (RFC 9457)."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -14489,18 +17655,48 @@
               "title": "Citizen Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
-          "403": {
+          "200": {
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/Page_HelpRequest_"
                 }
               }
             },
-            "description": "Problem details (RFC 9457)."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -14555,15 +17751,15 @@
           "required": true
         },
         "responses": {
-          "403": {
+          "200": {
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/Standing"
                 }
               }
             },
-            "description": "Problem details (RFC 9457)."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -16862,6 +20058,24 @@
               ],
               "title": "Participation Status"
             }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
           }
         ],
         "responses": {
@@ -17558,6 +20772,441 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/assignment-candidates": {
+      "get": {
+        "operationId": "list_assignment_candidates_api_v1_incidents__incident_id__assignment_candidates_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 100,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "role_code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ANALYST",
+                    "FIELD_RESPONDER"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Role Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Team Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "access",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "NONE",
+                    "PENDING",
+                    "ACTIVE"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Access"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AssignmentCandidate_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Assignment Candidates",
+        "tags": [
+          "incident roster"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/assignments": {
+      "get": {
+        "operationId": "list_incident_assignments_api_v1_incidents__incident_id__assignments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDING",
+                    "ACTIVE",
+                    "DECLINED",
+                    "REVOKED",
+                    "EXPIRED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RosterEntry_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Incident Assignments",
+        "tags": [
+          "incident roster"
+        ]
+      },
+      "post": {
+        "operationId": "assign_to_incident_api_v1_incidents__incident_id__assignments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Assign To Incident",
+        "tags": [
+          "incident roster"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/assignments/{assignment_id}/revoke": {
+      "post": {
+        "operationId": "revoke_incident_assignment_api_v1_incidents__incident_id__assignments__assignment_id__revoke_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assignment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Assignment Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeAccess"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Revoke Incident Assignment",
+        "tags": [
+          "incident roster"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/buildings": {
       "get": {
         "operationId": "list_buildings_api_v1_incidents__incident_id__buildings_get",
@@ -18176,15 +21825,15 @@
           "required": true
         },
         "responses": {
-          "403": {
+          "201": {
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/Proposed"
                 }
               }
             },
-            "description": "Problem details (RFC 9457)."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -20684,7 +24333,16 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
+                "discriminator": {
+                  "mapping": {
+                    "HAZARD": "#/components/schemas/AsHazard",
+                    "LINK_CASE": "#/components/schemas/LinkCase",
+                    "NEW_CASE": "#/components/schemas/NewCase",
+                    "ROAD_OBSERVATION": "#/components/schemas/AsRoadObservation"
+                  },
+                  "propertyName": "outcome"
+                },
+                "oneOf": [
                   {
                     "$ref": "#/components/schemas/NewCase"
                   },
@@ -20692,7 +24350,10 @@
                     "$ref": "#/components/schemas/LinkCase"
                   },
                   {
-                    "$ref": "#/components/schemas/OtherTarget"
+                    "$ref": "#/components/schemas/AsHazard"
+                  },
+                  {
+                    "$ref": "#/components/schemas/AsRoadObservation"
                   }
                 ],
                 "title": "Body"
@@ -21129,15 +24790,15 @@
           "required": true
         },
         "responses": {
-          "403": {
+          "200": {
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/DetectionDetail"
                 }
               }
             },
-            "description": "Problem details (RFC 9457)."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -21808,15 +25469,15 @@
           }
         ],
         "responses": {
-          "403": {
+          "200": {
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/CaptureImage"
                 }
               }
             },
-            "description": "Problem details (RFC 9457)."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -21952,15 +25613,15 @@
           "required": true
         },
         "responses": {
-          "403": {
+          "200": {
             "content": {
-              "application/problem+json": {
+              "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
+                  "$ref": "#/components/schemas/CaptureImage"
                 }
               }
             },
-            "description": "Problem details (RFC 9457)."
+            "description": "Successful Response"
           },
           "422": {
             "content": {
@@ -22579,6 +26240,1998 @@
         ]
       }
     },
+    "/api/v1/incidents/{incident_id}/ingest-batches": {
+      "get": {
+        "operationId": "list_ingest_batches_api_v1_incidents__incident_id__ingest_batches_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DRAFT",
+                    "UPLOADING",
+                    "PREFLIGHT",
+                    "READY",
+                    "RUNNING",
+                    "WAITING",
+                    "COMPLETED",
+                    "FAILED",
+                    "CANCELLED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BatchSummary_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Ingest Batches",
+        "tags": [
+          "bulk ingest"
+        ]
+      },
+      "post": {
+        "operationId": "create_ingest_batch_api_v1_incidents__incident_id__ingest_batches_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Create Ingest Batch",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}": {
+      "get": {
+        "operationId": "get_ingest_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Get Ingest Batch",
+        "tags": [
+          "bulk ingest"
+        ]
+      },
+      "patch": {
+        "operationId": "update_ingest_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Update Ingest Batch",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/analyze": {
+      "post": {
+        "operationId": "analyze_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__analyze_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyzeAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Analyze Batch",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/artifacts": {
+      "get": {
+        "operationId": "list_batch_artifacts_api_v1_incidents__incident_id__ingest_batches__batch_id__artifacts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ORTHOMOSAIC",
+                    "MESH_3D_TILES",
+                    "PREVIEW",
+                    "DETECTIONS",
+                    "BUILDINGS"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BatchArtifact_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Batch Artifacts",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/cancel": {
+      "post": {
+        "operationId": "cancel_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchCancelRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchActionReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Cancel Batch",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files": {
+      "get": {
+        "operationId": "list_batch_files_api_v1_incidents__incident_id__ingest_batches__batch_id__files_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DECLARED",
+                    "UPLOADING",
+                    "UPLOADED",
+                    "VERIFIED",
+                    "SKIPPED",
+                    "REJECTED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skip_reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "duplicate_file",
+                    "unsupported_type",
+                    "corrupt_media",
+                    "missing_gps",
+                    "outside_incident_area",
+                    "size_limit_exceeded",
+                    "pixel_limit_exceeded",
+                    "archive_invalid",
+                    "excluded_by_user"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Skip Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exceptions_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Exceptions Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BatchFile_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Batch Files",
+        "tags": [
+          "bulk ingest"
+        ]
+      },
+      "post": {
+        "operationId": "add_batch_files_api_v1_incidents__incident_id__ingest_batches__batch_id__files_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchFilesAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchFilesReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Add Batch Files",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}": {
+      "patch": {
+        "operationId": "correct_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchFileCorrection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchFileCorrected"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Correct Batch File",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/complete": {
+      "post": {
+        "operationId": "complete_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__complete_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteFileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Complete Batch File",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/download": {
+      "get": {
+        "operationId": "download_batch_file_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__download_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDownload"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Download Batch File",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/parts": {
+      "get": {
+        "operationId": "list_file_parts_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__parts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileParts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List File Parts",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/sign": {
+      "post": {
+        "operationId": "sign_file_parts_api_v1_incidents__incident_id__ingest_batches__batch_id__files__file_id__sign_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignPartsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignedParts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Sign File Parts",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/preflight": {
+      "post": {
+        "operationId": "preflight_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__preflight_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreflightRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreflightAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Preflight Batch",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals": {
+      "get": {
+        "operationId": "list_batch_proposals_api_v1_incidents__incident_id__ingest_batches__batch_id__proposals_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "review_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDING",
+                    "CONFIRMED",
+                    "CORRECTED",
+                    "REJECTED"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Review State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BatchProposal_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Batch Proposals",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals/{proposal_id}/review": {
+      "post": {
+        "operationId": "review_batch_proposal_api_v1_incidents__incident_id__ingest_batches__batch_id__proposals__proposal_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Proposal Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalReviewed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Review Batch Proposal",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/resume": {
+      "post": {
+        "operationId": "resume_batch_api_v1_incidents__incident_id__ingest_batches__batch_id__resume_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchResumeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchActionReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Resume Batch",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps": {
+      "get": {
+        "operationId": "list_batch_steps_api_v1_incidents__incident_id__ingest_batches__batch_id__steps_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stage",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "VERIFY",
+                    "PREFLIGHT",
+                    "ORTHOMOSAIC",
+                    "MESH_3D_TILES",
+                    "PERSON_DETECTION",
+                    "BUILDING_DAMAGE",
+                    "HAZARD_DETECTION"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stage"
+            }
+          },
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "PENDING",
+                    "RUNNING",
+                    "SUCCEEDED",
+                    "FAILED",
+                    "CANCELLED",
+                    "WAITING_MODEL",
+                    "WAITING_CAPABILITY",
+                    "WAITING_INPUT"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_BatchStep_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List Batch Steps",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps/{step_id}/retry": {
+      "post": {
+        "operationId": "retry_batch_step_api_v1_incidents__incident_id__ingest_batches__batch_id__steps__step_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Batch Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Step Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StepRetryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepAccepted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Retry Batch Step",
+        "tags": [
+          "bulk ingest"
+        ]
+      }
+    },
     "/api/v1/incidents/{incident_id}/invitations/respond": {
       "post": {
         "operationId": "answer_api_v1_incidents__incident_id__invitations_respond_post",
@@ -23061,6 +28714,59 @@
           }
         },
         "summary": "Map Layers",
+        "tags": [
+          "uploads"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incident_id}/map": {
+      "get": {
+        "operationId": "map_board_api_v1_incidents__incident_id__map_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incident_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Incident Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/geo+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Board"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Map Board",
         "tags": [
           "uploads"
         ]
@@ -27232,9 +32938,50 @@
     },
     "/api/v1/integrations/utility/power-states": {
       "post": {
-        "operationId": "utility_unavailable_api_v1_integrations_utility_power_states_post",
+        "operationId": "apply_power_states_api_v1_integrations_utility_power_states_post",
+        "parameters": [
+          {
+            "description": "keyId=<operator>,t=<unix seconds>,v1=<hex HMAC-SHA256 of '<t>.<body>'>. Valid for five minutes, once.",
+            "in": "header",
+            "name": "RV-Signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "keyId=<operator>,t=<unix seconds>,v1=<hex HMAC-SHA256 of '<t>.<body>'>. Valid for five minutes, once.",
+              "title": "Rv-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PowerStates"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "403": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PowerStatesApplied"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -27255,7 +33002,7 @@
             "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
           }
         },
-        "summary": "Utility Unavailable",
+        "summary": "Apply Power States",
         "tags": [
           "hazards"
         ]
@@ -27589,6 +33336,160 @@
         "summary": "Remove Device",
         "tags": [
           "devices"
+        ]
+      }
+    },
+    "/api/v1/me/invitations": {
+      "get": {
+        "operationId": "list_my_invitations_api_v1_me_invitations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "pattern": "^[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_AccountInvitation_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "List My Invitations",
+        "tags": [
+          "incident roster"
+        ]
+      }
+    },
+    "/api/v1/me/invitations/{invitation_id}/response": {
+      "post": {
+        "operationId": "answer_invitation_api_v1_me_invitations__invitation_id__response_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "1 to 128 printable ASCII characters, new for each command.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "1 to 128 printable ASCII characters, new for each command.",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationAnswer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457)."
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Problem details (RFC 9457) for any other failure. Each code and its statuses are listed in contracts/problems.json."
+          }
+        },
+        "summary": "Answer Invitation",
+        "tags": [
+          "incident roster"
         ]
       }
     },

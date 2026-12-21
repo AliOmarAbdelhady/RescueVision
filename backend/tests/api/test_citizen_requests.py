@@ -122,3 +122,21 @@ async def test_request_matches_by_location_and_replays_only_once(
                 )
                 == 1
             )
+
+
+async def test_citizen_write_quota_is_per_account(
+    database: IsolatedDatabase, fakes: Replacements, owner: AsyncEngine
+) -> None:
+    sms = Messages()
+    async with channel(database, fakes, sms) as client:
+        first = await citizen(client, owner, sms, "+201000001131")
+        second = await citizen(client, owner, sms, "+201000001132")
+        for _ in range(5):
+            ok = await client.post(REQUESTS, json=HELP, headers=_key(first))
+            assert ok.status_code == 201, ok.text
+        limited = await client.post(REQUESTS, json=HELP, headers=_key(first))
+        assert limited.status_code == 429, limited.text
+        assert limited.json()["code"] == "rate_limited"
+        assert int(limited.headers["retry-after"]) >= 1
+        independent = await client.post(REQUESTS, json=HELP, headers=_key(second))
+        assert independent.status_code == 201, independent.text

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 240" fill="none" stroke="currentColor" stroke-width="1.2">
+  <defs>
+    <path id="current" d="M-30 176C112 28 212 273 392 123S612 40 760 72"/>
+    <g id="ribbon">
+      <use href="#current"/><use href="#current" y="5"/><use href="#current" y="10"/>
+      <use href="#current" y="15"/><use href="#current" y="20"/><use href="#current" y="25"/>
+    </g>
+    <g id="node" stroke-width="1.5">
+      <circle r="11" stroke-dasharray="1 3"/><circle r="6"/><circle r="2" fill="currentColor"/>
+    </g>
+    <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle cx="9" cy="9" r=".7" fill="currentColor" stroke="none"/>
+    </pattern>
+  </defs>
+  <path fill="url(#dots)" stroke="none" d="M0 0h720v240H0z"/>
+  <g opacity=".65"><use href="#ribbon"/><use href="#ribbon" transform="rotate(4 400 150) translate(0 31)"/>
+    <use href="#ribbon" transform="rotate(8 400 150) translate(0 62)"/></g>
+  <g opacity=".62" transform="rotate(-17 509 107)">
+    <ellipse cx="509" cy="107" rx="254" ry="67"/><ellipse cx="509" cy="107" rx="277" ry="79" stroke-dasharray="3 6"/>
+  </g>
+  <g stroke-width="1.6">
+    <path d="M110 225 229 154 318 176 444 88 535 110 624 48 748 114"/>
+    <path stroke-dasharray="4 6" d="m318 176 126-6 91-60 124 61 80-34M444 88l42-73 138 33"/>
+  </g>
+  <use href="#node" x="229" y="154"/><use href="#node" x="318" y="176"/>
+  <use href="#node" x="444" y="88"/><use href="#node" x="535" y="110"/><use href="#node" x="624" y="48"/>
+</svg>

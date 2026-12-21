@@ -22,6 +22,7 @@ from rescuevision_api.core.pagination import (
     page_of,
     position,
 )
+from rescuevision_api.core.refusals import refusals
 from rescuevision_api.events.schemas import (
     EventPayload,
     IncidentUpdated,
@@ -33,6 +34,7 @@ from rescuevision_api.events.schemas import (
 from rescuevision_api.events.service import append
 from rescuevision_api.incidents import repository as repo
 from rescuevision_api.incidents import schemas as m
+from rescuevision_api.incidents.repository.roster import answer_agency
 
 
 async def _writable(
@@ -61,7 +63,7 @@ class Operations:
     correlation: UUID
     codec: CursorCodec
 
-    async def _publish(self, session: AsyncSession, incident: UUID, payload: EventPayload) -> None:
+    async def publish(self, session: AsyncSession, incident: UUID, payload: EventPayload) -> None:
         await append(
             session,
             NewEvent(
@@ -110,13 +112,17 @@ class Operations:
             await repo.serialize(session, None)
             if not await repo.valid_area(session, body.area.geojson()):
                 raise InvalidInputError("invalid_geometry")
-            if not body.confirm_overlap and await repo.overlaps(session, body.area.geojson()):
+            found = await repo.overlap(session, body.area.geojson())
+            if not body.confirm_overlap and found == "VISIBLE":
                 raise ConflictError("incident_overlap")
-            incident = await repo.declare(session, body, "INC-" + uuid4().hex.upper())
+            if not body.confirm_overlap and found == "HIDDEN":
+                raise ConflictError("incident_overlap_undisclosed")
+            with refusals():
+                incident = await repo.declare(session, body, "INC-" + uuid4().hex.upper())
             await access.participating_agency(session, self.actor, incident)
             result = await _snapshot(session, incident)
-            await self._publish(session, incident, IncidentUpdated(status="ACTIVE"))
-            await self._publish(
+            await self.publish(session, incident, IncidentUpdated(status="ACTIVE"))
+            await self.publish(
                 session, incident, ParticipationChanged(agency_id=agency, status="ACTIVE")
             )
             return result
@@ -133,7 +139,7 @@ class Operations:
                     raise InvalidInputError("invalid_geometry")
                 await repo.edit(session, incident, body)
             result = await _snapshot(session, incident)
-            await self._publish(session, incident, IncidentUpdated(status=result.status))
+            await self.publish(session, incident, IncidentUpdated(status=result.status))
             return result
 
     async def invite(self, incident: UUID, agency: UUID) -> m.Participant:
@@ -142,7 +148,7 @@ class Operations:
             participant = await repo.invite(session, incident, agency, self.correlation)
             if participant is None:
                 raise ConflictError("agency_not_invitable")
-            await self._publish(
+            await self.publish(
                 session, incident, ParticipationChanged(agency_id=agency, status="INVITED")
             )
             return participant
@@ -150,20 +156,12 @@ class Operations:
     async def answer(self, incident: UUID, *, accept: bool) -> m.Participant:
         async with self.services.db.as_user(self.actor.user_id) as session:
             await repo.serialize(session, incident)
-            summary = await _snapshot(session, incident)
-            if summary.is_historical:
-                raise ForbiddenError("incident_read_only")
-            if summary.status == "CLOSED":
-                raise ConflictError("incident_closed")
-            if summary.participation_status != "INVITED":
-                raise ConflictError("invitation_not_open")
-            await repo.respond(session, incident, accept=accept)
-            result = await repo.invitation(session, incident)
-            if result is None:
-                raise NotFoundError("incident_not_found")
+            with refusals():
+                _, result = await answer_agency(
+                    session, invitation=None, incident=incident, version=None, accept=accept
+                )
             if accept:
-                await access.participating_agency(session, self.actor, incident)
-                await self._publish(
+                await self.publish(
                     session,
                     incident,
                     ParticipationChanged(agency_id=result.agency_id, status="ACTIVE"),
@@ -172,10 +170,17 @@ class Operations:
 
     async def withdraw(self, incident: UUID, agency: UUID) -> m.Participant:
         async with self.services.db.as_user(self.actor.user_id) as session:
-            await _writable(session, self.actor, incident, lead=True)
-            await self._publish(
+            # Either the lead ends a support agency's part, or a support agency
+            # leaves by itself (OD-11). The event comes first: afterwards the
+            # leaving agency can no longer write to the incident.
+            own = agency == self.actor.agency_id
+            await _writable(session, self.actor, incident, lead=not own)
+            await self.publish(
                 session, incident, ParticipationChanged(agency_id=agency, status="WITHDRAWN")
             )
+            if own:
+                with refusals():
+                    return await repo.leave(session, incident)
             result = await repo.withdraw(session, incident, agency)
             if result is None:
                 raise ConflictError("support_not_participating")
@@ -213,5 +218,5 @@ class Operations:
             action: Literal["created", "updated", "deleted"] = (
                 "created" if zone is None else "deleted" if body is None else "updated"
             )
-            await self._publish(session, incident, ZoneChanged(zone_id=result.id, action=action))
+            await self.publish(session, incident, ZoneChanged(zone_id=result.id, action=action))
             return result

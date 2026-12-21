@@ -55,11 +55,11 @@ async def get_detection(
     return await ops.detection(incident_id, detection_id)
 
 
-@router.post(DETECTIONS + "/{detection_id}/review", dependencies=VERIFY, status_code=403)
+@router.post(DETECTIONS + "/{detection_id}/review", dependencies=VERIFY)
 async def review_detection(
     incident_id: UUID, detection_id: DetectionId, body: m.DetectionReview, ops: Ops
-) -> None:
-    await ops.review(incident_id, detection_id, body)
+) -> m.DetectionDetail:
+    return await ops.review(incident_id, detection_id, body)
 
 
 @router.get(TRACKS, dependencies=READ)

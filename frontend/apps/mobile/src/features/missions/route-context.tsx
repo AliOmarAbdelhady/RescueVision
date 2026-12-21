@@ -1,3 +1,4 @@
+import { AlertTriangle, ChevronDown, ChevronUp, Layers, Map, Minus, Route } from "lucide-react-native";
 import { Suspense, useState } from "react";
 import { Text, View } from "react-native";
 import { hazards, roads, viewport, zones, type Gateway, type Scope } from "@rescuevision/api";
@@ -50,7 +51,7 @@ function Surface({ points, locale, groups = [] }: Input & { groups?: Group[] }) 
     <RecoveryBoundary locale={locale}>
       <Suspense fallback={<Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}>
         {shapes ? <FieldMap points={points} shapes={shapes} layers={groups.flatMap(entry => entry.rows.map(() => entry.layer))}
-          unavailable={t("mapUnavailable")} /> : <Text className="font-sans text-base text-fg">{t("mapUnavailable")}</Text>}
+          lang={locale.locale} unavailable={t("mapUnavailable")} /> : <Text className="font-sans text-base text-fg">{t("mapUnavailable")}</Text>}
       </Suspense>
     </RecoveryBoundary>
     {groups.map(({ layer, query, rows }) => {
@@ -63,8 +64,8 @@ function Surface({ points, locale, groups = [] }: Input & { groups?: Group[] }) 
         {query.fetchStatus === "paused" && <Text className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text>}
         {fresh && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
         {rows.map(item => <Text key={item.id} className="border-bs border-border pbs-3 font-sans text-base text-fg">{item.label}</Text>)}
-        {query.shifted && <Action label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}
-        {query.hasNextPage && <Action disabled={!fresh} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
+        {query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}
+        {query.hasNextPage && <Action icon={ChevronDown} variant="quiet" disabled={!fresh} label={t("more")} onPress={() => { query.fetchNextPage().catch(report); }} />}
       </View>;
     })}
   </View>;
@@ -119,13 +120,16 @@ export function RouteContext(props: Input) {
   const [layer, choose] = useState<ContextLayer | "combined">();
   const box = viewport.safeParse(routeBounds(props.points)?.map(value => value.toFixed(7)).join(","));
   return <View className="gap-3">
-    <Action pressed={layer === "zones"} label={t("zones")} onPress={() => { choose("zones"); }} />
-    {box.success ? <>
-      <Action pressed={layer === "roads"} label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
-      <Action pressed={layer === "hazards"} label={t("hazards")} onPress={() => { choose("hazards"); }} />
-      <Action pressed={layer === "combined"} label={t("allRouteLayers")} onPress={() => { choose("combined"); }} />
-    </> : <Text className="font-sans text-base text-fg">{t("fieldContextLarge")}</Text>}
-    {layer && <Action variant="secondary" label={t("fieldContextHide")} onPress={() => { choose(undefined); }} />}
+    <View className="flex-row flex-wrap gap-2">
+      <Action icon={Map} pressed={layer === "zones"} variant="secondary" label={t("zones")} onPress={() => { choose("zones"); }} />
+      {box.success && <>
+        <Action icon={Route} pressed={layer === "roads"} variant="secondary" label={t("fieldClosedRoads")} onPress={() => { choose("roads"); }} />
+        <Action icon={AlertTriangle} pressed={layer === "hazards"} variant="secondary" label={t("hazards")} onPress={() => { choose("hazards"); }} />
+        <Action icon={Layers} pressed={layer === "combined"} variant="secondary" label={t("allRouteLayers")} onPress={() => { choose("combined"); }} />
+      </>}
+      {layer && <Action icon={Minus} variant="secondary" label={t("fieldContextHide")} onPress={() => { choose(undefined); }} />}
+    </View>
+    {!box.success && <Text className="font-sans text-base text-fg">{t("fieldContextLarge")}</Text>}
     {layer === "zones" ? <Zones {...props} /> : layer === "roads" && box.success ? <Roads {...props} bbox={box.data} /> :
       layer === "hazards" && box.success ? <Hazards {...props} bbox={box.data} /> :
       layer === "combined" && box.success ? <Combined {...props} bbox={box.data} /> : <Surface {...props} />}

@@ -2,13 +2,15 @@ import { Activity, ClipboardList, ListChecks, MapPinned, Siren, TriangleAlert } 
 import { useSearch } from "@tanstack/react-router";
 import { alerts, cases, missions, sos, useIncident, useIncidents, useLiveIncident } from "@rescuevision/api";
 import { Bearing, RecoveryBoundary } from "@rescuevision/ui";
-import type { ReactNode } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
+import { guidance } from "../livemap/guidance";
 import { Incidents } from "../incidents/incidents";
 import type { Props } from "../incidents/incident-controls";
 import { incidentSearch } from "../incidents/search";
-import { Overview } from "../map/overview";
 
-type Context = Pick<Props, "client" | "scope" | "locale">;
+const LiveMap = lazy(() => import("../livemap/live-map"));
+
+type Context = Pick<Props, "client" | "scope" | "locale" | "user">;
 interface Query { isSuccess: boolean; isFetchedAfterMount: boolean; hasNextPage: boolean; data?: { pages: { items: unknown[] }[] } }
 
 function total(locale: Props["locale"], query?: Query) {
@@ -34,7 +36,7 @@ function Metrics({ locale, active, values = [] }: Pick<Context, "locale"> & { ac
   </dl>;
 }
 
-function IncidentMetrics({ client, scope, locale, id, active }: Context & { id: string; active: Query }) {
+function IncidentMetrics({ client, scope, locale, id, active }: Omit<Context, "user"> & { id: string; active: Query }) {
   const open = cases(client, scope, id).useCases(true);
   const emergency = sos(client, scope, id).useAlerts();
   const work = missions(client, scope, id).useMissions();
@@ -42,7 +44,7 @@ function IncidentMetrics({ client, scope, locale, id, active }: Context & { id: 
   return <Metrics locale={locale} active={active} values={[open, emergency, work, warnings]} />;
 }
 
-function ActivityFeed({ client, scope, locale, id }: Context & { id: string }) {
+function ActivityFeed({ client, scope, locale, id }: Omit<Context, "user"> & { id: string }) {
   const query = alerts(client, scope, id).useAlerts("ACTIVE");
   if (!query.isSuccess || !query.isFetchedAfterMount) return null;
   const rows = query.data.pages.flatMap(page => page.items).slice(0, 3);
@@ -56,28 +58,44 @@ function ActivityFeed({ client, scope, locale, id }: Context & { id: string }) {
   </section>;
 }
 
-function Preview({ client, scope, locale, id }: Context & { id: string }) {
-  const live = useLiveIncident(client, scope, id);
-  const detail = useIncident(client, scope, id);
-  if (live === "denied" || detail.isError) return <p role="status">{locale.t("mapUnavailable")}</p>;
-  const item = detail.isFetchedAfterMount && detail.data?.pages[0];
-  if (!item) return <p role="status">{locale.t("loading")}</p>;
-  return <>
-    <p className="flex items-center gap-2 text-sm text-fg-muted"><Activity aria-hidden className="block-4 inline-4 text-accent" />{locale.t(live)}</p>
-    <Overview client={client} scope={scope} locale={locale} item={item} />
-  </>;
-}
-
 export function Operations({ client, user, locale, inbox, children }: Pick<Props, "user" | "client" | "locale"> & { inbox?: ReactNode; children: ReactNode }) {
   const scope = { channel: "web", actor: user.id, agency: user.agency?.id } as const;
   const selection = useSearch({ strict: false, select: incidentSearch });
   const active = useIncidents(client, scope, { status: "ACTIVE" });
   const list = useIncidents(client, scope, { status: selection.status });
   const source = selection.status ? list : active;
-  const item = source.isSuccess && source.isFetchedAfterMount ? source.data.pages[0]?.items[0] : undefined;
-  const context = { client, scope, locale };
-  const { t } = locale;
+  const item = source.isSuccess && source.isFetchedAfterMount ? source.data.pages[0]?.items.find(row => row.capabilities.operations) : undefined;
+  const props = { client, scope, locale, user, active, inbox };
   if (selection.incident) return <>{children}{inbox}</>;
+  if (item && user.permissions.includes("incident.view")) return <CurrentOverview {...props} id={item.id} />;
+  return <Overview {...props} preview={<p role="status" className="flex items-center gap-3 py-6 text-fg-muted">
+    <MapPinned aria-hidden />{locale.t(source.isPending ? "loading" : source.isError ? "mapUnavailable" : selection.status ? "noRecords" : "noActiveMap")}
+  </p>} />;
+}
+
+interface OverviewProps extends Context { active: Query; inbox?: ReactNode }
+
+function CurrentOverview({ id, ...props }: OverviewProps & { id: string }) {
+  const { client, scope, user, locale } = props;
+  const live = useLiveIncident(client, scope, id);
+  const detail = useIncident(client, scope, id);
+  const item = detail.isFetchedAfterMount && detail.data?.pages[0];
+  if (live === "denied" || detail.isError || !item || !item.capabilities.operations) {
+    const unavailable = live === "denied" || detail.isError || detail.fetchStatus === "paused";
+    return <Overview {...props} preview={<p role="status">{locale.t(unavailable ? "mapUnavailable" : item ? "headerOnly" : "loading")}</p>} />;
+  }
+  return <Overview {...props} item={item} preview={<>
+    <p className="flex items-center gap-2 text-sm text-fg-muted"><Activity aria-hidden className="block-4 inline-4 text-accent" />{locale.t(live)}</p>
+    <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+      <LiveMap key={item.id} client={client} scope={scope} user={user} locale={locale} incident={item.id}
+        connection={guidance(live, detail)} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />
+    </Suspense>
+  </>} />;
+}
+
+function Overview({ active, item, inbox, preview, ...context }: OverviewProps & { item?: { id: string; name: string }; preview: ReactNode }) {
+  const { client, locale, user } = context;
+  const { t } = locale;
   return <>
     <div className="grid gap-2">
       {item && <p className="flex flex-wrap items-baseline gap-2 text-sm text-fg-muted">{t("incidentActivity")} <bdi className="font-semibold text-fg">{item.name}</bdi></p>}
@@ -90,7 +108,7 @@ export function Operations({ client, user, locale, inbox, children }: Pick<Props
       <section id="incident_map" tabIndex={-1} data-widget="incident_map" aria-label={t("incidentMap")} className="grid min-inline-0 gap-3">
         <h2 className="text-xl font-semibold">{t("incidentMap")}</h2>
         <RecoveryBoundary locale={locale}>
-          {item ? <Preview key={item.id} {...context} id={item.id} /> : <p role="status" className="flex items-center gap-3 py-6 text-fg-muted"><MapPinned aria-hidden />{t(source.isPending ? "loading" : source.isError ? "mapUnavailable" : selection.status ? "noRecords" : "noActiveMap")}</p>}
+          {preview}
         </RecoveryBoundary>
       </section>
       <div data-activity="" className="min-inline-0 rounded-xl border border-border bg-glass shadow-rim">

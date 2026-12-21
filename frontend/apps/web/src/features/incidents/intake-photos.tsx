@@ -1,3 +1,4 @@
+import { ImageIcon, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { intakePhoto, storageOrigin, type Gateway } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui";
@@ -34,9 +35,9 @@ export function Photos({ client, locale, ids, origin }: Props & { origin: unknow
   const storage = storageOrigin(origin);
   if (!storage) return <p role="status">{locale.t("intakePhotoUnavailable")}</p>;
   if (selected && ids.includes(selected)) return <>
-    <Action label={locale.t("intakePhotoClose")} variant="secondary" onPress={() => { select(undefined); }} />
+    <Action icon={X} compact label={locale.t("intakePhotoClose")} variant="secondary" onPress={() => { select(undefined); }} />
     <Preview key={selected} client={client} locale={locale} origin={storage} ids={ids} id={selected} />
   </>;
-  return ids.map((id, index) => <Action key={id} variant="secondary"
+  return ids.map((id, index) => <Action icon={ImageIcon} key={id} variant="secondary"
     label={fill(locale.t("intakePhoto"), { number: (index + 1).toLocaleString(locale.locale) })} onPress={() => { select(id); }} />);
 }

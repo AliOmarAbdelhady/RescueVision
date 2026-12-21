@@ -1,3 +1,4 @@
+import { ClipboardList } from "lucide-react";
 import { cases } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui";
 import { Results } from "../common";
@@ -17,7 +18,7 @@ export default function Links({ navigation, client, scope, locale, incident, mis
       {query.hasNextPage && <p>{t("missionCasePages")}</p>}
       {!matches.length && <p>{t(query.hasNextPage ? "missionCaseEmpty" : "noRecords")}</p>}
       {matches.map(row => <article key={row.id}>
-        <Action label={row.code} variant="secondary" onPress={() => {
+        <Action icon={ClipboardList} label={row.code} variant="secondary" onPress={() => {
           navigation.select({ ...navigation.selection, incident, mission, caseId: row.id });
         }} />
         <p>{t(row.status)}</p>

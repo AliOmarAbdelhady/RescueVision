@@ -16,7 +16,7 @@
   },
   "INVITATION": {
     "body_key": "notifications.invitation.body",
-    "meaning": "The recipient's agency was invited to an incident.",
+    "meaning": "The recipient or their agency was offered or given access to an incident. It never names the incident; GET /me/invitations and the incident list show what changed.",
     "title_key": "notifications.invitation.title"
   },
   "ROUTE_CHANGED": {

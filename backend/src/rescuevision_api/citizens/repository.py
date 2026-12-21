@@ -274,6 +274,105 @@ async def intake(
     return [m.Intake.model_validate(row) for row in rows.mappings()]
 
 
+async def unmatched(
+    session: AsyncSession, q: m.UnmatchedQuery, after: Position | None
+) -> list[m.Unmatched]:
+    rows = await session.execute(
+        text("""
+        SELECT id,citizen_id,request_type,created_at,status,rejection_reason,people_count,
+               description,location_accuracy_m,
+               jsonb_build_object('lon',ST_X(location),'lat',ST_Y(location)) AS location
+        FROM citizen_requests WHERE incident_id IS NULL AND status IN ('RECEIVED','VERIFYING')
+          AND (CAST(:type AS citizen_request_type) IS NULL OR request_type=:type)
+          AND (CAST(:after AS uuid) IS NULL OR (created_at,id)<(:stamp,:after))
+        ORDER BY created_at DESC,id DESC LIMIT :size
+    """),
+        {
+            "type": q.request_type,
+            "after": after.last_id if after else None,
+            "stamp": after.sort_value if after else None,
+            "size": q.limit + 1,
+        },
+    )
+    return [m.Unmatched.model_validate(row) for row in rows.mappings()]
+
+
+async def triage(
+    session: AsyncSession,
+    request: UUID,
+    incident: UUID | None,
+    reason: str | None,
+    correlation: UUID,
+) -> m.Status:
+    status: m.Status = (
+        await session.execute(
+            text("SELECT platform.triage_unmatched_request(:id,:incident,:reason,:correlation)"),
+            {"id": request, "incident": incident, "reason": reason, "correlation": correlation},
+        )
+    ).scalar_one()
+    return status
+
+
+async def history(
+    session: AsyncSession, citizen: UUID, after: Position | None, size: int
+) -> list[m.HelpRequest]:
+    rows = await session.execute(
+        text("SELECT * FROM platform.citizen_history(:id,:stamp,:after,:size)"),
+        {
+            "id": citizen,
+            "after": after.last_id if after else None,
+            "stamp": after.sort_value if after else None,
+            "size": size,
+        },
+    )
+    return [m.HelpRequest.model_validate(row) for row in rows.mappings()]
+
+
+async def set_blocked(
+    session: AsyncSession, citizen: UUID, reason: str | None, *, blocked: bool
+) -> datetime | None:
+    since: datetime | None = await session.scalar(
+        text("SELECT platform.set_citizen_blocked(:id,:blocked,:reason)"),
+        {"id": citizen, "blocked": blocked, "reason": reason},
+    )
+    return since
+
+
+async def convert_to_target(
+    session: AsyncSession,
+    request: UUID,
+    body: m.AsHazard | m.AsRoadObservation,
+    correlation: UUID,
+) -> m.Decision:
+    hazard = body if isinstance(body, m.AsHazard) else None
+    road = body if isinstance(body, m.AsRoadObservation) else None
+    row = (
+        await session.execute(
+            text("""
+        SELECT hazard_id,observation_id FROM app.convert_citizen_request(:id,:target,:correlation,
+          CAST(:hazard AS hazard_type),CAST(:severity AS smallint),CAST(:depth AS integer),
+          CAST(:segment AS bigint),CAST(:condition AS road_condition))
+    """),
+            {
+                "id": request,
+                "target": body.outcome,
+                "correlation": correlation,
+                "hazard": hazard.hazard_type if hazard else None,
+                "severity": hazard.severity if hazard else None,
+                "depth": body.water_depth_cm,
+                "segment": road.segment_id if road else None,
+                "condition": road.road_condition if road else None,
+            },
+        )
+    ).one()
+    return m.Decision(
+        request_id=request,
+        status="CONVERTED",
+        hazard_id=row.hazard_id,
+        observation_id=row.observation_id,
+    )
+
+
 async def inspect_request(
     session: AsyncSession, incident: UUID, request: UUID
 ) -> m.IntakeDetail | None:
@@ -281,8 +380,8 @@ async def inspect_request(
         (
             await session.execute(
                 text("""
-        SELECT id,request_type,created_at,status,rejection_reason,people_count,description,
-               location_accuracy_m,
+        SELECT id,citizen_id,request_type,created_at,status,rejection_reason,people_count,
+               description,location_accuracy_m,
                jsonb_build_object('lon',ST_X(location),'lat',ST_Y(location)) AS location,
                ARRAY(SELECT media_id FROM citizen_request_media WHERE request_id=r.id
                      ORDER BY media_id) AS media_ids,

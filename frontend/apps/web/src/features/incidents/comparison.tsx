@@ -1,3 +1,4 @@
+import { Box, Layers2, Route } from "lucide-react";
 import { useMemo, useState } from "react";
 import { viewport, type Routes } from "@rescuevision/api";
 import { buildings } from "@rescuevision/api/src/buildings";
@@ -57,11 +58,11 @@ export default function Comparison({ options, ...props }: Input) {
   return <>
     <p>{t("compareOnly")}</p>
     <div data-segments="" className="flex flex-wrap gap-1">{options.map(option =>
-      <Action key={option.rank} label={fill(t("routeRank"), { rank: option.rank.toLocaleString(locale.locale) })}
+      <Action icon={Route} key={option.rank} label={fill(t("routeRank"), { rank: option.rank.toLocaleString(locale.locale) })}
         pressed={chosen.rank === option.rank} variant={chosen.rank === option.rank ? "primary" : "secondary"} onPress={() => { highlight(option.rank); }} />)}
     </div>
     {chosen.unverified.length > 0 && <strong>{t("routeMapUnknown")}</strong>}
-    {bbox.success ? <Action variant="secondary" label={t(raised ? "buildings2D" : "compareHeights")} onPress={() => { toggle(!raised); }} /> :
+    {bbox.success ? <Action icon={raised ? Layers2 : Box} variant="secondary" label={t(raised ? "buildings2D" : "compareHeights")} onPress={() => { toggle(!raised); }} /> :
       <p>{t("compareLarge")}</p>}
     {raised && bbox.success ? <Context {...props} lines={lines} selected={selected} select={select} bbox={bbox.data} /> :
       <Canvas data={lines} locale={locale} label={t("compareRoutes")} selected={selected} select={select} />}

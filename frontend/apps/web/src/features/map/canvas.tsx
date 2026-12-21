@@ -1,10 +1,13 @@
+import { Maximize } from "lucide-react";
 import { Action } from "@rescuevision/ui";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
 import type { Map as Surface, GeoJSONSource, CanvasSourceSpecification, ExpressionSpecification } from "maplibre-gl";
 import type { language } from "@rescuevision/i18n";
+import { framing } from "./layout";
 import { palette } from "./palette";
 import type { Collection } from "./features";
+import { controls } from "./controls";
 
 type Locale = ReturnType<typeof language>;
 interface Props { mosaic?: CanvasSourceSpecification; raised?: boolean; data: Collection; selected?: string; select: (id: string) => void; locale: Locale; label: string }
@@ -71,10 +74,10 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
       if (!instance) return;
       instance.resize();
       const box = bounds(latest.current.data);
-      if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+      if (box) instance.fitBounds(box, { padding: framing(instance.getContainer()), maxZoom: 16, animate: false });
     });
     resize.observe(element);
-    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map, setWorkerUrl, addProtocol }]) => {
+    Promise.all([import("maplibre-gl"), import("maplibre-gl/dist/maplibre-gl.css")]).then(([{ Map, NavigationControl, FullscreenControl, setWorkerUrl, addProtocol }]) => {
       if (!live) return;
       setWorkerUrl(new URL(workerUrl, document.baseURI).href);
       const { surface, accent, ink } = palette(theme);
@@ -85,9 +88,11 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
         "buildings", ["match", ["get", "grade"], "NO_DAMAGE", token("status-ok"), "MINOR", token("gold"),
           "MAJOR", token("severity-high"), "DESTROYED", critical, token("fg-muted")],
         "hazards", critical, "zones", token("gold"), "incidentArea", accent, accent];
-      const instance = new Map({ container: element, locale: { "Map.Title": label }, attributionControl: false, style: { version: 8, sources: {},
+      const instance = new Map({ container: element, locale: controls(locale.t, label), attributionControl: false, style: { version: 8, sources: {},
         layers: [{ id: "background", type: "background", paint: { "background-color": surface, "background-opacity": 0 } }] } });
       map.current = instance;
+      instance.addControl(new NavigationControl({ visualizePitch: true }), locale.dir === "rtl" ? "top-left" : "top-right");
+      instance.addControl(new FullscreenControl(), locale.dir === "rtl" ? "top-left" : "top-right");
       instance.on("error", event => {
         if (!live) return;
         if ("sourceId" in event && event.sourceId === "basemap") unavailable(true);
@@ -95,10 +100,12 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
       });
       instance.on("load", () => {
         if (!live) return;
-        import("./basemap").then(module => module.basemap(addProtocol)).then(result => {
+        Promise.all([import("./basemap"), import("./base-layers")]).then(async ([base, style]) => {
+          const result = await base.basemap(addProtocol);
+          const streets = await style.baseLayers(result.source, theme, locale.locale);
           if (!live) return;
           instance.addSource("basemap", result.source);
-          instance.addLayer({ id: "basemap", source: "basemap", type: "raster" }, mosaic ? "orthomosaic" : "road-line");
+          for (const layer of streets) instance.addLayer(layer, mosaic ? "orthomosaic" : "road-line");
           attribute(result.attribution);
         }).catch(() => { if (live) unavailable(true); });
         if (mosaic) {
@@ -127,7 +134,7 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
         instance.addLayer({ id: layers[4], type: "circle", source, filter: ["all", point, chosen],
           paint: { "circle-color": accent, "circle-radius": 9, "circle-stroke-color": ink, "circle-stroke-width": 3 } });
         const box = bounds(latest.current.data);
-        if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+        if (box) instance.fitBounds(box, { padding: framing(instance.getContainer()), maxZoom: 16, animate: false });
       });
       instance.on("click", event => {
         if (!instance.getLayer(layers[2])) return;
@@ -142,14 +149,14 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
       map.current?.remove();
       map.current = undefined;
     };
-  }, [label, theme, mosaic]);
+  }, [label, locale, theme, mosaic]);
 
   useEffect(() => {
     const instance = map.current;
     if (!instance?.getLayer(layers[3])) return;
     instance.getSource<GeoJSONSource>(source)?.setData(data).catch(() => { fail(true); });
     const box = bounds(data);
-    if (box) instance.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+    if (box) instance.fitBounds(box, { padding: framing(instance.getContainer()), maxZoom: 16, animate: false });
   }, [data]);
 
   useEffect(() => {
@@ -170,13 +177,13 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
   return <>
     <div data-map-tools="" className="flex flex-wrap items-center justify-between gap-2 text-sm text-fg-muted">
       {missing && <p role="status">{locale.t("basemapMissing")}</p>}
-      <Action variant="secondary" label={locale.t("fitBounds")} disabled={!data.features.length} onPress={() => {
+      <Action icon={Maximize} compact variant="secondary" label={locale.t("fitBounds")} disabled={!data.features.length} onPress={() => {
         const box = bounds(data);
-        if (box) map.current?.fitBounds(box, { padding: 32, maxZoom: 16, animate: false });
+        if (box && map.current) map.current.fitBounds(box, { padding: framing(map.current.getContainer()), maxZoom: 16, animate: false });
       }} />
     </div>
     {credit && <p className="wrap-anywhere text-sm text-fg-muted"><bdi>{credit}</bdi></p>}
     {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}
-    <div data-map-grid="" ref={host} role="img" aria-label={label} className="block-80 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144" />
+    <div data-map-grid="" ref={host} role="img" aria-label={label} className="block-80 scroll-p-8 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144" />
   </>;
 }

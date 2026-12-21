@@ -399,6 +399,12 @@ ROUTE_BUCKETS = {
     "POST /api/v1/incidents/{incident_id}/agencies": "write",
     "POST /api/v1/incidents/{incident_id}/invitations/respond": "write",
     "POST /api/v1/incidents/{incident_id}/agencies/{agency_id}/withdraw": "write",
+    "GET /api/v1/incidents/{incident_id}/assignments": "read",
+    "GET /api/v1/incidents/{incident_id}/assignment-candidates": "read",
+    "POST /api/v1/incidents/{incident_id}/assignments": "write",
+    "POST /api/v1/incidents/{incident_id}/assignments/{assignment_id}/revoke": "write",
+    "GET /api/v1/me/invitations": "read",
+    "POST /api/v1/me/invitations/{invitation_id}/response": "write",
     "GET /api/v1/incidents/{incident_id}/zones": "read",
     "POST /api/v1/incidents/{incident_id}/zones": "write",
     "PATCH /api/v1/incidents/{incident_id}/zones/{zone_id}": "write",
@@ -441,6 +447,37 @@ ROUTE_BUCKETS = {
     "POST /api/v1/incidents/{incident_id}/import-upload-intents": "upload",
     "GET /api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}": "read",
     "POST /api/v1/incidents/{incident_id}/import-upload-intents/{intent_id}/complete": "upload",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches": "read",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches": "write",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}": "read",
+    "PATCH /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}": "write",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files": "upload",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files": "read",
+    "PATCH /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}": "write",
+    (
+        "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/download"
+    ): "read",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/parts": "read",
+    (
+        "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/sign"
+    ): "upload",
+    (
+        "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/files/{file_id}/complete"
+    ): "upload",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/preflight": "write",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/analyze": "write",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps": "read",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/artifacts": "read",
+    (
+        "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/steps/{step_id}/retry"
+    ): "write",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/resume": "write",
+    "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/cancel": "write",
+    "GET /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}/proposals": "read",
+    (
+        "POST /api/v1/incidents/{incident_id}/ingest-batches/{batch_id}"
+        "/proposals/{proposal_id}/review"
+    ): "write",
     "GET /api/v1/incidents/{incident_id}/roads": "read",
     "GET /api/v1/incidents/{incident_id}/roads/{segment_id}": "read",
     "GET /api/v1/incidents/{incident_id}/roads/{segment_id}/observations": "read",
@@ -546,6 +583,7 @@ ROUTE_BUCKETS = {
     "PATCH /api/v1/cost-profiles/{profile_id}": "admin",
     "GET /api/v1/incidents/{incident_id}/rasters": "read",
     "GET /api/v1/incidents/{incident_id}/layers": "read",
+    "GET /api/v1/incidents/{incident_id}/map": "read",
     "GET /api/v1/incidents/{incident_id}/exports/geojson": "read",
     "POST /api/v1/incidents/{incident_id}/capture-sessions/{session_id}/rasters/register": "upload",
     "GET /api/v1/reports/shared": "read",

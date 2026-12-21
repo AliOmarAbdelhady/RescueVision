@@ -1,3 +1,5 @@
+import { localizedNumber } from "@rescuevision/i18n";
+import { Box, Download, Expand, FileImage, Layers2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { storageOrigin } from "@rescuevision/api";
 import { rasters } from "@rescuevision/api/src/imagery";
@@ -38,9 +40,9 @@ function File({ locale, api, id, cursor, product }: FileProps) {
     }).finally(() => { running.current = null; wait(false); });
   }
   return <>
-    <Action label={t(busy ? "loading" : "rasterDownload")} disabled={busy} onPress={start} />
+    <Action icon={Download} label={t(busy ? "loading" : "rasterDownload")} disabled={busy} onPress={start} />
     {(mesh || product === "ORTHOMOSAIC") && origin === window.location.origin && <>
-      <Action label={t(mesh ? preview ? "meshClose" : "meshTitle" : preview ? "mosaicClose" : "mosaicTitle")} variant="secondary" onPress={() => { toggle(!preview); }} />
+      <Action icon={preview ? X : mesh ? Box : Layers2} label={t(mesh ? preview ? "meshClose" : "meshTitle" : preview ? "mosaicClose" : "mosaicTitle")} variant="secondary" onPress={() => { toggle(!preview); }} />
       {preview && <RecoveryBoundary locale={locale}>
         <Suspense fallback={<p role="status">{t("loading")}</p>}>
           {mesh ? <Mesh locale={locale} open={source} /> : <Mosaic locale={locale} open={source} />}
@@ -61,15 +63,15 @@ export function Rasters({ client, scope, incident, locale }: Omit<Props, "user">
   function change(next?: string) { select(undefined); apply(next); }
   return <>
     <Area locale={locale} label={t("rasterArea")} apply={change} />
-    {area && <><bdi>{area}</bdi><Action label={t("exportWhole")} onPress={() => { change(); }} /></>}
+    {area && <><bdi>{area}</bdi><Action icon={Expand} label={t("exportWhole")} onPress={() => { change(); }} /></>}
     <Results query={query} locale={locale} empty={data && !data.pages.some(page => page.items.length)}>
       {data && data.pages.map((page, i) => page.items.map(row =>
         <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-          <Action label={row.id} variant="secondary" onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+          <Action icon={FileImage} label={row.id} variant="secondary" onPress={() => { select(selected === row.id ? undefined : row.id); }} />
           <p>{t(row.product_type)} · {new Date(row.created_at).toLocaleString(locale.locale)}</p>
           {selected === row.id && <>
             <bdi>{row.session_id}</bdi>
-            {row.resolution_m !== null && <p>{t("rasterResolution")} · {row.resolution_m}</p>}
+            {row.resolution_m !== null && <p>{t("rasterResolution")} · {localizedNumber(locale, row.resolution_m)}</p>}
             {isMask(row.product_type) && (row.provenance ?
               <dl className="wrap-anywhere">
                 <dt>{t("maskRun")}</dt><dd><bdi>{row.provenance.run_id}</bdi></dd>

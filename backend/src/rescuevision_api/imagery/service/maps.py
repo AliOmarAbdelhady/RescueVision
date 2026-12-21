@@ -11,6 +11,7 @@ from rescuevision_api.core.errors import ConflictError, PayloadTooLargeError, Un
 from rescuevision_api.core.idempotency import claim, run_once
 from rescuevision_api.core.pagination import Page, Position, page_of, position
 from rescuevision_api.imagery import schemas as m
+from rescuevision_api.imagery.repository import board
 from rescuevision_api.imagery.repository import maps as repo
 from rescuevision_api.imagery.service import Analysis
 from rescuevision_api.jobs import service as jobs
@@ -92,6 +93,16 @@ class Maps:
         async with inventory.services.db.as_user(inventory.actor.user_id) as session:
             await access.incident_member(session, inventory.actor, incident)
             result = await repo.export(session, incident, q)
+            if result is None or len(result.encode()) > 5 * 1024 * 1024:
+                raise PayloadTooLargeError("export_too_large")
+            return result
+
+    async def board(self) -> str:
+        inventory = self.analysis.inventory
+        incident = self.analysis.incident
+        async with inventory.services.db.as_user(inventory.actor.user_id) as session:
+            await access.incident_member(session, inventory.actor, incident, operations=True)
+            result = await board.board(session, incident)
             if result is None or len(result.encode()) > 5 * 1024 * 1024:
                 raise PayloadTooLargeError("export_too_large")
             return result

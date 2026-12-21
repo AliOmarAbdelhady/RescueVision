@@ -17,6 +17,10 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "@rescuevision/contracts#test": {
+      "cache": false,
+      "dependsOn": ["^build"]
+    },
     "clean": {
       "cache": false
     }

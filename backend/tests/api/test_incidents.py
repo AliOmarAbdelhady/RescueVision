@@ -32,6 +32,8 @@ async def test_declare_overlap_edit_and_close(
     assert confirmed.status_code == 201
     detail = (await db_client.get(path)).json()
     assert detail["agencies"][0]["participation"] == "LEAD"
+    assert detail["agencies"][0]["agency_name"]
+    assert detail["agencies"][0]["agency_type"] in {"GOVERNMENT", "POLICE", "EMS", "FIRE"}
     assert detail["participation_status"] == "ACTIVE"
     assert detail["area"] == AREA
     edited = await db_client.patch(path, json={"name": "East", "severity": 4})
@@ -90,10 +92,14 @@ async def test_support_response_and_lead_withdrawal(
             path + "/agencies", headers=partner, json={"agency_id": str(lead)}
         )
         assert refused.status_code == 403
-        withdraw = f"{path}/agencies/{guest}/withdraw"
-        denied = await db_client.post(withdraw, headers=partner)
-        assert denied.status_code == 403
+        withdraw_lead = f"{path}/agencies/{lead}/withdraw"
+        denied = await db_client.post(withdraw_lead, headers=partner)
+        assert denied.status_code == 403, denied.text
         assert denied.json()["code"] == "incident_lead_required"
+        lead_self = await db_client.post(withdraw_lead, headers=chief)
+        assert lead_self.status_code == 409, lead_self.text
+        assert lead_self.json()["code"] == "incident_lead_cannot_withdraw"
+        withdraw = f"{path}/agencies/{guest}/withdraw"
         assert (await db_client.post(withdraw, headers=chief)).status_code == 200
         assert (await db_client.post(withdraw, headers=chief)).status_code == 409
     assert (await db_client.get(path, headers=partner)).status_code == 404
@@ -103,6 +109,23 @@ async def test_support_response_and_lead_withdrawal(
     events = (await db_client.get(path + "/events?since=0", headers=chief)).json()["events"]
     states = [e["payload"]["status"] for e in events]
     assert states == (["INVITED", "ACTIVE", "WITHDRAWN"] if accept else ["INVITED"])
+
+
+async def test_od11_support_agency_may_withdraw_itself(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    lead, guest = await factory.agency(), await factory.agency()
+    chief = await _commander(db_client, factory, lead)
+    partner = await _commander(db_client, factory, guest)
+    incident = await factory.incident(lead_agency_id=lead)
+    await factory.join(incident, guest, status="ACTIVE")
+    path = f"{ROOT}/{incident}"
+    left = await db_client.post(f"{path}/agencies/{guest}/withdraw", headers=partner)
+    assert left.status_code == 200, left.text
+    assert left.json()["status"] == "WITHDRAWN"
+    assert (await db_client.get(path, headers=partner)).status_code == 404
+    agencies = (await db_client.get(path, headers=chief)).json()["agencies"]
+    assert next(a for a in agencies if a["agency_id"] == str(guest))["status"] == "WITHDRAWN"
 
 
 async def test_zone_geometry_and_incident_binding(

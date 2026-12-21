@@ -62,6 +62,12 @@ Schedule `deploy/scripts/backup.sh` daily in a maintenance window with a single-
 
 Monthly and before release, run `deploy/scripts/check-restore.sh /absolute/path/to/snapshot.tar.gpg` on an isolated recovery host with the matching release and trusted decryption key. This implements the planned check-restore gate without a Makefile target. Use only authenticated, trusted backup sources. The script starts a random private project with fresh data, restores into a separate database, replays retained event rows in cursor order, checks a real app login sees no unscoped events, and downloads every object to compare SHA-256 manifests. Empty media or events fail the drill. Record elapsed time and snapshot age, investigate any failure, and block release beyond 2 hours recovery or 24 hours data loss. The drill removes only its own volumes. Never promote a drill automatically. Run `deploy/tests/snapshot.sh ARCHIVE` on the recovery host to check rejection of a truncated copy and successful recovery of the original.
 
+## Release pipeline
+
+Run `deploy/scripts/provision-host.sh <hostname>` once as root on a fresh host with Docker and Compose. It creates `/opt/rescuevision` with generated secrets readable only by each service's user, the data directories and `stack.env`. Running it again never replaces a secret. These files are not yet SOPS encrypted (O3), so include them in the owner's private recovery copy. The script starts with `RV_TLS_MODE=local`. Set `public` in `stack.env` only after the hostname resolves to the host, so failed certificate requests do not reach the issuer's rate limit. Set `RV_TRUSTED_PROXIES` to the subnet of the private Compose network.
+
+`deploy/scripts/receive-release.sh` is the only command the pipeline's SSH key may run. Install it outside the checkout and bind it in `authorized_keys` with `restrict,command="..."`. It reads a bundle with the image digests and built console from standard input, refuses a commit that is not on `main`, writes the manifest and calls `deploy.sh`. The first release starts the pinned database and storage. Changing either image later needs the maintenance plan below.
+
 ## Deploy and rollback
 
 Use Python 3.11+, curl, Docker Compose and a provisioned stack. Keep the Compose project, checkout path, database mount, credentials and edge configuration stable. Set RV_RELEASE_STATE to a private persistent directory outside the checkout, one per project. Never overlap backup and release. Before releasing, confirm a successful recovery drill, healthy monitoring, sufficient disk, trusted build provenance and locally cached previous images. First establish a baseline using the known working version. A first failure has no automatic fallback.
@@ -98,6 +104,29 @@ Use one public HTTPS origin for the console and all browser-facing object URLs. 
 |---|---|---|
 | Caddy | RV_EDGE_ADDRESS | console.example.org |
 | API signer | RV_CONSOLE_ORIGIN | https://console.example.org |
+
+## Utility power-state feed (OD-37)
+
+The signed power-state endpoint (`POST /api/v1/integrations/utility/power-states`) refuses every request by default until an operator secret is provisioned.
+
+1. Create the secret file `rv_utility_feed_keys` (mounted in the API secrets directory or set via `RV_UTILITY_FEED_KEYS`) containing a JSON object mapping each operator `key_id` (`^[a-z0-9][a-z0-9_-]{0,63}$`) to an HMAC-SHA256 secret of at least 32 characters. Never store operator secrets in the database.
+2. As the database owner, register the operator and the specific `infrastructure_assets` rows it is authorized to update:
+   ```sql
+   INSERT INTO platform.utility_operators (key_id, name) VALUES ('cairo-grid-1', 'Cairo Grid');
+   INSERT INTO platform.utility_operator_assets (key_id, asset_id) VALUES ('cairo-grid-1', '<asset-uuid>');
+   ```
+3. Operators sign each request with `RV-Signature: keyId=<id>,t=<unix>,v1=<hex HMAC-SHA256 of "<t>.<raw body>">`. Signatures expire after 300 seconds and replays are rejected via `platform.utility_feed_replays` (cleaned up by the worker after 10 minutes). To revoke an operator, set `is_active = false` in `platform.utility_operators` and remove its key from `rv_utility_feed_keys`.
+
+## Incident scope rollout (I1–I3)
+
+Individual incident access starts in compatibility mode until the owner switches it on:
+1. Run `SELECT * FROM platform.preview_incident_scope_gaps();` as the database owner to list any active responders who still lack an explicit grant.
+2. Import initial grants with `SELECT platform.import_incident_roster('<json-array>', '<actor-uuid>');`.
+3. Activate enforcement once gaps are zero: `SELECT platform.activate_incident_scope('<owner-name>');`. Activation is one-way and never runs automatically.
+
+## Data retention purge (OD-35)
+
+`RV_RETENTION_PURGE_ENABLED` defaults to `false`, so starting the worker against existing local or staging data deletes nothing. Set `RV_RETENTION_PURGE_ENABLED=true` on the worker only when scheduled OD-35 deletion is intentionally enabled (positions/position events 31 days after incident close, citizen requests and queued media 90 days after close, one-time codes and expired sessions 7 days; `audit_log` retained).
 | Web build | VITE_STORAGE_ORIGIN | https://console.example.org |
 | Mobile build | EXPO_PUBLIC_STORAGE_ORIGIN | https://console.example.org |
 | Caddy | RV_STORAGE_UPSTREAM | seaweedfs:8333 |
@@ -112,7 +141,13 @@ Smoke test a real capture from the HTTPS console. Verify that each PUT shares th
 
 ## Public basemap
 
-Before hashing the console release, install an approved public raster PMTiles v3 archive (PNG or JPEG tiles) at `$RV_WEB_ROOT/maps/basemap.pmtiles`. Include attribution in the map client. Never place private imagery, incident overlays or credentials in the web tree. Caddy serves GET and HEAD at `/maps/basemap.pmtiles` with byte ranges. Missing archives and other map paths return 404 even on HTML navigation. Without a licensed archive leave the path absent. Run `deploy/tests/basemap.sh` against the local TLS stack with the approved file to check range handling, tile type and refusals.
+The production command `VITE_STORAGE_ORIGIN=https://rescuevision.app pnpm --filter web build` installs the [Cairo map release](https://github.com/AliOmarAbdelhady/RescueVision/releases/tag/cairo-basemap-20261220) before the server hashes the console. `frontend/tooling/scripts/public-map.ts` verifies each file against its SHA-256 digest in `cairo-20261220.json`. A failed download or mismatched checksum stops the build. Git contains only the manifest. Keep the map, ten Noto Sans Regular glyph ranges and the OFL license together. To update the basemap, publish a new asset version, review the new file hashes and update the script and manifest in the same PR. The local demo uses its separate cache.
+
+The public extract contains the Cairo area only, with zoom levels 0 through 15. It excludes the second exercise, private imagery and all incident records. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), via Protomaps with Natural Earth. The font license ships at `/NotoSans-OFL.txt`.
+
+For other origins, install an approved public PMTiles v3 archive at `$RV_WEB_ROOT/maps/basemap.pmtiles` before hashing the console release. The web console draws PNG, JPEG or vector tiles; the phone app needs vector tiles with the Protomaps layers. Street names in the phone app also need label glyphs at `$RV_WEB_ROOT/maps/fonts/Noto Sans Regular/<range>.pbf`; without them the map shows no names. Include attribution in the map client. Never place private imagery, incident overlays or credentials in the web tree. Caddy serves GET and HEAD at `/maps/basemap.pmtiles` with byte ranges, and the glyph files under `/maps/fonts/`. Missing archives and other map paths return 404 even on HTML navigation. Without a licensed archive leave the path absent. Run `deploy/tests/basemap.sh` against the local TLS stack with the approved file to check range handling, tile type and refusals.
+
+For a complete stack with fictional data on one computer, see [DEMO.md](DEMO.md).
 
 ## Operational sampling
 

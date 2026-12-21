@@ -1,5 +1,6 @@
-import { AdminRecord } from "./record";
-import { Building2 } from "lucide-react";
+import { coordinates } from "@rescuevision/i18n";
+import { RecordRow } from "../record";
+import { Pencil, Plus, Building2 } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { facilityAdmin, useFacilities, type Facility, type Gateway, type Scope } from "@rescuevision/api";
@@ -24,7 +25,7 @@ function Editor({ locale, api, row }: Pick<Props, "locale"> & { api: ReturnType<
     { key: "lon", label: t("longitude"), initial: String(row?.geom.lon ?? ""), limit: 24, schema: coord(180) },
     { key: "capacity_total", label: t("capacityTotal"), initial: String(row?.capacity_total ?? ""), limit: 8, schema: capacity },
     { key: "capacity_available", label: t("capacityAvailable"), initial: String(row?.capacity_available ?? ""), limit: 8, schema: capacity });
-  return <Command {...command} label={t(row ? "editFacility" : "addFacility")} inputs={inputs} run={async values => {
+  return <Command icon={row ? Pencil : Plus} compact={Boolean(row)} {...command} label={t(row ? "editFacility" : "addFacility")} inputs={inputs} run={async values => {
     const name = value(values, "name");
     const geom = { lat: coord(90).parse(values.lat), lon: coord(180).parse(values.lon) };
     const total = capacity.parse(values.capacity_total) ?? row?.capacity_total;
@@ -57,11 +58,11 @@ export default function Facilities({ client, user, locale }: Props) {
     <p className="text-sm text-fg-muted">{t("capacityHint")}</p>
     {fresh && (platform || user.agency) && <Editor locale={locale} api={api} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {query.isFetchedAfterMount && rows?.map(row => <AdminRecord key={row.id} icon={Building2} label={row.name}
-        summary={t(row.facility_type)}
+      {query.isFetchedAfterMount && rows?.map(row => <RecordRow key={row.id} icon={Building2} label={row.name}
+        meta={t(row.facility_type)}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && <>
-          <bdi dir="ltr" className="font-mono text-sm text-fg-muted">{row.geom.lat} · {row.geom.lon}</bdi>
+          <bdi className="font-mono text-sm text-fg-muted">{coordinates(locale, row.geom)}</bdi>
           <dl className="grid gap-3 tabular-nums @sm:grid-cols-2">
             {row.capacity_total !== null && <div><dt className="text-sm text-fg-muted">{t("capacityTotal")}</dt>
               <dd className="text-xl font-semibold">{row.capacity_total.toLocaleString(locale.locale)}</dd></div>}
@@ -70,7 +71,7 @@ export default function Facilities({ client, user, locale }: Props) {
           </dl>
           {fresh && (platform || row.agency_id === user.agency?.id) && <Editor locale={locale} api={api} row={row} />}
         </>}
-      </AdminRecord>)}
+      </RecordRow>)}
     </Results>
   </>;
 }

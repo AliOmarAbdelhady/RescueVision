@@ -105,8 +105,6 @@ class Reports:
         async with self.db.as_user(self.actor.user_id) as session:
             await access.participating_agency(session, self.actor, incident)
             await repo.detail(session, incident, identifier)
-            if not self.actor.can("analysis.run"):
-                raise ForbiddenError("report_queue_owner_required")
 
             async def effect() -> tuple[int, m.Receipt]:
                 job = await jobs.submit(
@@ -151,14 +149,20 @@ class Reports:
     ) -> m.ReportDetail:
         async with self.db.as_user(self.actor.user_id) as session:
             await access.participating_agency(session, self.actor, incident)
-            if action in ("edit", "submit") and not self.actor.can("report.approve"):
-                raise ForbiddenError("report_draft_owner_required")
-            if self.actor.role_code != "COMMANDER":
-                raise ForbiddenError("not_authoring_agency")
-            current, agency = await repo.locked(session, incident, identifier)
+            # An author without report.approve writes the commentary and submits (OD-03).
+            if (
+                isinstance(body, m.ReportEdit)
+                and body.title is not None
+                and not self.actor.can("report.approve")
+            ):
+                raise ForbiddenError("report_title_restricted")
+            agency = await repo.author(session, incident, identifier)
             if agency is None:
                 raise ForbiddenError("not_authoring_agency")
             access.authoring_agency(self.actor, agency)
+            current = await repo.locked(session, identifier)
+            if current is None:  # Visible, but no longer a draft this person may change.
+                raise ConflictError("report_transition_invalid")
             if revision is not None:
                 locked_report, _ = await repo.detail(session, incident, identifier)
                 if locked_report.revision != revision:

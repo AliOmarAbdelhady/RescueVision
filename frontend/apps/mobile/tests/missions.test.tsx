@@ -121,7 +121,7 @@ async function inspect(active: () => string | null, load = () => Response.json(r
     if (path === "/api/v1/me/missions/" + missionId + "/route") return Promise.resolve(load());
     if (path.endsWith(incident)) return Promise.resolve(Response.json({
       id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
-      lead_agency_id: incident, started_at: route.computed_at, closed_at: null, is_historical: false,
+      lead_agency_id: incident, started_at: route.computed_at, closed_at: null, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
       participation_status: "ACTIVE", agencies: [], next_cursor: null,
     }));
     return Promise.resolve(Response.json({ ...detail, active_route_id: active() }));
@@ -152,6 +152,20 @@ test.each(["en", "ar"])("paused route refresh suppresses guidance until an inval
   }
   await view.findByText(copy.t("routeStop"));
   expect(view.queryByText(copy.t("routeSegments"))).toBeNull();
+});
+
+test.each(["en", "ar"])("directions name the streets and keep the road list one tap away (%s)", async code => {
+  const copy = language(code);
+  const at = { lon: 31, lat: 30 };
+  const steps = [{ turn: "DEPART", street: "شارع التحرير", length_m: 444, at }, { turn: "LEFT", street: null, length_m: 1200, at }];
+  const view = await inspect(() => assignmentId, () => Response.json({ ...route, steps, est_travel_s: 312 }), copy);
+  expect(await view.findByText(copy.t("turnDEPART").replace("{street}", "شارع التحرير"))).toBeTruthy();
+  expect(view.getByText(copy.t("turnLEFT").replace("{street}", copy.t("mapUnnamed")))).toBeTruthy();
+  expect(view.getByText(copy.t("mapMinutes").replace("{n}", (5).toLocaleString(copy.locale)))).toBeTruthy();
+  const first = copy.t("roadId").replace("{id}", "1");
+  expect(view.queryByText(first)).toBeNull();
+  await fireEvent.press(view.getByText(copy.t("fieldRoadsShow")));
+  expect(view.getByText(first)).toBeTruthy();
 });
 
 test.each([null, me])("a mission change to %s overrides an old ACTIVE detail", async changed => {
@@ -216,7 +230,7 @@ async function progressView(status = "ASSIGNED", closed = false) {
       to_status: "ASSIGNED", changed_at: route.computed_at, changed_by: null, note: null }], next_cursor: null }));
     if (path.endsWith(incident)) return Promise.resolve(Response.json({
       id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: closed ? "CLOSED" : "ACTIVE", severity: 2,
-      lead_agency_id: incident, started_at: route.computed_at, closed_at: closed ? route.computed_at : null, is_historical: false,
+      lead_agency_id: incident, started_at: route.computed_at, closed_at: closed ? route.computed_at : null, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
       participation_status: "ACTIVE", agencies: [], next_cursor: null,
     }));
     return Promise.resolve(Response.json({ ...detail, status }));

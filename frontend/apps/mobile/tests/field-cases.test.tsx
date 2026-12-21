@@ -193,7 +193,7 @@ describe("queued case changes", () => {
       if (url.pathname.endsWith("/facilities") && receiving) return receiving();
       if (url.pathname.endsWith(incident)) return Response.json({
         id: incident, name: "الجيزة", code: "INC", disaster_type: "FLOOD", status: "ACTIVE", severity: 2,
-        lead_agency_id: incident, started_at: row.created_at, closed_at: null, is_historical: false,
+        lead_agency_id: incident, started_at: row.created_at, closed_at: null, is_historical: false, capabilities: { operations: true, manage_roster: false, upload: false, analyze: false }, access_expires_at: null,
         participation_status: active ? "ACTIVE" : "WITHDRAWN", agencies: [], next_cursor: null,
       });
       if (receiving) {

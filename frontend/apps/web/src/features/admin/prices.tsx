@@ -1,5 +1,5 @@
-import { AdminRecord } from "./record";
-import { Calculator } from "lucide-react";
+import { RecordRow } from "../record";
+import { Pencil, Percent, Plus, Calculator } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import type { Gateway, components } from "@rescuevision/api";
@@ -15,7 +15,7 @@ type Profile = components["schemas"]["ProfileDetail"];
 function Metadata({ api, locale, row }: Props & { row?: Profile }) {
   const { t } = locale;
   const command = useCommand({ api, locale });
-  return <Command {...command} label={t(row ? "profileEdit" : "profileCreate")} inputs={[
+  return <Command icon={row ? Pencil : Plus} {...command} label={t(row ? "profileEdit" : "profileCreate")} inputs={[
     text("name", t("name"), row?.name), text("region", t("region"), row?.region),
     text("source", t("priceSource"), row?.source, 300),
     { key: "valid_from", label: t("validFrom"), initial: row?.valid_from, limit: 10, schema: z.preprocess(ascii, z.iso.date()) },
@@ -33,7 +33,7 @@ function Range({ api, locale, row, repair }: Props & { row: Profile; repair: boo
   const { t } = locale;
   const command = useCommand({ api, locale });
   const schema = z.preprocess(ascii, repair ? ratio : rate);
-  return <Command {...command} label={t(repair ? "priceRatio" : "priceRate")} inputs={[
+  return <Command icon={repair ? Percent : Calculator} {...command} label={t(repair ? "priceRatio" : "priceRate")} inputs={[
     ...(repair ? [pick(t, "damage_grade", t("damageGrade"), grades)] : buildingChoices(t)),
     { key: "low", label: t("priceLow"), limit: 13, schema }, { key: "high", label: t("priceHigh"), limit: 13, schema },
   ]} run={async values => {
@@ -53,34 +53,46 @@ function Range({ api, locale, row, repair }: Props & { row: Profile; repair: boo
 
 export function PriceTable({ row, locale }: { row: Profile; locale: Locale }) {
   const { t } = locale;
-  return <div className="@container grid min-inline-0 gap-4 wrap-anywhere">
+  const money = new Intl.NumberFormat(locale.locale, { maximumFractionDigits: 2 });
+  const share = new Intl.NumberFormat(locale.locale, { style: "percent", maximumFractionDigits: 1 });
+  const uses = [...new Set(row.unit_rates.map(r => r.occupancy))];
+  const materials = [...new Set(row.unit_rates.map(r => r.construction))];
+  return <div className="@container grid min-inline-0 gap-5 wrap-anywhere">
     <div className="flex flex-wrap items-baseline gap-2 text-sm">
       <bdi className="font-semibold">{row.region}</bdi>
-      <bdi className="rounded-md bg-field px-2 py-1 font-mono">{row.currency}</bdi>
-      <bdi className="tabular-nums">{row.valid_from}</bdi>
+      <bdi className="rounded-md bg-field px-2 py-0.5 font-mono text-xs">{row.currency}</bdi>
+      <bdi className="tabular-nums">{new Date(row.valid_from).toLocaleDateString(locale.locale, { timeZone: "UTC" })}</bdi>
       <bdi className="text-fg-muted">{row.source}</bdi>
     </div>
-    <div className="grid items-start gap-5 @3xl:grid-cols-2">
-      <div>
-        <h4>{t("buildingMaterial")}</h4>
-        {!row.unit_rates.length && <p className="text-sm text-fg-muted">{t("noRecords")}</p>}
-        <dl className="divide-y divide-border text-sm">
-          {row.unit_rates.map(r => <div className="flex flex-wrap justify-between gap-2 py-2" key={r.occupancy + r.construction}>
-            <dt>{t(r.occupancy === "RESIDENTIAL" ? "buildingHome" : r.occupancy)} · {t(r.construction)}</dt>
-            <dd className="font-medium tabular-nums"><bdi dir="ltr">{r.cost_per_m2_low} – {r.cost_per_m2_high} {row.currency}</bdi></dd>
-          </div>)}
-        </dl>
-      </div>
-      <div>
-        <h4>{t("damageGrade")}</h4>
-        {!row.repair_ratios.length && <p className="text-sm text-fg-muted">{t("noRecords")}</p>}
-        <dl className="divide-y divide-border text-sm">
-          {row.repair_ratios.map(r => <div className="flex flex-wrap justify-between gap-2 py-2" key={r.damage_grade}>
-            <dt>{t(r.damage_grade)}</dt>
-            <dd className="font-medium tabular-nums"><bdi dir="ltr">{r.ratio_low} – {r.ratio_high}</bdi></dd>
-          </div>)}
-        </dl>
-      </div>
+    <div className="grid min-inline-0 gap-2">
+      <h4>{t("damageGrade")}</h4>
+      <p className="text-sm text-fg-muted">{t(row.repair_ratios.length ? "ratioShare" : "noRecords")}</p>
+      <dl className="grid grid-cols-2 gap-2 text-sm @2xl:grid-cols-4">
+        {row.repair_ratios.map(r => <div className="grid gap-1 rounded-lg bg-field px-3 py-2" key={r.damage_grade}>
+          <dt className="flex items-center gap-2 text-fg-muted"><span aria-hidden data-grade={r.damage_grade} className="block-2 inline-2 rounded-full" />{t(r.damage_grade)}</dt>
+          <dd className="font-semibold tabular-nums"><bdi dir="ltr">{share.format(Number(r.ratio_low))} – {share.format(Number(r.ratio_high))}</bdi></dd>
+        </div>)}
+      </dl>
+    </div>
+    <div className="grid min-inline-0 gap-2">
+      <h4>{t("ratePerMetre")} · <bdi>{row.currency}</bdi></h4>
+      {!uses.length ? <p className="text-sm text-fg-muted">{t("noRecords")}</p> :
+        <div role="region" tabIndex={0} aria-label={t("ratePerMetre")} className="overflow-auto rounded-lg border border-border">
+          <table className="inline-full">
+            <thead className="text-fg-muted"><tr>
+              <th scope="col">{t("buildingUse")}</th>
+              {materials.map(kind => <th scope="col" key={kind}>{t(kind)}</th>)}
+            </tr></thead>
+            <tbody>{uses.map(use => <tr key={use} className="border-bs border-border hover:bg-field">
+              <th scope="row" className="font-medium">{t(use === "RESIDENTIAL" ? "buildingHome" : use)}</th>
+              {materials.map(kind => {
+                const found = row.unit_rates.find(r => r.occupancy === use && r.construction === kind);
+                return <td key={kind} className="whitespace-nowrap tabular-nums"><bdi dir="ltr">
+                  {found ? money.format(Number(found.cost_per_m2_low)) + " – " + money.format(Number(found.cost_per_m2_high)) : "—"}</bdi></td>;
+              })}
+            </tr>)}</tbody>
+          </table>
+        </div>}
     </div>
   </div>;
 }
@@ -91,7 +103,7 @@ function Detail({ api, locale, id }: Props & { id: string }) {
   return <Results query={query} locale={locale}>
     {row && <>
       <PriceTable row={row} locale={locale} />
-      {!query.isFetching && <div key={query.dataUpdatedAt} className="grid gap-2">
+      {!query.isFetching && <div key={query.dataUpdatedAt} data-toolbar="" className="flex flex-wrap gap-2">
         <Metadata row={row} api={api} locale={locale} />
         <Range row={row} api={api} locale={locale} repair={false} />
         <Range row={row} api={api} locale={locale} repair />
@@ -108,10 +120,10 @@ export default function Pricing({ client, user, locale }: Omit<AdminProps, "api"
   return <>
     {rows && <Metadata api={api} locale={locale} />}
     <Results query={query} locale={locale} empty={rows?.length === 0}>
-      {rows?.map(row => <AdminRecord key={row.id} icon={Calculator} label={row.name}
+      {rows?.map(row => <RecordRow key={row.id} icon={Calculator} label={row.name}
         expanded={id === row.id} toggle={() => { select(id === row.id ? undefined : row.id); }}>
         {id === row.id && <Detail api={api} locale={locale} id={id} />}
-      </AdminRecord>)}
+      </RecordRow>)}
     </Results>
   </>;
 }

@@ -1,3 +1,4 @@
+import { CircleCheck, CirclePause, CircleX, Trash2, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { z } from "zod";
@@ -78,8 +79,8 @@ export function Answer({ answers, client, scope, locale, mission, incident, assi
 
   if (!response) return <View className="gap-3">
     {result !== "" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{result}</Text>}
-    <Action label={t("acceptAssignment")} onPress={() => { choose("ACCEPTED"); }} />
-    <Action variant="secondary" label={t("declineAssignment")} onPress={() => { choose("DECLINED"); }} />
+    <Action icon={CircleCheck} label={t("acceptAssignment")} onPress={() => { choose("ACCEPTED"); }} />
+    <Action icon={CircleX} variant="secondary" label={t("declineAssignment")} onPress={() => { choose("DECLINED"); }} />
   </View>;
   return <View className="gap-3">
     <Text accessibilityRole="header" className="font-sans text-lg font-semibold text-fg">{t(response === "ACCEPTED" ? "acceptAssignment" : "declineAssignment")}</Text>
@@ -89,11 +90,11 @@ export function Answer({ answers, client, scope, locale, mission, incident, assi
     {row && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(row.state === "queued" ? "sosQueued" :
       row.state === "expired" ? "sosExpired" : review ? "sosReview" : "sosUnconfirmed")}</Text>}
     {row?.last_error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(code ?? "errors.unknown")}</Text>}
-    {!withdrawn && !review && <Action disabled={disabled} label={t(busy ? "loading" : "continueAction")} onPress={() => { submit("send"); }} />}
+    {!withdrawn && !review && <Action icon={CircleCheck} disabled={disabled} label={t(busy ? "loading" : "continueAction")} onPress={() => { submit("send"); }} />}
     {row ? <>
       <Text className="font-sans text-base text-fg">{t("answerReview")}</Text>
-      <Action disabled={disabled} variant="secondary" label={t(review ? "answerRemove" : "answerHold")}
+      <Action icon={review ? Trash2 : CirclePause} disabled={disabled} variant="secondary" label={t(review ? "answerRemove" : "answerHold")}
         onPress={() => { submit(review ? "remove" : "hold"); }} />
-    </> : <Action variant="secondary" disabled={disabled} label={t("cancel")} onPress={() => { choose(undefined); show(""); }} />}
+    </> : <Action icon={X} variant="secondary" disabled={disabled} label={t("cancel")} onPress={() => { choose(undefined); show(""); }} />}
   </View>;
 }

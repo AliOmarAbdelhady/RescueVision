@@ -19,7 +19,7 @@ const building = { id, incident_id: incident, address: "Office", source: "OSM", 
   footprint: { type: "Polygon", coordinates: [ring] }, area_m2: 150, occupancy: "RESIDENTIAL", construction: "WOOD",
   floors: 2, height_m: 8, est_occupants: 0, assessment_id: id, damage_grade: "MAJOR", review_status: "PENDING" };
 const option: components["schemas"]["Option"] = { rank: 1, length_m: 19, est_travel_s: 3, segment_ids: [91],
-  reversed_edges: [false], unverified: [], coordinates: [[30, 31], [30.01, 31]] };
+  reversed_edges: [false], unverified: [], steps: [], coordinates: [[30, 31], [30.01, 31]] };
 const cache = new QueryClient();
 afterEach(() => { cleanup(); cache.clear(); });
 test.each(["ar", "en"])("compare ranks independently of dispatch and withdraw heights on denial (%s)", async code => {

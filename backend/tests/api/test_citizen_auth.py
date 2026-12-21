@@ -61,27 +61,27 @@ async def test_citizen_token_matrix(
         assert (await client.request(method, path, json=body, headers=valid)).status_code == 401
 
 
-async def test_proof_is_single_use_and_registration_waits_for_od09(
+async def test_proof_is_single_use_and_registers_new_citizen(
     database: IsolatedDatabase, fakes: Replacements, owner: AsyncEngine
 ) -> None:
     sms = Messages()
     async with channel(database, fakes, sms) as client:
         data = await challenge(client, sms, PHONE)
-        missing = await client.post(AUTH + "/otp/verify", json=data)
-        assert missing.status_code == 403, missing.text
-        assert missing.json()["code"] == "citizen_registration_owner_required"
+        created = await client.post(AUTH + "/otp/verify", json=data)
+        assert created.status_code == 200, created.text
+        assert created.json()["access_token"]
         assert (await client.post(AUTH + "/otp/verify", json=data)).status_code == 401
         async with owner.begin() as conn:
             assert (
                 await conn.scalar(
                     text("SELECT count(*) FROM citizens WHERE phone=:p"), {"p": PHONE}
                 )
-                == 0
+                == 1
             )
             await conn.execute(
                 text(
-                    "INSERT INTO citizens(phone,is_blocked,blocked_at,blocked_reason) "
-                    "VALUES (:p,true,now(),'test')"
+                    "UPDATE citizens SET is_blocked=true,blocked_at=now(),"
+                    "blocked_reason='test' WHERE phone=:p"
                 ),
                 {"p": PHONE},
             )

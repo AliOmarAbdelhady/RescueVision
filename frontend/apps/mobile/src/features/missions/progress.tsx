@@ -1,4 +1,4 @@
-import { History } from "lucide-react-native";
+import { ChevronDown, CircleCheck, CirclePause, Flag, History, RefreshCw, Trash2, Truck, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
@@ -96,7 +96,7 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
         <Text className="font-sans text-sm text-fg-muted">{new Date(change.changed_at).toLocaleString(locale.locale)}</Text>
       </View>;
     })}
-    {history.isSuccess && history.hasNextPage && <Action variant="secondary" disabled={history.isFetching} label={t("more")}
+    {history.isSuccess && history.hasNextPage && <Action icon={ChevronDown} variant="quiet" disabled={history.isFetching} label={t("more")}
       onPress={() => { history.fetchNextPage().catch(() => { report(t("errors.unknown")); }); }} />}
     {queue.isPending && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
     {queue.isError && <Status locale={locale} query={queue} />}
@@ -107,25 +107,25 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
       <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(row.state === "queued" ? "sosQueued" :
         row.state === "sending" ? "sosSending" : row.state === "expired" ? "sosExpired" : review ? "sosReview" : "sosUnconfirmed")}</Text>
       {code && <Text className="font-sans text-base text-fg">{t(code)}</Text>}
-      {superseded && <Action disabled={busy} label={t("progressHold")} onPress={() => { submit(true); }} />}
+      {superseded && <Action icon={CirclePause} disabled={busy} label={t("progressHold")} onPress={() => { submit(true); }} />}
       {review ? <>
         <Text className="font-sans text-base text-fg">{t("progressReview")}</Text>
-        <Action disabled={busy} label={t("progressRemove")} onPress={() => { submit(true); }} />
-      </> : next && pending === next && <Action disabled={!ready} label={t("progressRetry")} onPress={() => { submit(); }} />}
+        <Action icon={Trash2} disabled={busy} label={t("progressRemove")} onPress={() => { submit(true); }} />
+      </> : next && pending === next && <Action icon={RefreshCw} disabled={!ready} label={t("progressRetry")} onPress={() => { submit(); }} />}
     </>}
     {queue.isSuccess && row === null && next && writable && (confirm === next ? <>
       <Text className="font-sans text-base text-fg">{t(next)}</Text>
       {next === "IN_PROGRESS" && <Text className="font-sans text-base font-medium text-severity-high">{t("startWarning")}</Text>}
-      <Action disabled={!ready} label={t("continueAction")} onPress={() => { submit(); }} />
-      <Action disabled={busy} variant="secondary" label={t("cancel")} onPress={() => { choose(undefined); }} />
-    </> : <Action disabled={!ready} label={t(next === "IN_PROGRESS" ? "missionStart" : "missionFinish")} onPress={() => { choose(next); }} />)}
+      <Action icon={CircleCheck} disabled={!ready} label={t("continueAction")} onPress={() => { submit(); }} />
+      <Action icon={X} disabled={busy} variant="secondary" label={t("cancel")} onPress={() => { choose(undefined); }} />
+    </> : <Action icon={Flag} disabled={!ready} label={t(next === "IN_PROGRESS" ? "missionStart" : "missionFinish")} onPress={() => { choose(next); }} />)}
   </View>;
 }
 
 export function Progress(props: Props) {
   const [shown, toggle] = useState(false);
   return <View className="gap-3">
-    <Action expanded={shown} variant="secondary" label={props.locale.t(shown ? "hideProgress" : "missionProgress")} onPress={() => { toggle(!shown); }} />
+    <Action icon={Truck} expanded={shown} variant="secondary" label={props.locale.t(shown ? "hideProgress" : "missionProgress")} onPress={() => { toggle(!shown); }} />
     {shown && <Controls {...props} />}
   </View>;
 }

@@ -56,6 +56,10 @@ Grants for `platform`: `rescuevision_app` and `rescuevision_worker` get only wha
 | MIG-17 | Image exclusion and per-session checksum | 8.1 |
 | MIG-18 | Utility feed operators and replay guard | 5.3 |
 | MIG-19 | Read-only session check for live streams | 2.7 |
+| 20261219000100–000300 | Individual incident assignments, functions and scope policies (I1–I3) | Ingest 03–05 |
+| 20261219000400–000500 | Approved owner decisions (OD-01..07, 09..12, 25, 26, 30, 31, 33, 36, 37, 43) and signed utility feed | Approved ODs |
+| 20261219000600 | Owner-only incident scope rollout helpers (`preview_incident_scope_gaps`, `import_incident_roster`, `activate_incident_scope`) | Ingest 05 |
+| 20261219000700 | OD-35 data retention purge (`platform.purge_expired_data`) | OD-35 |
 
 ### MIG-01 Event log and per-incident cursor
 Built in step 1.4 (`20261214000200`). As planned, with these details: the audience is checked by `platform.is_valid_audience()` (PL/pgSQL, so a value of the wrong shape is refused rather than raising; a SQL version let `[{"all": false}]` through because of a `NULL`); the API appends through `platform.append_event()` (actor = the signed-in user), the worker through `platform.append_event_worker()` (no actor), and both call the private `platform.append_event_system()`; payloads are at most 16 KiB.

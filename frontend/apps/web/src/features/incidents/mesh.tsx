@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Action } from "@rescuevision/ui";
 import { ApiError } from "@rescuevision/api";
@@ -40,13 +41,13 @@ function Tile({ locale, open, index, select }: Props & { index: number; select: 
     {!ready && <p role="status">{t("loading")}</p>}
     <canvas ref={canvas} className="block-80 inline-full min-inline-0 md:block-112 xl:block-144" role="img" aria-label={t("meshTitle")} />
     {ready && <>
-      <p>{fill(t("meshPart"), { index: String(index + 1), count: String(ready.count) })} · <bdi>{ready.name}</bdi></p>
+      <p>{fill(t("meshPart"), { index: (index + 1).toLocaleString(locale.locale), count: ready.count.toLocaleString(locale.locale) })} · <bdi>{ready.name}</bdi></p>
       <div className="flex flex-wrap gap-2">
-        <Action label={t("meshRotate")} onPress={ready.viewer.rotate} />
-        <Action label={t("meshCloser")} onPress={() => { ready.viewer.zoom(0.8); }} />
-        <Action label={t("meshFarther")} onPress={() => { ready.viewer.zoom(1.25); }} />
-        {index > 0 && <Action label={t("meshPrevious")} onPress={() => { select(index - 1); }} />}
-        {index + 1 < ready.count && <Action label={t("meshNext")} onPress={() => { select(index + 1); }} />}
+        <Action icon={RotateCw} compact label={t("meshRotate")} onPress={ready.viewer.rotate} />
+        <Action icon={ZoomIn} compact label={t("meshCloser")} onPress={() => { ready.viewer.zoom(0.8); }} />
+        <Action icon={ZoomOut} compact label={t("meshFarther")} onPress={() => { ready.viewer.zoom(1.25); }} />
+        {index > 0 && <Action icon={ChevronLeft} label={t("meshPrevious")} onPress={() => { select(index - 1); }} />}
+        {index + 1 < ready.count && <Action icon={ChevronRight} label={t("meshNext")} onPress={() => { select(index + 1); }} />}
       </div>
     </>}
   </>;

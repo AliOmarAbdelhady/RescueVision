@@ -1,3 +1,4 @@
+import { Fingerprint, KeyRound } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import * as Local from "expo-local-authentication";
@@ -21,7 +22,7 @@ export function BiometricSetting({ store, locale: { t } }: Props) {
     task.then(ok => { fail(!ok); }).catch(() => { fail(true); }).finally(() => { wait(false); });
   }
   return visible ? <>
-    <Action variant="secondary" disabled={busy} label={t(store.enabled() ? "bioOff" : "bioOn")} onPress={change} />
+    <Action icon={Fingerprint} variant="secondary" disabled={busy} label={t(store.enabled() ? "bioOff" : "bioOn")} onPress={change} />
     {error && <Text accessibilityRole="alert" className="font-sans text-base text-severity-high">{t("bioFailed")}</Text>}
   </> : null;
 }
@@ -49,13 +50,13 @@ export function Unlock({ store, locale: { t }, children, citizen, start }: Props
   return <View className="mx-5 my-10"><FieldPanel>
     {state === "busy" ? <Text accessibilityLiveRegion="polite" className="font-sans text-base text-fg">{t("loading")}</Text> : <>
       <Text accessibilityRole="alert" className="font-sans text-base text-fg">{t("bioLocked")}</Text>
-      <Action label={t("bioPrompt")} onPress={() => { run(() => store.unlock(t("bioPrompt"))); }} />
-      <Action variant="secondary" label={t("bioDevice")} onPress={() => { run(async () => {
+      <Action icon={Fingerprint} label={t("bioPrompt")} onPress={() => { run(() => store.unlock(t("bioPrompt"))); }} />
+      <Action icon={Fingerprint} variant="secondary" label={t("bioDevice")} onPress={() => { run(async () => {
         const result = await Local.authenticateAsync({ promptMessage: t("bioDevice"), disableDeviceFallback: false });
         if (!result.success) throw new Error("Device locked");
         await store.unlock(t("bioPrompt"));
       }); }} />
-      <Action variant="secondary" label={t(citizen ? "bioCode" : "bioPassword")} onPress={() => { run(store.usePassword); }} />
+      <Action icon={KeyRound} variant="secondary" label={t(citizen ? "bioCode" : "bioPassword")} onPress={() => { run(store.usePassword); }} />
     </>}
   </FieldPanel></View>;
 }

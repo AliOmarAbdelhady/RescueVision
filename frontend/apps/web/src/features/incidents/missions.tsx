@@ -1,11 +1,13 @@
 import type { Navigation } from "./search";
 import { Planner } from "./planner";
 import { MissionRoutes } from "./routes";
+import { ArrowLeft, ArrowLeftRight, Link2, Pencil, Plus, ListChecks } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
 import { intent, lifecycle, missions, zones, type Missions as Api } from "@rescuevision/api";
 import { Action, Command, Invalid, RecoveryBoundary, type Input } from "@rescuevision/ui";
-import { fill, Results, text, useCommand, value } from "../common";
+import { fill, Heading, Results, text, useCommand, value } from "../common";
+import { RecordRow } from "../record";
 import { Assignments } from "./assignments";
 import { pick, type Detail, type Locale, type Props } from "./manage";
 
@@ -57,37 +59,39 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail; naviga
   ].filter(state => state !== undefined);
   return <Results locale={locale} query={query}>
     {found && <>
-      <p className="justify-self-start rounded-lg bg-field px-3 py-1 text-sm font-semibold tabular-nums">{t("priority")} {found.priority.toLocaleString(locale.locale)}</p>
-      {props.navigation && user.permissions.includes("incident.view") && <>
-        <Action expanded={linked && query.fetchStatus === "idle"} label={t(linked ? "caseHide" : "missionCaseLinks")} variant="secondary" onPress={() => { toggleLinks(!linked); }} />
-        {linked && query.fetchStatus === "idle" && <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<p role="status">{t("loading")}</p>}>
-            <Links navigation={props.navigation} locale={locale} client={props.client} scope={props.scope} incident={item.id} mission={id} />
-          </Suspense>
-        </RecoveryBoundary>}
-      </>}
-      <Assignments {...props} mission={found} rows={found.assignments} manage={owner} />
-      {owner && open.includes(found.status) && <Command {...command} label={t("editMission")} inputs={[text("title", t("missionTitle"), found.title, 160), priority(locale, String(found.priority))]}
+      <p className="justify-self-start rounded-lg bg-field px-3 py-1 text-sm font-semibold tabular-nums">{fill(t("priorityLevel"), { level: found.priority.toLocaleString(locale.locale) })}</p>
+      <div data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2">
+        {owner && open.includes(found.status) && <Command icon={Pencil} {...command} label={t("editMission")} inputs={[text("title", t("missionTitle"), found.title, 160), priority(locale, String(found.priority))]}
+            run={async values => {
+              await api.edit(id, { title: value(values, "title"), priority: Number(values.priority) });
+              return t("done");
+            }} />}
+        {next && next.length > 0 && <Command icon={ArrowLeftRight} {...command} label={t("changeStatus")} inputs={[pick(t, "status", t("status"), next), note(t)]}
           run={async values => {
-            await api.edit(id, { title: value(values, "title"), priority: Number(values.priority) });
+            const status = z.enum(["IN_PROGRESS", "COMPLETED", "CANCELLED"]).parse(values.status);
+            const reason = (values.note ?? "").trim();
+            if (status === "CANCELLED" && found.status === "IN_PROGRESS" && !reason) {
+              throw new Invalid({ note: t("errors.cancellation_note_required") });
+            }
+            const body = { status, note: reason || null };
+            await attempt.send(body, key => api.status(id, body, key));
             return t("done");
           }} />}
-      {next && next.length > 0 && <Command {...command} label={t("changeStatus")} inputs={[pick(t, "status", t("status"), next), note(t)]}
-        run={async values => {
-          const status = z.enum(["IN_PROGRESS", "COMPLETED", "CANCELLED"]).parse(values.status);
-          const reason = (values.note ?? "").trim();
-          if (status === "CANCELLED" && found.status === "IN_PROGRESS" && !reason) {
-            throw new Invalid({ note: t("errors.cancellation_note_required") });
-          }
-          const body = { status, note: reason || null };
-          await attempt.send(body, key => api.status(id, body, key));
-          return t("done");
-        }} />}
-      {query.isSuccess && query.fetchStatus === "idle" && writable && props.connected && user.permissions.includes("route.plan") &&
-        user.agency?.id === found.agency_id && open.includes(found.status) &&
-        <Planner client={props.client} user={user} locale={locale} scope={props.scope} incident={item.id} mission={found.id} />}
-      {query.isSuccess && user.permissions.includes("incident.view") && <MissionRoutes current={query.fetchStatus === "idle" ? found.active_route_id : null} client={props.client} scope={props.scope}
-        locale={locale} incident={item.id} mission={found.id} live={Boolean(props.connected && writable && open.includes(found.status))} />}
+        {query.isSuccess && query.fetchStatus === "idle" && writable && props.connected && user.permissions.includes("route.plan") &&
+          user.agency?.id === found.agency_id && open.includes(found.status) &&
+          <Planner client={props.client} user={user} locale={locale} scope={props.scope} incident={item.id} mission={found.id} />}
+        {query.isSuccess && user.permissions.includes("incident.view") && <MissionRoutes current={query.fetchStatus === "idle" ? found.active_route_id : null} client={props.client} scope={props.scope}
+          locale={locale} incident={item.id} mission={found.id} live={Boolean(props.connected && writable && open.includes(found.status))} />}
+        {props.navigation && user.permissions.includes("incident.view") && <>
+          <Action icon={Link2} expanded={linked && query.fetchStatus === "idle"} label={t(linked ? "caseHide" : "missionCaseLinks")} variant="secondary" onPress={() => { toggleLinks(!linked); }} />
+          {linked && query.fetchStatus === "idle" && <RecoveryBoundary locale={locale}>
+            <Suspense fallback={<p role="status">{t("loading")}</p>}>
+              <Links navigation={props.navigation} locale={locale} client={props.client} scope={props.scope} incident={item.id} mission={id} />
+            </Suspense>
+          </RecoveryBoundary>}
+        </>}
+      </div>
+      <Assignments {...props} mission={found} rows={found.assignments} manage={owner} />
       <History api={api} locale={locale} id={id} />
     </>}
   </Results>;
@@ -113,8 +117,7 @@ export function MissionsPanel(props: Props & { item: Detail; connected?: boolean
   const writer = !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE" &&
     user.permissions.includes("mission.create");
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("missions")}>
-    <h3 className="text-xl">{t("missions")}</h3>
-    {writer && <Command {...command} label={t("addMission")} inputs={[
+    <Heading title={t("missions")}>{writer && <Command icon={Plus} {...command} label={t("addMission")} inputs={[
       text("title", t("missionTitle"), "", 160), pick(t, "mission_type", t("missionType"), types), priority(locale),
       { key: "target_zone_id", label: t("targetZone"), limit: 36, schema: z.union([z.literal(""), z.uuid()]),
         choices: [{ value: "", label: t("noTarget") }, ...targets.map(zone => ({ value: zone.id, label: zone.name }))] },
@@ -122,20 +125,17 @@ export function MissionsPanel(props: Props & { item: Detail; connected?: boolean
       await api.create({ title: value(values, "title"), mission_type: z.enum(types).parse(values.mission_type),
         priority: Number(values.priority), target_zone_id: values.target_zone_id ? z.uuid().parse(values.target_zone_id) : null });
       return t("done");
-    }} />}
+    }} />}</Heading>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <bdi className="font-mono text-sm text-fg-muted">{row.code}</bdi>
-          <p className="text-sm font-medium">{t(row.mission_type)} · {t(row.status)}</p>
-        </div>
-        <Action expanded={selected === row.id && query.isSuccess && query.isFetchedAfterMount} variant="secondary" label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-        {selected === row.id && query.isSuccess && query.isFetchedAfterMount && <MissionView {...props} connected={props.connected && query.fetchStatus === "idle"} api={api} id={row.id} />}
-      </article>)}
+      {rows?.map(row => <RecordRow key={row.id} icon={ListChecks} code={row.code} label={row.title} toggle={() => { select(selected === row.id ? undefined : row.id); }}
+        expanded={selected === row.id && query.isSuccess && query.isFetchedAfterMount}
+        meta={<><span>{t(row.mission_type)}</span><strong data-status={row.status}>{t(row.status)}</strong></>}>
+        <MissionView {...props} connected={props.connected && query.fetchStatus === "idle"} api={api} id={row.id} />
+      </RecordRow>)}
     </Results>
     {selected && query.isSuccess && query.isFetchedAfterMount && !rows?.some(row => row.id === selected) &&
       user.permissions.includes("incident.view") && <>
-        <Action label={t("back")} variant="secondary" onPress={() => { select(); }} />
+        <Action icon={ArrowLeft} label={t("back")} variant="secondary" onPress={() => { select(); }} />
         <MissionView key={selected} {...props} connected={props.connected && query.fetchStatus === "idle"} api={api} id={selected} />
       </>}
   </section>;

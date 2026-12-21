@@ -1,4 +1,4 @@
-import { Activity, Hospital, ListChecks } from "lucide-react-native";
+import { Activity, Camera, ChevronDown, ChevronUp, CircleCheck, CirclePause, FilePenLine, Hospital, ListChecks, RefreshCw, Trash2, X } from "lucide-react-native";
 import { Photo, type CasePhoto } from "../sos/photo";
 import { CaseEntry, entry, EntrySummary } from "./entry";
 import { useEffect, useRef, useState } from "react";
@@ -119,13 +119,13 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
         return <View key={facility.id} className="gap-2 border-bs border-border pbs-3">
           <Text className="font-sans text-base text-fg">{t(facility.facility_type)} · {capacity}</Text>
           <Text className="font-mono text-sm text-fg">{facility.id}</Text>
-          <Action variant="secondary" disabled={!ready} label={facility.name}
+          <Action icon={Hospital} variant="secondary" disabled={!ready} label={facility.name}
             onPress={() => { choose({ status: "TRANSPORTED", transported_to_facility_id: facility.id }); }} />
         </View>;
       })}
-      {facilities.hasNextPage && !facilities.error && !destination && <Action label={t("more")} disabled={facilities.isFetching}
+      {facilities.hasNextPage && !facilities.error && !destination && <Action icon={ChevronDown} variant="quiet" label={t("more")} disabled={facilities.isFetching}
         onPress={() => { facilities.fetchNextPage().catch(report); }} />}
-      {facilities.shifted && !destination && <Action label={t("firstPage")} disabled={facilities.isFetching}
+      {facilities.shifted && !destination && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={facilities.isFetching}
         onPress={() => { facilities.restart().catch(report); }} />}
     </>}
     {transport && <Text className="font-sans text-base text-fg">{destination?.name} · {transport}</Text>}
@@ -133,24 +133,24 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
       <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(pending.state === "queued" ? "sosQueued" : pending.state === "sending"
         ? "sosSending" : pending.state === "expired" ? "sosExpired" : review ? "sosReview" : "sosUnconfirmed")}</Text>
       {code && <Text className="font-sans text-base text-fg">{t(code)}</Text>}
-      {!review && valid && <Action disabled={!ready} label={t("progressRetry")} onPress={() => { submit(); }} />}
-      <Action variant="secondary" disabled={busy || pending.state === "sending"} label={t(review ? "fieldRemove" : "fieldHold")}
+      {!review && valid && <Action icon={RefreshCw} disabled={!ready} label={t("progressRetry")} onPress={() => { submit(); }} />}
+      <Action icon={review ? Trash2 : CirclePause} variant="secondary" disabled={busy || pending.state === "sending"} label={t(review ? "fieldRemove" : "fieldHold")}
         onPress={() => { submit(true); }} />
     </> : ready && (confirm ? <>
-      <Action label={t("continueAction")} disabled={!valid} onPress={() => { submit(); }} />
-      <Action label={t("cancel")} variant="secondary" onPress={() => { choose(undefined); }} />
+      <Action icon={CircleCheck} label={t("continueAction")} disabled={!valid} onPress={() => { submit(); }} />
+      <Action icon={X} label={t("cancel")} variant="secondary" onPress={() => { choose(undefined); }} />
     </> : <>
       {!rescued && (picture || photo.draft ? <Photo casePhoto={photo} client={client} scope={scope} incident={incident}
         locale={locale} attach={media => {
           photo.stage();
           display(false);
           if (media) choose({ event_type: "PHOTO", media_id: media });
-        }} /> : <Action variant="secondary" label={t("casePhotoEvent")} onPress={() => { display(true); }} />)}
+        }} /> : <Action icon={Camera} variant="secondary" label={t("casePhotoEvent")} onPress={() => { display(true); }} />)}
       {!rescued && <CaseEntry locale={locale} row={row} choose={choose} />}
       {!!triage.length && <SectionHeading icon={Activity} label={t("fieldTriage")} />}
-      {triage.map(value => <Action key={value} label={t(value)} onPress={() => { choose({ triage: value }); }} />)}
+      {triage.map(value => <Action icon={Activity} variant="secondary" key={value} label={t(value)} onPress={() => { choose({ triage: value }); }} />)}
       {!!statuses.length && <SectionHeading icon={ListChecks} label={t("fieldStatus")} />}
-      {statuses.map(value => <Action key={value} label={t(value)} onPress={() => { choose({ status: value }); }} />)}
+      {statuses.map(value => <Action icon={ListChecks} variant="secondary" key={value} label={t(value)} onPress={() => { choose({ status: value }); }} />)}
     </>)}
   </View>;
 }
@@ -158,7 +158,7 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
 export function Changes(props: Props) {
   const [open, toggle] = useState(false);
   return <>
-    <Action expanded={open} variant="secondary" label={props.locale.t(open ? "hideFieldChanges" : "fieldChanges")} onPress={() => { toggle(!open); }} />
+    <Action icon={FilePenLine} expanded={open} variant="secondary" label={props.locale.t(open ? "hideFieldChanges" : "fieldChanges")} onPress={() => { toggle(!open); }} />
     {open && <Controls {...props} />}
   </>;
 }

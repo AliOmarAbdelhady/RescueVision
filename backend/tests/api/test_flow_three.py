@@ -56,7 +56,6 @@ async def test_offline_field_queue_delivered_twice(
     agency = await factory.agency()
     incident = await factory.incident(lead_agency_id=agency)
     commander = await signed_in(client, factory, agency_id=agency, role="COMMANDER")
-    analyst = await signed_in(client, factory, agency_id=agency, role="ANALYST")
     responder = await signed_in(client, factory, agency_id=agency, role="FIELD_RESPONDER")
     root = f"/api/v1/incidents/{incident}"
     mission = await _accept(client, root, commander, responder)
@@ -74,10 +73,10 @@ async def test_offline_field_queue_delivered_twice(
     cursor = (await client.get(root + "/events?since=0", headers=commander.headers)).json()[
         "next_since"
     ]
-    # No network calls while the phone queues these commands. OD-01 prevents
-    # the responder from executing a hazard effect under the locked policies.
+    # No network calls while the phone queues these commands (OD-01 lets the
+    # responder's own report evaluate hazards immediately).
     queue = [
-        (root + "/hazards", HAZARD, _key(responder), 403),
+        (root + "/hazards", HAZARD, _key(responder), 201),
         (case + "/status", {"status": "ON_SCENE"}, _key(responder), 200),
         (root + "/sos", SOS, _key(responder), 201),
     ]
@@ -85,21 +84,6 @@ async def test_offline_field_queue_delivered_twice(
         for path, body, headers, expected in queue:
             answer = await client.post(path, json=body, headers=headers)
             assert answer.status_code == expected, answer.text
-            if expected == 403:
-                assert answer.json()["code"] == "hazard_engine_owner_required"
-    async with owner.connect() as conn:
-        assert (
-            await conn.scalar(
-                text("SELECT count(*) FROM hazards WHERE incident_id=:id"), {"id": incident}
-            )
-            == 0
-        )
-    # Independent human report by an authorized analyst, never an automatic retry
-    # using someone else's identity.
-    analyst_key = _key(analyst)
-    for _ in range(2):
-        hazard = await client.post(root + "/hazards", json=HAZARD, headers=analyst_key)
-        assert hazard.status_code == 201, hazard.text
     catchup = await client.get(root + f"/events?since={cursor}", headers=commander.headers)
     assert catchup.status_code == 200, catchup.text
     data = catchup.json()

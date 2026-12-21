@@ -1,32 +1,36 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { browserGateway } from "@rescuevision/api";
-import { roleLabel } from "../features/common";
 import { Account } from "../features/account/account";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { language } from "@rescuevision/i18n";
 import { Bearing, Action, RecoveryBoundary } from "@rescuevision/ui";
 
-import { Appearance } from "./appearance";
+import { Iris } from "./iris";
+import { Appearance, preferredLanguage, remember } from "./appearance";
 import "./appearance.css";
 import "./workspace.css";
-import { Bell, Building2, ClipboardList, Globe2, History, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, Siren, SlidersHorizontal, UserRound, Users, UsersRound } from "lucide-react";
+import "./actions.css";
+import "./surfaces.css";
 
+import { Globe2 } from "lucide-react";
+
+const Workspace = lazy(() => import("./workspace"));
+const Optics = lazy(() => import("./optics"));
 const Citizen = lazy(() => import("../features/citizen/citizen"));
-const Dashboard = lazy(async () => ({ default: (await import("../features/dashboard/dashboard")).Dashboard }));
-const InboxPanel = lazy(async () => ({ default: (await import("../features/inbox/inbox")).InboxPanel }));
-const ActiveAlerts = lazy(() => import("../features/incidents/active-alerts"));
 
 export function Home() {
+  const settings = useRef<HTMLDialogElement>(null);
   const [citizen, visit] = useState(false);
   const [cache] = useState(() => new QueryClient());
   const [client] = useState(browserGateway);
-  const [locale, setLocale] = useState(() => language(navigator.language));
+  const [locale, setLocale] = useState(() => language(preferredLanguage()));
   const wordmark = <span>{locale.t("brandFirst")}<span className="text-wordmark">{locale.t("brandSecond")}</span></span>;
   function switchLanguage() {
     const next = language(locale.dir === "rtl" ? "en" : "ar");
     document.documentElement.lang = next.locale;
     document.documentElement.dir = next.dir;
     document.title = next.t("appName");
+    remember("locale", next.locale);
     setLocale(next);
   }
   return (
@@ -41,17 +45,14 @@ export function Home() {
             </span>
             {wordmark}
           </h1>
-          <div className="flex items-center gap-1 text-fg-muted">
-            <Globe2 aria-hidden className="hidden block-4 inline-4 sm:block" />
-            <Action variant="secondary" label={locale.t("language")} onPress={switchLanguage} />
-            <Appearance locale={locale} />
+          <div data-lens="tools" className="flex items-center gap-1 text-fg-muted">
+            <Action icon={Globe2} variant="secondary" label={locale.t("language")} onPress={switchLanguage} />
+            <Appearance locale={locale} panel={settings} switchLanguage={switchLanguage} />
           </div>
         </header>
         <div data-console="" className="grid min-inline-0 gap-6 p-4 wrap-anywhere lg:p-8">
           <div data-scope="" aria-hidden="true" className="hidden justify-items-center gap-6 lg:grid">
-            <div className="relative grid block-scope inline-scope place-items-center rounded-full border border-accent/30 bg-surface/35 backdrop-blur-sm">
-              <img src="/iris.webp" className="block-52 inline-52" alt="" />
-            </div>
+            <Iris />
             <div className="font-display text-6xl font-bold uppercase tracking-tight">{wordmark}</div>
           </div>
           <div data-body="" data-citizen={citizen || undefined} className="grid min-inline-0 content-start gap-5">
@@ -60,55 +61,16 @@ export function Home() {
               <Citizen locale={locale} leave={() => { visit(false); }} />
             </Suspense> : <Account citizen={() => { visit(true); }} client={client} locale={locale}>
               {(user, identity) => <RecoveryBoundary key={user.id} locale={locale}>
-                <nav aria-label={locale.t("consoleName")} className="flex flex-wrap gap-1 rounded-xl border border-border bg-glass p-2 backdrop-blur-panel">
-                  <strong>{locale.t("operationsGroup")}</strong>
-                  <a href="#workspace"><LayoutDashboard aria-hidden />{locale.t("consoleName")}</a>
-                  {user.permissions.includes("incident.view") && <a data-jump="" href="#incidents"><MapPinned aria-hidden />{locale.t("incidents")}</a>}
-                  <a data-jump="" href="#incident_map"><MapIcon aria-hidden />{locale.t("incidentMap")}</a>
-                  <a data-jump="" href="#missions"><ListChecks aria-hidden />{locale.t("missions")}</a>
-                  <a data-jump="" href="#cases"><ClipboardList aria-hidden />{locale.t("cases")}</a>
-                  <a data-jump="" href="#sos"><Siren aria-hidden />{locale.t("sosAlerts")}</a>
-                  <a data-jump="" href="#agencies"><Building2 aria-hidden />{locale.t("agencies")}</a>
-                  <a data-jump="" href="#users"><Users aria-hidden />{locale.t("users")}</a>
-                  <a data-jump="" href="#teams"><UsersRound aria-hidden />{locale.t("teams")}</a>
-                  <a data-jump="" href="#audit_log"><History aria-hidden />{locale.t("audit")}</a>
-                  <a data-jump="" href="#administration"><SlidersHorizontal aria-hidden />{locale.t("administration")}</a>
-                  <strong>{locale.t("account")}</strong>
-                  <a href="#notifications"><Bell aria-hidden />{locale.t("notifications")}</a>
-                  <a href="#profile"><UserRound aria-hidden />{locale.t("edit")}</a>
-                  {identity}
-                </nav>
-                <div data-greeting="" className="flex min-inline-0 flex-wrap items-center justify-between gap-2">
-                  <bdi className="text-2xl font-semibold tracking-tight">{user.full_name}</bdi>
-                  <div className="flex flex-wrap items-center gap-3 text-sm text-fg-muted">
-                    {user.agency && <bdi>{user.agency.name}</bdi>}
-                    <span className="border-s-2 border-gold ps-3 font-medium text-fg">{roleLabel(locale.t, user.role_code)}</span>
-                  </div>
-                </div>
-                <RecoveryBoundary locale={locale}>
-                  <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
-                    <ActiveAlerts client={client} user={user} locale={locale} />
-                  </Suspense>
-                </RecoveryBoundary>
-                <div id="workspace" tabIndex={-1}>
-                  <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
-                    <Dashboard client={client} user={user} locale={locale} inbox={
-                      <RecoveryBoundary locale={locale}>
-                        <div id="notifications" tabIndex={-1}>
-                          <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
-                            <InboxPanel client={client} user={user} locale={locale} />
-                          </Suspense>
-                        </div>
-                      </RecoveryBoundary>
-                    } />
-                  </Suspense>
-                </div>
+                <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+                  <Workspace user={user} client={client} identity={identity} locale={locale} settings={() => { settings.current?.showModal(); }} />
+                </Suspense>
               </RecoveryBoundary>}
             </Account>}
           </div>
         </div>
       </RecoveryBoundary>
     </main>
+    <RecoveryBoundary locale={locale}><Suspense fallback={null}><Optics /></Suspense></RecoveryBoundary>
     </QueryClientProvider>
   );
 }

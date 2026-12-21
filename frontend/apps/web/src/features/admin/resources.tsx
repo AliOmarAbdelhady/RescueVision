@@ -1,13 +1,13 @@
-import { AdminRecord } from "./record";
-import { UsersRound, Truck } from "lucide-react";
+import { RecordRow } from "../record";
+import { Pencil, Plus, Star, StarOff, UserRoundMinus, UserRoundPlus, UsersRound, Truck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
-import type { components, Profile, Teams } from "@rescuevision/api";
-import { Action, Command, type Input } from "@rescuevision/ui";
-import { type AdminProps, ascii, Results, roleLabel, text, useCommand, value } from "../common";
+import type { components, Directory, Profile, Teams } from "@rescuevision/api";
+import { Action, Command, Select, type Input } from "@rescuevision/ui";
+import { type AdminProps, ascii, Heading, Results, roleLabel, text, useCommand, value } from "../common";
 
 type Team = components["schemas"]["Team"];
-interface Props { api: Teams; user: Profile; locale: AdminProps["locale"] }
+interface Props { api: Teams; directory?: Directory; user: Profile; locale: AdminProps["locale"] }
 type Key = Parameters<Props["locale"]["t"]>[0];
 
 const teamTypes = ["AMBULANCE_UNIT", "FIRE_ENGINE", "RESCUE_SQUAD", "POLICE_PATROL", "DRONE_CREW", "COMMAND_UNIT"] as const;
@@ -22,10 +22,29 @@ function choice(t: Props["locale"]["t"], key: string, label: string, codes: read
 const optional = (schema: z.ZodType) => z.union([z.literal(""), schema]);
 const depth = z.preprocess(ascii, optional(z.string().regex(/^\d{1,3}$/).refine(digits => Number(digits) <= 500)));
 
-// OD-10: only an agency's own manager writes teams and vehicles. Others see why, and nothing is sent.
-function Writer({ user, locale, children }: Pick<Props, "user" | "locale"> & { children: ReactNode }) {
-  if (user.agency && user.permissions.includes("team.manage")) return <>{children}</>;
-  return <p className="text-sm text-fg-muted">{locale.t("errors.agency_team_manager_required")}</p>;
+function Writer({ user, children }: Pick<Props, "user"> & { children: ReactNode }) {
+  if (user.permissions.includes("team.manage") && (user.agency || user.role_code === "PLATFORM_ADMIN")) return <>{children}</>;
+  return null;
+}
+
+function AgencyFilter({ agencies, locale, selected, select }: {
+  agencies: { id: string; name: string }[]; locale: Props["locale"]; selected?: string; select: (id?: string) => void;
+}) {
+  const { t } = locale;
+  return <label className="grid gap-1 text-sm">
+    <span>{t("agencyChoice")}</span>
+    <Select value={selected ?? ""} onChange={event => { select(event.target.value || undefined); }}>
+      <option value="">{t("allAgencies")}</option>
+      {agencies.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
+    </Select>
+  </label>;
+}
+
+function agencyInput(t: Props["locale"]["t"], agencies: { id: string; name: string }[], initial = ""): Input {
+  return {
+    key: "agency_id", label: t("agencyChoice"), initial, limit: 36, schema: z.uuid(),
+    choices: agencies.map(row => ({ value: row.id, label: row.name })),
+  };
 }
 
 type Roster = Props & { team: Team };
@@ -34,7 +53,8 @@ function AddResponder(props: Roster & { person?: components["schemas"]["UserOut"
   const { team, api, locale: { t }, person } = props;
   const command = useCommand(props);
   const id = { key: "user_id", label: t("responderId"), limit: 36, schema: z.uuid() };
-  return <Command {...command} label={person ? t("addMember") + " · " + person.full_name + " · " + person.id : t("addMember")}
+  const subject = person && person.full_name + " · " + person.id.slice(-8);
+  return <Command icon={UserRoundPlus} subject={subject} {...command} label={subject ? t("addMember") + " · " + subject : t("addMember")}
     inputs={[...(person ? [] : [id]), choice(t, "is_leader", t("leader"), ["no", "yes"], "no")]}
     run={async values => {
       await api.addMember(team.id, { user_id: person?.id ?? z.uuid().parse(values.user_id), is_leader: values.is_leader === "yes" });
@@ -46,7 +66,7 @@ function Responders(props: Roster) {
   const query = props.api.useResponders(props.team.agency_id);
   const rows = query.data?.pages.flatMap(page => page.items);
   return <Results locale={props.locale} query={query} empty={!rows?.length}>
-    {query.isSuccess && rows?.map(person => <AddResponder key={person.id} {...props} person={person} />)}
+    {query.isSuccess && rows?.map(person => <div data-row="" key={person.id}><AddResponder {...props} person={person} /></div>)}
   </Results>;
 }
 
@@ -57,27 +77,30 @@ function Members(props: Roster) {
   const command = useCommand(props);
   const query = api.useMembers(team.id);
   const rows = query.data?.pages.flatMap(page => page.items);
-  return <section className="grid gap-2" aria-label={t("members")}>
-    <h3 className="font-semibold">{t("members")}</h3>
-    <Writer {...props}>
+  return <section className="grid min-inline-0 gap-2" aria-label={t("members")}>
+    <Heading title={t("members")}><Writer {...props}>
       <AddResponder {...props} />
-      {team.agency_id === props.user.agency?.id && <>
-        <Action variant="secondary" label={t(open ? "hideResponders" : "availableResponders")} onPress={() => { toggle(!open); }} />
-        {open && <Responders {...props} />}
+      {(props.user.role_code === "PLATFORM_ADMIN" || team.agency_id === props.user.agency?.id) && <>
+        <Action icon={UsersRound} variant="secondary" label={t(open ? "hideResponders" : "availableResponders")} expanded={open} onPress={() => { toggle(!open); }} />
+        {open && <div><Responders {...props} /></div>}
       </>}
-    </Writer>
+    </Writer></Heading>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <div key={row.id} className="grid min-inline-0 gap-2 rounded-lg border border-border bg-surface p-3">
-        {row.full_name && <bdi className="font-semibold wrap-anywhere">{row.full_name}</bdi>}
-        {row.role_code && <p>{roleLabel(t, row.role_code)}</p>}
-        <bdi className="font-mono text-xs wrap-anywhere text-fg-muted">{row.user_id}</bdi>
-        {row.is_leader && <p className="justify-self-start border-s-2 border-gold ps-2 text-sm font-semibold">{t("leader")}</p>}
+      {rows?.map(row => <div key={row.id} data-toolbar="" data-row="" className="flex min-inline-0 flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="me-auto grid min-inline-0">
+          <span className="flex flex-wrap items-center gap-2">
+            {row.full_name ? <bdi className="text-sm font-semibold wrap-anywhere">{row.full_name}</bdi>
+              : <bdi className="font-mono text-xs wrap-anywhere text-fg-muted">{row.user_id}</bdi>}
+            {row.is_leader && <span className="rounded-md bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold">{t("leader")}</span>}
+          </span>
+          {row.role_code && <span className="text-xs text-fg-muted">{roleLabel(t, row.role_code)}</span>}
+        </span>
         <Writer {...props}>
-          <Command {...command} label={t(row.is_leader ? "removeLeader" : "makeLeader")} run={async () => {
+          <Command icon={row.is_leader ? StarOff : Star} {...command} label={t(row.is_leader ? "removeLeader" : "makeLeader")} run={async () => {
             await api.lead(team.id, row.user_id, !row.is_leader);
             return t("done");
           }} />
-          <Command {...command} label={t("removeMember")} run={async () => {
+          <Command icon={UserRoundMinus} destructive {...command} label={t("removeMember")} run={async () => {
             await api.remove(team.id, row.user_id);
             return t("done");
           }} />
@@ -87,28 +110,43 @@ function Members(props: Roster) {
   </section>;
 }
 
+function useAgencyList(user: Profile, directory?: Directory) {
+  const query = directory?.useAgencies();
+  const rows = user.agency ? [] : (query?.data?.pages.flatMap(page => page.items).filter(row => row.is_active) ?? []);
+  return rows;
+}
+
 export function TeamsPanel(props: Props) {
-  const { api, locale } = props;
+  const { api, locale, user, directory } = props;
   const { t } = locale;
   const [selected, select] = useState<string>();
+  const [agencyFilter, setAgencyFilter] = useState<string>();
+  const agencies = useAgencyList(user, directory);
   const command = useCommand(props);
-  const query = api.useTeams();
+  const query = api.useTeams(agencyFilter);
   const rows = query.data?.pages.flatMap(page => page.items);
   return <>
-    <Writer {...props}>
-      <Command {...command} primary label={t("addTeam")} inputs={[text("name", t("name")), choice(t, "team_type", t("teamType"), teamTypes)]}
+    {!user.agency && agencies.length > 0 && <AgencyFilter agencies={agencies} locale={locale} selected={agencyFilter} select={setAgencyFilter} />}
+    <Heading title={t("teams")}><Writer {...props}>
+      <Command icon={Plus} {...command} primary label={t("addTeam")} inputs={[
+        ...(!user.agency ? [agencyInput(t, agencies, agencyFilter ?? "")] : []),
+        text("name", t("name")), choice(t, "team_type", t("teamType"), teamTypes),
+      ]}
         run={async values => {
-          await api.createTeam({ name: value(values, "name"), team_type: z.enum(teamTypes).parse(values.team_type) });
+          await api.createTeam({
+            name: value(values, "name"), team_type: z.enum(teamTypes).parse(values.team_type),
+            ...(!user.agency ? { agency_id: z.uuid().parse(values.agency_id) } : {}),
+          });
           return t("done");
         }} />
-    </Writer>
+    </Writer></Heading>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <AdminRecord key={row.id} icon={UsersRound} label={row.name}
-        summary={<>{t(row.team_type)} · {t(row.status)}</>}
+      {rows?.map(row => <RecordRow key={row.id} icon={UsersRound} label={row.name}
+        meta={<>{t(row.team_type)} · {t(row.status)}</>}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && <>
           <Writer {...props}>
-            <Command {...command} label={t("editTeam")} inputs={[
+            <Command icon={Pencil} {...command} label={t("editTeam")} inputs={[
               text("name", t("name"), row.name), choice(t, "status", t("status"), teamStates, row.status),
             ]} run={async values => {
               await api.editTeam(row.id, { name: value(values, "name"), status: z.enum(teamStates).parse(values.status) });
@@ -117,17 +155,19 @@ export function TeamsPanel(props: Props) {
           </Writer>
           <Members {...props} team={row} />
         </>}
-      </AdminRecord>)}
+      </RecordRow>)}
     </Results>
   </>;
 }
 
 export function VehiclesPanel(props: Props) {
-  const { api, locale } = props;
+  const { api, locale, user, directory } = props;
   const { t } = locale;
+  const [agencyFilter, setAgencyFilter] = useState<string>();
+  const agencies = useAgencyList(user, directory);
   const command = useCommand(props);
-  const query = api.useVehicles();
-  const teams = api.useTeams();
+  const query = api.useVehicles(agencyFilter);
+  const teams = api.useTeams(agencyFilter);
   const rows = query.data?.pages.flatMap(page => page.items);
   const known = teams.data?.pages.flatMap(page => page.items) ?? [];
   const team = (initial = ""): Input => ({
@@ -136,8 +176,10 @@ export function VehiclesPanel(props: Props) {
   });
   const teamOf = (values: Record<string, string>) => values.team_id ? z.uuid().parse(values.team_id) : null;
   return <>
-    <Writer {...props}>
-      <Command {...command} label={t("addVehicle")} inputs={[
+    {!user.agency && agencies.length > 0 && <AgencyFilter agencies={agencies} locale={locale} selected={agencyFilter} select={setAgencyFilter} />}
+    <Heading title={t("vehicles")}><Writer {...props}>
+      <Command icon={Plus} {...command} label={t("addVehicle")} inputs={[
+        ...(!user.agency ? [agencyInput(t, agencies, agencyFilter ?? "")] : []),
         text("call_sign", t("callSign"), "", 40), choice(t, "vehicle_type", t("vehicleType"), vehicleTypes),
         { key: "plate_number", label: t("plateNumber"), limit: 32, schema: optional(z.string().trim().min(1).max(32)) },
         { key: "max_water_depth_cm", label: t("waterDepth"), limit: 3, schema: depth },
@@ -149,19 +191,18 @@ export function VehiclesPanel(props: Props) {
           call_sign: value(values, "call_sign"), vehicle_type: z.enum(vehicleTypes).parse(values.vehicle_type),
           plate_number: plate === "" ? null : plate, max_water_depth_cm: cm ? Number(cm) : null,
           team_id: teamOf(values),
+          ...(!user.agency ? { agency_id: z.uuid().parse(values.agency_id) } : {}),
         });
         return t("done");
       }} />
-    </Writer>
+    </Writer></Heading>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <div key={row.id} className="grid min-inline-0 gap-3 border-bs border-border pbs-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Truck aria-hidden className="block-5 inline-5 shrink-0 text-accent" />
-          <bdi className="me-auto font-semibold">{row.call_sign}</bdi>
-          <p className="rounded-md bg-field px-3 py-1 text-sm text-fg-muted">{t(row.vehicle_type)} · {t(row.status)}</p>
-        </div>
+      {rows?.map(row => <div key={row.id} data-toolbar="" data-row="" className="flex min-inline-0 flex-wrap items-center gap-3">
+        <Truck aria-hidden className="block-5 inline-5 shrink-0 text-accent" />
+        <span className="me-auto text-sm font-semibold"><bdi>{row.call_sign}</bdi></span>
+        <p className="text-xs text-fg-muted">{t(row.vehicle_type)} · {t(row.status)}</p>
         <Writer {...props}>
-          <Command {...command} label={t("editVehicle")} inputs={[
+          <Command icon={Pencil} compact {...command} label={t("editVehicle")} inputs={[
             choice(t, "status", t("status"), vehicleStates, row.status), team(row.team_id ?? ""),
           ]} run={async values => {
             await api.editVehicle(row.id, { status: z.enum(vehicleStates).parse(values.status), team_id: teamOf(values) });

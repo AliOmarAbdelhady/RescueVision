@@ -1,3 +1,4 @@
+import { ArrowLeft, ListFilter, Milestone } from "lucide-react";
 import type { Navigation } from "./search";
 import { MapImport } from "./road-import";
 import { Observation } from "./observation";
@@ -6,7 +7,7 @@ import { RoadMap } from "../map/road-map";
 import { useMemo, useState } from "react";
 import { roads, type Roads } from "@rescuevision/api";
 import { Action } from "@rescuevision/ui";
-import { fill, Results } from "../common";
+import { fill, Heading, Results } from "../common";
 import { Area } from "./area";
 import type { Locale, Props } from "./manage";
 
@@ -64,7 +65,7 @@ function Segments({ api, locale, bbox, closed, selected, select }: Panel & {
         <RoadMap locale={locale} rows={rows} selected={selected} select={select} updated={query.dataUpdatedAt} />
       </MapContent>}
       {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <Action variant="secondary" label={fill(t("roadId"), { id: String(row.id) })}
+        <Action icon={Milestone} variant="secondary" label={fill(t("roadId"), { id: String(row.id) })}
           onPress={() => { select(selected === row.id ? undefined : row.id); }} />
         {row.name && <bdi className="wrap-anywhere">{row.name}</bdi>}
         {selected !== row.id && <strong>{t(row.condition)}</strong>}
@@ -85,18 +86,19 @@ export function RoadPanel({ client, scope, incident, locale, user, writable, nav
   }
   if (!user.permissions.includes("incident.view")) return null;
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={locale.t("roads")}>
-    <h3 className="text-xl">{locale.t("roads")}</h3>
+    <Heading title={locale.t("roads")}>
     {writable && user.permissions.includes("analysis.run") && <MapImport client={client} scope={scope}
       locale={locale} incident={incident} origin={import.meta.env.VITE_STORAGE_ORIGIN as unknown} />}
     <Area locale={locale} label={locale.t("roadArea")} apply={box => { apply(box); if (segment) choose(); }} />
-    <Action variant="secondary" label={locale.t(closed ? "roadAll" : "roadClosed")}
+    <Action icon={ListFilter} variant="secondary" label={locale.t(closed ? "roadAll" : "roadClosed")}
       onPress={() => { choose(undefined, !closed); }} />
+    </Heading>
     {bbox && <>
       <bdi>{bbox}</bdi>
       <Segments closed={closed} selected={segment} select={choose} key={bbox} bbox={bbox} api={api} locale={locale} />
     </>}
     {segment !== undefined && <>
-      <Action variant="secondary" label={locale.t("back")} onPress={() => { choose(); }} />
+      <Action icon={ArrowLeft} variant="secondary" label={locale.t("back")} onPress={() => { choose(); }} />
       <bdi>{fill(locale.t("roadId"), { id: String(segment) })}</bdi>
       <Detail key={segment} id={segment} closed={closed} api={api} locale={locale}
         reporter={writable && user.permissions.includes("hazard.report") ? user : undefined} />

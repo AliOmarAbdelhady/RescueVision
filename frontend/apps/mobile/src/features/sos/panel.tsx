@@ -1,5 +1,6 @@
-import { Radio, Siren } from "lucide-react-native";
+import { ChevronDown, ChevronUp, CircleCheck, MapPinned, Radio, RefreshCw, Siren, Trash2, X } from "lucide-react-native";
 import { FieldReports } from "./reports";
+import { IngestStatus } from "../ingest/batches";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { ApiError, limits, savedProblem, sos, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
@@ -42,9 +43,9 @@ function Alerts({ client, scope, locale, incident }: Pick<Props, "client" | "loc
       <Text className="font-sans text-base font-semibold text-fg">{locale.t(row.status)}</Text>
       <Text className="font-sans text-sm text-fg-muted">{new Date(row.triggered_at).toLocaleString(locale.locale)}</Text>
     </View>)}
-    {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
+    {query.shifted && <Action icon={ChevronUp} variant="quiet" label={locale.t("firstPage")} disabled={query.isFetching}
       onPress={() => { query.restart().catch(report); }} />}
-    {!query.error && query.hasNextPage && <Action label={locale.t("more")} disabled={query.isFetching}
+    {!query.error && query.hasNextPage && <Action icon={ChevronDown} variant="quiet" label={locale.t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
   </View>;
 }
@@ -64,7 +65,9 @@ function SelectedSos({ client, scope, locale, queue, incident, receipt }: Pick<P
 
 export function SosPanel({ client, user, locale, queue, saving }: Props) {
   const { t } = locale;
-  const reports = user.permissions.includes("incident.view") && user.permissions.includes("hazard.report");
+  const canReportHazard = user.permissions.includes("hazard.report");
+  const canPropose = user.permissions.includes("assessment.propose");
+  const reports = user.permissions.includes("incident.view") && (canReportHazard || canPropose);
   const alerts = user.permissions.includes("sos.raise");
   const positions = user.permissions.includes("position.share");
   const [scope] = useState<Scope>(() => ({ channel: "mobile", actor: user.id, agency: user.agency?.id }));
@@ -79,12 +82,13 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
   const lastReceipt = saved?.find(row => row.state === "confirmed" && row.incident === selected);
   const pending = saved?.filter(row => row.state !== "confirmed" && row.state !== "expired");
   const known = new Map(!denied ? rows?.map(row => [row.id, row.name]) : []);
+  const unassigned = user.role_code === "ANALYST" || user.role_code === "FIELD_RESPONDER";
   return <View className="gap-4">
     {alerts && <FieldPanel tone="critical">
       <SectionHeading icon={Siren} label={t("sosAlerts")} />
       {!saved && !queue.error && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
       {pending && pending.length >= limits.sos - 1 && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("sosCapacity")}</Text>}
-      <Action label={t("sosSync")} disabled={queue.busy} variant="secondary"
+      <Action icon={RefreshCw} label={t("sosSync")} disabled={queue.busy} variant="secondary"
         onPress={() => { queue.run().catch(report); }} />
       {saved?.slice(0, visible).map(row => <View key={row.id} className="gap-3 border-bs border-border pbs-4">
         <View className="gap-1">
@@ -96,27 +100,28 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
         </View>
         <Reason locale={locale} code={row.last_error} />
         {row.state === "review" && (row.last_error === "retry_limit" || row.last_error === "clock_rollback") &&
-          <Action label={t("retry")} disabled={queue.busy}
+          <Action icon={RefreshCw} label={t("retry")} disabled={queue.busy}
             onPress={() => { queue.run(box => box.retry(user.id, row.id)).catch(report); }} />}
         {(row.state === "review" || row.state === "expired" || row.state === "confirmed") &&
           (discarding === row.id ? <>
-            <Action label={t("continueAction")} disabled={queue.busy}
+            <Action icon={CircleCheck} label={t("continueAction")} disabled={queue.busy}
               onPress={() => { confirm(undefined); queue.run(box => box.discard(user.id, row.id)).catch(report); }} />
-            <Action label={t("cancel")} variant="secondary" onPress={() => { confirm(undefined); }} />
-          </> : <Action label={t("sosDismiss")} disabled={queue.busy} variant="secondary" onPress={() => { confirm(row.id); }} />)}
+            <Action icon={X} label={t("cancel")} variant="secondary" onPress={() => { confirm(undefined); }} />
+          </> : <Action icon={Trash2} label={t("sosDismiss")} disabled={queue.busy} variant="secondary" onPress={() => { confirm(row.id); }} />)}
       </View>)}
-      {saved && saved.length > visible && <Action label={t("more")} variant="secondary"
+      {saved && saved.length > visible && <Action icon={ChevronDown} variant="quiet" label={t("more")}
         onPress={() => { expand(count => count + 5); }} />}
     </FieldPanel>}
-    <FieldPanel>
+    <FieldPanel motif="routes">
       <Text className="font-sans text-base font-medium text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
       <Status query={query} locale={locale} />
-      {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noIncidents")}</Text>}
-      {!denied && rows?.map(row => <Action key={row.id} label={row.name} pressed={selected === row.id}
+      {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t(unassigned && !query.data.pages[0]?.items.length ? "unassigned" : "noIncidents")}</Text>}
+      {query.isSuccess && unassigned && !query.data.pages[0]?.items.length && <Text className="text-center font-sans text-base text-fg-muted">{t("unassignedHelp")}</Text>}
+      {!denied && rows?.map(row => <Action icon={MapPinned} key={row.id} label={row.name} pressed={selected === row.id}
         onPress={() => { select(row.id); }} />)}
-      {query.shifted && <Action label={locale.t("firstPage")} disabled={query.isFetching}
+      {query.shifted && <Action icon={ChevronUp} variant="quiet" label={locale.t("firstPage")} disabled={query.isFetching}
         onPress={() => { query.restart().catch(report); }} />}
-      {!query.error && query.hasNextPage && <Action label={t("more")} disabled={query.isFetching}
+      {!query.error && query.hasNextPage && <Action icon={ChevronDown} variant="quiet" label={t("more")} disabled={query.isFetching}
         onPress={() => { query.fetchNextPage().catch(report); }} />}
     </FieldPanel>
     {incident && positions && query.isSuccess && <RecoveryBoundary locale={locale}>
@@ -126,7 +131,13 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
       client={client} locale={locale} queue={queue} receipt={lastReceipt?.id} />}
     {reports && query.isSuccess && query.isFetchedAfterMount && incident && incident.participation_status === "ACTIVE" &&
       <RecoveryBoundary locale={locale}>
-        <FieldReports key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving} />
+        <FieldReports key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving}
+          canReportHazard={canReportHazard} canPropose={canPropose} />
+      </RecoveryBoundary>}
+    {user.permissions.includes("incident.view") && query.isSuccess && query.isFetchedAfterMount && incident &&
+      <RecoveryBoundary locale={locale}>
+        <IngestStatus key={incident.id} incident={incident.id} scope={scope} client={client} locale={locale} saving={saving}
+          canUpload={incident.capabilities.upload && incident.participation_status === "ACTIVE" && user.permissions.includes("imagery.upload")} />
       </RecoveryBoundary>}
   </View>;
 }

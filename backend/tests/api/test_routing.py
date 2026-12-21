@@ -103,6 +103,9 @@ async def test_recheck_depth_and_declined_mission(
         result = await db_client.post(dispatch.root, json=save)
         assert result.status_code == 201, result.text
         assert result.json()["segment_ids"] == edges
+        (step,) = result.json()["steps"]
+        assert (step["turn"], step["length_m"]) == ("DEPART", 96)
+        assert step["at"] == pytest.approx({"lon": 31.231, "lat": 30.045})
     routes = await db_client.get(dispatch.root)
     assert [r["status"] for r in routes.json()["items"]] == ["ACTIVE", "SUPERSEDED"]
     mine = f"/api/v1/me/missions/{dispatch.mission}/route"

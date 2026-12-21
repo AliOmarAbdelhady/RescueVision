@@ -1,3 +1,4 @@
+import { LocateFixed } from "lucide-react-native";
 import { useState } from "react";
 import { Text } from "react-native";
 export { decimal, locationFields } from "@rescuevision/ui/native";
@@ -23,7 +24,7 @@ export function Measure({ locale, stamp, apply, busy }: {
   }
   const measured = stamp === undefined ? undefined : t("sosFix").replace("{time}", new Date(stamp).toLocaleString(locale.locale));
   return <>
-    <Action variant="secondary" label={t(finding ? "loading" : "sosLocate")} disabled={finding || busy}
+    <Action icon={LocateFixed} variant="secondary" label={t(finding ? "loading" : "sosLocate")} disabled={finding || busy}
       onPress={() => { locate().catch(() => { fail(true); }); }} />
     {failed && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("sosManual")}</Text>}
     {measured && <Text className="font-mono text-sm text-fg">{measured}</Text>}

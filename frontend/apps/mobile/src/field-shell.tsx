@@ -1,19 +1,31 @@
 import { PanelScene } from "@rescuevision/ui/native";
-import { useState, type ReactNode } from "react";
-import { I18nManager, Image, Pressable, ScrollView, StatusBar, Text, View } from "react-native";
+import { useContext, useLayoutEffect, useState, type ReactNode } from "react";
+import { I18nManager, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Filigree } from "./filigree";
 import { Dial, Material } from "./material";
-import { VariableContextProvider, useNativeVariable } from "react-native-css/native";
+import Animated, { Keyframe } from "react-native-reanimated";
+import { styled, VariableContextProvider, useNativeVariable } from "react-native-css/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { language } from "@rescuevision/i18n";
 import { Settings2 } from "lucide-react-native";
 import { AgencyScene } from "./features/agency-scene";
-import { type Wallpaper, AppearanceSettings, fieldTheme, useAppearance, WallpaperField } from "./appearance";
+import { type Wallpaper, AppearanceSettings, fieldTheme, StatusBackdrop, useAppearance, WallpaperField } from "./appearance";
 import iris from "../iris.png";
 
+const Aperture = styled(Animated.View);
+function focus() {
+  return new Keyframe({
+    0: { transform: [{ translateX: 0 }, { scale: 1 }] },
+    24: { transform: [{ translateX: 2 }, { scale: 0.95 }] },
+    68: { transform: [{ translateX: -2 }, { scale: 0.98 }] },
+    100: { transform: [{ translateX: 0 }, { scale: 1 }] },
+  }).duration(1400);
+}
+
 function SettingsButton({ label, open }: { label: string; open: () => void }) {
-  const ink = useNativeVariable("--rs-fg");
+  const ink = useNativeVariable("--rs-accent");
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={open}
-    className="min-block-12 min-inline-12 items-center justify-center rounded-full bg-field active:opacity-60">
+    className="min-block-14 min-inline-14 items-center justify-center rounded-full border border-accent/30 bg-field/80 active:opacity-60">
     <Settings2 color={typeof ink === "string" ? ink : undefined} />
   </Pressable>;
 }
@@ -53,24 +65,27 @@ function FieldPalette({ children }: { children: ReactNode }) {
 export function FieldShell({ locale, children, citizen }: { locale: Locale; children: ReactNode; citizen?: boolean }) {
   const settings = useAppearance();
   const material = { rtl: locale.dir === "rtl", light: settings.appearance.light, reduced: settings.reduced, opaque: settings.opaque };
-  const dial = !settings.opaque && <Dial reduced={settings.reduced} />;
+  const dial = !settings.opaque && <Dial reduced />;
   const [agency, setAgency] = useState<Wallpaper>();
-  const scene = citizen ? "marine" : agency ?? (settings.appearance.light ? "mountains" : "helicopter");
+  const scene = agency ?? (citizen ? "marine" : undefined) ?? (settings.appearance.light ? "mountains" : "helicopter");
   const [visible, setVisible] = useState(false);
+  const report = useContext(StatusBackdrop);
+  useLayoutEffect(() => { report?.(settings.appearance.light && !visible); }, [report, settings.appearance.light, visible]);
   const reverse = (locale.dir === "rtl") !== I18nManager.isRTL;
   return <FieldPalette><View className={fieldTheme(locale, settings.appearance.light)}>
-    <StatusBar barStyle={settings.appearance.light ? "dark-content" : "light-content"} />
-    <WallpaperField light={settings.appearance.light} reduced={settings.reduced} opaque={settings.opaque} wallpaper={scene} />
+    <WallpaperField light={settings.appearance.light} reduced={settings.reduced} opaque={settings.scenesOff} wallpaper={scene} />
     <AppearanceSettings {...settings} visible={visible} locale={locale} close={() => { setVisible(false); }} />
-    <SafeAreaView className="flex-1">
+    <SafeAreaView edges={["top", "left", "right"]} className="flex-1">
       <View className="mx-3 my-2 overflow-hidden rounded-xl">
         <Material {...material} />
         <View className={reverse
           ? "flex-row-reverse items-center gap-2 px-3 py-2"
           : "flex-row items-center gap-2 px-3 py-2"}>
           <View className="block-11 inline-11 items-center justify-center">
-            {dial}
-            <Image accessible={false} source={iris} resizeMode="contain" className="block-9 inline-9" />
+            {!settings.opaque && <Dial reduced={settings.reduced} />}
+            <Aperture key={scene + String(settings.reduced)} entering={settings.reduced ? undefined : focus()}>
+              <Image accessible={false} source={iris} resizeMode="contain" className="block-9 inline-9" />
+            </Aperture>
           </View>
           <Text accessibilityRole="header" accessibilityLabel={locale.t("appName")} className="flex-1 font-display text-xl font-bold uppercase text-fg">
             {locale.t("brandFirst")}<Text className="text-wordmark">{locale.t("brandSecond")}</Text>
@@ -78,7 +93,15 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
           <SettingsButton label={locale.t("appearanceSettings")} open={() => { setVisible(true); }} />
         </View>
       </View>
-      <PanelScene.Provider value={{ identity: <Material {...material} instrument />, dial }}>
+      <PanelScene.Provider value={{
+        identity: <Material {...material} instrument />, dial, toolbar: <Material {...material} />,
+        decorations: {
+          relief: !settings.scenesOff && <Filigree motif="relief" reverse={reverse} />,
+          reports: !settings.scenesOff && <Filigree motif="reports" reverse={reverse} />,
+          signals: !settings.scenesOff && <Filigree motif="signals" reverse={reverse} />,
+          routes: !settings.scenesOff && <Filigree motif="routes" reverse={reverse} />,
+        },
+      }}>
       <AgencyScene.Provider value={setAgency}>{children ?? <ScrollView className="flex-1">
         <View className="gap-6 px-6 py-16">
           <View className="block-16 inline-16 items-center justify-center rounded-full border border-severity-high bg-surface">

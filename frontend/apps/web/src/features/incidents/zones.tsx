@@ -1,8 +1,9 @@
+import { MapPinPlus, Pencil, Trash2, VectorSquare } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { lifecycle, zones, type Zones as Api } from "@rescuevision/api";
 import { Command, type Input } from "@rescuevision/ui";
-import { Results, text, useCommand, value } from "../common";
+import { Heading, Results, text, useCommand, value } from "../common";
 import { edges, pick, point, pointFields, ring, type Detail, type Locale, type Props } from "./manage";
 
 type Zone = Awaited<ReturnType<Api["create"]>>;
@@ -29,28 +30,27 @@ export function Zones(props: Props & { item: Detail }) {
     [text("name", t("name"), zone?.name, 120), pick(t, "zone_type", t("zoneType"), kinds, zone?.zone_type)];
   const basics = (values: Record<string, string>) => ({ name: value(values, "name"), zone_type: z.enum(kinds).parse(values.zone_type) });
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("zones")}>
-    <h3 className="text-xl">{t("zones")}</h3>
-    {writer && <>
-      <Command {...command} label={t("addPointZone")} inputs={[...named(), ...pointFields(t)]}
+    <Heading title={t("zones")}>{writer && <>
+      <Command icon={MapPinPlus} {...command} label={t("addPointZone")} inputs={[...named(), ...pointFields(t)]}
         run={async values => {
           await api.create({ ...basics(values), geom: { type: "Point", coordinates: point(t, values) } });
           return t("done");
         }} />
-      <Command {...command} label={t("addAreaZone")} inputs={[...named(), ...edges(t)]} run={async values => {
+      <Command icon={VectorSquare} {...command} label={t("addAreaZone")} inputs={[...named(), ...edges(t)]} run={async values => {
         await api.create({ ...basics(values), geom: { type: "Polygon", coordinates: [ring(t, values)] } });
         return t("done");
       }} />
-    </>}
+    </>}</Heading>
     <Results locale={locale} query={query} empty={!rows?.length}>
-      {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3">
-        <bdi className="font-semibold">{row.name}</bdi>
+      {rows?.map(row => <article key={row.id} data-toolbar="" data-row="" className="flex flex-wrap items-center gap-2">
+        <span className="me-auto font-semibold"><bdi>{row.name}</bdi></span>
         <p className="text-sm text-fg-muted">{t(row.zone_type)} · {place(locale, row)}</p>
         {writer && <>
-          <Command {...command} label={t("editZone")} inputs={named(row)} run={async values => {
+          <Command icon={Pencil} {...command} label={t("editZone")} inputs={named(row)} run={async values => {
             await api.edit(row.id, basics(values));
             return t("done");
           }} />
-          <Command {...command} label={t("deleteZone")} run={async () => {
+          <Command icon={Trash2} destructive {...command} label={t("deleteZone")} run={async () => {
             await api.remove(row.id);
             return t("done");
           }} />

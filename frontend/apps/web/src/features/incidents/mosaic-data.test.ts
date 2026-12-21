@@ -1,6 +1,6 @@
 import { writeArrayBuffer } from "geotiff";
 import { expect, test, vi } from "vitest";
-import { decodeMosaic } from "./mosaic-data";
+import { decodeMosaic, previewTiff } from "./mosaic-data";
 
 function input(projected: boolean) {
   const bytes = writeArrayBuffer(new Uint8Array([1, 2, 3, 4, 5, 6]), { width: 2, height: 1, SamplesPerPixel: 3,
@@ -22,4 +22,9 @@ test("reject oversized files before reading any pixel bytes", async () => {
   const read = vi.fn();
   await expect(decodeMosaic({ size: 64 * 1024 * 1024 + 1, read }, new AbortController().signal)).rejects.toThrow();
   expect(read).not.toHaveBeenCalled();
+});
+
+test("a TIFF original whose pixels disagree with its record is never drawn under a detection box", async () => {
+  const file = new Blob([await input(false).read()]);
+  await expect(previewTiff(file, 3, 1, new AbortController().signal)).rejects.toThrow("Unexpected image size");
 });

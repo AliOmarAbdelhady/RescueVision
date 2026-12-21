@@ -1,3 +1,4 @@
+import { contactChange, contactChecks, contactFields, contactLimits } from "@rescuevision/ui";
 import { z } from "zod";
 import type { account, Profile } from "@rescuevision/api";
 
@@ -6,14 +7,14 @@ export const fields = {
   request: ["email"],
   confirm: ["token", "new_password"],
   accept: ["token", "new_password"],
-  edit: ["full_name", "phone"],
+  edit: contactFields,
   change: ["current_password", "new_password"],
 } as const;
 
 export type Mode = keyof typeof fields;
 export const limits = {
   email: 254, password: 128, token: 80, new_password: 128, current_password: 128,
-  full_name: 120, phone: 32,
+  ...contactLimits,
 };
 export const checks = {
   email: z.email().max(limits.email),
@@ -21,8 +22,7 @@ export const checks = {
   token: z.string().trim().min(1).max(limits.token),
   new_password: z.string().min(12).max(limits.new_password),
   current_password: z.string().min(1).max(limits.current_password),
-  full_name: z.string().trim().min(1).max(limits.full_name),
-  phone: z.string().max(limits.phone).regex(/^[0-9+() -]*$/),
+  ...contactChecks,
 };
 
 export function initial(user: Profile | null) {
@@ -42,7 +42,7 @@ export async function submit(api: ReturnType<typeof account>, mode: Mode, value:
         return result.kind === "session" ? { user: result.user } : { challenge: result, user: null };
       }
     case "edit":
-      return { user: await api.update({ full_name: full_name.trim(), phone: phone || null }), notice: "done" } as const;
+      return { user: await api.update(contactChange({ full_name, phone })), notice: "done" } as const;
     case "change":
       return { user: await api.update({ current_password, new_password }), notice: "reset" } as const;
     case "request":

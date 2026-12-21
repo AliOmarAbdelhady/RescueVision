@@ -20,6 +20,7 @@ from sqlalchemy import (
     func,
     insert,
     select,
+    text,
     update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -175,6 +176,13 @@ async def agency(
     return cast(
         "UUID | None", await session.scalar(select(table.c.agency_id).where(table.c.id == row_id))
     )
+
+
+async def has_agency(session: AsyncSession, identifier: UUID) -> bool:
+    found = await session.scalar(
+        text("SELECT EXISTS (SELECT FROM agencies WHERE id=:id)"), {"id": identifier}
+    )
+    return found is True
 
 
 async def save[T: BaseModel](

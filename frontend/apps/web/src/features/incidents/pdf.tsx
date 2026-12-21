@@ -1,3 +1,4 @@
+import { Download, FileOutput } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { intent, storageOrigin, type Profile } from "@rescuevision/api";
@@ -16,8 +17,7 @@ export function Pdf({ row, actor, api, locale, rejectRead, busy }: Omit<Decision
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => { request.current?.abort(); }, []);
   const origin = storageOrigin(import.meta.env.VITE_STORAGE_ORIGIN as unknown);
-  const generate = actor?.permissions.includes("report.generate");
-  const permitted = generate && actor?.permissions.includes("analysis.run");
+  const permitted = Boolean(actor?.permissions.includes("report.generate"));
   async function check(signal: AbortSignal) {
     try { await api.recheck(row, signal); }
     catch (cause) {
@@ -42,8 +42,7 @@ export function Pdf({ row, actor, api, locale, rejectRead, busy }: Omit<Decision
     } finally { request.current = null; wait(false); }
   }
   return <>
-    {generate && !permitted && <p role="note">{t("errors.report_queue_owner_required")}</p>}
-    {permitted && !job && !busy && !pending && <Command locale={locale} label={t("reportExport")}
+    {permitted && !job && !busy && !pending && <Command icon={FileOutput} locale={locale} label={t("reportExport")}
       inputs={[reportLanguage(locale)]} after={() => Promise.resolve()} describe={error => describe(locale, error)}
       run={async values => {
         const controller = new AbortController();
@@ -60,7 +59,7 @@ export function Pdf({ row, actor, api, locale, rejectRead, busy }: Omit<Decision
       <p>{t("reportCheckFile")}</p>
     </>}
     {failure && <p role="alert">{failure}</p>}
-    {row.pdf_ready && (origin ? <Action disabled={busy || pending} label={t(pending ? "loading" : "reportDownload")}
+    {row.pdf_ready && (origin ? <Action icon={Download} disabled={busy || pending} label={t(pending ? "loading" : "reportDownload")}
       onPress={() => { void save(origin); }} /> : <p>{t("uploadOrigin")}</p>)}
   </>;
 }

@@ -30,6 +30,7 @@ from sqlalchemy.exc import ArgumentError
 
 SECRETS_DIR = Path("/run/secrets")
 MIN_KEY_LENGTH = 32
+UTILITY_KEY_ID: Final = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 
 _PLACEHOLDER = re.compile(
     r"^$|^<.*>$|^\.\.\.$|change[-_ ]?me|placeholder|^x+$|^secret$|^password$|^example|^todo\b",
@@ -161,6 +162,11 @@ class Settings(BaseSettings):
     session_token_pepper: Key
     cursor_signing_key: Key
     otp_pepper: Key
+    # Utility operators allowed to send power states: key id -> HMAC secret, as a
+    # JSON object in the secret file rv_utility_feed_keys (OD-37). None: no feed.
+    utility_feed_keys: dict[Annotated[str, Field(pattern=UTILITY_KEY_ID)], Key] = Field(
+        default_factory=dict, max_length=32, repr=False
+    )
 
     s3_endpoint_url: str = Field(pattern=r"^https?://[^\s]+$")
     s3_region: str = Field(default="us-east-1", min_length=1, max_length=64)
@@ -199,6 +205,20 @@ class Settings(BaseSettings):
     # On stop, Uvicorn waits this long for open requests (streams) before
     # cancelling them; clients then resume with Last-Event-ID.
     shutdown_grace_s: float = Field(default=10.0, gt=0, le=120)
+
+    # OD-35 data retention purge. Default off so starting this branch against
+    # existing local data deletes nothing; enable explicitly in production.
+    retention_purge_enabled: bool = False
+
+    # Bulk ingest admission limits (docs/ingest-plan/08-security-and-limits.md).
+    # Provisional I5 defaults; tune after capacity trials on the target host.
+    ingest_max_entries_per_request: int = Field(default=100, ge=1, le=1000)
+    ingest_max_leaves_per_batch: int = Field(default=10_000, ge=1, le=100_000)
+    ingest_max_file_bytes: int = Field(default=2 * 1024 * 1024 * 1024, ge=1024)
+    ingest_max_batch_incoming_bytes: int = Field(default=50 * 1024 * 1024 * 1024, ge=1024)
+    ingest_max_batch_expanded_bytes: int = Field(default=100 * 1024 * 1024 * 1024, ge=1024)
+    ingest_max_concurrent_transfers: int = Field(default=4, ge=1, le=16)
+    ingest_part_size_bytes: int = Field(default=8 * 1024 * 1024, ge=5 * 1024 * 1024)
 
 
 def load_settings(secrets_dir: Path | None = None) -> Settings:

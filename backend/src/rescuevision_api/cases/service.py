@@ -22,6 +22,7 @@ from rescuevision_api.events.schemas import (
     CaseClosed,
     CaseCreated,
     CaseUpdated,
+    DetectionReviewed,
     NewEvent,
     ToEveryone,
 )
@@ -76,12 +77,29 @@ class Operations:
                 raise NotFoundError("detection_not_found")
             return row
 
-    async def review(self, incident: UUID, identifier: int, _body: m.DetectionReview) -> None:
+    async def review(
+        self, incident: UUID, identifier: int, body: m.DetectionReview
+    ) -> m.DetectionDetail:
+        """Record a person's decision. What the model saw is never changed (A6, OD-07)."""
         async with self.services.db.as_user(self.actor.user_id) as session:
-            await access.participating_agency(session, self.actor, incident)
-            if not await repo.detection(session, incident, identifier):
+            scope = await access.participating_agency(session, self.actor, incident)
+            if scope.status == "CLOSED":
+                raise ConflictError("incident_closed")
+            if not await repo.review(session, incident, identifier, body):
                 raise NotFoundError("detection_not_found")
-            raise ForbiddenError("detection_review_owner_required")
+            await append(
+                session,
+                NewEvent(
+                    incident_id=incident,
+                    payload=DetectionReviewed(detection_id=identifier, status=body.decision),
+                    audience=(ToEveryone(),),
+                    correlation_id=self.correlation,
+                ),
+            )
+            row = await repo.detection(session, incident, identifier)
+            if row is None:
+                raise NotFoundError("detection_not_found")
+            return row
 
     async def tracks(self, incident: UUID, query: m.TrackQuery) -> Page[m.Track]:
         scope = query.scope("tracks.list", actor=self.actor.user_id, path={"incident": incident})

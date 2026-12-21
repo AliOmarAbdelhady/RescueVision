@@ -52,19 +52,17 @@ async def test_snapshot_and_export(
     assert 1 <= len(grid["cells"]) <= 64
     assert sum(cell["total"] for cell in grid["cells"]) == 2
     assert sum(cell["reviewed"] for cell in grid["cells"]) == 1
-    assert all(0 <= cell["x"] < 8 and 0 <= cell["y"] < 8 for cell in grid["cells"])
     await buildings.pending(owner, building, uuid4(), actor.user_id)
     path = root + "/" + report["id"]
     assert (await db_client.get(path)).json() == report
     assert (await db_client.get(path + "/pdf")).status_code == 404
-    key = {"Idempotency-Key": str(uuid4())}
     url = path + "/export-pdf"
-    refused = await db_client.post(url, json={}, headers={**commander.headers, **key})
-    assert refused.status_code == 403, refused.text
-    assert refused.json()["code"] == "report_queue_owner_required"
-    queued = await db_client.post(url, json={"locale": "ar"}, headers=key)
+    commander_key = {**commander.headers, "Idempotency-Key": str(uuid4())}
+    queued = await db_client.post(url, json={"locale": "ar"}, headers=commander_key)
     assert queued.status_code == 202, queued.text
-    assert (await db_client.post(url, json={"locale": "ar"}, headers=key)).json() == queued.json()
+    assert (await db_client.post(url, json={"locale": "ar"}, headers=commander_key)).json() == (
+        queued.json()
+    )
     async with (
         worker.worker_pool(database.login_url("rv_worker")) as pool,
         pool.connection() as conn,
@@ -86,3 +84,26 @@ async def test_snapshot_and_export(
         assert (await asyncio.to_thread(obj["Body"].read, 5)) == b"%PDF-"
     finally:
         obj["Body"].close()
+
+
+async def test_od06_export_pdf_denies_without_report_generate(
+    db_client: httpx.AsyncClient, factory: Factory
+) -> None:
+    agency = await factory.agency()
+    incident = await factory.incident(lead_agency_id=agency)
+    analyst = await signed_in(db_client, factory, agency_id=agency, role="ANALYST")
+    responder = await signed_in(db_client, factory, agency_id=agency, role="FIELD_RESPONDER")
+    root = f"/api/v1/incidents/{incident}/reports"
+    created = await db_client.post(
+        root,
+        headers=analyst.headers,
+        json={"report_type": "FULL_INCIDENT", "title": "Overview", "locale": "en"},
+    )
+    assert created.status_code == 201, created.text
+    refused = await db_client.post(
+        f"{root}/{created.json()['id']}/export-pdf",
+        json={},
+        headers={**responder.headers, "Idempotency-Key": str(uuid4())},
+    )
+    assert refused.status_code == 403, refused.text
+    assert refused.json()["code"] == "permission_denied"

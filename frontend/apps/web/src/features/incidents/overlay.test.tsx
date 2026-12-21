@@ -24,7 +24,7 @@ test.each(["ar", "en"])("bounded overlay keeps matching identifiers separate and
     requests.push(url);
     return Promise.resolve(denied ? new Response(null, { status: 403 }) :
       Response.json({ type: "FeatureCollection", features: url.searchParams.get("layer") === "roads" ? [] : [
-        { type: "Feature", geometry: { type: "Point", coordinates: [31, 30] }, properties: { category: null }, id: incident },
+        { type: "Feature", geometry: { type: "Point", coordinates: [31, 30] }, properties: { category: url.searchParams.get("layer") === "hazards" ? "FLOOD_WATER" : null }, id: incident },
       ] }));
   } });
   const api = mapProducts(client, { actor: incident, channel: "web" }, incident);
@@ -40,6 +40,8 @@ test.each(["ar", "en"])("bounded overlay keeps matching identifiers separate and
   expect(view.getByText(t("overlayAdd") + " · " + t("cases")).hasAttribute("disabled")).toBe(true);
   await userEvent.click(await view.findByText(t("hazards") + " · " + incident));
   expect(view.getByText("hazards/" + incident)).toBeTruthy();
+  expect(view.getByText(t("FLOOD_WATER"))).toBeTruthy();
+  expect(view.queryByText("FLOOD_WATER")).toBeNull();
   expect(view.getByText(t("zones") + " · " + incident)).toBeTruthy();
   expect(requests.every(url => url.searchParams.get("bbox") === area)).toBe(true);
   denied = true;
