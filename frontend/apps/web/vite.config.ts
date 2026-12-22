@@ -24,6 +24,11 @@ function mapPalette(mode: "dark" | "light") {
 }
 
 export default defineConfig({
+  // The service worker (packages/api/src/worker.ts) needs a fixed address at the root of the site.
+  build: { rollupOptions: {
+    input: { index: "index.html", sw: "../../packages/api/src/worker.ts" },
+    output: { entryFileNames: ({ name }) => name === "sw" ? "sw.js" : "assets/[name]-[hash].js" },
+  } },
   plugins: [tailwindcss(), {
     name: "require-storage-origin",
     apply: "build",

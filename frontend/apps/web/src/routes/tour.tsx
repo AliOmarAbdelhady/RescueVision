@@ -124,7 +124,7 @@ function About({ locale }: { locale: Locale }) {
       <p className="text-sm text-fg-muted pointer-coarse:hidden">{t("showKeys")}</p>
     </div>
     <Block id="film" icon={CirclePlay} title={t("filmTitle")}>
-      <Part {...part} value={files.data?.film}>{film => <Film film={film} locale={locale} control={player} keys={current === "film"} start onNext={() => { move(1); }} />}</Part>
+      <Part {...part} value={files.data?.film}>{film => <Film film={film} keep={files.data} locale={locale} control={player} keys={current === "film"} start onNext={() => { move(1); }} />}</Part>
     </Block>
     <Block id="slides" icon={Presentation} title={t("slidesTitle")}>
       <Part {...part} value={files.data?.slides}>{slides => <Slides slides={slides} locale={locale} deck={deck} onEdge={move} />}</Part>

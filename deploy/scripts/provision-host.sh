@@ -72,4 +72,12 @@ RV_HTTPS_PORT=443
 RV_TRUSTED_PROXIES=[]
 EOF
 fi
+# Viewers can be far away: BBR keeps their downloads fast. New containers take it over.
+if [[ $EUID -eq 0 && -d /etc/sysctl.d ]] && modprobe tcp_bbr 2> /dev/null; then
+  (umask 022
+    echo tcp_bbr > /etc/modules-load.d/rescuevision.conf
+    printf '%s\n' "net.core.default_qdisc = fq" "net.ipv4.tcp_congestion_control = bbr" \
+      "net.ipv4.tcp_slow_start_after_idle = 0" "net.ipv4.tcp_wmem = 4096 262144 16777216" > /etc/sysctl.d/90-rescuevision.conf)
+  sysctl -q -p /etc/sysctl.d/90-rescuevision.conf
+fi
 echo "host ready: $base"

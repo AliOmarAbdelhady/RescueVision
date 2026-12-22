@@ -1671,6 +1671,8 @@
   "filmSize": "{height}p",
   "filmBestSize": "{height}p (2K)",
   "filmBadge": "2K",
+  "filmSaving": "Saving the film and slides in 2K on this device: {share}%",
+  "filmSaved": "Saved on this device in 2K. It plays without internet.",
   "filmSmall": "Leave full screen",
   "showKeys": "Use the left and right arrow keys to move through the film, the slides and the rest.",
   "slidesTitle": "The presentation",
