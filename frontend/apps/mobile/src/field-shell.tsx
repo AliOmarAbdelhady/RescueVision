@@ -1,9 +1,9 @@
-import { PanelScene } from "@rescuevision/ui/native";
+import { PanelScene, SkeletonPreferences } from "@rescuevision/ui/native";
 import { useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { I18nManager, Image, Pressable, ScrollView, Text, View } from "react-native";
 import { Filigree } from "./filigree";
 import { Dial, Material } from "./material";
-import Animated, { Keyframe } from "react-native-reanimated";
+import Animated, { FadeIn, Keyframe } from "react-native-reanimated";
 import { styled, VariableContextProvider, useNativeVariable } from "react-native-css/native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { language } from "@rescuevision/i18n";
@@ -14,6 +14,33 @@ import { type Wallpaper, AppearanceSettings, fieldTheme, StatusBackdrop, useAppe
 import iris from "../iris.png";
 
 const Aperture = styled(Animated.View);
+function useDuration(name: string) {
+  const token = useNativeVariable(name);
+  const milliseconds = typeof token === "string" ? Number.parseFloat(token) : token;
+  return typeof milliseconds === "number" && Number.isFinite(milliseconds) ? milliseconds : 0;
+}
+
+// A single pass leaves no idle work in virtualized rows.
+function light(rtl: boolean, press: number, enter: number) {
+  return new Keyframe({
+    0: { opacity: 0, transform: [{ translateX: rtl ? "200%" : "-100%" }] },
+    50: { opacity: 1 },
+    100: { opacity: 0, transform: [{ translateX: rtl ? "-100%" : "200%" }] },
+  }).delay(press).duration(enter * 4);
+}
+
+// Keep the animation runtime in the field shell, outside standalone controls and forms.
+function LoadingLight({ children, fill }: { children?: ReactNode; fill?: boolean }) {
+  const { opaque, reduced, rtl } = useContext(SkeletonPreferences);
+  const press = useDuration("--field-press");
+  const enter = useDuration("--field-enter");
+  return <Aperture className={fill ? "flex-1" : undefined} entering={press ? FadeIn.delay(press).duration(reduced ? 0 : press) : undefined}>
+    {children}
+    {!opaque && !reduced && enter > 0 && <Aperture entering={light(rtl, press, enter)}
+      className="absolute inset-y-0 inline-1/2 rounded-full bg-accent/10" />}
+  </Aperture>;
+}
+
 function focus() {
   return new Keyframe({
     0: { transform: [{ translateX: 0 }, { scale: 1 }] },
@@ -95,6 +122,7 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
         </View>
       </View>
       <UpdateNotice locale={locale} />
+      <SkeletonPreferences.Provider value={{ ...material, Effect: LoadingLight }}>
       <PanelScene.Provider value={{
         identity: <Material {...material} instrument />, dial, toolbar: <Material {...material} />,
         decorations: {
@@ -116,6 +144,7 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
         </View>
       </ScrollView>}</AgencyScene.Provider>
       </PanelScene.Provider>
+      </SkeletonPreferences.Provider>
     </SafeAreaView>
   </View></FieldPalette>;
 }

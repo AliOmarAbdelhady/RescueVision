@@ -186,7 +186,7 @@ function Steps({ api, batch, canUpload, locale }: {
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   const hasWaiting = batch.state === "WAITING" || Boolean(rows?.some(step => waitingStates.has(step.state)));
   return <View className="gap-2 border-bs border-border pbs-3">
-    <Status query={query} locale={locale} />
+    <Status shape="record" query={query} locale={locale} />
     {!!batch.groups?.length && <Text className="font-sans text-base font-semibold text-fg">{t("ingestGroups")}</Text>}
     {batch.groups?.map((group, index) => <View key={group.group_key}>
       <Text className="font-sans text-sm text-fg">{groupLabel(locale, index, t(`fileKind_${group.media_kind}`), group.file_ids.length)}</Text>
@@ -267,7 +267,7 @@ export function IngestStatus({ client, scope, incident, locale, canUpload, savin
           <Action disabled={busy || uploading || queued.length > 0} icon={CircleCheck} label={t("continueAction")} onPress={() => { createBatch().catch(report); }} />
         </View>}
       </>}
-      <Status query={query} locale={locale} />
+      <Status shape="record" query={query} locale={locale} />
       {queued.length > 0 && (!canUpload || !rows?.some(row => row.id === selected && row.allowed_actions.includes("ADD_FILES"))) &&
         <Action icon={Trash2} disabled={uploading} label={t("ingestClear")} onPress={() => { setQueued([]); }} />}
       {query.isSuccess && !rows?.length && <Text className="py-2 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}

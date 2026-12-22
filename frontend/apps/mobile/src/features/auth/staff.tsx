@@ -109,7 +109,8 @@ function PendingWork({ actor, locale }: Pick<Props, "locale"> & { actor: string 
     return () => { listener.remove(); };
   }, [refetch]);
   if (query.isError) return <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{locale.t("fieldStorage")}</Text>;
-  const count = query.isPending || query.isFetching ? locale.t("loading") :
+  if (query.isPending) return <Loading locale={locale} shape="line" />;
+  const count =
     locale.t("fieldPending").replace("{count}", query.data.toLocaleString(locale.locale));
   return <Text accessibilityLiveRegion="polite" className="font-sans text-sm font-medium text-fg-muted">{count}</Text>;
 }
@@ -247,7 +248,9 @@ export function Staff({ store, session, locale, citizen }: Props) {
       setBusy(false);
     }).catch(() => { report(new ApiError(0)); });
   }
-  if (user === undefined && !problem) return <Loading locale={locale} />;
+  if (user === undefined && !problem) return <View className="mx-5 my-10">
+    <FieldPanel tone="identity"><Loading shape={demoBuild ? "demo" : "form"} locale={locale} /></FieldPanel>
+  </View>;
   const account = <View className={owner ? "gap-2 border-be border-border pbe-2" : "gap-5 p-1"}>
     {!owner && !challenge && <View className="block-1 inline-8 rounded-full bg-gold" />}
     {!owner && !challenge && <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">

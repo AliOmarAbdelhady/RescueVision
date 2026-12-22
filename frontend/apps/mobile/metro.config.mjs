@@ -3,6 +3,6 @@ import { withNativewind } from "nativewind/metro";
 
 export default withNativewind(getDefaultConfig(import.meta.dirname), {
   warnings: "summary",
-  // These theme paints are consumed by native gradients outside of CSS.
-  inlineVariables: { exclude: ["--field-clear", "--field-highlight"] },
+  // Native gradients and Reanimated read these variables outside CSS.
+  inlineVariables: { exclude: ["--field-clear", "--field-highlight", "--field-press", "--field-enter"] },
 });

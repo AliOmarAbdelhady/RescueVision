@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui/native";
 import { History, Languages, LifeBuoy, LogOut, RefreshCw, ShieldCheck, Trash2, X } from "lucide-react-native";
 import { Help } from "../citizen/help";
 import { RequestHistory } from "../citizen/history";
@@ -103,6 +104,11 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
     return () => { clearTimeout(timer); };
   }, [profile, session, run, busy]);
 
+  if (profile === undefined && busy && !problem) return <View className="mx-5 my-10">
+    <FieldPanel tone="identity">
+      <Skeleton shape={root ? "citizenDemo" : "citizen"} hint={root ? t("demoCitizenHint") : undefined} label={t("loading")} />
+    </FieldPanel>
+  </View>;
   if (history === "help" && profile && !warning) {
     const paused = hidden || busy;
     return <>

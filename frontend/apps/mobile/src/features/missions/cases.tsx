@@ -22,7 +22,7 @@ function Inspect({ client, scope, row, locale, user, saving, photo }: Props & { 
     ? t("caseAccuracy").replace("{distance}", localizedNumber(locale, current.location_error_m)) : undefined;
   const seen = current?.last_seen_at && t("caseSeen").replace("{time}", new Date(current.last_seen_at).toLocaleString(locale.locale));
   return <View className="gap-3">
-    <Status query={query} locale={locale} />
+    <Status shape="record" query={query} locale={locale} />
     {current && (current.assigned_mission_id === row.assigned_mission_id ? <>
       <Text className="font-sans text-base font-semibold text-accent">{t(current.status)} · {t(current.triage)} · {t(current.source)}</Text>
       {current.inside_danger_zone && <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t("caseDanger")}</Text>}
@@ -66,7 +66,7 @@ export function useCaseRows(props: Props) {
     {open && <SectionHeading icon={Users} label={t("myCases")} />}
     <Action icon={Users} expanded={open} variant="secondary" label={t(open ? "caseHide" : "myCases")} onPress={() => { select(undefined); toggle(!open); }} />
     {target && <Text className="font-sans text-base text-fg">{t(live)}</Text>}
-    {open && <Status locale={locale} query={query} />}
+    {open && <Status shape="record" locale={locale} query={query} />}
     {rows && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {open && query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={query.isFetching}
       onPress={() => { select(undefined); query.restart().catch(report); }} />}

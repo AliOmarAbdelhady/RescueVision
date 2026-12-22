@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui/native";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useNativeVariable } from "react-native-css/native";
@@ -12,7 +13,8 @@ const face = ["Noto Sans Regular"];
 // The palette token tells which look is on: a light surface asks for the light street map.
 const bright = (hex: string) => parseInt(hex.slice(1, 3), 16) > 127;
 
-export default function FieldMap({ points, unavailable, shapes, layers, lang }: { lang: string; points: [number, number][]; unavailable: string; shapes: Shape[]; layers: ContextLayer[] }) {
+export default function FieldMap({ loading, points, unavailable, shapes, layers, lang }: { loading: string; lang: string; points: [number, number][]; unavailable: string; shapes: Shape[]; layers: ContextLayer[] }) {
+  const [ready, show] = useState(false);
   const [failed, fail] = useState(false);
   const surface = useNativeVariable("--rs-surface");
   const ink = useNativeVariable("--rs-fg");
@@ -54,8 +56,9 @@ export default function FieldMap({ points, unavailable, shapes, layers, lang }: 
     ],
   };
   return <View className="block-96 overflow-hidden rounded-lg border border-border">
-    <Map mapStyle={mapStyle} onDidFailLoadingMap={() => { fail(true); }}>
+    <Map onDidFinishLoadingMap={() => { show(true); }} mapStyle={mapStyle} onDidFailLoadingMap={() => { fail(true); }}>
       <Camera initialViewState={{ bounds }} />
     </Map>
+    {!ready && <Skeleton shape="overlay" label={loading} />}
   </View>;
 }

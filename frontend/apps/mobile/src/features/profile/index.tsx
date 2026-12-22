@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui/native";
 import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -30,14 +31,19 @@ function portrait(actor: string) {
   } as const;
 }
 
-export function ProfileAvatar({ user, large }: { user: Profile; large?: boolean }) {
-  const { data } = useQuery(portrait(user.id));
+export function ProfileAvatar({ user, large, locale }: { locale: Props["locale"]; user: Profile; large?: boolean }) {
+  const { data, isLoading } = useQuery(portrait(user.id));
+  const [image, settle] = useState<{ uri: string; failed: boolean }>();
+  const available = data && !(image?.uri === data && image.failed);
   return <View accessible={false} className={large
     ? "block-24 inline-24 items-center justify-center overflow-hidden rounded-full border-2 border-gold bg-surface"
     : "block-12 inline-12 items-center justify-center overflow-hidden rounded-full border border-gold/70 bg-surface"}>
-    {data ? <Image accessible={false} source={{ uri: data }} resizeMode="cover" resizeMethod="resize" className="block-full inline-full" /> :
+    {data && available ? <Image accessible={false} source={{ uri: data }} resizeMode="cover" resizeMethod="resize"
+      onLoad={() => { settle({ uri: data, failed: false }); }} onError={() => { settle({ uri: data, failed: true }); }}
+      className="block-full inline-full" /> : isLoading ? null :
       <Text accessible={false} numberOfLines={1} adjustsFontSizeToFit className={large
         ? "font-sans text-3xl font-bold text-gold" : "font-sans text-base font-bold text-gold"}>{initials(user.full_name)}</Text>}
+    {(isLoading || (data && data !== image?.uri)) && <Skeleton shape="overlay" label={locale.t("loading")} />}
   </View>;
 }
 
@@ -91,7 +97,7 @@ export function ProfileEditor({ session, user, locale, complete, lock }: Props) 
   return <View className="gap-4">
     <FieldPanel tone="identity">
       <View className="flex-row flex-wrap items-center gap-4">
-        <ProfileAvatar user={user} large />
+        <ProfileAvatar locale={locale} user={user} large />
         <View className="flex-1 gap-1">
           <Text className="font-sans text-xl font-semibold text-fg">{user.full_name}</Text>
           <Text className="font-sans text-base font-semibold text-gold">{roleLabel(t, user.role_code)}</Text>

@@ -288,7 +288,7 @@ function Reports({ scope, client, incident, locale, saving }: Props) {
     },
   });
   return <View className="gap-3">
-    <Status locale={locale} query={query} />
+    <Status shape="history" locale={locale} query={query} />
     {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(error)}</Text>}
     {query.isSuccess && <>
       {!row ? <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text> : <>

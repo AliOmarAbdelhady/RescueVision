@@ -14,7 +14,7 @@ function LinkedIncident({ client, locale, scope, id }: Omit<Props, "user"> & { s
   const query = useIncident(client, scope, id);
   const incident = query.isSuccess && !query.isFetching && query.isFetchedAfterMount && query.data.pages[0];
   return <View className="gap-2 rounded-xl bg-field p-3">
-    <Status locale={locale} query={query} />
+    <Status shape="history" locale={locale} query={query} />
     {incident && <Text className="font-sans text-base text-fg">{incident.name} · {locale.t(incident.status)}</Text>}
   </View>;
 }
@@ -55,7 +55,7 @@ export function useInboxRows({ client, user, locale }: Props) {
     <SectionHeading icon={Bell} label={t("notifications")} />
     <Action icon={ListFilter} variant="secondary" label={t(unread ? "allNotifications" : "unreadOnly")}
       onPress={() => { select(undefined); fail(undefined); filter(!unread); }} />
-    <Status locale={locale} query={query} />
+    <Status shape="history" locale={locale} query={query} />
     {failure && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{failure}</Text>}
     {query.isSuccess && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("inboxEmpty")}</Text>}
     {query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={query.isFetching}
