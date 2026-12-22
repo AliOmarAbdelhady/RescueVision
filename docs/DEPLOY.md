@@ -9,7 +9,9 @@ deploy/
   compose.yaml           all services; profiles: core (default), ai, demo-data, dev
   Caddyfile              TLS, headers, /api proxy, static web files
   secrets/*.enc.yaml     SOPS + age encrypted; decrypted only on the server
-  scripts/               deploy.sh, rollback.sh, backup.sh, check-restore.sh
+  scripts/               deploy.sh, rollback.sh, backup.sh, check-restore.sh, publish.sh
+  systemd/               publish after a release, reset the public demo at night
+  demo/                  the local demo and the public demo
   runbooks/              restore, rollback, degraded service (one page each)
 ```
 
@@ -148,6 +150,47 @@ The public extract contains the Cairo area only, with zoom levels 0 through 15. 
 For other origins, install an approved public PMTiles v3 archive at `$RV_WEB_ROOT/maps/basemap.pmtiles` before hashing the console release. The web console draws PNG, JPEG or vector tiles; the phone app needs vector tiles with the Protomaps layers. Street names in the phone app also need label glyphs at `$RV_WEB_ROOT/maps/fonts/Noto Sans Regular/<range>.pbf`; without them the map shows no names. Include attribution in the map client. Never place private imagery, incident overlays or credentials in the web tree. Caddy serves GET and HEAD at `/maps/basemap.pmtiles` with byte ranges, and the glyph files under `/maps/fonts/`. Missing archives and other map paths return 404 even on HTML navigation. Without a licensed archive leave the path absent. Run `deploy/tests/basemap.sh` against the local TLS stack with the approved file to check range handling, tile type and refusals.
 
 For a complete stack with fictional data on one computer, see [DEMO.md](DEMO.md).
+
+## Public files
+
+The site also serves the film, the slides, the report and the Android app. They are made on the server from the released commit, so the page always shows what is in the repository. Nobody uploads them by hand.
+
+| Address | What | Made from |
+|---|---|---|
+| `/about` | the show: film, slides, QR code, then the demo, the app and the files | `docs/presentation/` |
+| `/start` | one-tap demo sign-in, the app and the downloads (the QR code opens it) | the web console |
+| `/get/index.json` | the newest version of each file | `deploy/scripts/publish.sh` |
+| `/get/film/`, `/get/slides/`, `/get/report/` | the film in four sizes, slide pictures, the original files and PDFs | `deploy/scripts/media.py` |
+| `/get/android/` | the signed APK | `deploy/scripts/build-app.sh` |
+| `/get/updates` | over-the-air updates for installed apps | `deploy/scripts/update-manifest.mjs` |
+| `/demo/` | the public demo | [DEMO.md](DEMO.md#the-public-demo) |
+
+A finished release changes `state/history.json`. `rv-publish.path` sees that and runs `publish.sh`, which rebuilds only the parts whose source changed. A part that fails keeps its published version. New slides appear a few minutes after a release; a new film or a new APK can take an hour or more. Look at the result with `journalctl -u rv-publish`, and run one part again with `deploy/scripts/publish.sh media` (or `app`, or `demo`).
+
+Install once on the server, after `provision-host.sh`:
+
+```sh
+grep -q RV_MEDIA_ROOT /opt/rescuevision/stack.env || echo RV_MEDIA_ROOT=/opt/rescuevision/media >> /opt/rescuevision/stack.env
+install -d /opt/rescuevision/media
+install -m 644 deploy/systemd/rv-* /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now rv-publish.path rv-demo-reset.timer
+```
+
+One build runs at a time, because the film and the app each need several gigabytes of memory. Never start a second `publish.sh` with another `RV_PUBLISH_WORK` while one is running.
+
+### The film and the slides
+
+- **Film.** The 2K file is too large for Git. It is attached to a GitHub release of this repository, and `docs/presentation/film.json` holds its address and SHA-256 checksum. The server streams the original without compressing it again, plus 1080p, 720p and 480p for slower connections. To change the film: `gh release create film-<date> RescueVision-Film.mp4 --latest=false`, then put the new address and `shasum -a 256` in `film.json`.
+- **Slides.** The pictures come from the PPTX. `media.py` also reads what PowerPoint's Morph moves: a picture whose name starts with `!!` and that is on two slides in a row. The browser moves it for the time set in the deck and fades the rest. Other animation types are not played, so check the page after adding one.
+
+### The Android app
+
+The published app is connected to the public demo, not to the real service. A change in JavaScript, text or pictures reaches installed phones over the air: the app downloads it when it opens and offers to restart. A change in native code (a new native package, a permission, an Expo upgrade) changes the fingerprint, so people must install the new APK from `/start`. The build decides which of the two it is.
+
+The signing key is made on the first build in `/opt/rescuevision/secrets/android`. Android accepts an update only from the same key, so keep a private copy of `release.jks` and `password`. Without them everyone must uninstall the app before installing a newer one.
+
+The iPhone app needs an Apple developer account and is not published yet. `/start` tells iPhone users to use the website.
 
 ## Operational sampling
 

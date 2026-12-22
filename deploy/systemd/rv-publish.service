@@ -1,0 +1,10 @@
+[Unit]
+Description=Publish the RescueVision film, slides, report, demo and field app
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rescuevision/app/deploy/scripts/publish.sh
+TimeoutStartSec=3h

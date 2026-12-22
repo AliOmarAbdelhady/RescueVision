@@ -22,10 +22,12 @@ export function gateway({ baseUrl, send, bearer, now = Date.now }: Adapter) {
   const restrictions = new Set<() => void>();
   const paused = new Map<string, number>();
   const pending = new Map<string, Promise<Response>>();
-  const origin = new URL(baseUrl).origin;
+  // The public demo is served under a path of the same site.
+  const { origin, pathname } = new URL(baseUrl);
+  const root = origin + pathname.replace(/\/$/, "");
   async function request(input: Request) {
     const url = new URL(input.url);
-    if (url.origin !== origin) throw new ApiError(0);
+    if (!url.href.startsWith(root + "/")) throw new ApiError(0);
     const lane = url.pathname.endsWith("/sos") && input.method === "POST"
       ? "sos" : input.method === "GET" ? "read" : url.pathname;
     const remaining = (paused.get(lane) ?? 0) - now();
@@ -46,7 +48,7 @@ export function gateway({ baseUrl, send, bearer, now = Date.now }: Adapter) {
   }
 
   const client = createClient<paths>({
-    baseUrl: origin,
+    baseUrl: root,
     credentials: bearer ? "omit" : "same-origin",
     redirect: "error",
     async fetch(input) {

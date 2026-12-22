@@ -157,6 +157,7 @@
     [data-body] > nav [data-identity] button { @apply px-1; }
     [data-console]:not(:has(nav)) { @apply p-4; }
     main > header [data-lens] { @apply gap-0 px-1; }
+    main:has([data-body] > nav) > header [data-about] { @apply hidden; }
   }
 }
 

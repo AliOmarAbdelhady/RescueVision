@@ -71,7 +71,7 @@ services:
     image: ${RV_CADDY_IMAGE:?Set the edge image}
     user: "10001:10001"
     restart: unless-stopped
-    networks: [edge, private]
+    networks: [edge, private, demo]
     cpus: 1
     mem_limit: 256m
     tmpfs: ["/tmp:mode=1777", "/config:uid=10001,gid=10001"]
@@ -82,6 +82,7 @@ services:
       - ${RV_WEB_ROOT:?Set the built web directory}:/srv/console:ro
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ${RV_CADDY_DATA:?Set persistent Caddy data directory}:/data
+      - ${RV_MEDIA_ROOT:-./media}:/srv/media:ro
     environment:
       RV_EDGE_ADDRESS: ${RV_EDGE_ADDRESS:-https://localhost:8443}
       RV_TLS_MODE: ${RV_TLS_MODE:-local}
@@ -109,3 +110,5 @@ volumes:
 networks:
   private: {internal: true}
   edge: {}
+  # Where the public demo's API and storage join, if this host runs one (docs/DEMO.md).
+  demo: {internal: true}

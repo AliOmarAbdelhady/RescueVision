@@ -3,9 +3,16 @@ import * as Local from "expo-local-authentication";
 import { AESEncryptionKey, AESSealedData, aesDecryptAsync, aesEncryptAsync } from "expo-crypto";
 import { Platform } from "react-native";
 import { z } from "zod";
+import { demoRoot } from "@rescuevision/api";
 
 const configured = z.url({ protocol: /^https$/ }).safeParse(process.env.EXPO_PUBLIC_API_URL);
-export const origin = configured.success && new URL(configured.data).origin === configured.data ? configured.data : null;
+const address = configured.success ? new URL(configured.data) : null;
+// The site itself: maps and fonts are shared by the real service and the demo.
+export const site = address?.origin ?? null;
+// The site or the demo path on it, without a trailing slash. Anything else blocks sign-in.
+export const origin = configured.success && (configured.data === site || configured.data === String(site) + demoRoot)
+  ? configured.data : null;
+export const demo = Boolean(address && origin !== site);
 // Expo factories return the native base key, including on import after relaunch.
 type Key = Awaited<ReturnType<typeof AESEncryptionKey.generate>>;
 const encrypt: (bytes: Uint8Array, key: Key) => Promise<AESSealedData> = aesEncryptAsync;

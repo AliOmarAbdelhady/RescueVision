@@ -28,3 +28,14 @@ test("the iris and adaptive icon follow the brand navy token", () => {
     backgroundColor: config.android?.adaptiveIcon?.backgroundColor,
   })]);
 });
+
+test("only a release build with a runtime looks for updates", () => {
+  expect(config.updates).toEqual({ enabled: false });
+  process.env.RV_RUNTIME_VERSION = "abc";
+  process.env.RV_VERSION_CODE = "812";
+  const released = appConfig({ config: expo, projectRoot, staticConfigPath, packageJsonPath: null });
+  delete process.env.RV_RUNTIME_VERSION;
+  delete process.env.RV_VERSION_CODE;
+  expect(released).toMatchObject({ runtimeVersion: "abc", android: { versionCode: 812 },
+    updates: { url: "https://rescuevision.app/get/updates" } });
+});

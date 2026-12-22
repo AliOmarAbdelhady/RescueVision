@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ClipboardList, LogOut, RefreshCw, X, LifeBuoy, ShieldCheck } from "lucide-react";
-import { ApiError, citizenSession, intent, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
+import { ApiError, citizenSession, demoSession, servedRoot, intent, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Bearing, Action, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
 import { Help } from "./help";
@@ -14,7 +14,7 @@ type Verify = Awaited<ReturnType<CitizenSession["request"]>>;
 // lifetime. Never persist it, send staff cookies, or share the staff query cache.
 function browserCitizen() {
   let proof: string | undefined;
-  return citizenSession(location.origin, {
+  return citizenSession(location.origin + servedRoot(), {
     read: () => Promise.resolve(null),
     write: () => { proof = crypto.randomUUID(); return Promise.resolve(); },
     remove: () => { proof = undefined; return Promise.resolve(); },
@@ -57,7 +57,7 @@ function Services({ session, locale, profile, logout, busy }: {
   </QueryClientProvider>;
 }
 
-export default function Citizen({ locale, leave }: { locale: Locale; leave: () => void }) {
+export default function Citizen({ demo, locale, leave }: { demo?: boolean; locale: Locale; leave: () => void }) {
   const { t } = locale;
   const [session] = useState(browserCitizen);
   const [profile, show] = useState<CitizenProfile>();
@@ -87,6 +87,23 @@ export default function Citizen({ locale, leave }: { locale: Locale; leave: () =
       fail(reason);
     } finally { lock(false); }
   }
+  // Nobody receives a text message in the demo: each visitor becomes a new fictional citizen.
+  async function borrow() {
+    if (busy) return;
+    lock(true);
+    report(undefined);
+    try { show(await session.adopt(await demoSession(location.origin + servedRoot(), "citizen", "WEB"))); }
+    catch (reason) { fail(reason); }
+    finally { lock(false); }
+  }
+  // The visitor already chose the citizen on the page before, so do not ask again.
+  const arrived = useRef(false);
+  const arrive = useEffectEvent(() => { borrow().catch(fail); });
+  useEffect(() => {
+    if (!demo || arrived.current) return;
+    arrived.current = true;
+    arrive();
+  }, [demo]);
   function logout() {
     lock(true);
     show(undefined);
@@ -119,6 +136,10 @@ export default function Citizen({ locale, leave }: { locale: Locale; leave: () =
     {expiry ? <>
       <Action icon={RefreshCw} disabled={busy} label={t("retry")} onPress={() => { submit().catch(fail); }} />
       <Action icon={LogOut} disabled={busy} variant="secondary" label={t("logout")} onPress={logout} />
+    </> : demo ? <>
+      <p>{t("demoCitizenHint")}</p>
+      <Action icon={LifeBuoy} disabled={busy} label={t("demoCitizenStart")} onPress={() => { borrow().catch(fail); }} />
+      <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("demoSwitch")} onPress={leave} />
     </> : <>
       <PhoneProof key={String(!!verify)} locale={locale} busy={busy} sent={!!verify} submit={submit}
         invalid={!!error?.validationFor(["phone", "code"]).fields.size} fail={() => { fail(undefined); }} />

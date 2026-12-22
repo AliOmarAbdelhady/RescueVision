@@ -31,7 +31,7 @@ function setup() {
   const verify = jest.fn(() => Promise.resolve(user));
   const cancel = jest.fn();
   const session: StaffSession = {
-    registered: () => false, setDevice: jest.fn(), queueActor: () => user.id,
+    adopt: jest.fn(), registered: () => false, setDevice: jest.fn(), queueActor: () => user.id,
     restore: jest.fn(() => Promise.resolve(null)),
     refreshProfile: jest.fn(() => Promise.resolve({ ...user, mfa_enabled: true })),
     logout: jest.fn(() => Promise.resolve()), login: jest.fn(),

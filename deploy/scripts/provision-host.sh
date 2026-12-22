@@ -40,7 +40,7 @@ if [[ ! -s "$secrets/seaweedfs/s3.json" ]]; then
 import json, os, pathlib
 root = pathlib.Path(os.environ["S"])
 read = lambda name: (root / name).read_text().strip()
-bucket = "rescuevision"
+bucket = os.environ.get("RV_S3_BUCKET", "rescuevision")
 def identity(name, access, secret, actions):
     return {"name": name, "credentials": [{"accessKey": access, "secretKey": secret}], "actions": actions}
 print(json.dumps({"identities": [
@@ -62,6 +62,7 @@ RV_SECRET_ROOT=$secrets
 RV_STORAGE_DATA=$base/storage
 RV_CADDY_DATA=$base/caddy
 RV_RELEASE_STATE=$base/state
+RV_MEDIA_ROOT=$base/media
 RV_CONSOLE_ORIGIN=https://$host
 RV_EDGE_ADDRESS=$host
 RV_TLS_MODE=local
