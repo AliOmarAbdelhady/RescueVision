@@ -20,15 +20,21 @@ NODE_ENV=development pnpm install --frozen-lockfile --prod=false
 cd "$app"
 
 # The fingerprint covers everything native. The same one means installed apps can take
-# this commit over the air; a new one needs a new APK.
-runtime=$(npx --no-install fingerprint fingerprint:generate --platform android | node -e '
+# this commit over the air; a new one needs a new APK. The generated project of an earlier
+# build would count as native code, so it goes first.
+rm -rf android
+native=$(npx --no-install fingerprint fingerprint:generate --platform android | node -e '
   let text = ""; process.stdin.on("data", d => text += d).on("end", () => console.log(JSON.parse(text).hash))')
-[[ $runtime =~ ^[0-9a-f]{40}$ ]] || { echo "no fingerprint" >&2; exit 1; }
+[[ $native =~ ^[0-9a-f]{40}$ ]] || { echo "no fingerprint" >&2; exit 1; }
+runtime=$native
+published=$(cat /out/android/current 2> /dev/null || true)
+if [[ -n $published && -f /out/android/$published/native && $(< "/out/android/$published/native") == "$native" ]]; then
+  runtime=$published
+fi
 export RV_RUNTIME_VERSION=$runtime
 echo "runtime $runtime, build $RV_VERSION_CODE"
 
 if [[ ! -s /out/android/$runtime/app.json ]]; then
-  rm -rf android
   npx --no-install expo prebuild --platform android --no-install
   (cd android && ./gradlew :app:assembleRelease --no-daemon --max-workers=2 \
     -PreactNativeArchitectures=arm64-v8a,armeabi-v7a "-Dorg.gradle.jvmargs=-Xmx2560m -XX:MaxMetaspaceSize=1g")
@@ -41,6 +47,7 @@ if [[ ! -s /out/android/$runtime/app.json ]]; then
   rm -f "$stage"/*.idsig /work/aligned.apk
   version=$(node -p 'require("./app.json").expo.version')
   printf '{"version": "%s", "build": %d, "commit": "%s"}\n' "$version" "$RV_VERSION_CODE" "$RV_COMMIT" > "$stage/app.json"
+  printf %s "$native" > "$stage/native"
   chmod 755 "$stage"
   mv "$stage" "/out/android/$runtime"
   printf %s "$runtime" > /out/android/current
