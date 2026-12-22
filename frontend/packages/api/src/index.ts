@@ -6,6 +6,7 @@ export type { paths, components } from "./generated/openapi";
 export { account, browserGateway, profile, profileKey, useProfile, type Profile } from "./account";
 export { demoCrew, demoDesk, demoRoot, demoSession, servedRoot, type DemoPerson } from "./demo";
 export { publicFiles, type PublicFiles, type SlideScene } from "./files";
+export { keepShow, keptSeconds } from "./keep";
 export { staffSession, type StaffSession, type CredentialStore } from "./staff";
 export { useLiveIncident, useReviewTrack } from "./use-live";
 export { InvalidPreset, placed, usePreset, type Layout, type Widget } from "./preset";

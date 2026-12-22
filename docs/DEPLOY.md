@@ -184,6 +184,9 @@ One build runs at a time, because the film and the app each need several gigabyt
 - **Film.** The 2K file is too large for Git. It is attached to a GitHub release of this repository, and `docs/presentation/film.json` holds its address and SHA-256 checksum. The server streams the original without compressing it again, plus 1080p, 720p and 480p for slower connections. To change the film: `gh release create film-<date> RescueVision-Film.mp4 --latest=false`, then put the new address and `shasum -a 256` in `film.json`.
 - **Slides.** The pictures come from the PPTX. `media.py` also reads what PowerPoint's Morph moves: a picture whose name starts with `!!` and that is on two slides in a row. The browser moves it for the time set in the deck and fades the rest. Other animation types are not played, so check the page after adding one.
 
+- **On the device.** `/about` saves the 2K film, every slide, the PPTX and the page itself in the browser (`packages/api/src/keep.ts`), and a service worker (`worker.ts`) plays them from there, also without internet. On a computer the landing page already starts this. The film begins in 720p and is 2K from the first picture once it is saved. A phone on mobile data, or a browser set to save data, only streams.
+- **Far viewers.** `provision-host.sh` turns on BBR, because the default settings of Linux are slow over a long distance.
+
 ### The Android app
 
 The published app is connected to the public demo, not to the real service. A change in JavaScript, text or pictures reaches installed phones over the air: the app downloads it when it opens and offers to restart. A change in native code (a new native package, a permission, an Expo upgrade) changes the fingerprint, so people must install the new APK from `/start`. The build decides which of the two it is.
