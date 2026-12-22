@@ -316,7 +316,8 @@ export function Film({ film, locale, keys, control, onNext, start, keep }: {
           onChoose={value => { if (video.current) video.current.playbackRate = value; open(false); }} />
       </div>}
     </div>
-    {kept !== undefined && <p className="flex items-center gap-2 text-sm text-fg-muted">
+    {/* Full screen shows the film and nothing else. */}
+    {kept !== undefined && !whole && <p className="flex items-center gap-2 text-sm text-fg-muted">
       {kept < 1 ? <Download aria-hidden className="block-4.5 inline-4.5 shrink-0" /> : <Check aria-hidden className="block-4.5 inline-4.5 shrink-0 text-accent" />}
       {kept < 1 ? fill(t("filmSaving"), { share: (kept * 100).toLocaleString(locale.locale, { maximumFractionDigits: 0 }) }) : t("filmSaved")}
     </p>}
