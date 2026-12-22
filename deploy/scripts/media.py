@@ -14,6 +14,7 @@ import sys
 import time
 import zipfile
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -38,8 +39,15 @@ def run(*command: object) -> str:
     return done.stdout
 
 
-def pdf(source: Path, folder: Path, name: str) -> Path:
-    run("soffice", "--headless", "--norestore", "--convert-to", "pdf", "--outdir", folder, source)
+def pdf(source: Path, folder: Path, name: str, kind: str) -> Path:
+    # Pictures at 200 dots per inch stay sharp on a projector and keep the file small for a phone.
+    options = {
+        "Quality": {"type": "long", "value": "88"},
+        "ReduceImageResolution": {"type": "boolean", "value": "true"},
+        "MaxImageResolution": {"type": "long", "value": "200"},
+    }
+    form = f"pdf:{kind}_pdf_Export:{json.dumps(options)}"
+    run("soffice", "--headless", "--norestore", "--convert-to", form, "--outdir", folder, source)
     made = folder / (source.stem + ".pdf")
     if not made.exists():
         raise RuntimeError(f"{source.name}: no PDF was made")
@@ -165,30 +173,25 @@ def film(source: Path, folder: Path, address: str) -> dict[str, Any]:
     }
 
 
+def draw(paper: Path, folder: Path, number: int) -> None:
+    page = Path(f"/tmp/slide-{number}")
+    size = ("-scale-to-x", "1920", "-scale-to-y", "-1")
+    run("pdftoppm", "-png", "-singlefile", "-f", number, "-l", number, *size, paper, page)
+    page = page.with_suffix(".png")
+    run("cwebp", "-quiet", "-q", "84", page, "-o", folder / f"{number}.webp")
+    small = folder / f"{number}-small.webp"
+    run("cwebp", "-quiet", "-q", "80", "-resize", "960", "0", page, "-o", small)
+    page.unlink()
+
+
 def slides(source: Path, folder: Path, address: str) -> dict[str, Any]:
     deck = shutil.copy(source, folder / "RescueVision-Presentation.pptx")
-    paper = pdf(source, folder, "RescueVision-Presentation.pdf")
-    run("pdftoppm", "-png", "-scale-to-x", "1920", "-scale-to-y", "-1", paper, "/tmp/slide")
-    pages = sorted(Path("/tmp").glob("slide-*.png"))
-    for number, page in enumerate(pages, 1):
-        run("cwebp", "-quiet", "-q", "84", page, "-o", folder / f"{number}.webp")
-        run(
-            "cwebp",
-            "-quiet",
-            "-q",
-            "80",
-            "-resize",
-            "960",
-            "0",
-            page,
-            "-o",
-            folder / f"{number}-small.webp",
-        )
-        page.unlink()
-    if not pages:
-        raise RuntimeError("no slide was drawn")
+    paper = pdf(source, folder, "RescueVision-Presentation.pdf", "impress")
+    count = int(run("pdfinfo", paper).split("Pages:")[1].split()[0])
+    with ThreadPoolExecutor(3) as pool:
+        list(pool.map(lambda number: draw(paper, folder, number), range(1, count + 1)))
     return {
-        "count": len(pages),
+        "count": count,
         "base": address,
         "url": f"{address}/{Path(deck).name}",
         "bytes": Path(deck).stat().st_size,
@@ -199,7 +202,7 @@ def slides(source: Path, folder: Path, address: str) -> dict[str, Any]:
 
 def report(source: Path, folder: Path, address: str) -> dict[str, Any]:
     book = shutil.copy(source, folder / "RescueVision-Report.docx")
-    paper = pdf(source, folder, "RescueVision-Report.pdf")
+    paper = pdf(source, folder, "RescueVision-Report.pdf", "writer")
     return {
         "url": f"{address}/{Path(book).name}",
         "bytes": Path(book).stat().st_size,

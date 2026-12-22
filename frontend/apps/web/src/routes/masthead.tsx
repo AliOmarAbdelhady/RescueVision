@@ -38,10 +38,11 @@ export function Masthead({ locale, switchLanguage, settings, tour }: {
     <h1 className="flex items-center gap-2 font-display text-xl sm:gap-3 sm:text-2xl font-bold uppercase tracking-tight">
       {tour ? <a href="/" aria-label={locale.t("backHome")} className="flex items-center gap-2 sm:gap-3">{mark}</a> : mark}
     </h1>
+    {/* A phone has no room beside the tools, so the link takes its own full row there. */}
+    {!tour && <a href="/about" data-about="" className="order-last flex min-block-11 inline-full items-center justify-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-4 text-sm font-semibold text-accent hover:bg-accent/20 sm:order-none sm:ms-auto sm:inline-auto">
+      <CirclePlay aria-hidden className="block-4.5 inline-4.5 shrink-0" />{locale.t("aboutLink")}
+    </a>}
     <div data-lens="tools" className="flex items-center gap-1 text-fg-muted">
-      {!tour && <a href="/about" data-about="" className="flex min-block-11 items-center gap-2 rounded-full px-3 text-sm font-semibold text-accent hover:bg-accent/10">
-        <CirclePlay aria-hidden className="block-4.5 inline-4.5 shrink-0" />{locale.t("aboutLink")}
-      </a>}
       <Action icon={Globe2} variant="secondary" label={locale.t("language")} onPress={switchLanguage} />
       <Appearance locale={locale} panel={settings} switchLanguage={switchLanguage} />
     </div>

@@ -62,6 +62,7 @@ RV_SECRET_ROOT=$secrets
 RV_STORAGE_DATA=$base/storage
 RV_CADDY_DATA=$base/caddy
 RV_RELEASE_STATE=$base/state
+RV_MEDIA_ROOT=$base/media
 RV_CONSOLE_ORIGIN=https://$host
 RV_EDGE_ADDRESS=$host
 RV_TLS_MODE=local

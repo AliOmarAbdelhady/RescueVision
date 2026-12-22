@@ -1,0 +1,9 @@
+[Unit]
+Description=Give the public RescueVision demo fresh data
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/rescuevision/app/deploy/demo/public.sh reset
+TimeoutStartSec=20min

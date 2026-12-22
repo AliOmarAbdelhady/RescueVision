@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ClipboardList, LogOut, RefreshCw, X, LifeBuoy, ShieldCheck } from "lucide-react";
 import { ApiError, citizenSession, demoSession, servedRoot, intent, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
@@ -96,6 +96,14 @@ export default function Citizen({ demo, locale, leave }: { demo?: boolean; local
     catch (reason) { fail(reason); }
     finally { lock(false); }
   }
+  // The visitor already chose the citizen on the page before, so do not ask again.
+  const arrived = useRef(false);
+  const arrive = useEffectEvent(() => { borrow().catch(fail); });
+  useEffect(() => {
+    if (!demo || arrived.current) return;
+    arrived.current = true;
+    arrive();
+  }, [demo]);
   function logout() {
     lock(true);
     show(undefined);
