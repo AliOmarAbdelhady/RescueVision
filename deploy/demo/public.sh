@@ -32,6 +32,18 @@ prepare() {
 
 stack() { docker compose -p rescuevision-public -f "$root/deploy/compose.yaml" -f "$root/deploy/demo/public.yaml" "$@"; }
 
+# Compose would also announce the names "api" and "seaweedfs" on the shared network, and
+# the site's Caddy uses those for the real service. Join by hand, with demo names only.
+join() {
+  local pair container
+  for pair in api:demo-api seaweedfs:demo-storage; do
+    container=$(stack ps -q "${pair%:*}")
+    [[ -n $container ]] || continue
+    docker network disconnect "$link" "$container" 2> /dev/null || true
+    docker network connect --alias "${pair#*:}" "$link" "$container"
+  done
+}
+
 inside() {
   docker run --rm --network rescuevision-public_private --user 0 --memory 1g \
     -v "$root/deploy/demo:/demo:ro" -v "$home/cache:/cache:ro" -v "$home/secrets:/secrets:ro" \
@@ -55,6 +67,7 @@ reset() {
   rm -rf "${home:?}/storage"
   install -d -m 700 -o 10001 -g 10001 "$home/storage"
   stack up -d --wait db seaweedfs api worker
+  join
   inside seed.py
   inside play.py
   stack up -d crews
@@ -67,8 +80,8 @@ case ${1:-} in
   release)
     flock 9
     prepare
-    if [[ -f $home/version && $(< "$home/version") == "$(version)" ]]; then echo "demo: unchanged"; else reset; fi ;;
+    if [[ -f $home/version && $(< "$home/version") == "$(version)" ]]; then echo "demo: unchanged"; join; else reset; fi ;;
   reset) flock 9; prepare; reset ;;
-  stack) prepare; shift; stack "$@" ;;
+  stack) prepare; shift; stack "$@"; [[ ${1:-} != up && ${1:-} != restart ]] || join ;;
   *) sed -n '2,8s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

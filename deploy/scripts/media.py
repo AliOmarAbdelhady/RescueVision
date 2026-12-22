@@ -173,6 +173,15 @@ def film(source: Path, folder: Path, address: str) -> dict[str, Any]:
     }
 
 
+def still(source: Path) -> Path:
+    """The deck without its films: the converter would store them whole inside the PDF."""
+    target = Path("/tmp/still.pptx")
+    with zipfile.ZipFile(source) as deck, zipfile.ZipFile(target, "w") as out:
+        for item in deck.infolist():
+            out.writestr(item, b"" if item.filename.endswith(".mp4") else deck.read(item))
+    return target
+
+
 def draw(paper: Path, folder: Path, number: int) -> None:
     page = Path(f"/tmp/slide-{number}")
     size = ("-scale-to-x", "1920", "-scale-to-y", "-1")
@@ -186,7 +195,7 @@ def draw(paper: Path, folder: Path, number: int) -> None:
 
 def slides(source: Path, folder: Path, address: str) -> dict[str, Any]:
     deck = shutil.copy(source, folder / "RescueVision-Presentation.pptx")
-    paper = pdf(source, folder, "RescueVision-Presentation.pdf", "impress")
+    paper = pdf(still(source), folder, "RescueVision-Presentation.pdf", "impress")
     count = int(run("pdfinfo", paper).split("Pages:")[1].split()[0])
     with ThreadPoolExecutor(3) as pool:
         list(pool.map(lambda number: draw(paper, folder, number), range(1, count + 1)))
@@ -242,9 +251,9 @@ def main() -> None:
         shutil.copy(font, fonts)
     failed = False
     parts = {
+        "film": (film_source, film),
         "slides": (lambda: DECK, slides),
         "report": (lambda: REPORT, report),
-        "film": (film_source, film),
     }
     for kind, (source, make) in parts.items():
         try:
