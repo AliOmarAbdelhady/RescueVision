@@ -8,4 +8,4 @@ The website shows both at https://rescuevision.app/about: the film first, then e
 
 Slides 55 to 68 show real screens of the web console and the mobile app, taken from the demo in [DEMO.md](../DEMO.md). When a demo screen changes, take the screenshot again.
 
-Oswald and JetBrains Mono are embedded in the deck. If text still looks different on your computer, install the fonts in [assets/](assets) and open the deck again.
+The deck uses Oswald, JetBrains Mono and Carlito. They are not embedded, because embedded fonts can stop PowerPoint from opening the file. Without them the text still fits, in a different font. For the original look, install the fonts in [assets/](assets) and open the deck again.
