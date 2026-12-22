@@ -147,7 +147,11 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
       </> : profile === null && root ? <>
         <Text className="font-sans text-base text-fg-muted">{t("demoCitizenHint")}</Text>
         <Action icon={LifeBuoy} disabled={busy} label={t("demoCitizenStart")} onPress={() => {
-          void run(async () => session.adopt(await demoSession(root, "citizen", "MOBILE")));
+          // A new citizen starts in Arabic on the server: keep the language on the screen.
+          void run(async () => {
+            await session.adopt(await demoSession(root, "citizen", "MOBILE"));
+            return session.preference(tag);
+          });
         }} />
         <Action icon={Languages} disabled={busy} variant="secondary" label={t("language")} onPress={() => { choose(next); }} />
         <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("demoTitle")} onPress={leave} />
