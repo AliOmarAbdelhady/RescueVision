@@ -6,7 +6,7 @@
 
   /* The whole player fits on a laptop screen, under the title. */
   @media (width >= theme(--breakpoint-md)) {
-    [data-show] :is([data-film], [data-slides] > [role="group"]) { @apply mx-auto; max-inline-size: max(32rem, calc((100dvh - 22rem) * 16 / 9)); }
+    [data-show]:not(:fullscreen) :is([data-film], [data-slides] > [role="group"]) { @apply mx-auto; max-inline-size: max(32rem, calc((100dvh - 22rem) * 16 / 9)); }
   }
 
   /* Full screen shows one part of the show, and nothing else. */
