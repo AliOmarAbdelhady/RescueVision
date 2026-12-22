@@ -1,0 +1,61 @@
+# The public demo at /demo, next to the real stack on one server (deploy/demo/public.sh).
+# Same images and settings as production, its own database, storage and secrets. It
+# publishes no port: the site's Caddy reaches it over the shared demo network only.
+services:
+  api:
+    command: ["python", "/demo/public.py"]
+    networks:
+      private: {}
+      link: {aliases: [demo-api]}
+    cpus: 1.5
+    mem_limit: 1024m
+    environment:
+      DEMO_LOADER: ${DEMO_LOADER:?}
+      RV_SSE_MAX_STREAMS_PER_USER: "50"
+      RV_SSE_MAX_STREAMS: "600"
+      RV_INGEST_MAX_FILE_BYTES: "67108864"
+      RV_INGEST_MAX_BATCH_INCOMING_BYTES: "268435456"
+    volumes:
+      - ./demo/public.py:/demo/public.py:ro
+  worker:
+    cpus: 1
+    mem_limit: 1536m
+    environment:
+      RV_INGEST_MAX_FILE_BYTES: "67108864"
+      RV_INGEST_MAX_BATCH_INCOMING_BYTES: "268435456"
+  seaweedfs:
+    networks:
+      private: {}
+      link: {aliases: [demo-storage]}
+    # Anyone may upload here, so storage stops at about 3 GB.
+    command: ["server", "-dir=/data", "-s3", "-s3.config=/run/secrets/s3.json", "-ip=127.0.0.1", "-ip.bind=0.0.0.0", "-master.volumeSizeLimitMB=128", "-volume.max=24"]
+    cpus: 0.5
+    mem_limit: 512m
+  db:
+    cpus: 1
+    mem_limit: 1024m
+  crews:
+    image: ${RV_BACKEND_IMAGE:?}
+    networks: [private]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt: ["no-new-privileges:true"]
+    user: "0"
+    cpus: 0.25
+    mem_limit: 128m
+    pids_limit: 32
+    environment: {PYTHONUNBUFFERED: "1", PYTHONDONTWRITEBYTECODE: "1"}
+    logging: {driver: local, options: {max-size: "10m", max-file: "3"}}
+    volumes:
+      - .:/deploy:ro
+      - ${RV_SECRET_ROOT:?}/db:/secrets/db:ro
+    working_dir: /deploy/demo
+    command: ["python", "/deploy/demo/live.py"]
+    healthcheck: {disable: true}
+
+networks:
+  link:
+    external: true
+    name: ${RV_DEMO_LINK:-rescuevision_demo}

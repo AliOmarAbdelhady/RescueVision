@@ -67,6 +67,82 @@
 			header_up -Forwarded
 		}
 	}
+	# The public demo: another stack with fictional data, on the same site. Its
+	# session cookie gets its own name, so the two can never be mixed up.
+	@demoApi path /demo/api/*
+	handle @demoApi {
+		request_body {
+			max_size 1048576
+		}
+		uri strip_prefix /demo
+		reverse_proxy {$RV_DEMO_API_UPSTREAM:demo-api:8000} {
+			header_up -Forwarded
+			header_up Cookie "__Host-rv_session=[^;]*(; )?" ""
+			header_up Cookie "__Host-rv_demo=" "__Host-rv_session="
+			header_down Set-Cookie "^__Host-rv_session=" "__Host-rv_demo="
+		}
+	}
+	@demoObject {
+		path /rvdemo/*
+		method GET PUT HEAD
+		query X-Amz-Signature=*
+	}
+	handle @demoObject {
+		request_body {
+			max_size 104857600
+		}
+		reverse_proxy {$RV_DEMO_STORAGE_UPSTREAM:demo-storage:8333} {
+			header_up -Cookie
+			header_up -Authorization
+			header_up -Forwarded
+			header_down -Set-Cookie
+		}
+	}
+	@demoBucket path /rvdemo/*
+	handle @demoBucket {
+		respond 404
+	}
+	# Updates for installed field apps. The app says which build it is in two headers.
+	@update {
+		method GET HEAD
+		path /get/updates
+		header_regexp platform Expo-Platform ^(android|ios)$
+		header_regexp runtime Expo-Runtime-Version ^([0-9a-f]{40})$
+	}
+	handle @update {
+		root * /srv/media/updates
+		rewrite * /{re.platform.1}/{re.runtime.1}/manifest.json
+		# No file means no update since this build was installed.
+		@none not file
+		respond @none 204
+		header {
+			Content-Type application/expo+json
+			Expo-Protocol-Version 1
+			Expo-Sfv-Version 0
+			>Cache-Control "private, max-age=0"
+		}
+		file_server
+	}
+	# The film, slides, report and app that deploy/scripts/publish.sh makes. Every
+	# folder is named after its content, so a phone may keep these files.
+	@get {
+		method GET HEAD
+		path /get/*
+		not path */.* *.sh *.jks
+	}
+	handle @get {
+		uri strip_prefix /get
+		root * /srv/media
+		@fixed path_regexp ^/(film|slides|report|android|updates/assets)/.+/.+|^/updates/assets/.+
+		header @fixed >Cache-Control "public, max-age=31536000, immutable"
+		@apk path *.apk
+		header @apk Content-Type application/vnd.android.package-archive
+		@playlist path *.m3u8
+		header @playlist Content-Type application/vnd.apple.mpegurl
+		@segment path *.m4s
+		header @segment Content-Type video/iso.segment
+		file_server
+	}
 	@bucket path /{$RV_S3_BUCKET:rescuevision}/*
 	handle @bucket {
 		respond 404
@@ -107,10 +183,10 @@
 	}
 	handle @console {
 		root * /srv/console
-		header >Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+		header >Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
 		@navigation {
 			header Accept *text/html*
-			not path /assets/* /favicon.ico
+			not path /assets/* /get/* /favicon.ico
 			not file {path}
 		}
 		rewrite @navigation /index.html

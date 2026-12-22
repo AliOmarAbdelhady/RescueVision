@@ -1046,7 +1046,12 @@ def upload(pictures: list[tuple[str, bytes, str]]) -> None:
         region_name="us-east-1",
     )
     for key, data, mime in pictures:
-        client.put_object(Bucket="rescuevision", Key=key, Body=data, ContentType=mime)
+        client.put_object(
+            Bucket=os.environ.get("RV_S3_BUCKET", "rescuevision"),
+            Key=key,
+            Body=data,
+            ContentType=mime,
+        )
     say(f"files: {len(pictures)}")
 
 

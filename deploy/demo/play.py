@@ -5,16 +5,19 @@ Doing this through the service, and not with SQL, means the demo only holds what
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 import uuid
 from typing import Any
 
 import httpx
+import pyotp
 import scene
 
 API = "http://api:8000/api/v1"
-CODE = "111111"  # the fixed development code this stack is started with
+# The public demo accepts passwords only from this script (deploy/demo/public.py).
+LOADER = {"X-Demo-Loader": os.environ.get("DEMO_LOADER", "")}
 ROUTES = {
     scene.EMS: {
         "M-101": "Downtown General Hospital",
@@ -48,8 +51,9 @@ def sign_in(client: httpx.Client, email: str) -> dict[str, str]:
     headers = {
         "Authorization": "Bearer " + check(client.post("/auth/login", json=body))["access_token"]
     }
-    check(client.post("/me/mfa/enroll", headers=headers))
-    check(client.post("/me/mfa/confirm", headers=headers, json={"code": CODE}))
+    address = check(client.post("/me/mfa/enroll", headers=headers))["provisioning_uri"]
+    code = pyotp.parse_uri(address).now()
+    check(client.post("/me/mfa/confirm", headers=headers, json={"code": code}))
     return headers
 
 
@@ -149,7 +153,7 @@ def report(
 
 
 def main() -> None:
-    with httpx.Client(base_url=API, timeout=30) as client:
+    with httpx.Client(base_url=API, timeout=30, headers=LOADER) as client:
         chiefs = {
             agency: sign_in(client, f"commander@{domain}")
             for agency, domain in scene.DOMAIN.items()
