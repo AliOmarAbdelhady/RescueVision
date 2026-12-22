@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Maximize, Minimize } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PublicFiles, SlideScene } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui";
+import { Control } from "./control";
 import { canFill, fullScreen, useFullScreen } from "./screen";
 
 type Deck = NonNullable<PublicFiles["slides"]>;
@@ -128,12 +128,10 @@ export function Slides({ slides, locale, deck, onEdge }: {
         className="pointer-events-none absolute start-0 inset-bs-0 inline-full origin-top-left opacity-0 will-change-transform" />)}
     </div>
     <div dir="ltr" data-bar="" className="flex items-center justify-between gap-2">
-      <Action compact icon={ChevronLeft} variant="secondary" label={t("slidePrevious")} disabled={at === 0 && !onEdge} onPress={() => { step(-1); }} />
-      <p dir={locale.dir} aria-live="polite" className="text-sm font-medium text-fg-muted tabular-nums">{name(at)}</p>
-      <div className="flex gap-2">
-        {canFill() && <Action compact icon={whole ? Minimize : Maximize} variant="secondary" label={t(whole ? "filmSmall" : "slideFull")} onPress={full} />}
-        <Action compact icon={ChevronRight} variant="secondary" label={t("slideNext")} disabled={at >= last && !onEdge} onPress={() => { step(1); }} />
-      </div>
+      <Control icon={ChevronLeft} label={t("slidePrevious")} disabled={at === 0 && !onEdge} onPress={() => { step(-1); }} />
+      <p dir={locale.dir} aria-live="polite" className="grow text-center text-sm font-medium text-fg-muted tabular-nums">{name(at)}</p>
+      {canFill() && <Control icon={whole ? Minimize : Maximize} label={t(whole ? "filmSmall" : "slideFull")} onPress={full} />}
+      <Control icon={ChevronRight} label={t("slideNext")} disabled={at >= last && !onEdge} onPress={() => { step(1); }} />
     </div>
   </div>;
 }

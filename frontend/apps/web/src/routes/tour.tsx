@@ -67,9 +67,15 @@ function useShow(deck: ReturnType<typeof useDeck>, filmRef: RefObject<FilmContro
       if (!document.fullscreenElement) box.scrollIntoView({ behavior: "smooth", block: target === "people" || target === "files" ? "start" : "center" });
     });
   }, [filmRef]);
-  const { step } = deck;
+  const { step, go } = deck;
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
+      const end = { Home: 0, End: Infinity }[event.key];
+      if (end !== undefined && latest.current.part === "slides" && !event.defaultPrevented) {
+        event.preventDefault();
+        go(end);
+        return;
+      }
       const by = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[event.key] ?? (event.key === " " && document.fullscreenElement && latest.current.part !== "film" ? 1 : undefined);
       if (!by || event.defaultPrevented && !(event.target instanceof HTMLInputElement && event.target.type === "range")) return;
       if (event.altKey || event.ctrlKey || event.metaKey || (event.target instanceof HTMLElement && event.target.closest("[role=menu], [data-volume], dialog, textarea"))) return;
@@ -78,7 +84,17 @@ function useShow(deck: ReturnType<typeof useDeck>, filmRef: RefObject<FilmContro
     };
     window.addEventListener("keydown", press);
     return () => { window.removeEventListener("keydown", press); };
-  }, [move, step]);
+  }, [go, move, step]);
+  // Full screen does not scroll the page behind it. Come back to the part people were in.
+  useEffect(() => {
+    const leave = () => {
+      if (document.fullscreenElement) return;
+      latest.current.until = performance.now() + 1200;
+      root.current?.querySelector("#" + latest.current.part)?.scrollIntoView({ block: "center" });
+    };
+    document.addEventListener("fullscreenchange", leave);
+    return () => { document.removeEventListener("fullscreenchange", leave); };
+  }, []);
   // Scrolling by hand also decides which part the keys work on: the one in the middle.
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined" || !root.current) return;

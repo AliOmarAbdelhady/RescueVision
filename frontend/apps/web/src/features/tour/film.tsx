@@ -1,10 +1,11 @@
 import {
-  Check, CirclePlay, LoaderCircle, Maximize, Minimize, Pause, Play, RotateCcw, Settings, SkipForward, Volume1, Volume2, VolumeX, type LucideIcon,
+  Check, CirclePlay, LoaderCircle, Maximize, Minimize, Pause, Play, RotateCcw, Settings, SkipForward, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
 import type HlsPlayer from "hls.js";
 import type { PublicFiles } from "@rescuevision/api";
 import { fill, type language } from "@rescuevision/i18n";
+import { Control } from "./control";
 import { fullScreen, useFullScreen } from "./screen";
 
 type Reel = NonNullable<PublicFiles["film"]>;
@@ -81,13 +82,6 @@ function Preview({ film, at, share }: { film: Reel; at: number; share: number })
     </svg>
     <span className="rounded-md bg-brand-night/85 px-2 text-sm font-semibold tabular-nums">{clock(at)}</span>
   </div>;
-}
-
-function Control({ icon: Icon, label, onPress, ...rest }: { icon: LucideIcon; label: string; onPress: () => void; "aria-expanded"?: boolean }) {
-  return <button type="button" aria-label={label} title={label} onClick={onPress} {...rest}
-    className="grid block-11 inline-11 shrink-0 place-items-center rounded-full hover:bg-white/15 focus-visible:bg-white/15">
-    <Icon aria-hidden className="block-6 inline-6" />
-  </button>;
 }
 
 function Choice({ title, options, chosen, onChoose }: { title: string; options: [number, string][]; chosen: number; onChoose: (value: number) => void }) {

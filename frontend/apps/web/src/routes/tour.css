@@ -4,6 +4,11 @@
   [data-film] input[type="range"]:focus-visible { @apply opacity-100; }
   [data-jump] { animation: film-jump 700ms ease-out both; }
 
+  /* The whole player fits on a laptop screen, under the title. */
+  @media (width >= theme(--breakpoint-md)) {
+    [data-show] :is([data-film], [data-slides] > [role="group"]) { @apply mx-auto; max-inline-size: max(32rem, calc((100dvh - 22rem) * 16 / 9)); }
+  }
+
   /* Full screen shows one part of the show, and nothing else. */
   [data-show]:fullscreen {
     @apply block max-inline-none overflow-y-auto bg-brand-night p-0;
@@ -20,6 +25,7 @@
   :fullscreen [data-film], [data-film]:fullscreen, :fullscreen [data-slides] > [role="group"], [data-slides]:fullscreen > [role="group"] {
     @apply mx-auto rounded-none shadow-none;
     inline-size: min(100vw, calc(100dvh * 16 / 9));
+    max-inline-size: none;
   }
   [data-film]:fullscreen { @apply aspect-auto inline-full; }
   :is(:fullscreen [data-slides], [data-slides]:fullscreen) > [data-bar] {
