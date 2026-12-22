@@ -1,11 +1,12 @@
 import {
-  Check, CirclePlay, LoaderCircle, Maximize, Minimize, Pause, Play, RotateCcw, Settings, SkipForward, Volume1, Volume2, VolumeX,
+  Check, CirclePlay, Download, LoaderCircle, Maximize, Minimize, Pause, Play, RotateCcw, Settings, SkipForward, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
 import type HlsPlayer from "hls.js";
-import type { PublicFiles } from "@rescuevision/api";
+import { keptSeconds, type PublicFiles } from "@rescuevision/api";
 import { fill, type language } from "@rescuevision/i18n";
 import { Control } from "./control";
+import { useKeep } from "./keep";
 import { fullScreen, useFullScreen } from "./screen";
 
 type Reel = NonNullable<PublicFiles["film"]>;
@@ -13,34 +14,46 @@ type Locale = ReturnType<typeof language>;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60))}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
-// Adaptive streaming: 2K first, and a smaller size only when the connection cannot keep up.
+// The film starts at once in a small size and grows to 2K. What is saved on this device
+// (keep.ts) plays in 2K from the first picture, and needs no connection.
 // Browsers without hls.js play the stream themselves, and the whole file is the last resort.
 function useStream(videoRef: RefObject<HTMLVideoElement | null>, film: Reel) {
   const engine = useRef<HlsPlayer>(undefined);
   const [heights, list] = useState<number[]>([]);
   const [shown, report] = useState<number>();
   const [chosen, choose] = useState(-1);
+  const best = useRef<() => void>(undefined);
   useEffect(() => {
     const player = videoRef.current;
     if (!player) return;
     let live = true;
     const whole = () => { if (live) player.src = film.url; };
     async function attach(target: HTMLVideoElement) {
-      const { default: Hls } = await import("hls.js");
+      const [{ default: Hls }, kept] = await Promise.all([import("hls.js"), keptSeconds(film).catch(() => 0)]);
       if (!live) return;
       if (!Hls.isSupported()) {
         target.src = target.canPlayType("application/vnd.apple.mpegurl") ? film.stream : film.url;
         return;
       }
-      // A phone shows no more than its own pixels, so there the size follows the player.
-      const phone = window.matchMedia("(max-width: 48rem)").matches;
-      const hls = new Hls({ capLevelToPlayerSize: phone, abrEwmaDefaultEstimate: phone ? 6e6 : 30e6, testBandwidth: false,
-        maxBufferLength: 30, maxBufferSize: 120e6 });
+      const hls = new Hls({ testBandwidth: false, startFragPrefetch: true, maxBufferLength: 30, maxBufferSize: 120e6 });
+      let saved = kept > film.seconds - 1;
+      best.current = () => { saved = true; hls.loadLevel = hls.levels.length - 1; };
       engine.current = hls;
-      hls.on(Hls.Events.MANIFEST_PARSED, (_, { levels }) => { list(levels.map(({ height }) => height)); });
+      hls.on(Hls.Events.MANIFEST_PARSED, (_, { levels }) => {
+        list(levels.map(({ height }) => height));
+        if (saved) best.current?.();
+        else hls.startLevel = kept > 12 ? levels.length - 1 : Math.max(0, levels.findIndex(({ height }) => height >= 720));
+      });
       hls.on(Hls.Events.LEVEL_SWITCHED, (_, { level }) => { report(level); });
       hls.on(Hls.Events.ERROR, (_, problem) => {
         if (!problem.fatal) return;
+        // Another size was asked for without a connection: go back to the saved one.
+        if (saved && problem.type === Hls.ErrorTypes.NETWORK_ERROR && hls.loadLevel < hls.levels.length - 1) {
+          choose(-1);
+          best.current?.();
+          hls.startLoad();
+          return;
+        }
         const at = target.currentTime;
         const playing = !target.paused;
         hls.destroy();
@@ -54,13 +67,14 @@ function useStream(videoRef: RefObject<HTMLVideoElement | null>, film: Reel) {
       hls.attachMedia(target);
     }
     attach(player).catch(whole);
-    return () => { live = false; engine.current?.destroy(); engine.current = undefined; };
+    return () => { live = false; engine.current?.destroy(); engine.current = undefined; best.current = undefined; };
   }, [film, videoRef]);
   function quality(level: number) {
     choose(level);
     if (engine.current) engine.current.nextLevel = level;
   }
-  return { heights, shown, chosen, quality };
+  const whole = useCallback(() => { best.current?.(); }, []);
+  return { heights, shown, chosen, quality, whole };
 }
 
 // How far along, without a layout on every frame.
@@ -96,8 +110,8 @@ function Choice({ title, options, chosen, onChoose }: { title: string; options: 
 
 // The player people know from YouTube. `keys` makes its shortcuts work anywhere on the page.
 export interface FilmControl { play: () => void; pause: () => void }
-export function Film({ film, locale, keys, control, onNext, start }: {
-  film: Reel; locale: Locale; keys?: boolean; control?: Ref<FilmControl>; onNext?: () => void; start?: boolean;
+export function Film({ film, locale, keys, control, onNext, start, keep }: {
+  film: Reel; locale: Locale; keep?: PublicFiles; keys?: boolean; control?: Ref<FilmControl>; onNext?: () => void; start?: boolean;
 }) {
   const { t } = locale;
   const video = useRef<HTMLVideoElement>(null);
@@ -107,6 +121,7 @@ export function Film({ film, locale, keys, control, onNext, start }: {
   }), []);
   const frame = useRef<HTMLDivElement>(null);
   const stream = useStream(video, film);
+  const kept = useKeep(keep, video, stream.whole);
   const whole = useFullScreen();
   const [playing, play] = useState(false);
   const [begun, begin] = useState(false);
@@ -301,6 +316,10 @@ export function Film({ film, locale, keys, control, onNext, start }: {
           onChoose={value => { if (video.current) video.current.playbackRate = value; open(false); }} />
       </div>}
     </div>
+    {kept !== undefined && <p className="flex items-center gap-2 text-sm text-fg-muted">
+      {kept < 1 ? <Download aria-hidden className="block-4.5 inline-4.5 shrink-0" /> : <Check aria-hidden className="block-4.5 inline-4.5 shrink-0 text-accent" />}
+      {kept < 1 ? fill(t("filmSaving"), { share: (kept * 100).toLocaleString(locale.locale, { maximumFractionDigits: 0 }) }) : t("filmSaved")}
+    </p>}
     {failed && <p role="alert" className="flex items-center gap-2"><CirclePlay aria-hidden className="block-5 inline-5" />{t("filmFailed")}</p>}
   </div>;
 }

@@ -9,9 +9,8 @@ test("a part that is not published yet is simply absent", async () => {
   expect(await publicFiles(undefined, answer({ film, commit: "abc" }))).toEqual({ film });
 });
 
-test("a missing index, a foreign address and a broken one are errors", async () => {
+test("a missing index and a broken one are errors", async () => {
   await expect(publicFiles(undefined, answer({}, 404))).rejects.toMatchObject({ status: 404 });
-  await expect(publicFiles(undefined, answer({ film: { ...film, url: "https://elsewhere.example/a.mp4" } }))).rejects.toThrow();
   await expect(publicFiles(undefined, () => Promise.resolve(new Response("<html>")))).rejects.toThrow();
 });
 
@@ -19,5 +18,12 @@ test("the slides need one scene each", async () => {
   const slides = { count: 2, base: "/get/slides/b", url: "/get/slides/b/a.pptx", bytes: 1, pdf: "/get/slides/b/a.pdf", pdf_bytes: 1, updated: film.updated };
   const scene = { ms: 1200, layers: [{ id: "!!iris", src: "/get/slides/b/layer-1.webp", x: 0.5, y: 0.2, w: 0.3, h: 0.5 }] };
   expect((await publicFiles(undefined, answer({ slides: { ...slides, scenes: [scene, scene] } }))).slides?.scenes).toHaveLength(2);
-  await expect(publicFiles(undefined, answer({ slides: { ...slides, scenes: [scene] } }))).rejects.toThrow();
+  expect((await publicFiles(undefined, answer({ slides: { ...slides, scenes: [scene] } }))).slides).toBeUndefined();
+});
+
+test("a foreign address or an old entry hides only its own part", async () => {
+  const android = { url: "/get/android/a/RescueVision.apk", bytes: 5, version: "0.1.0.1", updated: film.updated };
+  for (const broken of [{ ...film, url: "https://elsewhere.example/a.mp4" }, { ...film, tiles: undefined }]) {
+    expect(await publicFiles(undefined, answer({ film: broken, android }))).toEqual({ android });
+  }
 });

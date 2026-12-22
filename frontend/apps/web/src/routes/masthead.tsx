@@ -2,6 +2,7 @@ import { useState, type RefObject } from "react";
 import { language } from "@rescuevision/i18n";
 import { Bearing, Action } from "@rescuevision/ui";
 import { CirclePlay, Globe2 } from "lucide-react";
+import { useEarly } from "../features/tour/keep";
 import { Appearance, preferredLanguage, remember } from "./appearance";
 
 type Locale = ReturnType<typeof language>;
@@ -27,6 +28,7 @@ export function Wordmark({ locale }: { locale: Locale }) {
 export function Masthead({ locale, switchLanguage, settings, tour }: {
   locale: Locale; switchLanguage: () => void; settings?: RefObject<HTMLDialogElement | null>; tour?: boolean;
 }) {
+  useEarly(!tour && window.location.pathname === "/");
   const mark = <>
     <span data-mark="" className="relative grid block-8 inline-8 shrink-0 place-items-center sm:block-10 sm:inline-10">
       <Bearing />
