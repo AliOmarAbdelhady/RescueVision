@@ -1,0 +1,74 @@
+@layer components {
+  [data-skeleton] > [aria-hidden] {
+    animation: rv-materialize var(--duration-press) ease-out var(--duration-press) backwards;
+  }
+  [data-skeleton] i {
+    @apply block rounded-md bg-fg-muted/15 inset-ring inset-ring-fg/10;
+    background-image: linear-gradient(to bottom, --alpha(var(--rs-fg) / 8%), --alpha(var(--rs-agency) / 6%), transparent);
+  }
+  [data-skeleton=book], [data-skeleton=slideFiles], [data-skeleton=download] + [data-skeleton=download] {
+    @apply border-bs border-border pbs-4;
+  }
+  [data-skeleton] :where(i[data-film], [data-slides] > i[role=group]),
+  [data-skeleton]:where([data-skeleton=live],[data-skeleton=media],[data-skeleton=overlay],[data-skeleton=map],[data-skeleton=scene]) i {
+    @apply overflow-hidden shadow-rim;
+    position: relative;
+    background-image:
+      radial-gradient(ellipse at top, --alpha(var(--rs-agency) / 18%), transparent),
+      radial-gradient(ellipse at bottom, --alpha(var(--rs-gold) / 8%), transparent);
+    &::before {
+      content: "";
+      @apply pointer-events-none absolute inset-0;
+      background: linear-gradient(135deg, var(--rs-agency), --alpha(var(--rs-fg) / 20%), var(--rs-gold));
+      mask: url(/orbit.svg) center / contain no-repeat;
+      @apply opacity-40;
+    }
+  }
+  @keyframes rv-materialize { from { opacity: 0; } }
+  @keyframes rv-glint {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+  @media (prefers-reduced-motion: no-preference) and (prefers-contrast: no-preference) {
+    html:not([data-motion=off],[data-glass=off]) [data-skeleton]:where(:not([data-skeleton=film],[data-skeleton=slides])) > [aria-hidden]::after,
+    html:not([data-motion=off],[data-glass=off]) :is([data-skeleton=film],[data-skeleton=slides]) i:where([data-film],[role=group])::after {
+      content: "";
+      @apply pointer-events-none absolute inset-0;
+      background:
+        radial-gradient(ellipse at top, --alpha(var(--rs-fg) / 8%), transparent 40%),
+        linear-gradient(110deg, transparent 32%, --alpha(var(--rs-agency) / 7%), --alpha(var(--rs-fg) / 12%) 51%, --alpha(var(--rs-fg) / 4%) 53%, transparent 66%);
+      animation: rv-glint calc(var(--duration-enter) * 7) ease-in-out infinite;
+    }
+    html[dir=rtl] [data-skeleton] :is([aria-hidden],i)::after { animation-direction: reverse; }
+    html:not([data-motion=off],[data-glass=off]) [data-skeleton][data-away] :is([aria-hidden],i)::after { animation-play-state: paused; }
+  }
+  html[data-glass=off] [data-skeleton] i::before { display: none; }
+  html[data-glass=off] [data-skeleton] i { @apply bg-border bg-none shadow-none inset-ring-0; }
+  @media (prefers-contrast: more), (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    [data-skeleton] i { @apply outline outline-fg-muted -outline-offset-1 bg-border bg-none shadow-none inset-ring-0; }
+    [data-skeleton] :is([aria-hidden],i)::after, [data-skeleton] i::before { display: none; }
+  }
+}
+
+@layer components {
+  [data-decoding] {
+    @apply bg-field;
+    background-image: radial-gradient(ellipse, --alpha(var(--rs-agency) / 12%), transparent);
+    animation: rv-materialize var(--duration-press) ease-out var(--duration-press) backwards;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-motion=off]) :is([data-results], [data-incident]) {
+      transition: opacity var(--duration-press) ease-out;
+      @starting-style { opacity: 0.75; }
+    }
+  }
+}
+
+/* Preserve the flash threshold even when the global motion reset removes fades. */
+@layer base {
+  @keyframes rv-wait { from { visibility: hidden; } to { visibility: visible; } }
+  @media (prefers-reduced-motion: reduce) {
+    [data-skeleton] > [aria-hidden] { animation: rv-wait var(--duration-press) step-end !important; }
+  }
+  html[data-motion=off] [data-skeleton] > [aria-hidden] { animation: rv-wait var(--duration-press) step-end !important; }
+}
