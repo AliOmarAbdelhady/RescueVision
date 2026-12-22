@@ -17,7 +17,10 @@ export function Save({ locale, href, name, bytes, icon: Icon = Download }: {
 }
 
 export function FilmFiles({ film, locale }: { film: NonNullable<PublicFiles["film"]>; locale: Locale }) {
-  return <Save locale={locale} href={film.url} name={locale.t("saveFilm")} bytes={film.bytes} />;
+  return <>
+    <Save locale={locale} href={film.best} name={locale.t("saveFilmBest")} bytes={film.best_bytes} />
+    <Save locale={locale} href={film.url} name={locale.t("saveFilm")} bytes={film.bytes} />
+  </>;
 }
 export function SlideFiles({ slides, locale }: { slides: NonNullable<PublicFiles["slides"]>; locale: Locale }) {
   return <>
