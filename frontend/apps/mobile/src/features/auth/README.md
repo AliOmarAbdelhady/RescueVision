@@ -2,6 +2,8 @@
 
 Set EXPO_PUBLIC_API_URL to the HTTPS API origin without a path or trailing slash
 before building the development client. Missing configuration blocks sign-in.
+An address that ends in /demo builds the demo app: one tap opens a session as a
+fictional person, and the password and phone forms are not shown.
 Rebuild the native app after adding SecureStore.
 
 The credentials adapter stores a single pair in the staff namespace using

@@ -113,7 +113,7 @@ function Form({ citizen, enroll, notice, client, locale, user, complete, mode, s
   );
 }
 
-export function Account({ citizen, client, locale, children }: Props & { children?: (user: Profile, identity: ReactNode) => ReactNode }) {
+export function Account({ entry, citizen, client, locale, children }: Props & { entry?: ReactNode; children?: (user: Profile, identity: ReactNode) => ReactNode }) {
   const { t } = locale;
   const cache = useQueryClient();
   const [mode, setMode] = useState<Mode>();
@@ -225,7 +225,7 @@ export function Account({ citizen, client, locale, children }: Props & { childre
       <Setup cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} key={user.id} actor={user.id} client={client} locale={locale} finish={next => { complete({ user: next }); }} />
     </> : <>
     {user && children?.(user, identity)}
-    {user ? <section id="profile" data-open={profileOpen || undefined} tabIndex={-1} aria-label={t("edit")}>{form}</section> : form}
+    {user ? <section id="profile" data-open={profileOpen || undefined} tabIndex={-1} aria-label={t("edit")}>{form}</section> : entry ?? form}
     </>}
   </>;
 }

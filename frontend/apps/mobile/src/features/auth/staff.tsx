@@ -14,7 +14,8 @@ import { usePreset, receivesOffers, needsEnrollment, onEnrollmentRequired, type 
 import { Action, Field, FieldPanel, RecoveryBoundary } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
-import { deviceQueue } from "../services";
+import { demoBuild, deviceQueue } from "../services";
+import { DemoCrew } from "./demo";
 import { Loading, report as reportFailure } from "../status";
 import { useQueue } from "../sos/queue";
 import { useInboxRows } from "../inbox/list";
@@ -250,7 +251,7 @@ export function Staff({ store, session, locale, citizen }: Props) {
   const account = <View className={owner ? "gap-2 border-be border-border pbe-2" : "gap-5 p-1"}>
     {!owner && !challenge && <View className="block-1 inline-8 rounded-full bg-gold" />}
     {!owner && !challenge && <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">
-      {t("staffEntry")}
+      {t(demoBuild ? "demoTitle" : "staffEntry")}
     </Text>}
     {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(problem.key)}</Text>}
     {remoteFailure && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("staffLogoutFailed")}</Text>}
@@ -263,7 +264,8 @@ export function Staff({ store, session, locale, citizen }: Props) {
           retry(true);
           report(error instanceof ApiError ? error : new ApiError(0));
         }
-      }} /> : user === null ? <>
+      }} /> : user === null && demoBuild ? <DemoCrew locale={locale} citizen={citizen}
+      enter={async opened => { complete(await session.adopt(opened)); }} /> : user === null ? <>
       {fieldNames.map(name => (
         <form.Field key={name} name={name} validators={{
           onSubmit: ({ value }) => validators[name].safeParse(value).success ? undefined : t("invalidField"),

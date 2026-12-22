@@ -9,6 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import type { language } from "@rescuevision/i18n";
 import { Settings2 } from "lucide-react-native";
 import { AgencyScene } from "./features/agency-scene";
+import { UpdateNotice } from "./features/update";
 import { type Wallpaper, AppearanceSettings, fieldTheme, StatusBackdrop, useAppearance, WallpaperField } from "./appearance";
 import iris from "../iris.png";
 
@@ -93,6 +94,7 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
           <SettingsButton label={locale.t("appearanceSettings")} open={() => { setVisible(true); }} />
         </View>
       </View>
+      <UpdateNotice locale={locale} />
       <PanelScene.Provider value={{
         identity: <Material {...material} instrument />, dial, toolbar: <Material {...material} />,
         decorations: {

@@ -63,3 +63,12 @@ and `permissions/ar.json`. Keep these in sync. Updating a native permission
 description requires a new native build.
 
 To check the JavaScript bundles locally, set the production profile environment variables from eas.json and run `pnpm exec expo export --platform ios --platform android`. Native signing and device checks require separate release builds.
+
+## Android download and updates over the air
+
+The server builds the Android app that people download from the site. See
+"Public files" in [docs/DEPLOY.md](../../../docs/DEPLOY.md). It sets RV_RUNTIME_VERSION to the
+native fingerprint and RV_VERSION_CODE to the commit count. An installed app takes
+new JavaScript and pictures from `/get/updates` while its fingerprint stays the same,
+and offers a restart when one is ready. A native change needs a new download.
+Other builds never look for updates. iOS uses the same files once its build exists.

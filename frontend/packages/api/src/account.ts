@@ -1,6 +1,7 @@
 import { beginSignIn, needsEnrollment, sessionOnly } from "./mfa";
 import { useQuery } from "@tanstack/react-query";
 import { gateway, type Gateway } from "./client";
+import { servedRoot } from "./demo";
 import type { components } from "./generated/openapi";
 import { ApiError } from "./problem";
 
@@ -9,7 +10,7 @@ export type Profile = Schemas["MeOut"];
 export const profileKey = ["web", "profile"] as const;
 
 export function browserGateway() {
-  return gateway({ baseUrl: window.location.origin, send: request => window.fetch(request) });
+  return gateway({ baseUrl: window.location.origin + servedRoot(), send: request => window.fetch(request) });
 }
 
 export async function profile(client: Gateway, signal?: AbortSignal) {

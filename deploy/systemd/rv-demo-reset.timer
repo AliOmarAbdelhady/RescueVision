@@ -1,0 +1,9 @@
+[Unit]
+Description=Reset the public RescueVision demo every night
+
+[Timer]
+OnCalendar=*-*-* 04:00:00 Africa/Cairo
+Persistent=true
+
+[Install]
+WantedBy=timers.target

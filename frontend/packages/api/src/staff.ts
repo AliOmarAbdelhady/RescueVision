@@ -157,6 +157,15 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     }, () => { check(version); });
   }
   const login = (body: Login) => sessionOnly(begin(body));
+  // A session the public demo already opened for this device.
+  async function adopt(data: unknown) {
+    const version = generation + 1;
+    await clear();
+    await install(data, version);
+    const user = await identify(version);
+    if (!user) throw new ApiError(401, "unauthenticated");
+    return user;
+  }
 
   async function setDevice(owner: string, input?: Registration) {
     const version = generation;
@@ -183,6 +192,6 @@ export function staffSession(baseUrl: string, store: CredentialStore, send: Send
     }
   }
 
-  return { begin, login, logout, restore, setDevice, registered: () => Boolean(device), queueActor: () => actor, refreshProfile: () => profile(client), client };
+  return { begin, login, adopt, logout, restore, setDevice, registered: () => Boolean(device), queueActor: () => actor, refreshProfile: () => profile(client), client };
 }
 export type StaffSession = ReturnType<typeof staffSession>;

@@ -1,18 +1,11 @@
 # RescueVision presentation
 
-[Open the animated HTML deck](index.html) or [download the PowerPoint deck](RescueVision-Presentation.pptx). Both contain the same 67 slides and speaker notes.
+[Download the PowerPoint deck](RescueVision-Presentation.pptx). It has 76 slides with speaker notes and is the only version of the presentation, so make every edit in it directly.
 
-**Make every edit in `index.html` first, then carry the same edit into `RescueVision-Presentation.pptx` so both stay identical.** Compare the changed slides and notes side by side before committing.
+The RescueVision film is separate from the deck. [film.json](film.json) says where the 2K file is (2 minutes 12 seconds, with sound).
 
-Open `index.html` in a browser with `assets/` beside it. No build or network connection is needed. Append `#12` to the URL to start on slide 12.
+The website shows both at https://rescuevision.app/about: the film first, then every slide with the deck's own transitions, then the QR code. The right and left arrow keys, or a presenter's clicker, move through all of it. Both are made again from this folder after every release, so there is nothing to upload (see [DEPLOY.md](../DEPLOY.md#the-film-and-the-slides)). Keep the deck under 100 MB, because GitHub refuses larger files.
 
-| Action | Controls |
-| --- | --- |
-| Next | Right, Down, Space, Page Down, click or swipe left |
-| Previous | Left, Up, Page Up or swipe right |
-| First or last slide | Home or End |
-| Toggle fullscreen | F |
-| Play or pause | P |
-| Show or hide notes on the current screen | N |
+Slides 55 to 68 show real screens of the web console and the mobile app, taken from the demo in [DEMO.md](../DEMO.md). When a demo screen changes, take the screenshot again.
 
-To check playback, open `index.html#12`, press N twice, then advance and go back. Confirm the URL returns to `#12` and the notes are hidden. With reduced motion enabled, slides should only fade.
+The deck uses Oswald, JetBrains Mono and Carlito. They are not embedded, because embedded fonts can stop PowerPoint from opening the file. Without them the text still fits, in a different font. For the original look, install the fonts in [assets/](assets) and open the deck again.

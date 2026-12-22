@@ -1,0 +1,41 @@
+@reference "../../../../packages/config/tailwind/theme.css";
+
+@layer utilities {
+  [data-film] input[type="range"]:focus-visible { @apply opacity-100; }
+  [data-jump] { animation: film-jump 700ms ease-out both; }
+
+  /* The whole player fits on a laptop screen, under the title. */
+  @media (width >= theme(--breakpoint-md)) {
+    [data-show] :is([data-film], [data-slides] > [role="group"]) { @apply mx-auto; max-inline-size: max(32rem, calc((100dvh - 22rem) * 16 / 9)); }
+  }
+
+  /* Full screen shows one part of the show, and nothing else. */
+  [data-show]:fullscreen {
+    @apply block max-inline-none overflow-y-auto bg-brand-night p-0;
+    > * { @apply hidden; }
+    &[data-show="film"] > #film, &[data-show="slides"] > #slides, &[data-show="scan"] > #scan,
+    &[data-show="people"] > #people, &[data-show="app"] > #app, &[data-show="files"] > #files {
+      @apply mx-auto grid min-block-dvh content-center rounded-none border-0 bg-transparent shadow-none;
+    }
+    > :is(#scan, #people, #app, #files) { @apply max-inline-6xl; }
+    > :is(#film, #slides) { @apply p-0; }
+    > :is(#film, #slides) > h2 { @apply sr-only; }
+  }
+  :is([data-show], [data-slides], [data-film]):fullscreen { @apply bg-brand-night; }
+  :fullscreen [data-film], [data-film]:fullscreen, :fullscreen [data-slides] > [role="group"], [data-slides]:fullscreen > [role="group"] {
+    @apply mx-auto rounded-none shadow-none;
+    inline-size: min(100vw, calc(100dvh * 16 / 9));
+    max-inline-size: none;
+  }
+  [data-film]:fullscreen { @apply aspect-auto inline-full; }
+  :is(:fullscreen [data-slides], [data-slides]:fullscreen) > [data-bar] {
+    @apply absolute inset-x-0 inset-be-0 bg-brand-night/80 px-4 py-2 text-white transition-opacity duration-(--duration-enter);
+    @media (pointer: fine) { &:not(:hover, :focus-within) { @apply opacity-0; } }
+  }
+}
+
+@keyframes film-jump {
+  0% { opacity: 0; }
+  20%, 60% { opacity: 1; }
+  100% { opacity: 0; }
+}

@@ -1,4 +1,6 @@
-# Local demo
+# Demo
+
+There are two demos with the same made-up disaster: the local one below, and [the public one](#the-public-demo) on the website.
 
 A full RescueVision stack on one computer, filled with a made-up disaster in downtown Cairo. The services, sign-in, permissions, routing, live updates and hazard rules are the real ones. The people, phone numbers, events and damage grades are fictional.
 
@@ -89,6 +91,22 @@ The build uses a temporary Android release source set to trust the public demo c
 ### Personalization
 
 Open Settings to show the agency scene, glass, motion and light or dark mode. The web console also has compact lists. A staff profile can change its name and phone on the server. Photos stay in the current browser tab or mobile device and clear on sign-out.
+
+## The public demo
+
+https://rescuevision.app/start lets anyone sign in with one tap, on the website or in the Android app. It opens a second, separate stack on the server at `/demo`: its own database, storage and secrets, the same images as the real service, and no connection to the real data. A bar at the top always says that it is a demo.
+
+```
+deploy/demo/public.sh release       # follow the released version (runs after each release)
+deploy/demo/public.sh reset         # erase what visitors did and load fresh data (about two minutes)
+deploy/demo/public.sh stack logs api
+```
+
+- **Before presenting, run `reset`.** Event times count back from the moment the data is loaded, and visitors may have changed things. `rv-demo-reset.timer` also does it every night at 04:00 Cairo time.
+- One-tap sign-in works only for the fixed list of fictional people in `deploy/demo/public.py`. Passwords, sign-in codes, invitations and suspending users are switched off there, so a visitor cannot lock others out.
+- Everyone shares the same incident. Each citizen visitor gets a new made-up phone number, so nobody sees another visitor's request in "my requests".
+- The big files from [Files to have first](#files-to-have-first) are in `/opt/rescuevision/demo/cache` (the basemap and the fonts are not needed there).
+- How it reaches the server: [DEPLOY.md, "Public files"](DEPLOY.md#public-files).
 
 ## Say this when presenting
 

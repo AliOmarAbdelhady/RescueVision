@@ -1,0 +1,9 @@
+# A release rewrites this file when it is finished. See docs/DEPLOY.md, "Public files".
+[Unit]
+Description=Publish the public files after each RescueVision release
+
+[Path]
+PathChanged=/opt/rescuevision/state/history.json
+
+[Install]
+WantedBy=multi-user.target
