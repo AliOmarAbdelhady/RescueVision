@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import permissions from "./permissions/en.json";
 
+const UPDATES = "https://rescuevision.app/get/updates";
+
 export default function appConfig({ config, projectRoot }: ConfigContext): ExpoConfig {
   const release = process.env.EAS_BUILD_PROFILE
     ? process.env.EAS_BUILD_PROFILE === "production"
@@ -27,12 +29,20 @@ export default function appConfig({ config, projectRoot }: ConfigContext): ExpoC
     if (plugin[0] === "expo-splash-screen") return [plugin[0], { ...options, backgroundColor: background }];
     return plugin;
   });
+  // Set by the release build on the server (docs/DEPLOY.md). One runtime takes updates
+  // over the air until the native code changes; other builds never look for any.
+  const runtime: unknown = process.env.RV_RUNTIME_VERSION;
+  const runtimeVersion = typeof runtime === "string" && runtime ? runtime : undefined;
+  const build: unknown = process.env.RV_VERSION_CODE;
+  const versionCode = build ? Number(build) : config.android?.versionCode;
   if (!config.name || !config.slug) throw new Error("Missing app identity");
   return {
     ...config,
     name: config.name,
     slug: config.slug,
-    android: { ...config.android, adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: background } },
+    ...(runtimeVersion && { runtimeVersion }),
+    updates: runtimeVersion ? { url: UPDATES, fallbackToCacheTimeout: 0 } : { enabled: false },
+    android: { ...config.android, versionCode, adaptiveIcon: { ...config.android?.adaptiveIcon, backgroundColor: background } },
     plugins: [
       ...plugins,
       // Expo prebuild auto-applies the installed development client. Omit its extra scheme in store builds.

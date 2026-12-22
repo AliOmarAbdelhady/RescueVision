@@ -63,7 +63,18 @@ export function citizenSession(baseUrl: string, store: CredentialStore & { proof
       throw error;
     }
   }
+  async function install(data: unknown) {
+    const session = checked(citizenAccess.and(access), data as Model["Session"] | undefined);
+    if (Date.parse(session.expires_at) <= Date.now()) throw new ApiError(401, "invalid_token");
+    const active = ++generation;
+    await serialize(() => store.write(JSON.stringify(session)));
+    check(active);
+    current = session;
+    return read();
+  }
   return {
+    // A session the public demo already opened for this device.
+    adopt: install,
     expiresAt: () => current?.expires_at,
     requests() {
       const version = generation;
@@ -122,13 +133,7 @@ export function citizenSession(baseUrl: string, store: CredentialStore & { proof
         const proof = checked(citizenVerify, { phone, challenge_id, code });
         const result = await anonymous.POST("/api/v1/citizen/auth/otp/verify", { body: proof });
         check(version);
-        const session = checked(citizenAccess.and(access), result.data);
-        if (Date.parse(session.expires_at) <= Date.now()) throw new ApiError(401, "invalid_token");
-        const active = ++generation;
-        await serialize(() => store.write(JSON.stringify(session)));
-        check(active);
-        current = session;
-        return read();
+        return install(result.data);
       };
     },
     async logout() {

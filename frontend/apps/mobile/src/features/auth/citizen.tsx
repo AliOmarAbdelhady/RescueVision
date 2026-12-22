@@ -4,13 +4,16 @@ import { RequestHistory } from "../citizen/history";
 import { AgencyScene } from "../agency-scene";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, ScrollView, Text, View } from "react-native";
-import { ApiError, type citizenStore, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
+import { ApiError, demoSession, type citizenStore, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { Action, FieldPanel, PhoneProof } from "@rescuevision/ui/native";
 
 type Verify = Awaited<ReturnType<CitizenSession["request"]>>;
 import { BiometricSetting } from "./biometric";
-import type { Credentials } from "../services";
+import { apiRoot, demoBuild, type Credentials } from "../services";
+
+// Set only in the demo build, where nobody receives a text message.
+const root = demoBuild ? apiRoot : null;
 
 interface Props { store?: Credentials; onLocaleChange?: (locale: ReturnType<typeof language>) => void; local?: Pick<ReturnType<typeof citizenStore>, "pending" | "proof" | "discard">; session: CitizenSession; locale: ReturnType<typeof language>; leave: () => void }
 
@@ -141,6 +144,13 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
         <Action icon={Trash2} label={t("helpPurge")} disabled={busy} onPress={signOut} />
         {abandoned ? <Action icon={ShieldCheck} variant="secondary" disabled={busy} label={t("staffEntry")} onPress={leave} /> :
           <Action icon={X} variant="secondary" disabled={busy} label={t("cancel")} onPress={() => { confirm(undefined); }} />}
+      </> : profile === null && root ? <>
+        <Text className="font-sans text-base text-fg-muted">{t("demoCitizenHint")}</Text>
+        <Action icon={LifeBuoy} disabled={busy} label={t("demoCitizenStart")} onPress={() => {
+          void run(async () => session.adopt(await demoSession(root, "citizen", "MOBILE")));
+        }} />
+        <Action icon={Languages} disabled={busy} variant="secondary" label={t("language")} onPress={() => { choose(next); }} />
+        <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("demoTitle")} onPress={leave} />
       </> : profile === null ? <>
         <PhoneProof key={String(Boolean(verify))} locale={selected} sent={Boolean(verify)} busy={busy} fail={fail}
           invalid={Boolean(problem?.validationFor(["phone", "code"]).fields.size)}
