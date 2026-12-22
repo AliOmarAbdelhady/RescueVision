@@ -1,5 +1,6 @@
+import { Skeleton } from "@rescuevision/ui";
 import {
-  Check, CirclePlay, Download, LoaderCircle, Maximize, Minimize, Pause, Play, RotateCcw, Settings, SkipForward, Volume1, Volume2, VolumeX,
+  Check, CirclePlay, Download, Maximize, Minimize, Pause, Play, RotateCcw, Settings, SkipForward, Volume1, Volume2, VolumeX,
 } from "lucide-react";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref, type RefObject } from "react";
 import type HlsPlayer from "hls.js";
@@ -126,6 +127,13 @@ export function Film({ film, locale, keys, control, onNext, start, keep }: {
   const [playing, play] = useState(false);
   const [begun, begin] = useState(false);
   const [ended, end] = useState(false);
+  const [poster, reveal] = useState<string>();
+  useEffect(() => {
+    const image = new Image();
+    image.onload = image.onerror = () => { reveal(film.poster); };
+    image.src = film.poster;
+    return () => { image.onload = image.onerror = null; };
+  }, [film.poster]);
   const [waiting, wait] = useState(false);
   const [failed, fail] = useState(false);
   const [time, tick] = useState(0);
@@ -233,7 +241,7 @@ export function Film({ film, locale, keys, control, onNext, start, keep }: {
       onPointerMove={({ pointerType }) => { if (pointerType !== "touch") wake(); }} onFocus={wake}
       onPointerLeave={({ pointerType }) => { if (pointerType !== "touch") rest(true); }}
       className="group/film relative isolate aspect-video inline-full overflow-hidden rounded-xl bg-brand-night text-white shadow-panel select-none data-quiet:cursor-none">
-      <video ref={video} playsInline preload="auto" poster={film.poster} aria-label={t("filmTitle")} className="block-full inline-full"
+      <video onLoadedData={() => { reveal(film.poster); }} ref={video} playsInline preload="auto" poster={film.poster} aria-label={t("filmTitle")} className="block-full inline-full"
         onClick={event => {
           const pointer = event.nativeEvent instanceof PointerEvent ? event.nativeEvent.pointerType : "mouse";
           if (menu) { open(false); return; }
@@ -252,13 +260,13 @@ export function Film({ film, locale, keys, control, onNext, start, keep }: {
         onRateChange={({ currentTarget }) => { hurry(currentTarget.playbackRate); }}
         onError={() => { if (video.current?.src.endsWith(film.url)) { fail(true); wait(false); } }} />
 
+      {!failed && ((!begun && poster !== film.poster) || (waiting && playing)) && <Skeleton shape="overlay" label={t("loading")} />}
       {!begun && !failed && <button type="button" onClick={toggle} aria-label={t("filmPlay")}
         className="absolute inset-0 grid place-items-center bg-brand-night/20">
         <span className="grid block-20 inline-20 place-items-center rounded-full bg-accent text-surface shadow-overlay transition-transform duration-(--duration-enter) group-hover/film:scale-105">
           <Play aria-hidden className="ms-1 block-9 inline-9 fill-current" />
         </span>
       </button>}
-      {waiting && playing && <LoaderCircle aria-hidden className="pointer-events-none absolute inset-0 m-auto block-14 inline-14 motion-safe:animate-spin" />}
       {jump && <span key={jump.key} data-jump="" aria-hidden className={"pointer-events-none absolute inset-bs-1/2 grid block-16 inline-16 -translate-y-1/2 place-items-center rounded-full bg-brand-night/60 font-semibold tabular-nums " + (jump.by < 0 ? "inset-s-1/8" : "inset-e-1/8")}>
         {(jump.by > 0 ? "+" : "−") + String(Math.abs(jump.by))}
       </span>}

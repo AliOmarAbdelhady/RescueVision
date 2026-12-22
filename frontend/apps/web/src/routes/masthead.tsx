@@ -1,6 +1,6 @@
 import { useState, type RefObject } from "react";
 import { language } from "@rescuevision/i18n";
-import { Bearing, Action } from "@rescuevision/ui";
+import { Bearing, Action, Picture } from "@rescuevision/ui";
 import { CirclePlay, Globe2 } from "lucide-react";
 import { useEarly } from "../features/tour/keep";
 import { Appearance, preferredLanguage, remember } from "./appearance";
@@ -32,7 +32,7 @@ export function Masthead({ locale, switchLanguage, settings, tour }: {
   const mark = <>
     <span data-mark="" className="relative grid block-8 inline-8 shrink-0 place-items-center sm:block-10 sm:inline-10">
       <Bearing />
-      <img src="/iris.webp" className="block-full inline-full" alt="" />
+      <Picture src="/iris.webp" className="block-full inline-full" alt="" />
     </span>
     <Wordmark locale={locale} />
   </>;
