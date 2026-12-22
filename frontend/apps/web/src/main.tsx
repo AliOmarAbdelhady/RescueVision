@@ -1,10 +1,9 @@
-import "./theme.css";
 import { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { createRootRoute, createRouter, RouterProvider } from "@tanstack/react-router";
 import { servedRoot } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
-import { RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, RecoveryBoundary } from "@rescuevision/ui";
 import { preferredLanguage } from "./routes/appearance";
 import { Home } from "./routes/home";
 import { incidentSearch } from "./features/incidents/search";
@@ -27,7 +26,7 @@ const page = /^\/(about|start)\/?$/.exec(window.location.pathname)?.[1];
 if (page === "about" || page === "start") {
   const Tour = lazy(() => import("./routes/tour"));
   createRoot(container).render(<RecoveryBoundary locale={words}>
-    <Suspense fallback={<p role="status">{t("loading")}</p>}><Tour page={page} /></Suspense>
+    <Suspense fallback={<Skeleton shape="media" label={t("loading")} />}><Tour page={page} /></Suspense>
   </RecoveryBoundary>);
 } else {
   const router = createRouter({

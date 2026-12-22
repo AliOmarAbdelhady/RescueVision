@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui";
 import { mapDuration } from "../map/layout";
 import { useEffect, useRef, useState } from "react";
 import { storageOrigin } from "@rescuevision/api";
@@ -24,9 +25,10 @@ function paint(map: Surface["map"], name: string, picture: Awaited<ReturnType<ty
 }
 
 // Whole-area photographs from before and after the event, laid on the streets and faded between.
-export function Photographs({ client, scope, incident, surface, view, fail }: Pick<Props, "client" | "scope"> & {
+export function Photographs({ locale, client, scope, incident, surface, view, fail }: Pick<Props, "locale" | "client" | "scope"> & {
   incident: string; surface: Surface; view: View; fail: (failed: boolean) => void;
 }) {
+  const [pending, wait] = useState(false);
   const [api] = useState(() => board(client, scope, incident));
   const found = api.usePhotographs().data;
   const loaded = useRef<{ map: Surface["map"]; names: Set<string> }>(undefined);
@@ -49,13 +51,16 @@ export function Photographs({ client, scope, incident, surface, view, fail }: Pi
       reveal();
     }
     fail(false);
+    wait(Boolean(id && !done.has(view)));
     if (!id || done.has(view)) reveal();
     else load(id).catch((error: unknown) => {
       if (controller.signal.aborted) return;
       fail(true);
       console.warn("Photograph unavailable", error);
+    }).finally(() => {
+      if (!controller.signal.aborted) wait(false);
     });
     return () => { controller.abort(); };
   }, [client, scope, incident, surface, view, id, fail]);
-  return null;
+  return pending ? <Skeleton shape="overlay" label={locale.t("loading")} /> : null;
 }

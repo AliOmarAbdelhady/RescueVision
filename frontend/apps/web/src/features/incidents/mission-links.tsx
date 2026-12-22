@@ -12,7 +12,7 @@ export default function Links({ navigation, client, scope, locale, incident, mis
   const query = cases(client, scope, incident).useCases(false);
   const matches = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" ?
     query.data.pages.flatMap(page => page.items.filter(row => row.assigned_mission_id === mission)) : undefined;
-  return <Results locale={locale} query={query}>
+  return <Results shape="row" locale={locale} query={query}>
     {query.fetchStatus === "paused" && <p role="status">{t("stale")}</p>}
     {matches && <>
       {query.hasNextPage && <p>{t("missionCasePages")}</p>}

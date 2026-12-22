@@ -3,7 +3,7 @@ import { useState } from "react";
 import { z } from "zod";
 import { directory, lifecycle, type components, type Gateway, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Command, Invalid, type Input } from "@rescuevision/ui";
+import { Skeleton, Command, Invalid, type Input } from "@rescuevision/ui";
 import { ascii, text, useCommand, value } from "../common";
 
 export type Detail = Pick<components["schemas"]["rescuevision_api__incidents__schemas__Summary"],
@@ -62,7 +62,9 @@ function Invite(props: Props & { id: string; taken: Set<string> }) {
   const [agencies] = useState(() => directory(client, user));
   const [api] = useState(() => lifecycle(client, props.scope));
   const command = useCommand({ api, locale });
-  const rows = agencies.useAgencies().data?.pages.flatMap(page => page.items) ?? [];
+  const query = agencies.useAgencies();
+  if (query.isLoading) return <Skeleton shape="action" label={t("loading")} />;
+  const rows = query.data?.pages.flatMap(page => page.items) ?? [];
   const choices = rows.filter(row => row.is_active && !taken.has(row.id)).map(row => ({ value: row.id, label: row.name }));
   if (!choices.length) return null;
   return <Command icon={MailPlus} {...command} label={t("inviteAgency")}

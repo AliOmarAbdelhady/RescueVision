@@ -7,7 +7,7 @@ import { AssetActions, AssetShape } from "./asset-actions";
 import { Report, Review } from "./hazard-actions";
 import { useEffect, useMemo, useState } from "react";
 import { hazards, staffMedia, storageOrigin, type Gateway, type Hazards, type Scope } from "@rescuevision/api";
-import { Action, RecoveryBoundary } from "@rescuevision/ui";
+import { PreviewImage, Action, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, fill, Heading, Results } from "../common";
 import { RecordRow } from "../record";
 import type { Locale, Props } from "./manage";
@@ -35,8 +35,7 @@ function PhotoPreview({ client, scope, incident, locale, origin, id }: MediaCont
     };
   }, [client, scope, incident, origin, id]);
   if (failure) return <p role="alert">{describe(locale, failure.error).message}</p>;
-  if (!url) return <p role="status">{locale.t("loading")}</p>;
-  return <img src={url} alt={locale.t("intakePhotoAlt")} onError={() => { fail({ error: new Error("decode") }); }} />;
+  return <PreviewImage label={locale.t("loading")} src={url} alt={locale.t("intakePhotoAlt")} onError={() => { fail({ error: new Error("decode") }); }} />;
 }
 
 function HazardPhotos({ client, scope, incident, locale, ids }: MediaContext & { locale: Locale; ids: string[] }) {

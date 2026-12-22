@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui";
 import { TriangleAlert, X } from "lucide-react";
 import { describe } from "../common";
 import type { board } from "@rescuevision/api/src/board";
@@ -24,7 +25,8 @@ export function MissionRoute({ query, connection, title, own, locale, close, sho
       </div>
       <button type="button" aria-label={t("mapClose")} title={t("mapClose")} onClick={close} className="grid block-9 inline-9 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-field"><X aria-hidden className="block-5 inline-5" /></button>
     </div>
-    {connection === "connecting" && <p role="status" className="text-sm">{t("loading")}</p>}
+    {query.isLoading && connection === "connecting" && <Skeleton shape="timeline" label={t("loading")} />}
+    {!query.isLoading && connection === "connecting" && <p role="status" className="text-sm">{t("loading")}</p>}
     {query.error && <p role="alert" className="text-sm">{describe(locale, query.error).message}</p>}
     {connection === "stale" && !query.error && <p role="alert" className="text-sm">{t("routeUnavailable")}</p>}
     {connection === "live" && query.data === null && <p role="status" className="text-sm text-fg-muted">{t("mapNoRoute")}</p>}

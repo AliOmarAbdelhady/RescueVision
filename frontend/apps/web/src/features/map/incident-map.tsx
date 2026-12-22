@@ -29,7 +29,7 @@ export function ZoneMap({ client, user, locale, incident, area }: Props) {
   const rows = useMemo(() => query.data?.pages.flatMap(page => page.items) ?? [], [query.data]);
   const data = useMemo(() => collection(rows), [rows]);
   const label = t("incidentMap") + " · " + t("zones");
-  return <Results locale={locale} query={query} empty={!area && rows.length === 0}>
+  return <Results shape="map" locale={locale} query={query} empty={!area && rows.length === 0}>
     {failed && <p role="alert">{t("errors.unknown")}</p>}
     {area ? <Overview client={client} scope={{ channel: "web", actor: user.id, agency: user.agency?.id }} item={{ id: incident, area }} selected={selected} select={select} locale={locale} /> : drawn && data ?
       <Canvas data={data} selected={selected} select={select} locale={locale} label={label} />

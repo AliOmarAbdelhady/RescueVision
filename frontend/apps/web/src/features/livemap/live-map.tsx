@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui";
 import { Maximize, Route } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mine, usePreset } from "@rescuevision/api";
@@ -139,7 +140,7 @@ export default function LiveMap(props: Props & { incident: string; writable: boo
         {current?.layer === "point" && <Flag surface={surface} place={current} kind="point" />}
         {trip?.start && <Flag surface={surface} place={trip.start} kind="start" />}
         {trip?.end && <Flag surface={surface} place={trip.end} kind="end" />}
-        {looks.length > 1 && <Photographs client={client} scope={scope} incident={incident} surface={surface} view={view} fail={blur} />}
+        {looks.length > 1 && <Photographs locale={locale} client={client} scope={scope} incident={incident} surface={surface} view={view} fail={blur} />}
       </>}
     </Stage>
     <div data-dock={side ? "open" : ""} className="pointer-events-none absolute inset-bs-3 inset-be-20 start-3 z-20 flex flex-col gap-2 inline-88">
@@ -155,7 +156,8 @@ export default function LiveMap(props: Props & { incident: string; writable: boo
       <LayerPanel locale={locale} visible={visible} counts={counts} raised={raised} raise={raise} view={view} look={look} photographs={looks}
         toggle={name => { show(visible.includes(name) ? visible.filter(item => item !== name) : [...visible, name]); }} />
     </div>
-    {(query.isPending || !query.isFetchedAfterMount) && <p role="status" className="absolute inset-0 grid place-items-center">{t(query.fetchStatus === "paused" ? "mapUnavailable" : "loading")}</p>}
+    {query.isLoading && <Skeleton shape="overlay" label={t("loading")} />}
+    {!query.isLoading && (query.isPending || !query.isFetchedAfterMount) && <p role="status" className="absolute inset-0 grid place-items-center">{t(query.fetchStatus === "paused" ? "mapUnavailable" : "loading")}</p>}
     {blurred && <p role="alert" className="absolute inset-be-20 start-3 z-20 rounded-lg bg-glass px-3 py-2 text-sm">{t("mapPhotoFailed")}</p>}
   </section>;
 }

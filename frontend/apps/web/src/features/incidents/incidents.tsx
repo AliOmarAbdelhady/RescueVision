@@ -3,7 +3,7 @@ import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { receivesOffers, useIncidents, type Profile, type Scope } from "@rescuevision/api";
 import { Controls, type Props } from "./incident-controls";
-import { Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Action, RecoveryBoundary } from "@rescuevision/ui";
 import { Find } from "./find";
 import { Declare } from "./manage";
 import { OffersPanel } from "./offers";
@@ -64,7 +64,7 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
   const props = { client, locale, selection, scope, select, user };
   return <section id="incidents" tabIndex={-1} data-panel="" className="@container grid min-inline-0 gap-4 wrap-anywhere">
     {failed && <p role="alert">{locale.t("errors.unknown")}</p>}
-    {selection.incident ? <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+    {selection.incident ? <Suspense fallback={<Skeleton shape="incident" label={locale.t("loading")} />}>
       <IncidentDetail key={selection.incident} {...props} id={selection.incident} />
     </Suspense> : <>
       {receivesOffers(user.role_code) && <RecoveryBoundary locale={locale}>
@@ -74,7 +74,7 @@ export function Incidents({ client, user, locale }: Pick<Props, "client" | "loca
     </>}
     {user.permissions.includes("incident.view") && !selection.incident && <RecoveryBoundary locale={locale}>
       <Action icon={Files} variant="secondary" expanded={shared} label={locale.t("reportShared")} onPress={() => { showShared(!shared); }} />
-      {shared && <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+      {shared && <Suspense fallback={<Skeleton shape="rows" label={locale.t("loading")} />}>
         <ReportPanel client={client} locale={locale} scope={scope} />
       </Suspense>}
     </RecoveryBoundary>}

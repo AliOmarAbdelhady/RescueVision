@@ -4,7 +4,7 @@ import { Jurisdiction } from "./jurisdiction";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
 import { directory, teams, type Gateway } from "@rescuevision/api";
-import { Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
 import { type AdminProps, Results, text, useCommand, value } from "../common";
 import { People } from "./people";
 import { TeamsPanel, VehiclesPanel } from "./resources";
@@ -114,7 +114,7 @@ function auditKey(labels: Labels, code: string) {
 export function Audit({ locale, api }: AdminProps) {
   const query = api.useAudit();
   const rows = query.data?.pages.flatMap(page => page.items);
-  return <Results locale={locale} query={query} empty={!rows?.length}>
+  return <Results shape="audit" locale={locale} query={query} empty={!rows?.length}>
     <div className="max-block-144 min-inline-0 overflow-auto rounded-lg border border-border" tabIndex={0} role="region" aria-label={locale.t("audit")}>
       <table className="inline-full table-fixed" aria-label={locale.t("audit")}>
         <thead className="text-fg-muted">
@@ -178,19 +178,19 @@ export function Administration({ user, locale, client, supplemental = false }: O
       {panel === "audit" && platform && <Audit {...props} />}
       {panel === "teams" && teamsAllowed && <TeamsPanel user={user} locale={locale} api={resources} directory={api} />}
       {panel === "vehicles" && teamsAllowed && <VehiclesPanel user={user} locale={locale} api={resources} directory={api} />}
-      {panel === "facilities" && teamsAllowed && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      {panel === "facilities" && teamsAllowed && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
         <Facilities client={client} locale={locale} user={user} />
       </Suspense>}
-      {panel === "hazardRules" && rules && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      {panel === "hazardRules" && rules && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
         <Rules client={client} locale={locale} user={user} />
       </Suspense>}
-      {panel === "costProfiles" && pricing && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      {panel === "costProfiles" && pricing && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
         <Prices client={client} locale={locale} user={user} />
       </Suspense>}
-      {panel === "aiModels" && models && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      {panel === "aiModels" && models && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
         <Models client={client} user={user} locale={locale} />
       </Suspense>}
-      {panel === "citizenModeration" && moderation && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      {panel === "citizenModeration" && moderation && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
         <Citizens client={client} user={user} locale={locale} />
       </Suspense>}
     </section>

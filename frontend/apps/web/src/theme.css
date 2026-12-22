@@ -1,4 +1,5 @@
 @import "../../../packages/config/tailwind/theme.css";
+@import "../../../packages/ui/skeleton.css";
 @source "../../../packages/ui";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/oswald";
@@ -65,7 +66,7 @@
   :focus-visible { @apply outline-2 outline-offset-4 outline-accent; }
   [role=alert] { @apply text-severity-critical; }
   [role=status] { @apply text-fg-muted; }
-  [role=status], dialog[open], [data-access], #workspace > *, li:nth-child(-n+6) {
+  [role=status]:not([data-skeleton]), dialog[open], [data-access], #workspace > *, li:nth-child(-n+6) {
     animation: reveal var(--duration-enter) var(--ease-settle) backwards;
   }
   li:nth-child(2) { animation-delay: calc(var(--duration-press) * 1 / 4); }
@@ -102,11 +103,6 @@
   [data-console]:has(nav) [data-scope] { display:none; }
   [data-body]:not(:has(nav)), #profile {
     @apply rounded-xl border border-border bg-surface-raised/80 p-6 shadow-rim backdrop-blur-panel sm:p-9;
-  }
-  [data-body] > [data-loading] { @apply rounded-md bg-surface-raised p-4; animation: pulse calc(var(--duration-enter) * 4) alternate infinite; }
-  [data-loading]::after {
-    content: "";
-    @apply mbs-4 block block-12 rounded-md bg-border;
   }
   #workspace section.bg-surface-raised, #notifications .bg-surface-raised {
     @apply bg-surface-raised/90 shadow-rim;
