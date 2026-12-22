@@ -1,0 +1,14 @@
+@reference "../../../../packages/config/tailwind/theme.css";
+
+@layer utilities {
+  /* On a projector or a turned phone, a slide takes the whole screen and nothing else. */
+  [data-slides]:fullscreen { @apply bg-brand-night p-2; }
+  [data-slides]:fullscreen > [role="group"] {
+    @apply mx-auto rounded-none shadow-none;
+    inline-size: min(100%, calc((100dvh - --spacing(18)) * 16 / 9));
+  }
+  [data-slides] > [role="group"] { scrollbar-width: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-slides] > [role="group"] { scroll-behavior: smooth; }
+  }
+}
