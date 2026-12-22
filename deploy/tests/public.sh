@@ -26,6 +26,11 @@ for file in film.stream film.url film.poster slides.url slides.pdf report.url re
   path=$(fact "$file")
   want "$file" 206 "$(if [[ -n $path ]]; then code -r 0-99 "$origin$path"; else echo missing; fi)"
 done
+kept() { ask -o /dev/null -D - "$@" | tr -d '\r' | sed -n 's/^cache-control: //Ip'; }
+want "phones keep the film" "public, max-age=31536000, immutable" "$(kept "$origin$(fact film.stream)")"
+want "phones ask for the newest list" no-store "$(kept "$origin/get/index.json")"
+want "missing files are not kept" "" "$(kept "$origin/get/film/absent/absent.m4s")"
+want "the console page is not kept" no-store "$(kept -H 'Accept: text/html' "$origin/start")"
 want "last slide" 200 "$(code "$origin$(fact slides.base)/$(fact slides.count).webp")"
 want "hidden file" 404 "$(code "$origin/get/.index.new")"
 want "unknown file" 404 "$(code -H 'Accept: text/html' "$origin/get/absent")"

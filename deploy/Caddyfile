@@ -38,8 +38,11 @@
 		X-Frame-Options DENY
 		Referrer-Policy no-referrer
 		?Content-Security-Policy "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
-		>Cache-Control no-store
 	}
+	# Browsers keep nothing, except files whose name changes with their content. Those
+	# two groups set their own rule below.
+	@fresh not path /assets/* /get/*
+	header @fresh >Cache-Control no-store
 
 	@object {
 		path /{$RV_S3_BUCKET:rescuevision}/*
@@ -132,16 +135,28 @@
 	}
 	handle @get {
 		uri strip_prefix /get
-		root * /srv/media
-		@fixed path_regexp ^/(film|slides|report|android|updates/assets)/.+/.+|^/updates/assets/.+
-		header @fixed >Cache-Control "public, max-age=31536000, immutable"
-		@apk path *.apk
-		header @apk Content-Type application/vnd.android.package-archive
-		@playlist path *.m3u8
-		header @playlist Content-Type application/vnd.apple.mpegurl
-		@segment path *.m4s
-		header @segment Content-Type video/iso.segment
-		file_server
+		handle {
+			root * /srv/media
+			@fixed {
+				path_regexp ^/(film|slides|report|android|updates/assets)/.+
+				not path */current.json */current */app.json
+				file
+			}
+			@current not {
+				path_regexp ^/(film|slides|report|android|updates/assets)/.+
+				not path */current.json */current */app.json
+				file
+			}
+			header @fixed >Cache-Control "public, max-age=31536000, immutable"
+			header @current >Cache-Control no-store
+			@apk path *.apk
+			header @apk Content-Type application/vnd.android.package-archive
+			@playlist path *.m3u8
+			header @playlist Content-Type application/vnd.apple.mpegurl
+			@segment path *.m4s
+			header @segment Content-Type video/iso.segment
+			file_server
+		}
 	}
 	@bucket path /{$RV_S3_BUCKET:rescuevision}/*
 	handle @bucket {
@@ -189,6 +204,11 @@
 			not path /assets/* /get/* /favicon.ico
 			not file {path}
 		}
+		@asset {
+			path /assets/*
+			file
+		}
+		header @asset >Cache-Control "public, max-age=31536000, immutable"
 		rewrite @navigation /index.html
 		file_server
 	}

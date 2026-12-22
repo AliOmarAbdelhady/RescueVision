@@ -24,6 +24,7 @@ DECK = DOCS / "presentation/RescueVision-Presentation.pptx"
 FILM = DOCS / "presentation/RescueVision-Film.mp4"  # optional; without it, the film inside the deck
 REPORT = DOCS / "documentation/main/Project 1 Docs.docx"
 KEPT = 2  # versions per kind
+POSTER = 13  # the second of the film that shows its title
 # Name, height, quality, highest video rate and sound rate.
 SIZES = [
     ("1080", 1080, 20, "6500k", "160k"),
@@ -148,11 +149,11 @@ def film(source: Path, folder: Path, address: str) -> dict[str, Any]:
         "-nostdin",
         "-y",
         "-ss",
-        "3",
+        POSTER,
         "-i",
         source,
         "-vf",
-        "thumbnail=300,scale=1280:-2",
+        "scale=1280:-2",
         "-frames:v",
         "1",
         "-c:v",
