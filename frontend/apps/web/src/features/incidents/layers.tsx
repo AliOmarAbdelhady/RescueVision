@@ -4,7 +4,7 @@ import { Rasters } from "./rasters";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { layers, mapProducts } from "@rescuevision/api/src/imagery";
-import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { Area } from "./area";
 import { pick, type Props } from "./manage";
@@ -22,7 +22,7 @@ function Export({ api, locale, names }: Pick<Props, "locale"> & { api: Api; name
     <Area locale={locale} label={t("positionArea")} apply={apply} />
     {area && <><bdi>{area}</bdi><Action icon={Expand} label={t("exportWhole")} onPress={() => { apply(undefined); }} /></>}
     {area && <div><RecoveryBoundary locale={locale}>
-      <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      <Suspense fallback={<Skeleton shape="map" label={t("loading")} />}>
         <Overlay key={area} api={api} locale={locale} names={names} area={area} />
       </Suspense>
     </RecoveryBoundary></div>}

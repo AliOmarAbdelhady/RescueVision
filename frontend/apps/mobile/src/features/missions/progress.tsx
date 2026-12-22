@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui/native";
 import { ChevronDown, CircleCheck, CirclePause, Flag, History, RefreshCw, Trash2, Truck, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
@@ -85,9 +86,9 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
   }
 
   return <View className="gap-3">
-    <Status locale={locale} query={access} />
+    <Status shape="history" locale={locale} query={access} />
     <SectionHeading icon={History} label={t("history")} />
-    <Status locale={locale} query={history} />
+    <Status shape="history" locale={locale} query={history} />
     {history.isSuccess && !history.data.pages[0]?.items.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {history.isSuccess && history.data.pages.flatMap(page => page.items).map(change => {
       const label = entry(t(change.from_status ?? "unset"), t(change.to_status));
@@ -98,8 +99,8 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
     })}
     {history.isSuccess && history.hasNextPage && <Action icon={ChevronDown} variant="quiet" disabled={history.isFetching} label={t("more")}
       onPress={() => { history.fetchNextPage().catch(() => { report(t("errors.unknown")); }); }} />}
-    {queue.isPending && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
-    {queue.isError && <Status locale={locale} query={queue} />}
+    {queue.isPending && <Skeleton shape="history" label={t("loading")} />}
+    {queue.isError && <Status shape="history" locale={locale} query={queue} />}
     {problem !== "" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{problem}</Text>}
     {(!writable || !next) && <Text className="font-sans text-base font-medium text-severity-high">{t("progressLocked")}</Text>}
     {row && <>

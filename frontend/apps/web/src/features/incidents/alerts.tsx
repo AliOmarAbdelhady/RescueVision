@@ -3,7 +3,7 @@ import { Area } from "./area";
 import { lazy, Suspense, useRef, useState } from "react";
 import { z } from "zod";
 import { ApiError, alerts, type Alerts, type components } from "@rescuevision/api";
-import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results, useCommand } from "../common";
 import { RecordRow } from "../record";
 import type { Locale, Props } from "./manage";
@@ -78,7 +78,7 @@ function Detail(props: Group & { id: string }) {
       {query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" && row.status === status && <>
         <Action icon={MapPinned} expanded={zone} label={t(zone ? "alertZoneHide" : "alertZone")} variant="secondary" onPress={() => { showZone(!zone); }} />
         {zone && <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<p role="status">{t("loading")}</p>}><DangerZone row={row} locale={locale} /></Suspense>
+          <Suspense fallback={<Skeleton shape="map" label={t("loading")} />}><DangerZone row={row} locale={locale} /></Suspense>
         </RecoveryBoundary>}
       </>}
       <h5>{t("alertSegments")}</h5>

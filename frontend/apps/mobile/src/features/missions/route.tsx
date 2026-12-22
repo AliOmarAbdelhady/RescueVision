@@ -105,8 +105,8 @@ function LiveRoute({ client, scope, locale, incident, mission, current }: Props)
   const row = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" ? query.data : undefined;
   return <View className="gap-3">
     <Text className="font-sans text-base text-fg">{t(live)}</Text>
-    {!access.isSuccess && <Status locale={locale} query={access} />}
-    <Status locale={locale} query={query} />
+    {!access.isSuccess && <Status shape="record" locale={locale} query={access} />}
+    <Status shape="record" locale={locale} query={query} />
     {!available && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("routeUnavailable")}</Text>}
     {available && row === null && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {available && row && (current === row.id && row.status === "ACTIVE" && !row.invalidated_by_alert_id ?

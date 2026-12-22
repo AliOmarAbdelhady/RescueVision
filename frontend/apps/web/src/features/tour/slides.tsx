@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui";
 import { ChevronLeft, ChevronRight, Maximize, Minimize } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PublicFiles, SlideScene } from "@rescuevision/api";
@@ -42,6 +43,7 @@ export function Slides({ slides, locale, deck, onEdge }: {
 }) {
   const { t } = locale;
   const frame = useRef<HTMLDivElement>(null);
+  const [settled, settle] = useState(false);
   const page = useRef<HTMLImageElement>(null);
   const layers = useRef(new Map<string, HTMLImageElement>());
   const touch = useRef<{ x: number; y: number }>(undefined);
@@ -122,7 +124,8 @@ export function Slides({ slides, locale, deck, onEdge }: {
         else if (jump !== undefined) go(jump);
       }}>
       {from !== undefined && <img key={from} alt="" {...picture(from)} draggable={false} className="absolute inset-0 block-full inline-full" />}
-      <img key={at} ref={page} alt={name(at)} {...picture(at)} width={2560} height={1440} draggable={false} className="absolute inset-0 block-full inline-full" />
+      {!settled && from === undefined && <Skeleton shape="overlay" label={t("loading")} />}
+      <img key={at} onLoad={() => { settle(true); }} onError={() => { settle(true); }} ref={page} alt={name(at)} {...picture(at)} width={2560} height={1440} draggable={false} className="absolute inset-0 block-full inline-full" />
       {now?.layers.map(layer => <img key={layer.id} alt="" src={layer.src} draggable={false}
         ref={element => { if (element) layers.current.set(layer.id, element); else layers.current.delete(layer.id); }}
         className="pointer-events-none absolute start-0 inset-bs-0 inline-full origin-top-left opacity-0 will-change-transform" />)}

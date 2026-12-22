@@ -67,7 +67,7 @@ function Places({ rows, locale }: { rows: Rows; locale: Locale }) {
 
 function Snapshot({ api, names, area, locale }: Props) {
   const query = api.useOverlay(names, area);
-  return <Results query={query} locale={locale} empty={query.data?.length === 0}>
+  return <Results shape="map" query={query} locale={locale} empty={query.data?.length === 0}>
     {query.fetchStatus === "paused" && <p role="status">{locale.t("stale")}</p>}
     {query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" &&
       <Places rows={query.data} locale={locale} />}

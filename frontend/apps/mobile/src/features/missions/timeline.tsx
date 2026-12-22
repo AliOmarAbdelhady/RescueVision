@@ -13,7 +13,7 @@ function Events({ api, id, locale }: Props) {
   const query = api.useTimeline(id);
   const page = query.isSuccess && query.isFetchedAfterMount && !query.isFetching ? query.data.pages.at(-1) : undefined;
   return <View className="gap-3">
-    <Status locale={locale} query={query} />
+    <Status shape="history" locale={locale} query={query} />
     {page && !page.items.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {page?.items.map(event => {
       const location = event.location && coordinates(locale, event.location);

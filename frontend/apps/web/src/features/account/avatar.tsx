@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Profile } from "@rescuevision/api";
-import { initials } from "@rescuevision/ui";
+import { initials, Picture } from "@rescuevision/ui";
 
 const key = (actor: string) => "rescuevision.portrait." + actor;
 const changed = "rescuevision:portrait";
@@ -33,6 +33,6 @@ export function Avatar({ user, large }: { user: Profile; large?: boolean }) {
   return <span aria-hidden className={large
     ? "grid block-24 inline-24 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-gold bg-surface text-3xl font-semibold text-gold shadow-action"
     : "grid block-10 inline-10 shrink-0 place-items-center overflow-hidden rounded-full border border-gold/60 bg-surface text-sm font-semibold text-gold"}>
-    {src ? <img src={src} alt="" className="block-full inline-full object-cover" /> : initials(user.full_name)}
+    {src ? <Picture src={src} alt="" className="block-full inline-full object-cover" /> : initials(user.full_name)}
   </span>;
 }

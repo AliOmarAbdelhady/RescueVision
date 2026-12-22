@@ -52,7 +52,7 @@ export function useKeep(files: PublicFiles | undefined, video: RefObject<HTMLVid
 // On the landing page of a computer the show is saved before anyone opens it.
 export function useEarly(on: boolean) {
   useEffect(() => {
-    if (!on || !window.matchMedia("(min-width: 64rem)").matches) return;
+    if (!on || typeof window.matchMedia !== "function" || !window.matchMedia("(min-width: 64rem)").matches) return;
     let live = true;
     const timer = window.setTimeout(() => {
       // Hidden for people who are signed in: they came to work.

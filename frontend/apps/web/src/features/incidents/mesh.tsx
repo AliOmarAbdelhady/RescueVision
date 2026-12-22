@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Action } from "@rescuevision/ui";
+import { Skeleton, Action } from "@rescuevision/ui";
 import { ApiError } from "@rescuevision/api";
 import { describe, fill } from "../common";
 import type { Locale } from "./manage";
@@ -38,8 +38,10 @@ function Tile({ locale, open, index, select }: Props & { index: number; select: 
   }, [open, index, t, locale]);
   if (error) return <p role="alert">{error}</p>;
   return <>
-    {!ready && <p role="status">{t("loading")}</p>}
+    <div className="relative">
+      {!ready && <Skeleton shape="overlay" label={t("loading")} />}
     <canvas ref={canvas} className="block-80 inline-full min-inline-0 md:block-112 xl:block-144" role="img" aria-label={t("meshTitle")} />
+    </div>
     {ready && <>
       <p>{fill(t("meshPart"), { index: (index + 1).toLocaleString(locale.locale), count: ready.count.toLocaleString(locale.locale) })} · <bdi>{ready.name}</bdi></p>
       <div className="flex flex-wrap gap-2">

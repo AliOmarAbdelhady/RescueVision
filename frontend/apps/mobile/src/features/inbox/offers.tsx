@@ -57,7 +57,7 @@ export function OffersPanel({ client, user, locale }: Props) {
   return <View className="gap-3">
     <FieldPanel motif="reports">
     <SectionHeading icon={MailOpen} label={t("offers")} />
-    <Status locale={locale} query={query} />
+    <Status shape="record" locale={locale} query={query} />
     {query.isSuccess && !rows.length && <Text className="py-2 text-center font-sans text-base text-fg-muted">{t("offerNone")}</Text>}
     </FieldPanel>
     {rows.map(row => <Row key={row.id + String(row.version)} api={api} locale={locale} row={row} />)}

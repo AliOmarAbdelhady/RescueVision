@@ -112,3 +112,11 @@ The mobile app needs a fresh development build for its native glass, SVG and gra
 The web console and field app show the server’s capture groups, review reasons and failed automatic checks. Only an uploader with the batch’s PREFLIGHT action can retry that check. The console selects up to 25 loaded files from a group for one correction or exclusion. Each successful correction advances the revision used for the next file.
 
 Proposal previews resolve a verified batch file through ING-20. The web client checks the returned file ID, storage origin and signature lifetime, fetches without credentials, and revokes the local preview when closed. The field app sends photo parts as byte buffers. The unsent selection survives collapsing the batch panel within an incident, but leaves memory when the incident screen unmounts.
+
+## Loading skeletons
+
+Use `Skeleton` from `@rescuevision/ui` on web or `@rescuevision/ui/native` in the field app. Pass `label={t("loading")}` and choose a `shape` that fits the container. Use `overlay` inside an already sized relative media frame. Use `PreviewImage` for a web photo that needs a signed download followed by decoding.
+
+For queries, prefer `Results` or mobile `Status`. Show a skeleton only while fetching the first result. Preserve existing records during refresh, append progress for another page, and keep permission checks and errors visible. A shared visual delay filters fast loads. Unmount immediately on resolution. Keep one polite announcement per region and mark companion native shapes `silent`.
+
+Check cold, cached, empty, failed and denied responses in both languages. Compare the pending and final rectangles at phone and desktop widths. Include reduced motion, solid surfaces, the projector in full screen and the native development build.

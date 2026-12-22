@@ -6,7 +6,7 @@ import {
   ingest, intent, storageOrigin, transfers,
   type BatchArtifact, type BatchFile, type BatchSummary, type Gateway, type Ingest, type Profile, type Scope,
 } from "@rescuevision/api";
-import { Action, Command, Select, RecoveryBoundary } from "@rescuevision/ui";
+import { PreviewImage, Skeleton, Action, Command, Select, RecoveryBoundary } from "@rescuevision/ui";
 import { ascii, describe, fill, Results, useCommand, value } from "../common";
 import { download } from "../incidents/download";
 import { point, pointFields, type Locale } from "../incidents/manage";
@@ -274,7 +274,7 @@ function ArtifactActions({ api, locale, item }: { api: Ingest; locale: Locale; i
         onPress={() => { toggle(!preview); }} />}
     </div>
     {preview && (mesh || mosaic) && <RecoveryBoundary locale={locale}>
-      <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      <Suspense fallback={<Skeleton shape="scene" label={t("loading")} />}>
         {mesh
           ? <Mesh locale={locale} open={signal => api.previewArtifact(origin, item, signal)} />
           : <Mosaic locale={locale} open={signal => api.previewArtifact(origin, item, signal)} />}
@@ -314,8 +314,7 @@ function SourcePreview({ api, locale, batchId, fileId, label }: { api: Ingest; l
       toggle(!open);
     }} />
     {open && failure && <p role="alert">{failure}</p>}
-    {open && !failure && !url && <p role="status">{t("loading")}</p>}
-    {open && url && <img src={url} alt={label} onError={() => { fail(t("errors.unknown")); }} />}
+    {open && !failure && <PreviewImage label={t("loading")} src={url} alt={label} onError={() => { fail(t("errors.unknown")); }} />}
   </div>;
 }
 

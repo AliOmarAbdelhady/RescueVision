@@ -2,7 +2,7 @@ import { SendHorizontal, ArrowUpDown, Circle, MapPin, ShieldCheck, TriangleAlert
 import { useState } from "react";
 import { ApiError, missions, routes, teams, useScopeChanges, type components, type RouteOption } from "@rescuevision/api";
 import { distance, minutes } from "@rescuevision/i18n";
-import { Action, Select } from "@rescuevision/ui";
+import { Action, Select, Skeleton } from "@rescuevision/ui";
 import { describe, fill } from "../common";
 import type { Props } from "../incidents/manage";
 import { dispatchable, guidance, selectedMission, type Guidance } from "./guidance";
@@ -28,7 +28,7 @@ export function useFleet({ client, user }: Pick<Props, "client" | "user">) {
   const query = resources.useVehicles();
   const list = query.data?.pages.flatMap(page => page.items).filter(row => row.agency_id === user.agency?.id && row.status !== "OUT_OF_SERVICE" &&
     row.vehicle_type !== "DRONE") ?? [];
-  return { list, ready: query.isSuccess };
+  return { list, loading: query.isLoading, ready: query.isSuccess };
 }
 
 function Send({ client, scope, user, locale, incident, trip, option }: Props & { incident: string; trip: Trip; option?: Option }) {
@@ -56,12 +56,12 @@ function Send({ client, scope, user, locale, incident, trip, option }: Props & {
     }
   }
   return <div className="grid gap-2 border-bs border-border pbs-3">
-    <label className="grid gap-1 text-sm font-medium">{t("mapSendTo")}
+    {query.isLoading ? <Skeleton shape="select" label={t("loading")} /> : <label className="grid gap-1 text-sm font-medium">{t("mapSendTo")}
       <Select value={mission} disabled={!ready || state.busy} onChange={event => { choose(event.currentTarget.value); move({}); }}>
         <option value="">{t("mapChooseMission")}</option>
         {open.map(row => <option key={row.id} value={row.id}>{row.code} · {row.title}</option>)}
       </Select>
-    </label>
+    </label>}
     <Action icon={SendHorizontal} label={t(state.busy ? "loading" : "mapSend")} disabled={!mission || !ready || state.busy} onPress={() => { void send(body); }} />
     {state.note && <p role={state.failed ? "alert" : "status"} className={"text-sm font-medium " + (state.failed ? "text-severity-critical" : "text-status-ok")}>{state.note}</p>}
   </div>;
@@ -95,7 +95,7 @@ export function Planner({ trip, change, close, show, options, rank, choose, stat
         onClick={() => { change({ ...trip, start: trip.end, end: trip.start, picking: undefined }); }}
         className="grid block-11 inline-9 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-field disabled:opacity-60"><ArrowUpDown aria-hidden className="block-5 inline-5" /></button>
     </div>
-    {fleet.ready && !fleet.list.length ? <p role="status" className="text-sm">{t("mapNoVehicle")}</p> :
+    {fleet.loading ? <Skeleton shape="select" label={t("loading")} /> : fleet.ready && !fleet.list.length ? <p role="status" className="text-sm">{t("mapNoVehicle")}</p> :
       <label className="grid gap-1 text-sm font-medium">{t("mapVehicle")}
         <Select value={trip.vehicle ?? ""} onChange={event => { change({ ...trip, vehicle: event.currentTarget.value }); }}>
           {fleet.list.map(row => <option key={row.id} value={row.id}>{row.call_sign} · {t(row.vehicle_type)}</option>)}

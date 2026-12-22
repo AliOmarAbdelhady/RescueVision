@@ -17,7 +17,7 @@ function Closure({ api, locale, status, id }: Panel & { id: string }) {
   const row = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" ? query.data : undefined;
   const road = (value: number) => t("roadId").replace("{id}", String(value));
   return <View className="gap-3">
-    <Status locale={locale} query={query} />
+    <Status shape="history" locale={locale} query={query} />
     {row && (row.status !== status ? <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text> : <>
       <Text className="font-mono text-sm text-fg">{row.rule_code}</Text>
       {row.assets.some(asset => asset.power_state === "UNKNOWN") && <Text className="font-sans text-base font-medium text-severity-high">{t("powerUnknown")}</Text>}
@@ -42,7 +42,7 @@ function Warnings({ api, locale, status, live }: Panel & { live: boolean }) {
     {first && <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t(status === "ACTIVE" ? "alertActive" : "alertSeen")} · {first.title}</Text>}
     <Action icon={AlertTriangle} expanded={expanded} variant="secondary" label={t(expanded ? "back" : status === "ACTIVE" ? "reviewActiveAlerts" : "alertSeen")}
       onPress={() => { choose(undefined); expand(!expanded); }} />
-    {(expanded || query.isError || query.isPending) && <Status locale={locale} query={query} />}
+    {(expanded || query.isError || query.isPending) && <Status shape="history" locale={locale} query={query} />}
     {expanded && rows && <>
       {!rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
       {query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}

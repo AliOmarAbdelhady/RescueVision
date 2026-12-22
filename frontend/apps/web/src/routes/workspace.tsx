@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import type { Profile, Gateway } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, RecoveryBoundary } from "@rescuevision/ui";
 import { roleLabel } from "../features/common";
 import { UploadsProvider } from "../features/ingest/tray";
 import { Bell, Building2, ClipboardList, Settings2, History, LayoutDashboard, ListChecks, Map as MapIcon, MapPinned, Siren, SlidersHorizontal, UserRound, Users, UsersRound } from "lucide-react";
@@ -46,16 +46,16 @@ export default function Workspace({ user, identity, client, locale, settings }: 
       </div>
     </div>
     <RecoveryBoundary locale={locale}>
-      <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+      <Suspense fallback={<Skeleton shape="line" label={locale.t("loading")} />}>
         <ActiveAlerts client={client} user={user} locale={locale} />
       </Suspense>
     </RecoveryBoundary>
     <div id="workspace" tabIndex={-1}>
-      <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+      <Suspense fallback={<Skeleton shape="dashboard" label={locale.t("loading")} />}>
         <Dashboard client={client} user={user} locale={locale} inbox={
           <RecoveryBoundary locale={locale}>
             <div id="notifications" tabIndex={-1}>
-              <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+              <Suspense fallback={<Skeleton shape="rows" label={locale.t("loading")} />}>
                 <InboxPanel client={client} user={user} locale={locale} />
               </Suspense>
             </div>

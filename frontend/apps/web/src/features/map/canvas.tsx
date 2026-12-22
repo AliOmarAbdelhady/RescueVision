@@ -1,5 +1,5 @@
 import { Maximize } from "lucide-react";
-import { Action } from "@rescuevision/ui";
+import { Skeleton, Action } from "@rescuevision/ui";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
 import type { Map as Surface, GeoJSONSource, CanvasSourceSpecification, ExpressionSpecification } from "maplibre-gl";
@@ -48,6 +48,7 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
   const map = useRef<Surface>(undefined);
   const [theme, choose] = useState<string>();
   const [credit, attribute] = useState<string>();
+  const [drawn, mark] = useState(false);
   const [missing, unavailable] = useState(false);
   const [failed, fail] = useState(false);
   const latest = useRef({ data, selected, select, raised });
@@ -107,6 +108,7 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
           instance.addSource("basemap", result.source);
           for (const layer of streets) instance.addLayer(layer, mosaic ? "orthomosaic" : "road-line");
           attribute(result.attribution);
+          instance.once("idle", () => { if (live) mark(true); });
         }).catch(() => { if (live) unavailable(true); });
         if (mosaic) {
           instance.addSource("orthomosaic", mosaic);
@@ -184,6 +186,9 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
     </div>
     {credit && <p className="wrap-anywhere text-sm text-fg-muted"><bdi>{credit}</bdi></p>}
     {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}
-    <div data-map-grid="" ref={host} role="img" aria-label={label} className="block-80 scroll-p-8 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144" />
+    <div data-map-grid="" className="relative block-80 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144">
+      <div ref={host} role="img" aria-label={label} className="block-full inline-full scroll-p-8" />
+      {!drawn && !failed && !missing && <Skeleton shape="overlay" label={locale.t("loading")} />}
+    </div>
   </>;
 }

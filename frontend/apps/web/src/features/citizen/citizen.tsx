@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ClipboardList, LogOut, RefreshCw, X, LifeBuoy, ShieldCheck } from "lucide-react";
 import { ApiError, citizenSession, demoSession, servedRoot, intent, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Bearing, Action, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Bearing, Action, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
 import { Help } from "./help";
 import { RequestHistory } from "./history";
 
@@ -88,13 +88,15 @@ export default function Citizen({ demo, locale, leave }: { demo?: boolean; local
     } finally { lock(false); }
   }
   // Nobody receives a text message in the demo: each visitor becomes a new fictional citizen.
+  const [opening, setOpening] = useState(demo);
   async function borrow() {
     if (busy) return;
     lock(true);
+    setOpening(true);
     report(undefined);
     try { show(await session.adopt(await demoSession(location.origin + servedRoot(), "citizen", "WEB"))); }
     catch (reason) { fail(reason); }
-    finally { lock(false); }
+    finally { lock(false); setOpening(false); }
   }
   // The visitor already chose the citizen on the page before, so do not ask again.
   const arrived = useRef(false);
@@ -130,14 +132,16 @@ export default function Citizen({ demo, locale, leave }: { demo?: boolean; local
     <h2 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
       <LifeBuoy aria-hidden className="block-6 inline-6 shrink-0 text-gold" />{t("citizenEntry")}
     </h2>
-    {busy && <p role="status">{t("loading")}</p>}
+    {busy && !opening && <p role="status">{t("loading")}</p>}
     {logoutFailed && <p role="alert">{t("citizenLogoutFailure")}</p>}
     {error && <p role="alert">{t(error.key)}</p>}
     {expiry ? <>
       <Action icon={RefreshCw} disabled={busy} label={t("retry")} onPress={() => { submit().catch(fail); }} />
       <Action icon={LogOut} disabled={busy} variant="secondary" label={t("logout")} onPress={logout} />
     </> : demo ? <>
-      <p>{t("demoCitizenHint")}</p>
+      {opening && !error && !logoutFailed
+        ? <Skeleton shape="hint" hint={t("demoCitizenHint")} label={t("loading")} />
+        : <p>{t("demoCitizenHint")}</p>}
       <Action icon={LifeBuoy} disabled={busy} label={t("demoCitizenStart")} onPress={() => { borrow().catch(fail); }} />
       <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("demoSwitch")} onPress={leave} />
     </> : <>

@@ -2,7 +2,7 @@ import { Download, ImageIcon, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { storageOrigin, type components } from "@rescuevision/api";
 import type { Evidence } from "@rescuevision/api/src/imagery";
-import { Action } from "@rescuevision/ui";
+import { Action, Skeleton } from "@rescuevision/ui";
 import { describe } from "../common";
 import { download } from "./download";
 import type { Locale } from "./manage";
@@ -44,6 +44,7 @@ export function Original({ api, locale, row }: Props) {
   if (!storage) return <p>{t("uploadOrigin")}</p>;
   return <>
     {error && <p role="alert">{error}</p>}
+    {busy && !image && !error && <Skeleton label={t("loading")} shape="media" />}
     {image ? <>
       <Action icon={X} compact label={t("intakePhotoClose")} onPress={() => { show(undefined); }} />
       {image.preview ? <Overlay row={row} locale={locale} preview={image.preview} width={image.width} height={image.height} /> :
@@ -52,7 +53,7 @@ export function Original({ api, locale, row }: Props) {
         const suffix = image.mime === "image/png" ? ".png" : image.mime === "image/jpeg" ? ".jpg" : ".tif";
         download(image.blob, row.image_id + suffix);
       }} />
-    </> : <Action icon={ImageIcon} variant="secondary" disabled={busy} label={t(busy ? "loading" : "detectionOriginal")} onPress={read} />}
+    </> : <Action icon={ImageIcon} variant="secondary" disabled={busy} label={t("detectionOriginal")} onPress={read} />}
   </>;
 }
 

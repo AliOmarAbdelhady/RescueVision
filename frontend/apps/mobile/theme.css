@@ -5,6 +5,8 @@
 /* Keep the shared paints available to native gradient components after
    Tailwind inlines their utilities and removes unused theme variables. */
 :root {
+  --field-press: var(--duration-press);
+  --field-enter: var(--duration-enter);
   --field-clear: var(--color-transparent);
   --field-highlight: var(--color-white);
 }

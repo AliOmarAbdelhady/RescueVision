@@ -103,15 +103,15 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
   }
   const submit = (cleanup = false) => { run(cleanup).catch(() => { fail(t("fieldStorage")); }); };
   return <View className="gap-3">
-    <Status query={access} locale={locale} />
-    {queue.isError && <Status query={queue} locale={locale} />}
+    <Status shape="action" query={access} locale={locale} />
+    {queue.isError && <Status shape="action" query={queue} locale={locale} />}
     {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{problem}</Text>}
     {access.isSuccess && access.isFetchedAfterMount && !access.isFetching && !writable && <Text className="font-sans text-base font-medium text-severity-high">{t("fieldLocked")}</Text>}
     {change && writable && ("triage" in change || "status" in change
       ? <Text className="font-sans text-base text-fg">{t("triage" in change ? change.triage : change.status)}</Text>
       : <EntrySummary locale={locale} item={change} />)}
     {rescued && writable && <>
-      <Status query={facilities} locale={locale} />
+      <Status shape="action" query={facilities} locale={locale} />
       {facilities.isSuccess && !facilities.isFetching && !destinations.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
       {!pending && !confirm && <SectionHeading icon={Hospital} label={t("fieldFacility")} />}
       {!pending && !confirm && destinations.map(facility => {

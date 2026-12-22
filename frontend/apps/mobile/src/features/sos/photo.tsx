@@ -36,7 +36,7 @@ function Verification(props: Props & {
   const accepted = row && ("requests" in props ? draft.accepted(row) :
     draft.accepted(row, props.scope.actor, props.incident, purpose));
   return <>
-    <Status query={query} locale={locale} />
+    <Status shape="action" query={query} locale={locale} />
     {row && <Text className="font-sans text-base text-fg">{locale.t(states[row.status])}</Text>}
     {row?.status === "REJECTED" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{rejection(locale.t, row.reject_code)}</Text>}
     {row?.status === "PENDING" && <Action icon={RefreshCw} label={locale.t("retry")} onPress={retry} />}

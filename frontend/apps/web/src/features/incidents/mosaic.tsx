@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui";
 import { useEffect, useRef, useState } from "react";
 import type { CanvasSourceSpecification } from "maplibre-gl";
 import { ApiError } from "@rescuevision/api";
@@ -37,7 +38,7 @@ export default function Mosaic({ locale, open }: { locale: Locale; open: (signal
   const edge = mosaic && areaFeatures([{ id: "outline", geom: { type: "LineString", coordinates: [...mosaic.coordinates, mosaic.coordinates[0]] } }]);
   if (error) return <p role="alert">{error}</p>;
   return <>
-    {ready ? <p tabIndex={-1} ref={note}>{t(mosaic ? "mosaicNote" : "mosaicOnly")}</p> : <p role="status">{t("loading")}</p>}
+    {ready ? <p tabIndex={-1} ref={note}>{t(mosaic ? "mosaicNote" : "mosaicOnly")}</p> : <Skeleton shape="media" label={t("loading")} />}
     <canvas hidden={!ready || Boolean(mosaic)} ref={canvas} className="max-inline-full" role="img" aria-label={t("mosaicTitle")} />
     {mosaic && edge && <Canvas mosaic={mosaic} data={edge} locale={locale} label={t("mosaicTitle")}
       select={() => { note.current?.focus(); }} />}

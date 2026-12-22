@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui/native";
 import { ChevronDown, ChevronUp, ClipboardList, Users } from "lucide-react-native";
 import { MissionAlerts } from "./alerts";
 import { Answer, useAnswers } from "./answer";
@@ -23,7 +24,7 @@ function TeamResponse({ client, user, locale, answers, scope, mission, assignmen
     row.team_id === team && row.user_id === user.id && row.left_at === null);
   const fresh = members.isSuccess && members.isFetchedAfterMount && !members.isFetching;
   return <View className="gap-3">
-    <Status locale={locale} query={members} />
+    <Status shape="action" locale={locale} query={members} />
     {answers.data?.assignment === assignment && (members.isError || (fresh && !own?.is_leader && (own !== undefined || !members.hasNextPage))) &&
       <Answer answers={answers} client={client} scope={scope} locale={locale} saving={saving}
         incident={mission.incident_id} mission={mission.id} assignment={assignment} withdrawn />}
@@ -44,7 +45,7 @@ function Assigned({ saving, client, user, locale, scope, mission, refreshing }: 
   const pending = found?.assignments.filter(row => found.status === "ASSIGNED" && row.response === "PENDING" && row.released_at === null &&
     (row.user_id === user.id || row.team_id !== null)) ?? [];
   return <View className="gap-3">
-    <Status locale={locale} query={query} />
+    <Status shape="mission" locale={locale} query={query} />
     {found && !query.hasNextPage && !pending.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noPendingAssignment")}</Text>}
     {found && user.permissions.includes("incident.view") &&
       <RecoveryBoundary locale={locale}><MissionAlerts client={client} scope={scope} locale={locale} incident={mission.incident_id} /></RecoveryBoundary>}
@@ -90,11 +91,13 @@ export function useMissionRows(props: Props) {
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return [<FieldPanel motif="routes" key="mission-header">
     <SectionHeading icon={ClipboardList} label={t("myMissions")} />
-    <Status locale={locale} query={query} />
+    <Status shape="action" locale={locale} query={query} />
     {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={query.isFetching}
       onPress={() => { select(undefined); query.restart().catch(report); }} />}
-  </FieldPanel>, ...(rows ?? []).map(row => <FieldPanel motif="routes" key={"mission-" + row.id}>
+  </FieldPanel>, ...(query.isLoading ? [<FieldPanel key="pending" motif="routes">
+    <Skeleton silent shape="mission" label={t("loading")} />
+  </FieldPanel>] : []), ...(rows ?? []).map(row => <FieldPanel motif="routes" key={"mission-" + row.id}>
       <Action icon={ClipboardList} expanded={selected === row.id} variant={selected === row.id ? "primary" : "secondary"} label={row.title} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
       <View className="flex-row flex-wrap items-center justify-between gap-2">
         <Text className="shrink font-sans text-base font-medium text-fg">{t(row.mission_type)}</Text>
@@ -102,6 +105,7 @@ export function useMissionRows(props: Props) {
       </View>
       {selected === row.id && <Assigned {...props} refreshing={query.fetchStatus !== "idle"} scope={scope} mission={row} />}
     </FieldPanel>), <View key="mission-footer">
+    {query.isFetchingNextPage && !query.error && <Skeleton silent shape="mission" label={t("loading")} />}
     {query.hasNextPage && !query.error && <Action icon={ChevronDown} variant="quiet" label={t("more")} disabled={query.isFetching}
       onPress={() => { query.fetchNextPage().catch(report); }} />}
   </View>];

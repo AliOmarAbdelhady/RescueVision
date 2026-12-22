@@ -9,7 +9,7 @@ import { fill } from "../common";
 import { Controls, type Props } from "./incident-controls";
 import { guidance } from "../livemap/guidance";
 import { ZoneMap } from "../map/incident-map";
-import { Bearing, Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Bearing, Action, RecoveryBoundary } from "@rescuevision/ui";
 import { Manage } from "./manage";
 import { MissionsPanel } from "./missions";
 import { SosPanel } from "./sos";
@@ -82,7 +82,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         </>}
       </div>}
       {item.capabilities.operations && user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Suspense fallback={<Skeleton shape="live" label={t("loading")} />}>
           <LiveMap key={item.id} client={client} scope={scope} user={user} locale={locale} incident={item.id}
             connection={guidance(live, query)} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />
         </Suspense>
@@ -101,7 +101,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         <Manage client={client} scope={scope} user={user} locale={locale} item={item} agencies={agencies ?? []} />
       </RecoveryBoundary>
       {item.capabilities.manage_roster && <RecoveryBoundary locale={locale}>
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
           <RosterPanel key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
         </Suspense>
       </RecoveryBoundary>}
@@ -132,14 +132,14 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         <PositionPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
-        {user.permissions.includes("case.verify") && <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+        {user.permissions.includes("case.verify") && <Suspense fallback={<Skeleton shape="rows" label={locale.t("loading")} />}>
           <Intake writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
             navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>
       <div id="cases" tabIndex={-1} data-destination="">
         <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
           <CasePanel connected={live === "live" && query.fetchStatus === "idle"} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
             navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
           </Suspense>
@@ -147,7 +147,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </div>
       <div id="hazards" tabIndex={-1} data-destination="">
         <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
           <HazardPanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
             client={client} scope={scope} user={user} locale={locale} incident={item.id} />
           </Suspense>
@@ -155,7 +155,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </div>
       <div id="roads" tabIndex={-1} data-destination="">
         <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
           <RoadPanel navigation={{ selection, select }} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
             client={client} scope={scope} user={user} locale={locale} incident={item.id} />
           </Suspense>
@@ -165,14 +165,14 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         <h3 className="basis-full text-xl">{t("incidentRecords")}</h3>
         <RecoveryBoundary locale={locale}>
           <Action icon={FileText} variant="secondary" expanded={reports} label={t("reports")} onPress={() => { toggleReports(!reports); }} />
-          {reports && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          {reports && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
             <ReportPanel actor={!item.is_historical && item.participation_status === "ACTIVE" ? user : undefined}
               client={client} locale={locale} scope={scope} key={item.id} incident={item.id} />
           </Suspense>}
         </RecoveryBoundary>
         <RecoveryBoundary locale={locale}>
           <Action icon={Building2} variant="secondary" expanded={structures} label={t("buildings")} onPress={() => { toggleStructures(!structures); }} />
-          {structures && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          {structures && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
             <Inventory reviewer={user.permissions.includes("assessment.review") && !item.is_historical &&
               item.status !== "CLOSED" && item.participation_status === "ACTIVE"} proposer={user.permissions.includes("assessment.propose") && !item.is_historical &&
               item.status !== "CLOSED" && item.participation_status === "ACTIVE"} writable={user.permissions.includes("analysis.run") && !item.is_historical &&
@@ -185,14 +185,14 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
             toggleProof(true);
           }} />}
           <Action icon={ScanSearch} variant="secondary" expanded={proof} label={t("evidencePanel")} onPress={() => { selectReview(undefined); toggleProof(!proof); }} />
-          {proof && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          {proof && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
             <EvidencePanel review={live === "live" && review === hint ? review : undefined} writable={user.permissions.includes("case.verify") && !item.is_historical &&
               item.status !== "CLOSED" && item.participation_status === "ACTIVE"} key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
           </Suspense>}
         </RecoveryBoundary>
         <RecoveryBoundary locale={locale}>
           <Action icon={Layers2} variant="secondary" expanded={products} label={t("mapProducts")} onPress={() => { toggleProducts(!products); }} />
-          {products && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          {products && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
             <Layers key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
           </Suspense>}
         </RecoveryBoundary>
@@ -202,7 +202,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         </RecoveryBoundary>
         <RecoveryBoundary locale={locale}>
         <Action icon={FolderUp} variant="secondary" expanded={batches} label={t("ingestBatches")} onPress={() => { toggleBatches(!batches); }} />
-        {batches && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        {batches && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
           <Batches key={item.id} client={client} scope={scope} user={user} locale={locale}
             incident={{ id: item.id, name: item.name, code: item.code }}
             canUpload={item.capabilities.upload && !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
@@ -211,7 +211,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </RecoveryBoundary>
         <RecoveryBoundary locale={locale}>
           <Action icon={Camera} variant="secondary" expanded={inventory} label={t("captureSessions")} onPress={() => { toggleInventory(!inventory); }} />
-          {inventory && <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          {inventory && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
             <Captures key={item.id} client={client} scope={scope} user={user} locale={locale} incident={item.id}
               writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />
           </Suspense>}
@@ -219,6 +219,6 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </section>}
       </>}
     </>}
-    <Controls query={query} locale={locale} />
+    {query.isLoading ? live !== "denied" && <Skeleton shape="incident" label={t("loading")} /> : <Controls query={query} locale={locale} />}
   </>;
 }

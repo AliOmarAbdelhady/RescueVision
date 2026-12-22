@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { BookOpen, CirclePlay, Presentation, Smartphone, UsersRound, type LucideIcon } from "lucide-react";
 import type { PublicFiles } from "@rescuevision/api";
 import { fill, type language } from "@rescuevision/i18n";
-import { RecoveryBoundary } from "@rescuevision/ui";
+import { Picture, RecoveryBoundary, Skeleton, type SkeletonShape } from "@rescuevision/ui";
 import { day, FilmFiles, megabytes, ReportFiles, SlideFiles } from "../features/tour/downloads";
 import { useFiles } from "../features/tour/files";
 import { Film, type FilmControl } from "../features/tour/film";
@@ -31,9 +31,9 @@ function Block({ id, icon: Icon, title, children, lead }: { id: string; icon: Lu
   </section>;
 }
 
-function Part<T>({ value, pending, locale, children }: { value: T | undefined; pending: boolean; locale: Locale; children: (value: T) => ReactNode }) {
+function Part<T>({ value, pending, locale, children, shape = "download" }: { shape?: SkeletonShape; value: T | undefined; pending: boolean; locale: Locale; children: (value: T) => ReactNode }) {
   if (value !== undefined) return children(value);
-  return pending ? <p data-loading="" role="status">{locale.t("loading")}</p> : <p role="status">{locale.t("filesMissing")}</p>;
+  return pending ? <Skeleton shape={shape} hint={shape === "android" ? locale.t("appAndroidHint") : undefined} label={locale.t("loading")} /> : <p role="status">{locale.t("filesMissing")}</p>;
 }
 
 function AppDownload({ android, locale }: { android: NonNullable<PublicFiles["android"]>; locale: Locale }) {
@@ -113,7 +113,7 @@ function useShow(deck: ReturnType<typeof useDeck>, filmRef: RefObject<FilmContro
 function About({ locale }: { locale: Locale }) {
   const { t } = locale;
   const files = useFiles();
-  const part = { pending: files.isPending, locale };
+  const part = { pending: files.isLoading, locale };
   const player = useRef<FilmControl>(null);
   const deck = useDeck(files.data?.slides?.count ?? 1);
   const { root, current, move } = useShow(deck, player);
@@ -124,14 +124,14 @@ function About({ locale }: { locale: Locale }) {
       <p className="text-sm text-fg-muted pointer-coarse:hidden">{t("showKeys")}</p>
     </div>
     <Block id="film" icon={CirclePlay} title={t("filmTitle")}>
-      <Part {...part} value={files.data?.film}>{film => <Film film={film} keep={files.data} locale={locale} control={player} keys={current === "film"} start onNext={() => { move(1); }} />}</Part>
+      <Part {...part} shape="film" value={files.data?.film}>{film => <Film film={film} keep={files.data} locale={locale} control={player} keys={current === "film"} start onNext={() => { move(1); }} />}</Part>
     </Block>
     <Block id="slides" icon={Presentation} title={t("slidesTitle")}>
-      <Part {...part} value={files.data?.slides}>{slides => <Slides slides={slides} locale={locale} deck={deck} onEdge={move} />}</Part>
+      <Part {...part} shape="slides" value={files.data?.slides}>{slides => <Slides slides={slides} locale={locale} deck={deck} onEdge={move} />}</Part>
     </Block>
     <Block id="scan" icon={Smartphone} title={t("scanTitle")}>
       <div className="grid items-center gap-6 md:grid-cols-2">
-        <img src="/start-qr.svg" alt={fill(t("scanCode"), { address: START })} className="mx-auto aspect-square inline-full max-inline-md rounded-xl bg-white p-3" />
+        <Picture src="/start-qr.svg" alt={fill(t("scanCode"), { address: START })} className="mx-auto aspect-square inline-full max-inline-md rounded-xl bg-white p-3" />
         <div className="grid justify-items-start gap-4">
           <p className="text-lg">{t("scanLead")}</p>
           <bdi dir="ltr" className="font-mono text-lg font-medium text-accent">{typed}</bdi>
@@ -144,7 +144,7 @@ function About({ locale }: { locale: Locale }) {
     <Block id="files" icon={BookOpen} title={t("filesTitle")}>
       <Part {...part} value={files.data?.film}>{film => <Keep title={t("filmTitle")}><FilmFiles film={film} locale={locale} /></Keep>}</Part>
       <Part {...part} value={files.data?.slides}>{slides => <Keep title={t("slidesTitle")}><SlideFiles slides={slides} locale={locale} /></Keep>}</Part>
-      <Part {...part} value={files.data?.report}>{report => <Book report={report} locale={locale} />}</Part>
+      <Part {...part} shape="book" value={files.data?.report}>{report => <Book report={report} locale={locale} />}</Part>
     </Block>
   </div>;
 }
@@ -172,7 +172,7 @@ function PeopleBlock({ locale }: { locale: Locale }) {
 
 function AppBlock({ locale, files }: { locale: Locale; files: ReturnType<typeof useFiles> }) {
   return <Block id="app" icon={Smartphone} title={locale.t("appTitle")}>
-    <Part pending={files.isPending} locale={locale} value={files.data?.android}>{app => <AppDownload android={app} locale={locale} />}</Part>
+    <Part pending={files.isLoading} locale={locale} shape="android" value={files.data?.android}>{app => <AppDownload android={app} locale={locale} />}</Part>
     <p className="border-bs border-border pbs-4 text-sm text-fg-muted">{locale.t("appIos")}</p>
   </Block>;
 }
@@ -181,7 +181,7 @@ function AppBlock({ locale, files }: { locale: Locale; files: ReturnType<typeof 
 function Start({ locale }: { locale: Locale }) {
   const { t } = locale;
   const files = useFiles();
-  const part = { pending: files.isPending, locale };
+  const part = { pending: files.isLoading, locale };
   const { film, slides, report } = files.data ?? {};
   const deck = useDeck(slides?.count ?? 1);
   return <div className="mx-auto grid inline-full max-inline-3xl gap-5 px-3 py-4 sm:px-5 lg:py-8">
@@ -198,15 +198,15 @@ function Start({ locale }: { locale: Locale }) {
     <PeopleBlock locale={locale} />
     <AppBlock locale={locale} files={files} />
     <Block id="files" icon={BookOpen} title={t("filesTitle")}>
-      <Part {...part} value={film}>{item => <div className="grid gap-3">
+      <Part {...part} shape="filmFiles" value={film}>{item => <div className="grid gap-3">
         <h3 className="font-semibold">{t("filmTitle")}</h3><Film film={item} locale={locale} />
         <div className="flex flex-wrap gap-2"><FilmFiles film={item} locale={locale} /></div>
       </div>}</Part>
-      <Part {...part} value={slides}>{item => <div className="grid gap-3 border-bs border-border pbs-4">
+      <Part {...part} shape="slideFiles" value={slides}>{item => <div className="grid gap-3 border-bs border-border pbs-4">
         <h3 className="font-semibold">{t("slidesTitle")}</h3><Slides slides={item} locale={locale} deck={deck} />
         <div className="flex flex-wrap gap-2"><SlideFiles slides={item} locale={locale} /></div>
       </div>}</Part>
-      <Part {...part} value={report}>{item => <Book report={item} locale={locale} />}</Part>
+      <Part {...part} shape="book" value={report}>{item => <Book report={item} locale={locale} />}</Part>
     </Block>
   </div>;
 }
