@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { z } from "zod";
 import { ApiError, type Directory, type Profile } from "@rescuevision/api";
 import { fill, moment, type language } from "@rescuevision/i18n";
-import { Action, type Failure, type Input } from "@rescuevision/ui";
+import { Skeleton, type SkeletonShape, Action, type Failure, type Input } from "@rescuevision/ui";
 
 export interface AdminProps {
   api: Directory;
@@ -41,16 +41,17 @@ interface Query {
   isFetching: boolean;
   error: Error | null;
   refetch: () => Promise<unknown>;
+  isFetchingNextPage?: boolean;
   hasNextPage?: boolean;
   fetchNextPage?: () => Promise<unknown>;
 }
 
-export function Results({ locale, query, empty, children }: {
-  locale: Locale; query: Query; empty?: boolean; children: ReactNode;
+export function Results({ locale, query, empty, shape, children }: {
+  locale: Locale; query: Query; shape?: SkeletonShape; empty?: boolean; children: ReactNode;
 }) {
   const { t } = locale;
   const [failure, fail] = useState(false);
-  if (query.isPending && !query.error) return <p data-pending="" role="status">{t("loading")}</p>;
+  if (query.isPending && !query.error && !query.dataUpdatedAt) return query.isFetching ? <Skeleton shape={shape ?? (empty === undefined ? "facts" : "rows")} label={t("loading")} /> : null;
   const { error } = query;
   const denied = error instanceof ApiError && denials.includes(error.status);
   const stale = Boolean(error) && !denied && query.dataUpdatedAt > 0;
@@ -65,6 +66,7 @@ export function Results({ locale, query, empty, children }: {
       {describe(locale, error).message}
     </div>}
     {!denied && (!error || stale) && (empty ? <p role="status" className="flex items-center justify-center gap-2 border-bs border-border py-4 text-center text-sm text-fg-muted"><Inbox aria-hidden className="block-5 inline-5 shrink-0" />{t("noRecords")}</p> : children)}
+    {query.isFetchingNextPage && !error && <Skeleton shape="row" label={t("loading")} />}
     <div data-footer="" className="flex flex-wrap items-center justify-end gap-2 border-bs border-border pbs-3">
       {query.dataUpdatedAt > 0 && !denied && <p className="me-auto text-sm text-fg-muted tabular-nums">{stamp}</p>}
       {query.hasNextPage && !error && query.fetchNextPage && <Action icon={ListPlus} label={t("more")}

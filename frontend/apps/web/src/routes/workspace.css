@@ -62,8 +62,6 @@
   [data-command] > strong { @apply border-be border-border pbe-3 text-lg; }
   [data-command] > div:last-child { @apply justify-end; }
   [data-footer]:only-child { @apply border-none; }
-  [data-pending] { @apply flex min-block-16 items-center gap-3 rounded-lg bg-field px-4 text-sm; }
-  [data-pending]::before { content:""; @apply block-2 inline-2 rounded-full bg-accent motion-safe:animate-pulse; }
   [data-action][aria-expanded] { @apply flex items-center justify-between gap-3 text-start; }
   [data-action][aria-expanded] [data-chevron] { transition: transform var(--duration-enter) var(--ease-settle); }
   [data-action][aria-expanded="true"] [data-chevron] { @apply text-accent; transform: rotate(180deg); }

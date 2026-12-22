@@ -30,7 +30,7 @@ function Context({ lines, selected, select, client, scope, incident, locale, bbo
   const shapes = areaFeatures(rows.map(row => ({ id: row.id, geom: row.footprint, height: row.height_m })));
   const raised = shapes?.features.some(feature => feature.properties.height !== undefined) ?? false;
   const data: Collection = { ...lines, features: [...(shapes?.features ?? []), ...lines.features] };
-  return <Results query={query} locale={locale}>
+  return <Results shape="map" query={query} locale={locale}>
     {query.isSuccess && query.fetchStatus === "idle" && <>
       <p>{t(raised ? "compareExtent" : "buildingHeightsMissing")}</p>
       <Canvas data={data} raised={raised} selected={selected} select={select} locale={locale} label={t("compareRoutes")} />

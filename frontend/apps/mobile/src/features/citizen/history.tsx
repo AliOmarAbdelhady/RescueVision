@@ -20,7 +20,7 @@ function Outcome({ row, locale }: { row: Row; locale: Locale }) {
 function Detail({ api, id, locale }: { api: Api; id: string; locale: Locale }) {
   const query = api.useRequest(id);
   return <>
-    <Status query={query} locale={locale} />
+    <Status shape="history" query={query} locale={locale} />
     {query.isSuccess && <Outcome row={query.data} locale={locale} />}
   </>;
 }
@@ -33,7 +33,7 @@ function Requests({ api, locale }: { api: Api; locale: Locale }) {
   return <FlatList className="flex-1" contentContainerClassName="gap-3 pbe-10" data={rows} keyExtractor={row => row.id}
     ListHeaderComponent={<FieldPanel motif="reports">
       <SectionHeading icon={History} label={t("citizenRequests")} />
-      <Status locale={locale} query={query} />
+      <Status shape="history" locale={locale} query={query} />
       {query.isSuccess && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
       {query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={query.isFetching}
         onPress={() => { select(undefined); query.restart().catch(report); }} />}

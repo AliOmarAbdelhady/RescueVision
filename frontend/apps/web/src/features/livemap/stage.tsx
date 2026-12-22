@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { GeoJSONSource, Map as Chart, MapMouseEvent } from "maplibre-gl";
@@ -38,6 +39,7 @@ function useTheme(shell: RefObject<HTMLElement | null>) {
 export function Stage({ shell, locale, label, box, raised, features, visible, plan, chosen, tap, surface, open, children }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const [credit, attribute] = useState<string>();
+  const [drawn, mark] = useState(false);
   const [problem, report] = useState<"basemapMissing" | "mapUnavailable">();
   const theme = useTheme(shell);
   const camera = useRef<Pick<Parameters<Chart["jumpTo"]>[0], "center" | "zoom" | "pitch" | "bearing">>(undefined);
@@ -98,6 +100,7 @@ export function Stage({ shell, locale, label, box, raised, features, visible, pl
         latest.current.tap({ at: [event.lngLat.lng, event.lngLat.lat], id: typeof id === "string" ? id : undefined,
           rank: typeof rank === "number" ? rank : undefined, street: streetAt(map, event, locale.locale) });
       });
+      map.once("idle", () => { if (!stopped()) mark(true); });
       open({ map, kit });
     }
     draw(element, frame, start).catch((error: unknown) => {
@@ -126,6 +129,7 @@ export function Stage({ shell, locale, label, box, raised, features, visible, pl
 
   return <>
     <div className="absolute inset-0"><div ref={host} role="application" aria-label={label} className="block-full inline-full scroll-p-10" /></div>
+    {placed && !problem && !drawn && <Skeleton shape="overlay" label={locale.t("loading")} />}
     {children}
     {problem && <p role="alert" className="absolute inset-be-10 start-1/2 z-20 -translate-x-1/2 rounded-lg bg-glass px-3 py-2 text-sm shadow-panel">{locale.t(problem)}</p>}
     {credit && <p dir="ltr" className="pointer-events-none absolute inset-be-16 end-3 z-10 @lg:inset-be-11 rounded-sm bg-glass px-2 text-xs text-fg-muted">{credit}</p>}

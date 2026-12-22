@@ -3,7 +3,7 @@ import { Box, Download, Expand, FileImage, Layers2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { storageOrigin } from "@rescuevision/api";
 import { rasters } from "@rescuevision/api/src/imagery";
-import { Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Action, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { Area } from "./area";
 import { download } from "./download";
@@ -44,7 +44,7 @@ function File({ locale, api, id, cursor, product }: FileProps) {
     {(mesh || product === "ORTHOMOSAIC") && origin === window.location.origin && <>
       <Action icon={preview ? X : mesh ? Box : Layers2} label={t(mesh ? preview ? "meshClose" : "meshTitle" : preview ? "mosaicClose" : "mosaicTitle")} variant="secondary" onPress={() => { toggle(!preview); }} />
       {preview && <RecoveryBoundary locale={locale}>
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Suspense fallback={<Skeleton shape="scene" label={t("loading")} />}>
           {mesh ? <Mesh locale={locale} open={source} /> : <Mosaic locale={locale} open={source} />}
         </Suspense>
       </RecoveryBoundary>}

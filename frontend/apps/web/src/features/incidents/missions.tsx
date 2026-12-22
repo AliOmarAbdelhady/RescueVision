@@ -5,7 +5,7 @@ import { ArrowLeft, ArrowLeftRight, Link2, Pencil, Plus, ListChecks } from "luci
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
 import { intent, lifecycle, missions, zones, type Missions as Api } from "@rescuevision/api";
-import { Action, Command, Invalid, RecoveryBoundary, type Input } from "@rescuevision/ui";
+import { Skeleton, Action, Command, Invalid, RecoveryBoundary, type Input } from "@rescuevision/ui";
 import { fill, Heading, Results, text, useCommand, value } from "../common";
 import { RecordRow } from "../record";
 import { Assignments } from "./assignments";
@@ -32,7 +32,7 @@ function History({ api, locale, id }: { api: Api; locale: Locale; id: string }) 
   const rows = query.data?.pages.flatMap(page => page.items);
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("history")}>
     <h4 className="font-semibold">{t("history")}</h4>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results shape="timeline" locale={locale} query={query} empty={!rows?.length}>
       <ol className="grid gap-1">{rows?.map(row => <li key={row.id} className="grid gap-1 border-s-2 border-field-edge ps-4 py-2 wrap-anywhere first:border-gold">
         {fill(t("historyEntry"), { from: row.from_status ? t(row.from_status) : t("unset"), to: t(row.to_status) })}
         <time className="text-sm text-fg-muted tabular-nums" dateTime={row.changed_at}>{new Date(row.changed_at).toLocaleString(locale.locale)}</time>
@@ -85,7 +85,7 @@ function MissionView(props: Props & { api: Api; id: string; item: Detail; naviga
         {props.navigation && user.permissions.includes("incident.view") && <>
           <Action icon={Link2} expanded={linked && query.fetchStatus === "idle"} label={t(linked ? "caseHide" : "missionCaseLinks")} variant="secondary" onPress={() => { toggleLinks(!linked); }} />
           {linked && query.fetchStatus === "idle" && <RecoveryBoundary locale={locale}>
-            <Suspense fallback={<p role="status">{t("loading")}</p>}>
+            <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
               <Links navigation={props.navigation} locale={locale} client={props.client} scope={props.scope} incident={item.id} mission={id} />
             </Suspense>
           </RecoveryBoundary>}
@@ -112,7 +112,8 @@ export function MissionsPanel(props: Props & { item: Detail; connected?: boolean
     else setLocal(mission);
   }
   const query = api.useMissions();
-  const targets = places.useZones().data?.pages.flatMap(page => page.items) ?? [];
+  const targetZones = places.useZones();
+  const targets = targetZones.data?.pages.flatMap(page => page.items) ?? [];
   const rows = query.data?.pages.flatMap(page => page.items);
   const writer = !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE" &&
     user.permissions.includes("mission.create");
@@ -126,6 +127,7 @@ export function MissionsPanel(props: Props & { item: Detail; connected?: boolean
         priority: Number(values.priority), target_zone_id: values.target_zone_id ? z.uuid().parse(values.target_zone_id) : null });
       return t("done");
     }} />}</Heading>
+    {writer && targetZones.isLoading && <Skeleton shape="line" label={t("loading")} />}
     <Results locale={locale} query={query} empty={!rows?.length}>
       {rows?.map(row => <RecordRow key={row.id} icon={ListChecks} code={row.code} label={row.title} toggle={() => { select(selected === row.id ? undefined : row.id); }}
         expanded={selected === row.id && query.isSuccess && query.isFetchedAfterMount}

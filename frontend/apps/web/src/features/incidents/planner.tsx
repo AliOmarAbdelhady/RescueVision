@@ -2,7 +2,7 @@ import { MapPinned, RefreshCw, Route, Save } from "lucide-react";
 import { lazy, Suspense, useRef, useState } from "react";
 import { z } from "zod";
 import { ApiError, routes, teams, type Routes, type components } from "@rescuevision/api";
-import { Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
 import { ascii, describe, fill, Results } from "../common";
 import { degrees, pick, point, pointFields, type Locale, type Props } from "./manage";
 import { RoutePath } from "./routes";
@@ -89,7 +89,7 @@ export function Planner({ client, user, locale, scope, incident, mission, caseId
         {result.plan.options.length > 0 && <>
           <Action icon={MapPinned} expanded={map} label={t(map ? "compareClose" : "compareRoutes")} variant="secondary" onPress={() => { toggle(!map); }} />
           {map && <RecoveryBoundary locale={locale}>
-            <Suspense fallback={<p role="status">{t("loading")}</p>}>
+            <Suspense fallback={<Skeleton shape="map" label={t("loading")} />}>
               <Comparison locale={locale} client={client} incident={incident} scope={scope} options={result.plan.options} />
             </Suspense>
           </RecoveryBoundary>}

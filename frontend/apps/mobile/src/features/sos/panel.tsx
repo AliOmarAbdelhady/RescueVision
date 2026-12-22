@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui/native";
 import { ChevronDown, ChevronUp, CircleCheck, MapPinned, Radio, RefreshCw, Siren, Trash2, X } from "lucide-react-native";
 import { FieldReports } from "./reports";
 import { IngestStatus } from "../ingest/batches";
@@ -37,7 +38,7 @@ function Alerts({ client, scope, locale, incident }: Pick<Props, "client" | "loc
   }, [refetch]);
   return <View className="gap-3">
     <SectionHeading icon={Radio} label={locale.t("sosResponse")} />
-    <Status locale={locale} query={query} />
+    <Status shape="record" locale={locale} query={query} />
     {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{locale.t("noRecords")}</Text>}
     {query.isSuccess && rows?.map(row => <View key={row.id} className="gap-1 border-s-2 border-accent ps-3">
       <Text className="font-sans text-base font-semibold text-fg">{locale.t(row.status)}</Text>
@@ -86,7 +87,7 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
   return <View className="gap-4">
     {alerts && <FieldPanel tone="critical">
       <SectionHeading icon={Siren} label={t("sosAlerts")} />
-      {!saved && !queue.error && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}
+      {!saved && !queue.error && <Skeleton shape="history" label={t("loading")} />}
       {pending && pending.length >= limits.sos - 1 && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("sosCapacity")}</Text>}
       <Action icon={RefreshCw} label={t("sosSync")} disabled={queue.busy} variant="secondary"
         onPress={() => { queue.run().catch(report); }} />
@@ -114,7 +115,7 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
     </FieldPanel>}
     <FieldPanel motif="routes">
       <Text className="font-sans text-base font-medium text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
-      <Status query={query} locale={locale} />
+      <Status shape="record" query={query} locale={locale} />
       {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t(unassigned && !query.data.pages[0]?.items.length ? "unassigned" : "noIncidents")}</Text>}
       {query.isSuccess && unassigned && !query.data.pages[0]?.items.length && <Text className="text-center font-sans text-base text-fg-muted">{t("unassignedHelp")}</Text>}
       {!denied && rows?.map(row => <Action icon={MapPinned} key={row.id} label={row.name} pressed={selected === row.id}

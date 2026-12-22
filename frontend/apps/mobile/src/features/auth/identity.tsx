@@ -21,7 +21,7 @@ export function Identity({ user, session, locale, editable, hidden, complete }: 
   const close = () => { if (!busy) edit(false); };
   return <>
     <View className="flex-row items-center gap-3">
-      {editable && <ProfileAvatar user={user} />}
+      {editable && <ProfileAvatar locale={locale} user={user} />}
       <View className="flex-1 gap-1">
         <Text className="font-sans text-xl font-semibold text-fg">{user.full_name}</Text>
         {user.agency && <Text className="font-sans text-sm font-medium text-fg-muted">{user.agency.name}</Text>}

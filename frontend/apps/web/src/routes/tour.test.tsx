@@ -165,3 +165,36 @@ test("a demo citizen needs no phone", async () => {
   fireEvent.click(await view.findByRole("button", { name: t("demoCitizenStart") }));
   expect(await view.findByRole("heading", { name: t("citizenProfile") })).toBeTruthy();
 });
+
+test.each(["about", "start"] as const)("holds %s media space until the manifest arrives", async page => {
+  let release: (response: Response) => void = () => undefined;
+  const pending = new Promise<Response>(resolve => { release = resolve; });
+  vi.spyOn(window, "fetch").mockReturnValue(pending);
+  const view = render(<Tour page={page} />);
+  expect(view.container.querySelector("[data-skeleton] [data-film]")).toBeTruthy();
+  expect(view.container.querySelector("[data-skeleton] [data-slides]")).toBeTruthy();
+  expect(view.queryByText(t("filesMissing"))).toBeNull();
+  release(Response.json({}));
+  await waitFor(() => { expect(view.container.querySelector("[data-skeleton]")).toBeNull(); });
+  expect(view.getAllByText(t("filesMissing")).length).toBeGreaterThan(0);
+});
+
+test("poster, playback stalls and slide images settle independently", async () => {
+  vi.spyOn(window, "fetch").mockResolvedValue(Response.json(files));
+  const view = render(<Tour page="about" />);
+  const video = await view.findByLabelText(t("filmTitle"), { selector: "video" });
+  const frame = video.closest("[data-film]");
+  const picture = view.container.querySelector<HTMLImageElement>("[data-slides] img");
+  expect(frame?.querySelector("[data-skeleton]")).toBeTruthy();
+  fireEvent.loadedData(video);
+  expect(frame?.querySelector("[data-skeleton]")).toBeNull();
+  fireEvent.play(video);
+  fireEvent.waiting(video);
+  expect(frame?.querySelector("[data-skeleton]")).toBeTruthy();
+  fireEvent.playing(video);
+  expect(frame?.querySelector("[data-skeleton]")).toBeNull();
+  expect(view.container.querySelector("[data-slides] [data-skeleton]")).toBeTruthy();
+  if (!picture) throw new Error("Missing slide");
+  fireEvent.load(picture);
+  expect(view.container.querySelector("[data-slides] [data-skeleton]")).toBeNull();
+});

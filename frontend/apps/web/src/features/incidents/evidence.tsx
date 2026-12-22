@@ -6,7 +6,7 @@ import { Original } from "./original";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { z } from "zod";
 import { evidence, type Evidence } from "@rescuevision/api/src/imagery";
-import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results, useCommand } from "../common";
 import { Area } from "./area";
 import { pick, type Locale, type Props } from "./manage";
@@ -44,7 +44,7 @@ function Detection({ api, locale, id, writable }: Panel & { id: number }) {
       {query.fetchStatus === "idle" && <>
         <Action icon={MapPinned} expanded={mapped} label={t(mapped ? "hideDetection" : "showDetection")} variant="secondary" onPress={() => { show(!mapped); }} />
         {mapped && <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<p role="status">{t("loading")}</p>}>
+          <Suspense fallback={<Skeleton shape="map" label={t("loading")} />}>
             <DetectionMap id={String(id)} location={row.location} radius={row.location_error_m} locale={locale} />
           </Suspense>
         </RecoveryBoundary>}

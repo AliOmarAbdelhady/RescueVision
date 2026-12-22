@@ -1,7 +1,7 @@
 import { ImageIcon, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { intakePhoto, storageOrigin, type Gateway } from "@rescuevision/api";
-import { Action } from "@rescuevision/ui";
+import { PreviewImage, Action } from "@rescuevision/ui";
 import { describe, fill } from "../common";
 import type { Locale } from "./manage";
 
@@ -26,8 +26,7 @@ function Preview({ client, locale, ids, origin, id }: Props & { origin: string; 
     };
   }, [client, origin, ids, id]);
   if (failure) return <p role="alert">{describe(locale, failure.error).message}</p>;
-  if (!url) return <p role="status">{locale.t("loading")}</p>;
-  return <img src={url} alt={locale.t("intakePhotoAlt")} onError={() => { fail({ error: new Error("decode") }); }} />;
+  return <PreviewImage label={locale.t("loading")} src={url} alt={locale.t("intakePhotoAlt")} onError={() => { fail({ error: new Error("decode") }); }} />;
 }
 
 export function Photos({ client, locale, ids, origin }: Props & { origin: unknown }) {

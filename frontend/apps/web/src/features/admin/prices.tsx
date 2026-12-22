@@ -100,7 +100,7 @@ export function PriceTable({ row, locale }: { row: Profile; locale: Locale }) {
 function Detail({ api, locale, id }: Props & { id: string }) {
   const query = api.useDetail(id);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
-  return <Results query={query} locale={locale}>
+  return <Results shape="rates" query={query} locale={locale}>
     {row && <>
       <PriceTable row={row} locale={locale} />
       {!query.isFetching && <div key={query.dataUpdatedAt} data-toolbar="" className="flex flex-wrap gap-2">

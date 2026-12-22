@@ -1,7 +1,7 @@
 import { Activity, ClipboardList, ListChecks, MapPinned, Siren, TriangleAlert } from "lucide-react";
 import { useSearch } from "@tanstack/react-router";
 import { alerts, cases, missions, sos, useIncident, useIncidents, useLiveIncident } from "@rescuevision/api";
-import { Bearing, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Bearing, RecoveryBoundary } from "@rescuevision/ui";
 import { lazy, Suspense, type ReactNode } from "react";
 import { guidance } from "../livemap/guidance";
 import { Incidents } from "../incidents/incidents";
@@ -11,12 +11,16 @@ import { incidentSearch } from "../incidents/search";
 const LiveMap = lazy(() => import("../livemap/live-map"));
 
 type Context = Pick<Props, "client" | "scope" | "locale" | "user">;
-interface Query { isSuccess: boolean; isFetchedAfterMount: boolean; hasNextPage: boolean; data?: { pages: { items: unknown[] }[] } }
+interface Query { isLoading: boolean; isSuccess: boolean; isFetchedAfterMount: boolean; hasNextPage: boolean; data?: { pages: { items: unknown[] }[] } }
 
 function total(locale: Props["locale"], query?: Query) {
   if (!query?.isSuccess || !query.isFetchedAfterMount || !query.data) return "—";
   const count = query.data.pages.reduce((n, page) => n + page.items.length, 0);
   return count.toLocaleString(locale.locale) + (query.hasNextPage ? "+" : "");
+}
+
+function Count({ locale, query }: { locale: Props["locale"]; query?: Query }) {
+  return query?.isLoading ? <Skeleton shape="count" label={locale.t("loading")} /> : <bdi>{total(locale, query)}</bdi>;
 }
 
 function Metrics({ locale, active, values = [] }: Pick<Context, "locale"> & { active: Query; values?: Query[] }) {
@@ -31,7 +35,7 @@ function Metrics({ locale, active, values = [] }: Pick<Context, "locale"> & { ac
         <span data-gauge="" className="relative grid block-8 inline-8 shrink-0 place-items-center rounded-full bg-field">
           <Bearing /><Icon className={"block-4 inline-4 " + color} aria-hidden />
         </span>{locale.t(key)}</dt>
-      <dd className="text-2xl font-semibold tabular-nums"><bdi>{total(locale, index ? values[index-1] : active)}</bdi></dd>
+      <dd className="text-2xl font-semibold tabular-nums"><Count locale={locale} query={index ? values[index-1] : active} /></dd>
     </div>)}
   </dl>;
 }
@@ -46,6 +50,7 @@ function IncidentMetrics({ client, scope, locale, id, active }: Omit<Context, "u
 
 function ActivityFeed({ client, scope, locale, id }: Omit<Context, "user"> & { id: string }) {
   const query = alerts(client, scope, id).useAlerts("ACTIVE");
+  if (query.isLoading) return <Skeleton label={locale.t("loading")} />;
   if (!query.isSuccess || !query.isFetchedAfterMount) return null;
   const rows = query.data.pages.flatMap(page => page.items).slice(0, 3);
   if (!rows.length) return null;
@@ -68,7 +73,7 @@ export function Operations({ client, user, locale, inbox, children }: Pick<Props
   const props = { client, scope, locale, user, active, inbox };
   if (selection.incident) return <>{children}{inbox}</>;
   if (item && user.permissions.includes("incident.view")) return <CurrentOverview {...props} id={item.id} />;
-  return <Overview {...props} preview={<p role="status" className="flex items-center gap-3 py-6 text-fg-muted">
+  return <Overview {...props} preview={source.isLoading ? <Skeleton shape="live" label={locale.t("loading")} /> : <p role="status" className="flex items-center gap-3 py-6 text-fg-muted">
     <MapPinned aria-hidden />{locale.t(source.isPending ? "loading" : source.isError ? "mapUnavailable" : selection.status ? "noRecords" : "noActiveMap")}
   </p>} />;
 }
@@ -82,11 +87,11 @@ function CurrentOverview({ id, ...props }: OverviewProps & { id: string }) {
   const item = detail.isFetchedAfterMount && detail.data?.pages[0];
   if (live === "denied" || detail.isError || !item || !item.capabilities.operations) {
     const unavailable = live === "denied" || detail.isError || detail.fetchStatus === "paused";
-    return <Overview {...props} preview={<p role="status">{locale.t(unavailable ? "mapUnavailable" : item ? "headerOnly" : "loading")}</p>} />;
+    return <Overview {...props} preview={!unavailable && detail.isLoading ? <Skeleton shape="live" label={locale.t("loading")} /> : <p role="status">{locale.t(unavailable ? "mapUnavailable" : item ? "headerOnly" : "loading")}</p>} />;
   }
   return <Overview {...props} item={item} preview={<>
     <p className="flex items-center gap-2 text-sm text-fg-muted"><Activity aria-hidden className="block-4 inline-4 text-accent" />{locale.t(live)}</p>
-    <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+    <Suspense fallback={<Skeleton shape="live" label={locale.t("loading")} />}>
       <LiveMap key={item.id} client={client} scope={scope} user={user} locale={locale} incident={item.id}
         connection={guidance(live, detail)} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />
     </Suspense>

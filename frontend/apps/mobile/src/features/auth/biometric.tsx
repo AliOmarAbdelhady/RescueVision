@@ -2,9 +2,9 @@ import { Fingerprint, KeyRound } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import * as Local from "expo-local-authentication";
-import { Action, FieldPanel } from "@rescuevision/ui/native";
+import { Action, FieldPanel, Skeleton } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
-import type { Credentials } from "../services";
+import { demoBuild, type Credentials } from "../services";
 
 interface Props { store: Credentials; locale: ReturnType<typeof language> }
 
@@ -47,8 +47,9 @@ export function Unlock({ store, locale: { t }, children, citizen, start }: Props
     operation().then(() => { set("ready"); }).catch(() => { set("retry"); });
   }
   if (state === "ready") return children;
-  return <View className="mx-5 my-10"><FieldPanel>
-    {state === "busy" ? <Text accessibilityLiveRegion="polite" className="font-sans text-base text-fg">{t("loading")}</Text> : <>
+  return <View className="mx-5 my-10"><FieldPanel tone="identity">
+    {state === "busy" ? <Skeleton shape={citizen ? demoBuild ? "citizenDemo" : "citizen" : demoBuild ? "demo" : "form"}
+      hint={demoBuild ? t(citizen ? "demoCitizenHint" : "demoFieldHint") : undefined} label={t("loading")} /> : <>
       <Text accessibilityRole="alert" className="font-sans text-base text-fg">{t("bioLocked")}</Text>
       <Action icon={Fingerprint} label={t("bioPrompt")} onPress={() => { run(() => store.unlock(t("bioPrompt"))); }} />
       <Action icon={Fingerprint} variant="secondary" label={t("bioDevice")} onPress={() => { run(async () => {

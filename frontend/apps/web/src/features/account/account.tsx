@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "@tanstack/react-form";
 import { account, ApiError, profileKey, useProfile, type Gateway, type Profile } from "@rescuevision/api";
 import { moment, type language } from "@rescuevision/i18n";
-import { Bearing, Action, Field, phoneDigits } from "@rescuevision/ui";
+import { Skeleton, Bearing, Action, Field, phoneDigits } from "@rescuevision/ui";
 import { checks, fields, initial, limits, submit, type Mode } from "./model";
 
 import { Avatar, storePortrait } from "./avatar";
@@ -81,7 +81,7 @@ function Form({ citizen, enroll, notice, client, locale, user, complete, mode, s
       }}>
       {user && <>
         <Bearing />
-        <Suspense fallback={<p role="status">{t("loading")}</p>}>
+        <Suspense fallback={<Skeleton shape="form" label={t("loading")} />}>
           <ProfileHeader user={user} locale={locale} disabled={disabled} />
         </Suspense>
       </>}
@@ -113,7 +113,7 @@ function Form({ citizen, enroll, notice, client, locale, user, complete, mode, s
   );
 }
 
-export function Account({ entry, citizen, client, locale, children }: Props & { entry?: ReactNode; children?: (user: Profile, identity: ReactNode) => ReactNode }) {
+export function Account({ entry, entryPending, citizen, client, locale, children }: Props & { entry?: ReactNode; entryPending?: ReactNode; children?: (user: Profile, identity: ReactNode) => ReactNode }) {
   const { t } = locale;
   const cache = useQueryClient();
   const [mode, setMode] = useState<Mode>();
@@ -174,7 +174,8 @@ export function Account({ entry, citizen, client, locale, children }: Props & { 
       setLeaving(false);
     }
   }
-  if (query.isPending || leaving) return <p data-loading="" role="status">{t("loading")}</p>;
+  if (leaving || query.isPending && !query.isFetching) return <p role="status">{t("loading")}</p>;
+  if (query.isPending) return entryPending ?? <Skeleton shape="form" label={t("loading")} />;
   if (challenge) return <Proof locale={locale} cancel={() => { setRemoteFailure(true); setChallenge(undefined); }}
     verify={async (kind, code) => {
       try { complete({ user: await challenge.verify(kind, code) }); }

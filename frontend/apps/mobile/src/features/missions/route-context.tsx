@@ -1,3 +1,4 @@
+import { Skeleton } from "@rescuevision/ui/native";
 import { AlertTriangle, ChevronDown, ChevronUp, Layers, Map, Minus, Route } from "lucide-react-native";
 import { Suspense, useState } from "react";
 import { Text, View } from "react-native";
@@ -49,8 +50,8 @@ function Surface({ points, locale, groups = [] }: Input & { groups?: Group[] }) 
   return <View className="gap-3">
     {!!groups.length && <Text className="font-sans text-sm text-fg-muted">{t("fieldContextPages")}</Text>}
     <RecoveryBoundary locale={locale}>
-      <Suspense fallback={<Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}>
-        {shapes ? <FieldMap points={points} shapes={shapes} layers={groups.flatMap(entry => entry.rows.map(() => entry.layer))}
+      <Suspense fallback={<Skeleton shape="map" label={t("loading")} />}>
+        {shapes ? <FieldMap loading={t("loading")} points={points} shapes={shapes} layers={groups.flatMap(entry => entry.rows.map(() => entry.layer))}
           lang={locale.locale} unavailable={t("mapUnavailable")} /> : <Text className="font-sans text-base text-fg">{t("mapUnavailable")}</Text>}
       </Suspense>
     </RecoveryBoundary>
@@ -60,7 +61,7 @@ function Surface({ points, locale, groups = [] }: Input & { groups?: Group[] }) 
         {groups.length > 1 && <Text accessibilityRole="header" className={layer === "roads" ?
           "font-sans text-base font-semibold text-severity-critical" : layer === "hazards" ?
           "font-sans text-base font-semibold text-gold" : "font-sans text-base font-semibold text-accent"}>{t(labels[layer])}</Text>}
-        <Status locale={locale} query={query} />
+        <Status shape="action" locale={locale} query={query} />
         {query.fetchStatus === "paused" && <Text className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text>}
         {fresh && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
         {rows.map(item => <Text key={item.id} className="border-bs border-border pbs-3 font-sans text-base text-fg">{item.label}</Text>)}

@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/src/theme.css" />
     <title>RescueVision</title>
     <meta name="description" content="One live picture of a disaster for police, EMS, fire and government: damage maps, people who need help, hazard alerts and safe routes." />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
@@ -23,7 +24,15 @@
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div aria-hidden="true" class="grid min-block-dvh place-items-center">
+        <div data-skeleton="startup" class="relative inline-full max-inline-md px-5">
+          <div aria-hidden="true" class="relative grid gap-4 overflow-hidden">
+            <i class="block-9 inline-1/2"></i><i class="block-12 rounded-lg"></i><i class="block-12 rounded-lg"></i>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

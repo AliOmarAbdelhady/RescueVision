@@ -1,3 +1,4 @@
+import { Picture } from "@rescuevision/ui";
 import { useEffect, useRef } from "react";
 
 // A small saccade towards the pointer, then return to centre. The gaze is
@@ -46,7 +47,7 @@ export function Iris() {
     };
   }, []);
   return <div data-lens="iris" className="relative grid block-scope inline-scope place-items-center rounded-full border border-accent/30 bg-surface/35 backdrop-blur-sm">
-    <img ref={eye} src="/iris.webp" className="block-52 inline-52 rounded-full" alt="" />
+    <Picture ref={eye} src="/iris.webp" className="block-52 inline-52 rounded-full" alt="" />
     <span data-aperture="" />
   </div>;
 }

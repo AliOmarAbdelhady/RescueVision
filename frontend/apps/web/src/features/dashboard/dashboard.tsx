@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { ApiError, InvalidPreset, usePreset, type Gateway, type Layout, type Profile, type Widget } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Bearing, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Bearing, RecoveryBoundary } from "@rescuevision/ui";
 import { Operations } from "./operations";
 import { describe } from "../common";
 import { Incidents } from "../incidents/incidents";
@@ -17,7 +17,7 @@ const Menu = lazy(async () => ({ default: (await import("../admin/administration
 function Administration(props: Props & { supplemental?: boolean }) {
   const allowed = props.user.permissions.some(permission => permission === "team.manage" || permission === "rule.manage" || permission === "model.manage" || permission === "cost.edit_profile" ||
     (!props.supplemental && (permission === "agency.manage" || permission === "user.manage")));
-  return allowed ? <Suspense fallback={<p role="status">{props.locale.t("loading")}</p>}>
+  return allowed ? <Suspense fallback={<Skeleton shape="rows" label={props.locale.t("loading")} />}>
     <Menu {...props} />
   </Suspense> : null;
 }
@@ -50,7 +50,7 @@ function Body({ name, client, user, locale, layers }: Props & { name: Key; layer
     case "agencies":
     case "audit_log":
     case "users":
-    case "teams": return <Suspense fallback={<p role="status">{locale.t("loading")}</p>}>
+    case "teams": return <Suspense fallback={<Skeleton shape="rows" label={locale.t("loading")} />}>
       <DirectoryWidget name={name} client={client} user={user} locale={locale} />
     </Suspense>;
     case "incident_map": return <MapSlot locale={locale} layers={layers} />;
@@ -61,7 +61,7 @@ function Body({ name, client, user, locale, layers }: Props & { name: Key; layer
 export function Dashboard({ client, user, locale, inbox }: Props & { inbox?: ReactNode }) {
   const { t } = locale;
   const query = usePreset(client, { channel: "web", actor: user.id, agency: user.agency?.id });
-  if (query.isPending) return <p role="status">{t("loading")}</p>;
+  if (query.isPending) return query.isFetching ? <Skeleton shape={user.permissions.includes("incident.view") ? "dashboard" : "rows"} label={t("loading")} /> : null;
   if (query.error) {
     const message = query.error instanceof InvalidPreset ? t("presetInvalid") : describe(locale, query.error).message;
     const denied = query.error instanceof ApiError && query.error.status === 401;
