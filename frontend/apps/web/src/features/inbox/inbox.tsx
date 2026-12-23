@@ -5,7 +5,7 @@ import { inbox, type Gateway, type Notification, type Profile } from "@rescuevis
 import { notificationText, type language } from "@rescuevision/i18n";
 import { Action, Command } from "@rescuevision/ui";
 import { describe, Results } from "../common";
-import { InboxFrame, InboxWait, note } from "./ghost";
+import { InboxFrame, InboxWait, note, notes } from "./ghost";
 
 type Locale = ReturnType<typeof language>;
 interface Props { client: Gateway; user: Profile; locale: Locale }
@@ -54,7 +54,7 @@ export function InboxPanel({ client, user, locale }: Props) {
       return t("done");
     }} />}
     <Results locale={locale} query={query} empty={!rows?.length} pending={<InboxWait locale={locale} unread={unread} />}>
-      <ul className="divide-y divide-border">
+      <ul className={notes}>
         {rows?.map(row => <Row key={row.id} row={row} locale={locale} api={api} command={command} open={open} />)}
       </ul>
     </Results>

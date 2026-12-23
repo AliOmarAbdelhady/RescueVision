@@ -26,14 +26,14 @@ export function StatusTabs({ locale, status, select }: { locale: Locale; status:
 export function ListItem({ code, name, type, severity, state, note }: {
   code: ReactNode; name: ReactNode; type: ReactNode; severity: ReactNode; state: ReactNode; note?: ReactNode;
 }) {
-  return <li className="grid min-inline-0 items-center gap-2 py-3 @2xl:grid-cols-6 @2xl:gap-4">
-    <bdi className="wrap-anywhere font-mono text-sm text-fg-muted">{code}</bdi>
-    <div className="flex min-inline-0 items-center gap-2 @2xl:col-span-3">
+  return <li className="relative grid min-inline-0 items-center gap-2 py-3 @2xl:flex @2xl:gap-4">
+    <bdi className="wrap-anywhere @2xl:me-3 @2xl:shrink-0 font-mono text-sm text-fg-muted">{code}</bdi>
+    <div className="flex min-inline-0 items-center gap-2 @2xl:grow">
       {name}
-      <ChevronRight aria-hidden className="block-4 inline-4 shrink-0 text-accent rtl:rotate-180" />
+      <ChevronRight aria-hidden className="block-4 inline-4 shrink-0 text-accent @2xl:absolute @2xl:inset-e-3 rtl:rotate-180" />
     </div>
-    <div className="text-sm @2xl:col-span-2">
-      <div className="flex flex-wrap items-center gap-2"><span>{type}</span>{severity}
+    <div className="shrink-0 text-sm @2xl:pe-8">
+      <div className="flex flex-wrap items-center gap-2 @2xl:justify-end"><span>{type}</span>{severity}
         <span className="rounded-full border border-border bg-field px-3 py-1 text-xs font-medium">{state}</span>
       </div>
       {note}

@@ -60,11 +60,8 @@ function List({ client, scope, incident, locale, writable }: Panel & { writable:
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<SlipGhost icon={Activity}><p className="text-sm font-medium"><Bone size="lg" /></p><Slab className="block-1.5 inline-full rounded-full" /></SlipGhost>}>
     {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-      <Action icon={Activity} expanded={selected === row.id} variant="secondary" label={row.id} disabled={busy} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <strong>{t(row.job_type)}</strong>
-        <time className="text-sm text-fg-muted" dateTime={row.queued_at}>{new Date(row.queued_at).toLocaleString(locale.locale)}</time>
-      </div>
+      <Action icon={Activity} expanded={selected === row.id} variant="secondary" label={t(row.job_type) + " · " + new Date(row.queued_at).toLocaleString(locale.locale)} disabled={busy} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+      <bdi className="font-mono text-xs text-fg-muted">{row.id}</bdi>
       {selected === row.id ? <ImportJob initial={row.id} kind={row.job_type} api={api.jobs} locale={locale} lock={lock} writable={writable} /> :
         <JobProgress locale={locale} status={row.status} percent={row.progress_pct} />}
     </article>)}

@@ -20,12 +20,14 @@ export function InboxFrame({ locale, unread = true, select = () => undefined, ch
   </section>;
 }
 
+// A wide page shows the notes in two columns.
+export const notes = "divide-y divide-border @5xl:grid @5xl:grid-cols-2 @5xl:gap-x-8 @5xl:divide-y-0 @5xl:*:border-bs @5xl:*:border-border";
 export const note = "grid min-inline-0 content-start gap-2 py-4";
 // In the unread list every row is unread, so its mark and the button above the rows are known.
 export function InboxWait({ locale, unread = true }: { locale: Locale; unread?: boolean }) {
   return <>
     {unread && <Known icon={CheckCheck} label={locale.t("markAllRead")} />}
-    <ul className="divide-y divide-border">{times(3, index => <li key={index} data-unread={unread || undefined} className={note}>
+    <ul className={notes}>{times(3, index => <li key={index} data-unread={unread || undefined} className={note}>
       <p className="text-sm"><Bone size="md" /></p>
       <span className="font-semibold"><Bone words={index % 2 ? 6 : 3} /></span>
       <p><Bone words={index % 2 ? 9 : 8} /></p>

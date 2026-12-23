@@ -12,12 +12,12 @@ const cards = [
 
 export function MetricCards({ locale, value }: { locale: Locale; value: (index: number) => ReactNode }) {
   return <dl data-metrics="" className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-    {cards.map(([key, Icon, color], index) => <div key={key} className="flex min-inline-0 flex-wrap items-center gap-2 rounded-xl border border-border bg-glass px-4 py-3 shadow-rim">
+    {cards.map(([key, Icon, color], index) => <div key={key} className="flex min-inline-0 items-center gap-2 rounded-xl border border-border bg-glass px-4 py-3 shadow-rim sm:max-lg:flex-col sm:max-lg:items-stretch sm:max-lg:justify-between">
       <dt className="me-auto flex items-center gap-2 text-sm font-medium">
         <span data-gauge="" className="relative grid block-8 inline-8 shrink-0 place-items-center rounded-full bg-field">
           <Bearing /><Icon className={"block-4 inline-4 " + color} aria-hidden />
         </span>{locale.t(key)}</dt>
-      <dd className="min-inline-8 text-end text-2xl font-semibold tabular-nums">{value(index)}</dd>
+      <dd className="shrink-0 text-end text-2xl font-semibold tabular-nums sm:max-lg:text-start">{value(index)}</dd>
     </div>)}
   </dl>;
 }

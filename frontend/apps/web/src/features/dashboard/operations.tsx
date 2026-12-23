@@ -66,7 +66,7 @@ export function Operations({ client, user, locale, inbox, children }: Pick<Props
   const props = { client, scope, locale, user, active, inbox };
   if (selection.incident) return <>{children}{inbox}</>;
   if (item && user.permissions.includes("incident.view")) return <CurrentOverview {...props} id={item.id} />;
-  return <Overview {...props} waiting={source.isLoading} preview={source.isLoading ? <MapWait user={user} locale={locale} /> : <p role="status" className="flex items-center gap-3 py-6 text-fg-muted">
+  return <Overview {...props} waiting={source.isLoading} preview={source.isLoading ? <MapWait user={user} locale={locale} /> : <p role="status" data-vacant="" className="grid place-content-center justify-items-center gap-3 rounded-lg border border-border p-6 text-center text-fg-muted">
     <MapPinned aria-hidden />{locale.t(source.isPending ? "loading" : source.isError ? "mapUnavailable" : selection.status ? "noRecords" : "noActiveMap")}
   </p>} />;
 }

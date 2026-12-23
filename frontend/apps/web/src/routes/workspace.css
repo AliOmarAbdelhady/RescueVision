@@ -262,7 +262,8 @@
   #workspace [data-footer] { @apply border-none pbs-0 text-xs; }
   /* The page-level alert already names the danger; one red bar is enough. */
   [data-body]:has(> aside) #incidents aside:has(> [role=alert]) { @apply hidden; }
-  [data-command] > div:has([data-choice]) { @apply self-end; }
+  [data-command] > div:has([data-choice], > [data-floating]) { @apply self-end; }
+  [data-command] [data-choice] select { @apply min-block-14; }
   [data-panel] aside [role=alert] { @apply text-sm; }
 }
 
@@ -314,6 +315,16 @@
   [data-grade=MAJOR] { @apply bg-severity-high; }
   [data-grade=DESTROYED] { @apply bg-severity-critical; }
   [data-grade=UNCLASSIFIED] { @apply bg-fg-muted; }
+  /* No incident to draw: the drawing says it is a calm state and not a broken map. */
+  [data-vacant] { @apply relative isolate min-block-52 overflow-hidden bg-field/50; }
+  [data-vacant] > svg { @apply block-7 inline-7 text-accent; }
+  [data-vacant]::before {
+    content: "";
+    @apply pointer-events-none absolute inset-0 -z-10 bg-accent/25;
+    mask: url(/compass.svg) center / auto 130% no-repeat, radial-gradient(circle closest-side, transparent 34%, currentColor 62%);
+    mask-composite: intersect;
+  }
+  [data-overview]:has([data-vacant]) #incident_map { @apply block-full content-stretch; grid-template-rows: auto 1fr; }
   [data-map-grid] {
     background-image: linear-gradient(to right, var(--rs-border) --spacing(0.25), transparent --spacing(0.25)),
       linear-gradient(to bottom, var(--rs-border) --spacing(0.25), transparent --spacing(0.25));
@@ -338,11 +349,13 @@
     [data-overview] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, 1fr); }
     [data-overview] [data-activity] { @apply col-span-1; }
     [data-overview]:has(#incidents [data-command]) #incident_map { @apply col-span-2; }
+    [data-overview]:has([data-vacant]) { @apply items-stretch; }
+    [data-overview]:has([data-vacant]) #incidents { @apply block-full; }
     [data-overview]:has(:is([data-map-grid],#live_map)) :is(#incidents, [data-activity], #incident_map) {
       block-size: max(--spacing(144), calc(100dvh - --spacing(84)));
       @apply overflow-y-auto;
     }
-    [data-overview]:has([data-map-grid]) #incidents:has([data-command]) { @apply block-auto; }
+    [data-overview]:has(:is([data-map-grid],#live_map)) #incidents:has([data-command]) { @apply block-auto; }
     #workspace [data-overview] #incident_map:has(:is([data-map-grid],#live_map)) { grid-template-rows: auto auto minmax(0,1fr); }
     [data-overview] #incident_map :is(#live_map, [data-skeleton], [data-ghost]) { block-size: 100%; }
     [data-overview] #incident_map [data-ghost] { grid-template-rows: minmax(0, 1fr); }
@@ -451,6 +464,8 @@
       mask: url(/sector.svg) center 63% / auto 32% no-repeat;
     }
     [data-panel]:not(#incidents), [data-widget]:not(#dispatch,#incident_map) { @apply bg-surface-raised/85; }
+    /* The light photos are busy, so a panel full of words lets less of them through. */
+    html[data-theme="light"] :is([data-panel]:not(#incidents),[data-widget]:not(#dispatch,#incident_map)) { @apply bg-surface-raised/94; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
     [data-bearing] { @apply hidden; }

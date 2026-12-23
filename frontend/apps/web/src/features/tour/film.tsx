@@ -263,9 +263,10 @@ export function Film({ film, locale, keys, control, onNext, start, keep }: {
 
       {!failed && ((!begun && poster !== film.poster) || (waiting && playing)) && <Skeleton fill label={t("loading")}><Scene kind="film" /></Skeleton>}
       {!begun && !failed && <button type="button" onClick={toggle} aria-label={t("filmPlay")}
-        className="absolute inset-0 grid place-items-center bg-brand-night/20">
-        <span className="grid block-20 inline-20 place-items-center rounded-full bg-accent text-surface shadow-overlay transition-transform duration-(--duration-enter) group-hover/film:scale-105">
-          <Play aria-hidden className="ms-1 block-9 inline-9 fill-current" />
+        className="absolute inset-0 grid grid-rows-5 bg-brand-night/20">
+        {/* The button sits on the pupil of the eye, so the name under it stays readable. */}
+        <span className="row-span-3 grid block-14 inline-14 place-items-center place-self-center sm:block-20 sm:inline-20 rounded-full bg-accent text-surface shadow-overlay transition-transform duration-(--duration-enter) group-hover/film:scale-105">
+          <Play aria-hidden className="ms-1 block-6 inline-6 fill-current sm:block-9 sm:inline-9" />
         </span>
       </button>}
       {jump && <span key={jump.key} data-jump="" aria-hidden className={"pointer-events-none absolute inset-bs-1/2 grid block-16 inline-16 -translate-y-1/2 place-items-center rounded-full bg-brand-night/60 font-semibold tabular-nums " + (jump.by < 0 ? "inset-s-1/8" : "inset-e-1/8")}>

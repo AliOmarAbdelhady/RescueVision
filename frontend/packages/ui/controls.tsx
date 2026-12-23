@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Eye, EyeOff, type LucideIcon } from "lucide-react";
+import { Check, ChevronDown, Eye, EyeOff, FileCheck, FileUp, FolderUp, type LucideIcon } from "lucide-react";
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import type { ActionProps, FieldProps } from "./shared";
 import { Bone, type BoneSize } from "./skeleton";
@@ -118,24 +118,35 @@ export function Field({ label, value, onChange, maxLength, error, secret, passwo
 export function FileField({ label, accept, disabled, choose }: {
   label: string; accept: string; disabled: boolean; choose: (file?: File) => void;
 }) {
-  return <LabeledControl label={label}>
-    {control => <input {...control} type="file" accept={accept} disabled={disabled}
-      onChange={event => { choose(event.currentTarget.files?.[0]); }} />}
-  </LabeledControl>;
+  const [name, keep] = useState<string>();
+  return <Drop label={label} name={name}><input type="file" aria-label={label} className={pick} accept={accept} disabled={disabled}
+    onChange={event => { const file = event.currentTarget.files?.[0]; keep(file?.name); choose(file); }} /></Drop>;
+}
+
+// The browser writes its own words on a file input, in its own language. The input covers this field instead,
+// so a click, a dropped file and the keyboard still reach it.
+const pick = "absolute inset-0 block-full inline-full cursor-pointer opacity-0 disabled:cursor-not-allowed";
+function Drop({ label, name, folder, children }: { label: string; name?: string; folder?: boolean; children: ReactNode }) {
+  const Icon = name ? FileCheck : folder ? FolderUp : FileUp;
+  return <div data-drop="" className="relative flex min-block-14 inline-full max-inline-xl min-inline-0 items-center gap-3 rounded-xl border border-dashed border-field-edge bg-field px-4 py-2 text-fg transition-colors hover:border-accent has-disabled:opacity-60 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
+    <Icon aria-hidden className="block-5 inline-5 shrink-0 text-accent" />
+    <span aria-hidden className="grid min-inline-0 text-sm font-medium wrap-anywhere">{label}{name && <bdi className="font-normal text-fg-muted">{name}</bdi>}</span>
+    {children}
+  </div>;
 }
 
 // The folder picker has no standard attribute. Browsers without it fall back to choosing files.
 export function FilesField({ label, accept, disabled, folder, choose }: {
   label: string; accept?: string; disabled?: boolean; folder?: boolean; choose: (files: File[]) => void;
 }) {
-  return <LabeledControl label={label}>
-    {control => <input {...control} type="file" multiple accept={accept} disabled={disabled}
+  return <Drop label={label} folder={folder}>
+    <input type="file" aria-label={label} className={pick} multiple accept={accept} disabled={disabled}
       ref={element => { element?.toggleAttribute("webkitdirectory", Boolean(folder)); }}
       onChange={event => {
         const files = Array.from(event.currentTarget.files ?? []);
         // Let the same folder be chosen again.
         event.currentTarget.value = "";
         if (files.length) choose(files);
-      }} />}
-  </LabeledControl>;
+      }} />
+  </Drop>;
 }

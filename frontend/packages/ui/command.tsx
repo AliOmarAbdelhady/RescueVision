@@ -132,7 +132,7 @@ export function Command({ locale, label, primary, inputs = [], run, describe, af
         }}
       </form.Field>)}
       <form.Subscribe selector={state => state.isSubmitting}>
-        {working => <div className="grid gap-2 sm:flex sm:flex-wrap">
+        {working => <div className="grid grid-cols-2 gap-2 *:justify-center sm:flex sm:flex-wrap">
           <Action submit icon={working ? LoaderCircle : destructive ? Icon : Check} destructive={destructive}
             label={t(working ? "loading" : "continueAction")} disabled={working} onPress={() => undefined} />
           <Action icon={X} variant="secondary" label={t("cancel")} disabled={working} onPress={close} />

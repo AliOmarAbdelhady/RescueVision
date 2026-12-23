@@ -84,7 +84,7 @@ export function AboutLead({ locale: { t } }: { locale: Locale }) {
 }
 export function StartLead({ locale: { t } }: { locale: Locale }) {
   return <>
-    <div className="grid gap-2">
+    <div data-lead="" className="grid gap-2">
       <p className="font-display text-3xl font-bold tracking-tight text-balance sm:text-5xl">{t("demoTitle")}</p>
       <p className="text-lg text-fg-muted">{t("startLead")}</p>
     </div>

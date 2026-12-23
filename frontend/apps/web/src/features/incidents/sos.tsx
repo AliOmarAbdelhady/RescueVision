@@ -22,7 +22,7 @@ function Alert({ row, locale }: { row: SosAlert; locale: Locale }) {
   return <>
     <p className={row.status === "TRIGGERED" ? "font-semibold text-severity-critical" : "font-semibold"}>{t(row.status)}</p>
     {row.message && <p><bdi>{row.message}</bdi></p>}
-    <p className="font-mono text-sm">{place}</p>
+    <p className="text-sm tabular-nums">{place}</p>
     <p className="text-sm text-fg-muted tabular-nums">{raised}</p>
     {acknowledged && <p className="text-sm text-fg-muted tabular-nums">{acknowledged}</p>}
     {resolved && <p className="text-sm text-fg-muted tabular-nums">{resolved}</p>}
