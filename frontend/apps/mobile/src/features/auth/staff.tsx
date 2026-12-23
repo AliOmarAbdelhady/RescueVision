@@ -293,10 +293,10 @@ export function Staff({ store, session, locale, citizen }: Props) {
       </> : <>
       {user && store && !busy && !problem && <BiometricSetting store={store} locale={locale} />}
       <View className="flex-row flex-wrap items-center justify-between">
-        {user && !user.mfa_enabled && !busy && <Action icon={ShieldCheck} variant="quiet" label={t("mfaStart")}
+        {user && !user.mfa_enabled && <Action icon={ShieldCheck} variant="quiet" disabled={busy} label={t("mfaStart")}
           onPress={() => { restrict({ actor: user.id, required: false }); }} />}
-        <Action icon={RefreshCw} variant="quiet" disabled={busy} label={t(problem ? "retry" : "refresh")}
-          onPress={() => { reload(value => value + 1); }} />
+        <View className="ms-auto"><Action icon={RefreshCw} variant="quiet" disabled={busy} label={t(problem ? "retry" : "refresh")}
+          onPress={() => { reload(value => value + 1); }} /></View>
       </View>
       </>}
     </>}
