@@ -7,6 +7,7 @@ import { fill, Results } from "../common";
 import Canvas, { bounds, webgl } from "../map/canvas";
 import { areaFeatures, routeLine, type Collection } from "../map/features";
 import type { Props } from "./manage";
+import { MapGhost } from "../ghosts";
 
 type Options = Awaited<ReturnType<Routes["plan"]>>["options"];
 type Input = Omit<Props, "user"> & { incident: string; options: Options };
@@ -30,7 +31,7 @@ function Context({ lines, selected, select, client, scope, incident, locale, bbo
   const shapes = areaFeatures(rows.map(row => ({ id: row.id, geom: row.footprint, height: row.height_m })));
   const raised = shapes?.features.some(feature => feature.properties.height !== undefined) ?? false;
   const data: Collection = { ...lines, features: [...(shapes?.features ?? []), ...lines.features] };
-  return <Results shape="map" query={query} locale={locale}>
+  return <Results query={query} locale={locale} pending={<MapGhost />}>
     {query.isSuccess && query.fetchStatus === "idle" && <>
       <p>{t(raised ? "compareExtent" : "buildingHeightsMissing")}</p>
       <Canvas data={data} raised={raised} selected={selected} select={select} locale={locale} label={t("compareRoutes")} />

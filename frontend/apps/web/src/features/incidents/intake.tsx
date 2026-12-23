@@ -5,11 +5,13 @@ import { CompareCases } from "./intake-cases";
 import { Photos } from "./intake-photos";
 import { cases, type Cases, intake, type Intake, type components } from "@rescuevision/api";
 import { coordinates, requestStates } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui";
+import { Bone, Action } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import { RecordRow } from "../record";
 import type { Locale, Props } from "./manage";
 import type { Navigation } from "./search";
+import { FactsGhost, Lines, Tools } from "../ghosts";
+import { RecordGhost } from "../record";
 
 interface Panel { client: Props["client"]; api: Intake; locale: Locale }
 type Report = components["schemas"]["Intake"];
@@ -25,9 +27,8 @@ function Summary({ row, locale }: { row: Report; locale: Locale }) {
 
 function Queue({ api, locale, choose }: Omit<Panel, "client"> & { choose: (id: string) => void }) {
   const query = api.useQueue();
-  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{locale.t("loading")}</p>;
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
-  return <Results query={query} locale={locale} empty={!rows?.length}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={!rows?.length} pending={<RecordGhost icon={MessageSquareWarning} code count={4} meta={["sm", "sm", "md"]} opens />}>
     {rows?.map(row => <RecordRow key={row.id} icon={MessageSquareWarning} code={row.id.slice(-6).toUpperCase()} label={locale.t(row.request_type)}
       toggle={() => { choose(row.id); }} meta={<>
         {row.people_count !== null && <span>{fill(locale.t("caseCount"), { count: row.people_count.toLocaleString(locale.locale) })}</span>}
@@ -60,9 +61,8 @@ function Compare({ client, api, locale, row, records, writable }: Panel & { row:
 function Detail({ client, api, locale, id, primary, records, writable, review }: Panel & { id: string; primary?: boolean; records?: Cases; writable?: boolean; review?: Review }) {
   const { t } = locale;
   const query = api.useRequest(id);
-  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
   const row = query.isSuccess ? query.data : undefined;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<article className="grid gap-2 rounded-lg bg-surface-raised p-3"><h4><Bone size="lg" /></h4><Lines sizes={["xl", "xl"]} /><FactsGhost count={5} /><Tools sizes={["md", "lg"]} /></article>}>
     {row && <article className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
       <h4 className="flex flex-wrap items-baseline gap-2">{t(row.request_type)} <bdi title={row.id} className="font-mono text-xs font-normal text-fg-muted">{row.id.slice(-6).toUpperCase()}</bdi></h4>
       <p className="text-sm text-fg-muted">{t("citizenId")} · <bdi className="font-mono">{row.citizen_id}</bdi></p>

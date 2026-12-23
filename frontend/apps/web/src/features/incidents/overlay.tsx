@@ -8,6 +8,7 @@ import Canvas, { webgl } from "../map/canvas";
 import { areaFeatures, type AreaGeometry } from "../map/features";
 import { Results } from "../common";
 import type { Locale } from "./manage";
+import { MapGhost } from "../ghosts";
 
 type Layer = typeof layers[number];
 type Api = ReturnType<typeof mapProducts>;
@@ -67,7 +68,7 @@ function Places({ rows, locale }: { rows: Rows; locale: Locale }) {
 
 function Snapshot({ api, names, area, locale }: Props) {
   const query = api.useOverlay(names, area);
-  return <Results shape="map" query={query} locale={locale} empty={query.data?.length === 0}>
+  return <Results query={query} locale={locale} empty={query.data?.length === 0} pending={<MapGhost />}>
     {query.fetchStatus === "paused" && <p role="status">{locale.t("stale")}</p>}
     {query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" &&
       <Places rows={query.data} locale={locale} />}

@@ -5,6 +5,7 @@ import { lifecycle, sos, type SosAlert } from "@rescuevision/api";
 import { Command, type Input } from "@rescuevision/ui";
 import { fill, Heading, Results, useCommand } from "../common";
 import type { Detail, Locale, Props } from "./manage";
+import { SosWait } from "./ghosts";
 
 const resolution = (t: Locale["t"]): Input => ({ key: "note", label: t("resolutionNote"), limit: 500,
   schema: z.union([z.literal(""), z.string().trim().min(1).max(500)]) });
@@ -37,13 +38,12 @@ export function SosPanel(props: Props & { item: Detail }) {
   const [changes] = useState(() => lifecycle(client, scope));
   const command = useCommand({ api: changes, locale });
   const query = api.useAlerts();
-  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   const responder = item.participation_status === "ACTIVE" && !item.is_historical
     && item.status !== "CLOSED" && user.permissions.includes("sos.respond");
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("sosAlerts")}>
     <Heading title={t("sosAlerts")} />
-    <Results locale={locale} query={query} empty={rows?.length === 0}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} locale={locale} query={query} empty={rows?.length === 0} pending={<SosWait responder={responder} />}>
       {rows && rows.length > 0 && <div className="grid min-inline-0 gap-3 @3xl:grid-cols-2">{rows.map(row => <article key={row.id} data-sos={row.status} className="grid content-start gap-1.5 rounded-xl border border-border bg-field/40 p-4">
         <Alert row={row} locale={locale} />
         {responder && row.status !== "RESOLVED" && <div data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2 pbs-2">

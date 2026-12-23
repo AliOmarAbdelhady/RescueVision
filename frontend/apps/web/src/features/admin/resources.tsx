@@ -5,6 +5,8 @@ import { z } from "zod";
 import type { components, Directory, Profile, Teams } from "@rescuevision/api";
 import { Action, Command, Select, type Input } from "@rescuevision/ui";
 import { type AdminProps, ascii, Heading, Results, roleLabel, text, useCommand, value } from "../common";
+import { RowGhost } from "../ghosts";
+import { MembersWait, TeamsWait, VehiclesWait } from "./ghosts";
 
 type Team = components["schemas"]["Team"];
 interface Props { api: Teams; directory?: Directory; user: Profile; locale: AdminProps["locale"] }
@@ -65,7 +67,7 @@ function AddResponder(props: Roster & { person?: components["schemas"]["UserOut"
 function Responders(props: Roster) {
   const query = props.api.useResponders(props.team.agency_id);
   const rows = query.data?.pages.flatMap(page => page.items);
-  return <Results locale={props.locale} query={query} empty={!rows?.length}>
+  return <Results locale={props.locale} query={query} empty={!rows?.length} pending={<RowGhost icon={UserRoundPlus} note="sm" />}>
     {query.isSuccess && rows?.map(person => <div data-row="" key={person.id}><AddResponder {...props} person={person} /></div>)}
   </Results>;
 }
@@ -85,7 +87,7 @@ function Members(props: Roster) {
         {open && <div><Responders {...props} /></div>}
       </>}
     </Writer></Heading>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<MembersWait locale={locale} writer={props.user.permissions.includes("team.manage")} />}>
       {rows?.map(row => <div key={row.id} data-toolbar="" data-row="" className="flex min-inline-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="me-auto grid min-inline-0">
           <span className="flex flex-wrap items-center gap-2">
@@ -140,7 +142,7 @@ export function TeamsPanel(props: Props) {
           return t("done");
         }} />
     </Writer></Heading>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<TeamsWait />}>
       {rows?.map(row => <RecordRow key={row.id} icon={UsersRound} label={row.name}
         meta={<>{t(row.team_type)} · {t(row.status)}</>}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
@@ -196,7 +198,7 @@ export function VehiclesPanel(props: Props) {
         return t("done");
       }} />
     </Writer></Heading>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<VehiclesWait />}>
       {rows?.map(row => <div key={row.id} data-toolbar="" data-row="" className="flex min-inline-0 flex-wrap items-center gap-3">
         <Truck aria-hidden className="block-5 inline-5 shrink-0 text-accent" />
         <span className="me-auto text-sm font-semibold"><bdi>{row.call_sign}</bdi></span>

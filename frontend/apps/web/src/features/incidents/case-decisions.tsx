@@ -5,6 +5,7 @@ import type { AssistanceCase, Cases } from "@rescuevision/api";
 import { Command, Invalid } from "@rescuevision/ui";
 import { describe, Results, useCommand } from "../common";
 import type { Locale } from "./manage";
+import { Knob } from "../ghosts";
 
 interface Props { api: Cases; locale: Locale; row: AssistanceCase; assign: boolean }
 type Decide = (write: () => Promise<unknown>) => Promise<string>;
@@ -15,7 +16,7 @@ function Assignment({ api, locale, row, decide }: Props & { decide: Decide }) {
   const query = api.useMissions();
   const available = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items)
     .filter(mission => mission.incident_id === row.incident_id && mission.status !== "CANCELLED" && mission.status !== "COMPLETED") : [];
-  return <Results query={query} locale={locale} empty={!available.length}>
+  return <Results query={query} locale={locale} empty={!available.length} pending={<Knob size="lg" />}>
     {!query.isFetching && <Command icon={UserRoundPlus} {...command} label={t("caseAssign")} inputs={[{
       key: "mission_id", label: t("caseChooseMission"), schema: z.uuid(), limit: 36,
       choices: available.map(item => ({ value: item.id, label: item.code + " · " + item.title })),

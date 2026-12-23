@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ClipboardList, LogOut, RefreshCw, X, LifeBuoy, ShieldCheck } from "lucide-react";
+import { LogOut, RefreshCw, X, LifeBuoy, ShieldCheck } from "lucide-react";
 import { ApiError, citizenSession, demoSession, servedRoot, intent, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Skeleton, Bearing, Action, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
+import { Action, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
 import { Help } from "./help";
 import { RequestHistory } from "./history";
+import { CitizenGhost, CitizenTitle, ServiceChoices, ServicesFrame } from "./ghost";
 
 type Locale = ReturnType<typeof language>;
 type Verify = Awaited<ReturnType<CitizenSession["request"]>>;
@@ -33,27 +34,16 @@ function Services({ session, locale, profile, logout, busy }: {
   useEffect(() => () => { cache.clear(); }, [cache]);
   const child = { api, locale, close: () => { select(undefined); } };
   return <QueryClientProvider client={cache}>
-    <section data-services="" className="grid min-inline-0 gap-5">
-      <div data-identity="" className="flex flex-wrap items-center gap-3">
-        <Bearing />
-        <div className="me-auto grid gap-2">
-          <h2 className="text-2xl font-semibold">{t("citizenProfile")}</h2>
-          <p className="flex items-center gap-2 text-sm text-fg-muted">
-            {profile.phone_verified_at && <ShieldCheck aria-hidden className="block-5 inline-5 text-accent" />}
-            {t(profile.phone_verified_at ? "citizenVerified" : "citizenUnverified")}
-          </p>
-        </div>
-        <Action icon={LogOut} variant="secondary" label={t("logout")} disabled={busy} onPress={logout} />
-      </div>
+    <ServicesFrame locale={locale} busy={busy} logout={logout} state={<>
+      {profile.phone_verified_at && <ShieldCheck aria-hidden className="block-5 inline-5 text-accent" />}
+      {t(profile.phone_verified_at ? "citizenVerified" : "citizenUnverified")}
+    </>}>
       <RecoveryBoundary locale={locale}>
         {screen === "help" ? <Help {...child} submission={submission} /> :
           screen === "history" ? <RequestHistory {...child} /> :
-          <div data-panel="" className="grid gap-3 sm:grid-cols-2">
-            <Action icon={LifeBuoy} label={t("helpStart")} disabled={busy} onPress={() => { select("help"); }} />
-            <Action icon={ClipboardList} variant="secondary" disabled={busy} label={t("citizenRequests")} onPress={() => { select("history"); }} />
-          </div>}
+          <ServiceChoices locale={locale} busy={busy} choose={select} />}
       </RecoveryBoundary>
-    </section>
+    </ServicesFrame>
   </QueryClientProvider>;
 }
 
@@ -128,10 +118,9 @@ export default function Citizen({ demo, locale, leave }: { demo?: boolean; local
     return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", check); };
   }, [session, expiry]);
   if (profile) return <Services {...{ session, locale, profile, logout, busy }} />;
+  if (demo && opening && !error && !logoutFailed) return <CitizenGhost demo locale={locale} />;
   return <section data-access="" className="grid min-inline-0 gap-5">
-    <h2 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
-      <LifeBuoy aria-hidden className="block-6 inline-6 shrink-0 text-gold" />{t("citizenEntry")}
-    </h2>
+    <CitizenTitle locale={locale} />
     {busy && !opening && <p role="status">{t("loading")}</p>}
     {logoutFailed && <p role="alert">{t("citizenLogoutFailure")}</p>}
     {error && <p role="alert">{t(error.key)}</p>}
@@ -139,9 +128,7 @@ export default function Citizen({ demo, locale, leave }: { demo?: boolean; local
       <Action icon={RefreshCw} disabled={busy} label={t("retry")} onPress={() => { submit().catch(fail); }} />
       <Action icon={LogOut} disabled={busy} variant="secondary" label={t("logout")} onPress={logout} />
     </> : demo ? <>
-      {opening && !error && !logoutFailed
-        ? <Skeleton shape="hint" hint={t("demoCitizenHint")} label={t("loading")} />
-        : <p>{t("demoCitizenHint")}</p>}
+      <p>{t("demoCitizenHint")}</p>
       <Action icon={LifeBuoy} disabled={busy} label={t("demoCitizenStart")} onPress={() => { borrow().catch(fail); }} />
       <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("demoSwitch")} onPress={leave} />
     </> : <>

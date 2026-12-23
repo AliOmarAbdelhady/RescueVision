@@ -8,6 +8,7 @@ import { areaFeatures } from "../map/features";
 import type { Locale } from "./manage";
 import { decodeMosaic } from "./mosaic-data";
 import type { Source } from "./tiles";
+import { PictureGhost } from "../ghosts";
 
 export default function Mosaic({ locale, open }: { locale: Locale; open: (signal: AbortSignal) => Promise<Source> }) {
   const note = useRef<HTMLParagraphElement>(null);
@@ -38,7 +39,7 @@ export default function Mosaic({ locale, open }: { locale: Locale; open: (signal
   const edge = mosaic && areaFeatures([{ id: "outline", geom: { type: "LineString", coordinates: [...mosaic.coordinates, mosaic.coordinates[0]] } }]);
   if (error) return <p role="alert">{error}</p>;
   return <>
-    {ready ? <p tabIndex={-1} ref={note}>{t(mosaic ? "mosaicNote" : "mosaicOnly")}</p> : <Skeleton shape="media" label={t("loading")} />}
+    {ready ? <p tabIndex={-1} ref={note}>{t(mosaic ? "mosaicNote" : "mosaicOnly")}</p> : <Skeleton label={t("loading")}><PictureGhost /></Skeleton>}
     <canvas hidden={!ready || Boolean(mosaic)} ref={canvas} className="max-inline-full" role="img" aria-label={t("mosaicTitle")} />
     {mosaic && edge && <Canvas mosaic={mosaic} data={edge} locale={locale} label={t("mosaicTitle")}
       select={() => { note.current?.focus(); }} />}

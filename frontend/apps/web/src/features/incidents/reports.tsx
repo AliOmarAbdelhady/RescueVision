@@ -5,10 +5,12 @@ import { FileText } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
 import { reports, snapshot, useSharedReports, type Reports } from "@rescuevision/api/src/reports";
-import { Action, Command, RecoveryBoundary } from "@rescuevision/ui";
+import { Bone, times, Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, fill, Results } from "../common";
 import { RecordRow } from "../record";
 import type { Locale, Props } from "./manage";
+import { Known, cycle } from "../ghosts";
+import { ReportsWait, strip, ReportWait } from "./shelf-ghosts";
 
 interface Panel { actor?: Props["user"]; locale: Locale; api: Reports }
 type Source = Omit<Props, "user">;
@@ -46,8 +48,7 @@ function Detail({ actor, api, locale, id }: Panel & { id: string }) {
   const failure = refused?.at === query.dataUpdatedAt && refused.reason;
   const row = !failure && query.isSuccess && query.isFetchedAfterMount && query.data;
   const { t } = locale;
-  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<ReportWait locale={locale} />}>
     {failure && <p role="alert">{failure} {t("reportRecheck")}</p>}
     {row && <>
       <h3><bdi>{row.title}</bdi></h3>
@@ -81,7 +82,7 @@ function List({ actor, api, locale }: Panel) {
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <>
     {rows && actor?.permissions.includes("report.generate") && <Draft api={api} locale={locale} />}
-    <Results query={query} locale={locale} empty={rows?.length === 0}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<ReportsWait locale={locale} writer={actor?.permissions.includes("report.generate")} />}>
     {rows?.map(row => <RecordRow key={row.id} icon={FileText} label={row.title} expanded={id === row.id} toggle={() => { select(id === row.id ? undefined : row.id); }}
       meta={id === row.id ? undefined : <span>{locale.t(row.report_type)} · {locale.t(row.status)}</span>}>
       <Detail actor={actor} id={row.id} locale={locale} api={api} />
@@ -93,7 +94,7 @@ function Received({ client, scope, locale }: Source) {
   const query = useSharedReports(client, scope);
   const [chosen, select] = useState<string>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
-  return <Results query={query} locale={locale} empty={rows?.length === 0}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={times(3, index => <article key={index} className={strip}><Known icon={FileText} name={cycle(index)} expanded={false} /><p><Bone size="lg" /></p></article>)}>
     {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
       <Action icon={FileText} expanded={chosen === row.id && query.fetchStatus === "idle"} label={row.title} variant="secondary" disabled={query.fetchStatus !== "idle"}
         onPress={() => { select(chosen === row.id ? undefined : row.id); }} />

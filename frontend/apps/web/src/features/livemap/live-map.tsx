@@ -8,6 +8,7 @@ import { webgl } from "../map/canvas";
 import { activeRoute, guidance, type Guidance } from "./guidance";
 import { PlaceCard } from "./card";
 import { LayerPanel, SearchBox } from "./controls";
+import { mapChip as chip, mapDock, mapFrame, MapScene, mapShelf } from "./ghost";
 import { Flag, Markers, type Mark } from "./markers";
 import { MissionRoute } from "./mission-route";
 import { framing, mapDuration } from "../map/layout";
@@ -17,7 +18,6 @@ import { Planner, request, useFleet, type End, type Trip } from "./planner";
 import { Stage, type Surface, type Tap } from "./stage";
 
 const pinned: readonly Place["layer"][] = ["case", "sos", "unit", "mission", "facility", "hazard", "alert", "asset"];
-const chip = "flex min-block-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-glass px-4 text-sm font-semibold shadow-panel hover:bg-field focus-visible:outline-2 focus-visible:outline-accent";
 const none: never[] = [];
 
 export default function LiveMap(props: Props & { incident: string; writable: boolean; connection: Guidance }) {
@@ -132,7 +132,7 @@ export default function LiveMap(props: Props & { incident: string; writable: boo
       route={current.mission && !crew ? () => { follow({ mission: current.mission ?? "", title: current.title }); choose(undefined); } : undefined} /> :
       sent ? <MissionRoute connection={routing} query={route} title={sent.title} own={crew} locale={locale} show={go} close={() => { follow(null); }} /> : undefined;
 
-  return <section ref={shell} id="live_map" tabIndex={-1} aria-label={t("liveMap")} className="@container relative scroll-p-15 block-176 min-inline-0 overflow-hidden rounded-xl border border-border bg-surface text-fg">
+  return <section ref={shell} id="live_map" tabIndex={-1} aria-label={t("liveMap")} className={mapFrame}>
     <Stage shell={shell} locale={locale} label={t("liveMap")} box={box} raised={raised} features={features} visible={onMap} plan={lines} chosen={trip ? rank : 1} tap={tap} surface={surface} open={open}>
       {surface && <>
         <Markers surface={surface} selected={current?.id} select={next => { take(next); }}
@@ -143,7 +143,7 @@ export default function LiveMap(props: Props & { incident: string; writable: boo
         {looks.length > 1 && <Photographs locale={locale} client={client} scope={scope} incident={incident} surface={surface} view={view} fail={blur} />}
       </>}
     </Stage>
-    <div data-dock={side ? "open" : ""} className="pointer-events-none absolute inset-bs-3 inset-be-20 start-3 z-20 flex flex-col gap-2 inline-88">
+    <div data-dock={side ? "open" : ""} className={mapDock}>
       <div className="pointer-events-auto"><SearchBox locale={locale} places={places} choose={next => { take(next); go(next.at); }} /></div>
       {!side && <div className="pointer-events-auto flex flex-wrap gap-2">
         {planner && <button type="button" className={chip} onClick={() => { follow(null); plan({ picking: "start" }); }}><Route aria-hidden className="block-5 inline-5" />{t("mapDirections")}</button>}
@@ -152,12 +152,13 @@ export default function LiveMap(props: Props & { incident: string; writable: boo
       </div>}
       {side && <div className="pointer-events-auto min-block-0 overflow-y-auto overscroll-contain rounded-xl border border-border bg-glass p-4 shadow-panel backdrop-blur-panel">{side}</div>}
     </div>
-    <div className="absolute inset-be-3 start-3 z-20 max-inline-full">
+    <div className={mapShelf}>
       <LayerPanel locale={locale} visible={visible} counts={counts} raised={raised} raise={raise} view={view} look={look} photographs={looks}
         toggle={name => { show(visible.includes(name) ? visible.filter(item => item !== name) : [...visible, name]); }} />
     </div>
-    {query.isLoading && <Skeleton shape="overlay" label={t("loading")} />}
-    {!query.isLoading && (query.isPending || !query.isFetchedAfterMount) && <p role="status" className="absolute inset-0 grid place-items-center">{t(query.fetchStatus === "paused" ? "mapUnavailable" : "loading")}</p>}
+    {(query.isPending || !query.isFetchedAfterMount) && (query.fetchStatus === "paused" ?
+      <p role="status" className="absolute inset-0 grid place-items-center">{t("mapUnavailable")}</p> :
+      <Skeleton fill label={t("loading")}><MapScene /></Skeleton>)}
     {blurred && <p role="alert" className="absolute inset-be-20 start-3 z-20 rounded-lg bg-glass px-3 py-2 text-sm">{t("mapPhotoFailed")}</p>}
   </section>;
 }

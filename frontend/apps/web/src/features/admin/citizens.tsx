@@ -5,6 +5,7 @@ import { citizenAdmin, type CitizenAdmin, type Gateway, type Profile } from "@re
 import { coordinates, requestStates } from "@rescuevision/i18n";
 import { Action, Command } from "@rescuevision/ui";
 import { Results, useCommand, value, type AdminProps } from "../common";
+import { ReportCards } from "./ghosts";
 
 interface Panel { api: CitizenAdmin; locale: AdminProps["locale"] }
 
@@ -33,7 +34,7 @@ function CitizenHistory({ api, locale, citizenId }: Panel & { citizenId: string 
         return t("citizenUnblockedStatus");
       }} />
     </div>
-    <Results query={query} locale={locale} empty={!rows?.length}>
+    <Results query={query} locale={locale} empty={!rows?.length} pending={<ReportCards />}>
       {rows?.map(row => <article key={row.id} className="grid gap-1 rounded-lg bg-surface-raised p-3 wrap-anywhere">
         <strong>{t(row.request_type)} · {t(requestStates[row.status])}</strong>
         <time className="text-sm text-fg-muted tabular-nums" dateTime={row.created_at}>
@@ -52,7 +53,7 @@ function UnmatchedQueue({ api, locale, inspect }: Panel & { inspect: (citizenId:
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <section className="grid gap-3" aria-label={t("unmatchedQueue")}>
     <h3 className="text-lg font-semibold">{t("unmatchedQueue")}</h3>
-    <Results query={query} locale={locale} empty={!rows?.length}>
+    <Results query={query} locale={locale} empty={!rows?.length} pending={<ReportCards detailed />}>
       {rows?.map(row => <article key={row.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong>{t(row.request_type)} · {t(requestStates[row.status])}</strong>

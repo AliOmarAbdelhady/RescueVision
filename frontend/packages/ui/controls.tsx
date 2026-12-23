@@ -1,6 +1,7 @@
 import { Check, ChevronDown, Eye, EyeOff, type LucideIcon } from "lucide-react";
 import { useId, useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import type { ActionProps, FieldProps } from "./shared";
+import { Bone, type BoneSize } from "./skeleton";
 
 const actions = {
   primary: "max-inline-full justify-self-start min-block-11 min-inline-11 cursor-pointer rounded-lg bg-accent shadow-none px-4 py-2 text-sm font-semibold wrap-anywhere text-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60",
@@ -19,16 +20,19 @@ interface ButtonProps extends ActionProps, ActionAppearance {
   pressed?: boolean;
   subject?: string;
 }
+// Loading states only: a button that is not decided yet, or whose words are the missing data.
+// `bone` is the length of those words; `true` takes the length of the label.
+interface Waiting { pending?: boolean; bone?: BoneSize | number | true }
 
 export function Action({ label, onPress, disabled, variant = "primary", submit, expanded, pressed,
-  icon: Icon, compact, destructive, subject }: ButtonProps) {
+  icon: Icon, compact, destructive, subject, pending, bone }: ButtonProps & Waiting) {
   const short = Boolean(Icon && compact && !subject);
-  return <button data-action={variant} type={submit ? "submit" : "button"} className={actions[variant]} aria-expanded={expanded} aria-pressed={pressed}
+  return <button data-action={variant} data-pending={pending} type={submit ? "submit" : "button"} className={actions[variant]} aria-expanded={expanded} aria-pressed={pressed}
     data-destructive={destructive ? true : undefined} data-compact={short || undefined} data-subject={subject ? "" : undefined}
     title={short || subject ? label : undefined} aria-label={short || subject ? label : undefined}
     disabled={disabled} onClick={onPress}>
     {Icon && <Icon data-glyph="" aria-hidden className="block-4.5 inline-4.5 shrink-0" />}
-    {subject ? <bdi className="min-inline-0 grow text-start">{subject}</bdi> : short ? <span>{label}</span> : label}
+    {subject ? <bdi className="min-inline-0 grow text-start">{subject}</bdi> : short ? <span>{label}</span> : bone ? <span>{bone === true ? <Bone>{label}</Bone> : typeof bone === "number" ? <Bone words={bone} /> : <Bone size={bone} />}</span> : label}
     {expanded !== undefined && <ChevronDown data-chevron="" aria-hidden className="block-4 inline-4 shrink-0" />}
   </button>;
 }

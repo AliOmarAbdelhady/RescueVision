@@ -1,8 +1,13 @@
 import { lazy, Suspense, type ReactNode } from "react";
+import { useSearch } from "@tanstack/react-router";
 import { ApiError, InvalidPreset, usePreset, type Gateway, type Layout, type Profile, type Widget } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Skeleton, Bearing, RecoveryBoundary } from "@rescuevision/ui";
 import { Operations } from "./operations";
+import { DashboardGhost } from "./ghost";
+import { AdminFrame, panelsOf } from "../admin/frame";
+import { DirectoryGhost } from "../admin/ghosts";
+import { incidentSearch } from "../incidents/search";
 import { describe } from "../common";
 import { Incidents } from "../incidents/incidents";
 import { MapPlacement, MapSlot } from "../map/slot";
@@ -15,9 +20,8 @@ const DirectoryWidget = lazy(() => import("../admin/widget"));
 const Menu = lazy(async () => ({ default: (await import("../admin/administration")).Administration }));
 
 function Administration(props: Props & { supplemental?: boolean }) {
-  const allowed = props.user.permissions.some(permission => permission === "team.manage" || permission === "rule.manage" || permission === "model.manage" || permission === "cost.edit_profile" ||
-    (!props.supplemental && (permission === "agency.manage" || permission === "user.manage")));
-  return allowed ? <Suspense fallback={<Skeleton shape="rows" label={props.locale.t("loading")} />}>
+  const panels = panelsOf(props.user, Boolean(props.supplemental));
+  return panels.length ? <Suspense fallback={<AdminFrame locale={props.locale} panels={panels} select={() => undefined} />}>
     <Menu {...props} />
   </Suspense> : null;
 }
@@ -50,7 +54,7 @@ function Body({ name, client, user, locale, layers }: Props & { name: Key; layer
     case "agencies":
     case "audit_log":
     case "users":
-    case "teams": return <Suspense fallback={<Skeleton shape="rows" label={locale.t("loading")} />}>
+    case "teams": return <Suspense fallback={<Skeleton label={locale.t("loading")}><DirectoryGhost name={name} locale={locale} user={user} /></Skeleton>}>
       <DirectoryWidget name={name} client={client} user={user} locale={locale} />
     </Suspense>;
     case "incident_map": return <MapSlot locale={locale} layers={layers} />;
@@ -60,8 +64,9 @@ function Body({ name, client, user, locale, layers }: Props & { name: Key; layer
 
 export function Dashboard({ client, user, locale, inbox }: Props & { inbox?: ReactNode }) {
   const { t } = locale;
+  const selection = useSearch({ strict: false, select: incidentSearch });
   const query = usePreset(client, { channel: "web", actor: user.id, agency: user.agency?.id });
-  if (query.isPending) return query.isFetching ? <Skeleton shape={user.permissions.includes("incident.view") ? "dashboard" : "rows"} label={t("loading")} /> : null;
+  if (query.isPending) return query.isFetching ? <DashboardGhost locale={locale} user={user} incident={selection.incident !== undefined} /> : null;
   if (query.error) {
     const message = query.error instanceof InvalidPreset ? t("presetInvalid") : describe(locale, query.error).message;
     const denied = query.error instanceof ApiError && query.error.status === 401;

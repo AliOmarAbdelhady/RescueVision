@@ -35,4 +35,4 @@ export function PhoneProof(props: Omit<Parameters<typeof PhoneForm>[0], "Action"
 export * from "./citizen-fields";
 
 export * from "./profile";
-export { Picture, PreviewImage, Skeleton, type SkeletonShape } from "./skeleton";
+export { Bone, Picture, PreviewImage, Scene, Skeleton, Slab, times, type BoneSize } from "./skeleton";

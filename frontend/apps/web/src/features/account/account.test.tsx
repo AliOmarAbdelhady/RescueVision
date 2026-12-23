@@ -5,14 +5,15 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { gateway } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { afterEach, expect, test, vi } from "vitest";
+import { Skeleton } from "@rescuevision/ui";
 import { Account } from "./account";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function screen(send: (request: Request) => Promise<Response>) {
   const client = gateway({ baseUrl: "https://console.example", send });
   return render(<QueryClientProvider client={new QueryClient()}>
-    <Account client={client} locale={language("ar")}>
+    <Account client={client} locale={language("ar")} waiting={<Skeleton label={language("ar").t("loading")}>{null}</Skeleton>}>
       {(_, identity) => <><nav>{identity}</nav><span>protected</span></>}
     </Account>
   </QueryClientProvider>);
@@ -37,10 +38,20 @@ test("Arabic login preserves input after a denial and validates before sending",
 });
 
 test("loading and access denial never expose account fields", async () => {
+  vi.stubGlobal("localStorage", { getItem: () => "yes", setItem: vi.fn(), removeItem: vi.fn() });
   const view = screen(() => Promise.resolve(new Response(null, { status: 403 })));
   expect(view.getByRole("status")).toBeTruthy();
+  expect(view.queryByRole("textbox")).toBeNull();
   expect(await view.findByRole("alert")).toBeTruthy();
   expect(view.queryByRole("textbox")).toBeNull();
+});
+
+test("a first visitor can type while the session is still being checked", async () => {
+  const user = userEvent.setup();
+  const view = screen(() => new Promise<Response>(() => undefined));
+  await user.type(view.getByLabelText("البريد الإلكتروني للعمل"), "user@example.org");
+  expect(view.getByDisplayValue("user@example.org")).toBeTruthy();
+  expect(view.queryByText("protected")).toBeNull();
 });
 
 test("failed remote sign-out drops the local profile and warns the user", async () => {

@@ -2,9 +2,11 @@ import { Clock3, X } from "lucide-react";
 import { Area } from "./area";
 import { useEffect, useState } from "react";
 import { positions, type LatestPosition, type Positions, type PositionSample } from "@rescuevision/api";
-import { Action } from "@rescuevision/ui";
+import { Bone, times, Action } from "@rescuevision/ui";
 import { fill, Heading, Results } from "../common";
 import { type Locale, type Props } from "./manage";
+import { Known, Lines, slip } from "../ghosts";
+import { DetailWait } from "./shelf-ghosts";
 
 interface Range { user_id: string; from: string; to: string }
 interface Panel { api: Positions; locale: Locale }
@@ -28,7 +30,7 @@ function History({ api, locale, range }: Panel & { range: Range }) {
   });
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={locale.t("positionHistory")}>
     <h4 className="font-semibold">{title}</h4>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<DetailWait lines={["lg", "md", "lg", "md"]} />}>
       <ol className="grid gap-2">{rows?.map(row => <li key={row.id}><Fix row={row} locale={locale} /></li>)}</ol>
     </Results>
   </section>;
@@ -48,7 +50,7 @@ function Latest({ api, locale, bbox }: Panel & { bbox: string }) {
     const end = Date.now();
     select({ user_id, from: new Date(end - 3600000).toISOString(), to: new Date(end).toISOString() });
   }
-  return <Results locale={locale} query={query} empty={!rows?.length}>
+  return <Results locale={locale} query={query} empty={!rows?.length} pending={times(3, index => <article key={index} className={slip}><span className="font-mono text-sm"><Bone size="xl" /></span><Lines sizes={["lg", "md"]} /><Known icon={Clock3} label={locale.t("positionHistory")} /></article>)}>
     {rows?.map(row => <article className="grid gap-2 rounded-lg bg-surface-raised p-3" key={row.user_id}>
       <bdi className="wrap-anywhere font-mono text-sm">{row.user_id}</bdi>
       {(row.is_stale || row.age_seconds * 1000 + Math.max(0, now - row.receivedAt) > 300000) && <strong className="text-severity-high">{t("positionOld")}</strong>}

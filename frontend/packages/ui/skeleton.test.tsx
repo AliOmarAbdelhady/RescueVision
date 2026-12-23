@@ -2,17 +2,46 @@
 import { cleanup, render, fireEvent } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { language } from "@rescuevision/i18n";
-import { Picture, PreviewImage, Skeleton } from "./skeleton";
+import { Bone, Picture, PreviewImage, Scene, Skeleton, Slab } from "./skeleton";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-test("a single translated status owns the region and geometry stays decorative", () => {
+test("a single translated status owns the region and its layout stays silent", () => {
   const label = language("ar").t("loading");
-  const view = render(<Skeleton label={label} shape="dashboard" />);
+  const view = render(<Skeleton label={label}>
+    <h2>{language("ar").t("missions")}</h2><Bone size="lg" /><Slab className="block-10 inline-10" />
+    <Skeleton label={label}><button type="button">{language("ar").t("refresh")}</button><Scene kind="map" /></Skeleton>
+  </Skeleton>);
   const node = view.getByRole("status");
-  expect(node.textContent).toBe(label);
-  expect(node.querySelectorAll('[aria-hidden="true"] [data-metrics] > div')).toHaveLength(5);
-  expect(node.querySelector("button")).toBeNull();
+  expect(node.querySelector(".sr-only")?.textContent).toBe(label);
+  expect(node.querySelectorAll(".sr-only")).toHaveLength(1);
+  const layout = node.querySelector("[data-ghost]");
+  expect(layout?.getAttribute("aria-hidden")).toBe("true");
+  expect(layout?.hasAttribute("inert")).toBe(true);
+  expect(view.queryByRole("heading")).toBeNull();
+  expect(view.queryByRole("button")).toBeNull();
+});
+
+test("a missing sentence wraps like text and a known word keeps its own width", () => {
+  const view = render(<p><Bone words={3} /><Bone>{language("en").t("missions")}</Bone></p>);
+  const [sentence, word] = view.container.querySelectorAll('[data-bone="text"]');
+  expect(sentence?.textContent.split(" ")).toHaveLength(3);
+  expect(word?.textContent).toBe(language("en").t("missions"));
+});
+
+test("a skeleton that replaces a visible one does not fade in again", () => {
+  const clock = vi.spyOn(performance, "now").mockReturnValue(1_000);
+  const label = language("en").t("loading");
+  const view = render(<Skeleton key="account" label={label}>{null}</Skeleton>);
+  expect(view.getByRole("status").hasAttribute("data-continued")).toBe(false);
+  clock.mockReturnValue(2_000);
+  view.rerender(<Skeleton key="data" label={label}>{null}</Skeleton>);
+  expect(view.getByRole("status").hasAttribute("data-continued")).toBe(true);
+  clock.mockReturnValue(2_010);
+  view.unmount();
+  clock.mockReturnValue(9_000);
+  expect(render(<Skeleton label={label}>{null}</Skeleton>).getByRole("status").hasAttribute("data-continued")).toBe(false);
+  clock.mockRestore();
 });
 
 test("the sweep pauses outside the viewport and releases the observer on unmount", () => {
@@ -23,7 +52,7 @@ test("the sweep pauses outside the viewport and releases the observer on unmount
     observe = vi.fn();
     disconnect = disconnect;
   });
-  const view = render(<Skeleton label={language("en").t("loading")} />);
+  const view = render(<Skeleton label={language("en").t("loading")}>{null}</Skeleton>);
   const region = view.getByRole("status");
   notify([{ isIntersecting: false }]);
   expect(region.hasAttribute("data-away")).toBe(true);

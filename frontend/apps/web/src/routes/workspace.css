@@ -227,7 +227,8 @@
   [data-results]:has(> [data-record], > [data-row]) > [data-footer] { @apply mbs-3; }
   [data-row] { @apply min-block-12 border-bs border-border px-2 py-2 first:border-bs-0; }
   /* A lone form has nothing to refresh, unless loading it failed. */
-  [data-results]:has(> [data-tool]):not(:has(> :is([data-record],[data-row],[role=alert]))) > [data-footer] { @apply hidden; }
+  [data-results]:has(> [data-tool]):not(:has(> :is([data-record],[data-row],[role=alert]))) > [data-footer],
+  [data-results]:has([data-ghost] > [data-tool]:only-child) > [data-footer] { @apply hidden; }
   /* Names in the other script still start on the reading side. */
   #workspace :is(li,article) > bdi { @apply justify-self-start; }
   [data-toolbar] > [data-tool], [data-unread] [data-tool] { @apply max-inline-full shrink-0; }
@@ -244,7 +245,7 @@
   [data-toolbar]:not([data-row]) > p { @apply order-1 basis-full text-sm text-fg-muted; }
   /* A panel's main action sits beside its title until its form opens. */
   @media (width >= theme(--breakpoint-sm)) {
-    [data-widget]:has(> h2 + :is([data-tool],[data-results]) > [data-action="primary"], > h2 + [data-results] > [data-tool] > [data-action="primary"]) {
+    [data-widget]:has(> h2 + :is([data-tool],[data-results]) > [data-action="primary"], > h2 + [data-results] > [data-tool] > [data-action="primary"], > h2 + [data-results] [data-ghost] > [data-tool]:only-child) {
       grid-template-columns: 1fr auto;
       > * { @apply col-span-full; }
       > h2 { @apply col-span-1 self-center; }
@@ -283,10 +284,10 @@
   [data-body] > aside { @apply bg-glass py-2; }
   [data-metrics] > div:first-child { @apply col-span-full sm:col-span-1; }
   [data-metrics] > div { @apply motion-safe:transition-transform motion-safe:hover:-translate-y-0.5; }
-  [data-overview] :is(#incidents,#notifications > section) { @apply content-start gap-3 p-4; }
+  [data-overview] :is(#incidents,#notifications > section, #notifications [data-ghost] > section) { @apply content-start gap-3 p-4; }
   #workspace [data-overview] h2 { @apply text-lg; }
   [data-overview] [data-segments] > [data-action] { @apply min-block-9 px-1 text-xs; }
-  [data-overview] #notifications > section { @apply border-none bg-transparent shadow-none; }
+  [data-overview] :is(#notifications, #notifications [data-ghost]) > section { @apply border-none bg-transparent shadow-none; }
   [data-overview] [data-register] > li { @apply border-s-2 border-gold bg-field/60; }
   [data-overview] [data-register] > li:hover { @apply bg-field; }
   [data-overview] #incident_map { @apply content-start p-4; }
@@ -342,7 +343,8 @@
     }
     [data-overview]:has([data-map-grid]) #incidents:has([data-command]) { @apply block-auto; }
     #workspace [data-overview] #incident_map:has(:is([data-map-grid],#live_map)) { grid-template-rows: auto auto minmax(0,1fr); }
-    [data-overview] #live_map { block-size: 100%; }
+    [data-overview] #incident_map :is(#live_map, [data-skeleton], [data-ghost]) { block-size: 100%; }
+    [data-overview] #incident_map [data-ghost] { grid-template-rows: minmax(0, 1fr); }
     [data-overview] [data-cartography] { @apply flex min-block-0 flex-col; }
     [data-overview] [data-map-grid] { @apply min-block-52 flex-1; }
     #incident_map [data-cartography] [data-map-grid] { @apply block-96; }
@@ -438,7 +440,7 @@
       @apply border-border/80 bg-surface-raised/85 shadow-panel backdrop-blur-panel backdrop-saturate-125;
       background-image: linear-gradient(140deg, --alpha(var(--rs-accent) / 3%), transparent 40%);
     }
-    html[data-theme="light"] :is([data-panel]:not(#notifications > section),[data-widget]:not(#dispatch),[data-body] > nav,[data-activity],dialog[data-appearance]) {
+    html[data-theme="light"] :is([data-panel]:not(#notifications section),[data-widget]:not(#dispatch),[data-body] > nav,[data-activity],dialog[data-appearance]) {
       @apply shadow-rim;
     }
     [data-metrics] > div { @apply border-bs-border bg-surface-raised/85 shadow-none backdrop-blur-sm; }

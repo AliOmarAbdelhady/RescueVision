@@ -5,6 +5,8 @@ import { ApiError, useActiveAlerts, type Gateway, type Profile } from "@rescuevi
 import { Action } from "@rescuevision/ui";
 import { Results } from "../common";
 import type { Locale } from "./manage";
+import { Lines } from "../ghosts";
+import { AlertStrip, AlertStripWait } from "./active-strip";
 
 interface Props { client: Gateway; user: Profile; locale: Locale }
 
@@ -21,12 +23,9 @@ function Feed({ client, user, locale }: Props) {
     fail(false);
     navigate({ to: "/", search: { incident } }).then(() => { expand(false); }).catch(() => { fail(true); });
   }
-  if (!first) return <section data-feed="" className="flex min-inline-0 flex-wrap items-center gap-3 rounded-xl border border-border bg-glass px-4 py-2" aria-label={t("alertActive")}>
-    <h2 className="flex items-center gap-2 font-semibold"><BellRing aria-hidden className="block-5 inline-5 text-gold" />{t("alertActive")}</h2>
-    <Results shape="line" query={query} locale={locale} empty={query.isFetchedAfterMount}>
-      <p role="status">{t("loading")}</p>
-    </Results>
-  </section>;
+  if (!first) return <AlertStrip locale={locale}>
+    <Results query={query} locale={locale} empty held={query.isSuccess && !query.isFetchedAfterMount} pending={<AlertStripWait />}>{null}</Results>
+  </AlertStrip>;
   return <aside aria-label={t("alertActive")} className="grid min-inline-0 gap-2 rounded-lg border border-severity-critical/50 bg-surface p-3 shadow-panel">
     <div className="flex flex-wrap items-center gap-2">
       <p role="alert" className="line-clamp-2 min-inline-0 flex-1 wrap-anywhere font-semibold text-severity-critical">
@@ -37,7 +36,7 @@ function Feed({ client, user, locale }: Props) {
     </div>
     {expanded && <div className="max-block-64 overflow-y-auto overscroll-contain p-2">
       {failed && <p role="alert">{t("errors.unknown")}</p>}
-      <Results query={query} locale={locale}>
+      <Results query={query} locale={locale} pending={<Lines sizes={["xl", "lg"]} />}>
         <ul className="grid gap-3">
           {rows.map(row => <li key={row.id} className="grid gap-2 border-bs border-border pbs-3">
             <strong className="min-inline-0 wrap-anywhere"><bdi>{row.incident_name}</bdi> · <bdi>{row.title}</bdi></strong>

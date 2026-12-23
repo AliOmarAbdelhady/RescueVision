@@ -1,10 +1,9 @@
 import { Building2, Layers, Search, X } from "lucide-react";
 import { useId, useState } from "react";
+import { mapPanel as panel } from "./ghost";
 import { layerIcons } from "./icons";
 import { find, layerNames, layers, type LayerName, type Locale, type Place } from "./model";
 import type { View } from "./photos";
-
-const panel = "rounded-xl border border-border bg-glass shadow-panel backdrop-blur-panel";
 
 export function SearchBox({ locale, places, choose }: { locale: Locale; places: readonly Place[]; choose: (place: Place) => void }) {
   const { t } = locale;

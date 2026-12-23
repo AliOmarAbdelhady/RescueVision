@@ -1,7 +1,8 @@
 import { ArrowLeftRight, MapPinned } from "lucide-react";
 import { useState } from "react";
 import { useIncidents } from "@rescuevision/api";
-import { Action } from "@rescuevision/ui";
+import { Action, Bone, times } from "@rescuevision/ui";
+import { cycle, Known } from "../ghosts";
 import { Find } from "./find";
 import { Controls, type Props } from "./incident-controls";
 
@@ -20,7 +21,7 @@ function Choices({ client, scope, locale, selection, select }: Omit<Props, "user
         <bdi className="font-mono text-sm text-fg-muted">{item.code}</bdi>
       </li>)}
     </ul>}
-    <Controls query={query} locale={locale} />
+    <Controls query={query} locale={locale} pending={<ul className="grid min-inline-0 gap-2">{times(2, index => <li key={index} className="flex min-inline-0 flex-wrap items-center gap-2"><Known icon={MapPinned} name={cycle(index)} /><bdi className="font-mono text-sm text-fg-muted"><Bone size="md" /></bdi></li>)}</ul>} />
   </div>;
 }
 

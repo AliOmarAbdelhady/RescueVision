@@ -12,6 +12,8 @@ import { Skeleton, Bearing, Action, Field, phoneDigits } from "@rescuevision/ui"
 import { checks, fields, initial, limits, submit, type Mode } from "./model";
 
 import { Avatar, storePortrait } from "./avatar";
+import { noteSigned, wasSigned } from "../signed";
+import { ProfileWait } from "./wait";
 
 const ProfileHeader = lazy(() => import("./profile"));
 const icons = { login: LogIn, edit: UserRound, request: KeyRound, confirm: MailCheck, accept: UserRoundPlus, change: KeyRound };
@@ -81,7 +83,7 @@ function Form({ citizen, enroll, notice, client, locale, user, complete, mode, s
       }}>
       {user && <>
         <Bearing />
-        <Suspense fallback={<Skeleton shape="form" label={t("loading")} />}>
+        <Suspense fallback={<Skeleton label={t("loading")}><ProfileWait user={user} locale={locale} /></Skeleton>}>
           <ProfileHeader user={user} locale={locale} disabled={disabled} />
         </Suspense>
       </>}
@@ -113,7 +115,7 @@ function Form({ citizen, enroll, notice, client, locale, user, complete, mode, s
   );
 }
 
-export function Account({ entry, entryPending, citizen, client, locale, children }: Props & { entry?: ReactNode; entryPending?: ReactNode; children?: (user: Profile, identity: ReactNode) => ReactNode }) {
+export function Account({ entry, waiting, citizen, client, locale, children }: Props & { entry?: ReactNode; waiting?: ReactNode; children?: (user: Profile, identity: ReactNode) => ReactNode }) {
   const { t } = locale;
   const cache = useQueryClient();
   const [mode, setMode] = useState<Mode>();
@@ -128,6 +130,7 @@ export function Account({ entry, entryPending, citizen, client, locale, children
     window.addEventListener("hashchange", navigate);
     return () => { window.removeEventListener("hashchange", navigate); };
   }, []);
+  const [signed] = useState(wasSigned);
   const [notice, notify] = useState<Notice>();
   const [remoteFailure, setRemoteFailure] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -144,6 +147,7 @@ export function Account({ entry, entryPending, citizen, client, locale, children
       catch { console.warn("profilePhotoFailed"); }
     }
     previous.current = actor;
+    noteSigned(Boolean(actor));
   }, [actor, query.isPending]);
   useEffect(() => () => { challenge?.cancel(); }, [challenge]);
   useLayoutEffect(() => {
@@ -175,7 +179,8 @@ export function Account({ entry, entryPending, citizen, client, locale, children
     }
   }
   if (leaving || query.isPending && !query.isFetching) return <p role="status">{t("loading")}</p>;
-  if (query.isPending) return entryPending ?? <Skeleton shape="form" label={t("loading")} />;
+  // Nobody was signed in here before, so the form is the likely answer and it can be used at once.
+  if (query.isPending && signed && waiting) return waiting;
   if (challenge) return <Proof locale={locale} cancel={() => { setRemoteFailure(true); setChallenge(undefined); }}
     verify={async (kind, code) => {
       try { complete({ user: await challenge.verify(kind, code) }); }
@@ -193,7 +198,7 @@ export function Account({ entry, entryPending, citizen, client, locale, children
       }} />
     </>;
   }
-  const user = query.data;
+  const user = query.data ?? null;
   const updated = t("updated").replace("{time}", moment(locale, query.dataUpdatedAt));
   const identity = user && <div data-identity="" className="flex min-inline-0 flex-wrap items-center gap-x-4 gap-y-2">
       <Bearing />

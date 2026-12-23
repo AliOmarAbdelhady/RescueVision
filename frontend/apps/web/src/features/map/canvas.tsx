@@ -1,5 +1,5 @@
 import { Maximize } from "lucide-react";
-import { Skeleton, Action } from "@rescuevision/ui";
+import { Skeleton, Action, Scene } from "@rescuevision/ui";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { useEffect, useRef, useState } from "react";
 import type { Map as Surface, GeoJSONSource, CanvasSourceSpecification, ExpressionSpecification } from "maplibre-gl";
@@ -7,6 +7,7 @@ import type { language } from "@rescuevision/i18n";
 import { framing } from "./layout";
 import { palette } from "./palette";
 import type { Collection } from "./features";
+import { mapBox } from "../ghosts";
 import { controls } from "./controls";
 
 type Locale = ReturnType<typeof language>;
@@ -186,9 +187,9 @@ export default function Canvas({ mosaic, raised = false, data, selected, select,
     </div>
     {credit && <p className="wrap-anywhere text-sm text-fg-muted"><bdi>{credit}</bdi></p>}
     {failed && <p role="alert">{locale.t("mapUnavailable")}</p>}
-    <div data-map-grid="" className="relative block-80 inline-full min-inline-0 overflow-hidden rounded-md bg-surface-raised md:block-112 xl:block-144">
+    <div data-map-grid="" className={mapBox}>
       <div ref={host} role="img" aria-label={label} className="block-full inline-full scroll-p-8" />
-      {!drawn && !failed && !missing && <Skeleton shape="overlay" label={locale.t("loading")} />}
+      {!drawn && !failed && !missing && <Skeleton fill label={locale.t("loading")}><Scene kind="map" /></Skeleton>}
     </div>
   </>;
 }

@@ -1,15 +1,16 @@
-import { Ban, CircleX, Clock3, ClockAlert, UserRoundCheck, UserRoundMinus, UserRoundPlus, UsersRound } from "lucide-react";
+import { UserRoundMinus, UserRoundPlus, UsersRound } from "lucide-react";
 import { useState } from "react";
 import { z } from "zod";
-import { intent, roster, rosterStates, type Candidate, type Roster, type RosterEntry } from "@rescuevision/api";
+import { intent, roster, type Candidate, type Roster, type RosterEntry } from "@rescuevision/api";
 import { accessClosed } from "@rescuevision/i18n";
 import { Action, Command } from "@rescuevision/ui";
 import { fill, Results, roleLabel, useCommand, value } from "../common";
 import { Find } from "./find";
 import type { Locale, Props } from "./manage";
+import { PeopleWait, RosterTabs } from "./ghosts";
+import { DetailWait } from "./shelf-ghosts";
 
 interface Panel { api: Roster; locale: Locale }
-const statusIcons = { ACTIVE: UserRoundCheck, PENDING: Clock3, DECLINED: CircleX, REVOKED: Ban, EXPIRED: ClockAlert };
 const reason = z.string().trim().min(3).max(500);
 const ends = z.union([z.literal(""), z.iso.datetime({ offset: true })]);
 
@@ -66,7 +67,7 @@ function Candidates({ api, locale }: Panel) {
   return <section aria-label={t("rosterFind")} className="grid min-inline-0 gap-3 rounded-xl border border-border bg-field p-4">
     <p className="text-sm text-fg-muted">{t("rosterFindHelp")}</p>
     <Find locale={locale} label={t("name")} find={find} />
-    <Results query={query} locale={locale}>
+    <Results query={query} locale={locale} pending={<PeopleWait found />}>
       {rows?.length === 0 && <p role="status">{t("rosterNoMatch")}</p>}
       <ul className="divide-y divide-border">{rows?.map(row => <li key={row.user_id} data-toolbar="" data-row="" className="flex min-inline-0 flex-wrap items-center gap-2 py-3">
         <p className="me-auto wrap-anywhere"><bdi className="font-semibold">{row.full_name}</bdi> · {roleLabel(t, row.role_code)} · {t(`access_${row.access}`)}</p>
@@ -93,9 +94,8 @@ export default function RosterPanel({ client, scope, locale, incident }: Omit<Pr
     <p className="text-sm text-fg-muted">{t("rosterHelp")}</p>
     {message && <p role="status" className="wrap-anywhere font-medium">{message}</p>}
     {adding && <Candidates api={api} locale={locale} />}
-    <div data-segments="" className="flex flex-wrap gap-1">{rosterStates.map(item => <Action icon={statusIcons[item]} key={item} label={t(`access_${item}`)}
-      pressed={item === state} variant={item === state ? "primary" : "secondary"} onPress={() => { filter(item); }} />)}</div>
-    <Results query={query} locale={locale}>
+    <RosterTabs locale={locale} state={state} select={filter} />
+    <Results query={query} locale={locale} pending={<PeopleWait />}>
       {rows?.length === 0 && <p role="status">{t("rosterNone")}</p>}
       <ul className="divide-y divide-border">{rows?.map(row => <Person key={row.id + String(row.version)} api={api} locale={locale} row={row} ended={ended} />)}</ul>
     </Results>
@@ -110,7 +110,7 @@ export function MissingPeople({ client, scope, locale, incident, team }: Omit<Pr
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <section aria-label={t("missingPeople")} className="grid min-inline-0 gap-2">
     <strong>{t("missingPeople")}</strong>
-    <Results query={query} locale={locale} empty={rows?.length === 0}>
+    <Results query={query} locale={locale} empty={rows?.length === 0} pending={<DetailWait lines={["lg", "lg"]} />}>
       <ul>{rows?.map(row => <li key={row.user_id}><bdi>{row.full_name}</bdi> · {roleLabel(t, row.role_code)}</li>)}</ul>
     </Results>
   </section>;

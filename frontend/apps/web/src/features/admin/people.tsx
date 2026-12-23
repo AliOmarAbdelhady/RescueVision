@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { components } from "@rescuevision/api";
 import { Command, Invalid, type Input } from "@rescuevision/ui";
 import { type AdminProps, manages, Results, roleLabel, text, useCommand, value } from "../common";
+import { InviteWait, PeopleWait, PersonWait } from "./ghosts";
 
 type Role = components["schemas"]["RoleOut"];
 type Person = components["schemas"]["UserOut"];
@@ -51,7 +52,7 @@ function Detail(props: AdminProps & { id: string }) {
   const command = useCommand(props);
   const query = api.useUser(id);
   const person = query.data;
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<PersonWait />}>
     {person && <>
       <div className="grid gap-0.5 text-sm">
         <p className="font-semibold">{t(person.status)} · {roleLabel(t, person.role_code)}</p>
@@ -80,7 +81,7 @@ type Agency = components["schemas"]["AgencySummaryOut"];
 function PlatformInvitation(props: AdminProps) {
   const query = props.api.useAgencies();
   const rows = query.data?.pages.flatMap(page => page.items).filter(row => row.is_active) ?? [];
-  return <Results locale={props.locale} query={query}>
+  return <Results locale={props.locale} query={query} pending={<InviteWait locale={props.locale} />}>
     {query.isSuccess && <Invitation {...props} agencies={rows} loading={query.isFetching} />}
   </Results>;
 }
@@ -97,7 +98,7 @@ function Invitation(props: AdminProps & { agencies?: Agency[]; loading?: boolean
     key: "agency_id", label: t("agencyChoice"), limit: 36, schema: z.union([z.uuid(), z.literal("")]),
     choices: props.agencies?.map(row => ({ value: row.id, label: row.name })),
   };
-  return <Results locale={locale} query={roles} empty={!choices.length}>
+  return <Results locale={locale} query={roles} empty={!choices.length} pending={<InviteWait locale={props.locale} />}>
     <Command icon={UserRoundPlus} {...command} primary label={t("invite")} inputs={[
       text("full_name", t("full_name")),
       { key: "email", label: t("email"), limit: 254, schema: z.email().max(254) },
@@ -131,7 +132,7 @@ export function People(props: AdminProps) {
   const rows = query.data?.pages.flatMap(page => page.items);
   return <>
     {props.user.role_code === "PLATFORM_ADMIN" ? <PlatformInvitation {...props} /> : <Invitation {...props} />}
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<PeopleWait />}>
       {rows?.map(row => <RecordRow key={row.id} icon={UserRound} label={row.full_name}
         meta={t(row.status)}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
