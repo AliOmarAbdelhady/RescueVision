@@ -51,7 +51,7 @@ function Warnings({ api, locale, status, live }: Panel & { live: boolean }) {
   return <View className="gap-3">
     {first && <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t(status === "ACTIVE" ? "alertActive" : "alertSeen")} · {first.title}</Text>}
     {query.isPending && query.isFetching && status === "ACTIVE" && <Skeleton silent={expanded} label={t("loading")}><AlertGhost /></Skeleton>}
-    <Action icon={AlertTriangle} expanded={expanded} variant="secondary" label={t(expanded ? "back" : status === "ACTIVE" ? "reviewActiveAlerts" : "alertSeen")}
+    <Action icon={AlertTriangle} expanded={expanded} variant="secondary" label={t(expanded ? "hideAlerts" : status === "ACTIVE" ? "reviewActiveAlerts" : "alertSeen")}
       onPress={() => { choose(undefined); expand(!expanded); }} />
     {(expanded || query.isError) && <Status locale={locale} query={query} pending={times(2, index =>
       <View key={index} className="gap-3 border-bs border-border pbs-4"><Known icon={BellRing} closed bone="xl" /></View>)} />}

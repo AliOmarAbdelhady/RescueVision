@@ -173,6 +173,7 @@
   #incident_map [role=img] { @apply rounded-none; }
   #incident_map [role=status] { @apply text-sm; }
   #incidents { @apply scroll-mbs-12; }
+  #incidents > [data-skeleton], #incidents > [data-skeleton] > [data-ghost] { gap: inherit; }
   [data-level="5"] { @apply text-severity-critical; }
   [data-level="4"] { @apply text-severity-high; }
   [data-level="3"] { @apply text-severity-moderate; }

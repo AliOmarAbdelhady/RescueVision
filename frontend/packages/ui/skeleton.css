@@ -26,8 +26,15 @@
   [data-bone="full"] { @apply inline-full; }
   [data-bone="text"] {
     @apply inline text-transparent;
+    /* Every line of a wrapping title is one rounded bar: two crossing blocks and a round corner at each end. */
+    --turn: calc(var(--radius-sm) * 2);
+    --dot: radial-gradient(circle closest-side, var(--rs-fg) 98%, transparent);
+    --fill: linear-gradient(var(--rs-fg) 0 0);
     box-decoration-break: clone;
-    background: linear-gradient(var(--bone) 0 0) center / 100% 72% no-repeat;
+    background: var(--bone);
+    mask: var(--fill) center / calc(100% - var(--turn)) 72% no-repeat, var(--fill) center / 100% calc(72% - var(--turn)) no-repeat,
+      var(--dot) 0 calc(14% + var(--turn) * 0.14) / var(--turn) var(--turn) no-repeat, var(--dot) 100% calc(14% + var(--turn) * 0.14) / var(--turn) var(--turn) no-repeat,
+      var(--dot) 0 calc(86% - var(--turn) * 0.14) / var(--turn) var(--turn) no-repeat, var(--dot) 100% calc(86% - var(--turn) * 0.14) / var(--turn) var(--turn) no-repeat;
     &::before, &::after { display: none; }
   }
 
@@ -79,6 +86,7 @@
     [data-bone]:not([data-bone="text"])::after, [data-slab], [data-action][data-pending], [data-scene] {
       @apply outline outline-fg-muted -outline-offset-1;
     }
+    [data-bone="text"] { background: --alpha(var(--rs-fg-muted) / 62%); }
   }
 }
 

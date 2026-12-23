@@ -76,7 +76,7 @@ test.each(["en", "ar"])("keyboard review announces expansion and preserves focus
   const button = await view.findByRole("button", { name: t("reviewActiveAlerts"), expanded: false });
   button.focus();
   await userEvent.keyboard("{Enter}");
-  expect(await view.findByRole("button", { name: t("back"), expanded: true })).toBe(button);
+  expect(await view.findByRole("button", { name: t("hideAlerts"), expanded: true })).toBe(button);
   expect(view.getByRole("button", { name: t("openIncident") })).toBeTruthy();
   await userEvent.keyboard(" ");
   expect(document.activeElement).toBe(button);

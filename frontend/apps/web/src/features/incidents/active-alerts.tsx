@@ -32,7 +32,7 @@ function Feed({ client, user, locale }: Props) {
         {t("alertActive")} · <bdi>{first.incident_name}</bdi> · <bdi>{first.title}</bdi>
       </p>
       {query.error && <strong>{t("stale")}</strong>}
-      <Action icon={BellRing} expanded={expanded} label={t(expanded ? "back" : "reviewActiveAlerts")} variant="secondary" onPress={() => { expand(!expanded); }} />
+      <Action icon={BellRing} expanded={expanded} label={t(expanded ? "hideAlerts" : "reviewActiveAlerts")} variant="secondary" onPress={() => { expand(!expanded); }} />
     </div>
     {expanded && <div className="max-block-64 overflow-y-auto overscroll-contain p-2">
       {failed && <p role="alert">{t("errors.unknown")}</p>}
