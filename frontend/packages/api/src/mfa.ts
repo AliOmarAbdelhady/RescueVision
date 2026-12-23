@@ -21,6 +21,32 @@ export function validProof(kind: Method, code: string) {
   return kind === "TOTP" ? /^[0-9]{6}$/.test(code) : /^[a-f0-9]{16}$/.test(code);
 }
 
+// A refusal of the code itself, against everything else that can stop a check. The server gives a wrong and an
+// expired code the same answer. Without an ApiError nothing came back: the request never reached the server or its answer was lost.
+type CodeKey = ApiError["key"] | "codeUnreachable";
+export function codeProblem(reason: unknown): { wrong: boolean; key: CodeKey; wait: number } {
+  if (!(reason instanceof ApiError)) return { wrong: false, key: "codeUnreachable", wait: 0 };
+  return { wrong: reason.code === "invalid_token" || reason.code === "mfa_code_invalid", key: reason.key, wait: reason.retryAfterMs ?? 0 };
+}
+
+// CIT-02: the server closes a text-message code after this many wrong answers.
+export const codeTries = 5;
+
+// One check of a six-digit code, told in the words of the screen. `after` is where the person goes when this
+// code or this screen cannot be used again; without it they can try again here.
+export async function codeAnswer(check: () => Promise<() => void>, { t, wrong, after }: {
+  t: (key: CodeKey) => string; wrong: () => string;
+  after?: (reason: unknown, wrong: boolean) => (() => void) | undefined;
+}) {
+  try {
+    return { kind: "correct" as const, next: await check() };
+  } catch (reason) {
+    const problem = codeProblem(reason);
+    const text = problem.wrong ? wrong() : t(problem.key);
+    return { kind: problem.wrong ? "wrong" as const : "stopped" as const, text, next: after?.(reason, problem.wrong), wait: problem.wait };
+  }
+}
+
 // Keep the challenge inside a one-use closure. No token enters query state or the returned object's fields.
 function challenge(client: Gateway, token: string, finish: (data: Model["SessionOut"]) => Promise<Profile>,
   check: () => void): Challenge {

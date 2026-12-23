@@ -50,3 +50,10 @@ while the complete action label appears in the confirmation.
 Use `Toggle` for a binary setting with a known state. In command forms,
 choices with the values `yes` and `no` use a switch only when an initial
 answer is supplied. Unanswered choices retain an explicit blank prompt.
+
+## CodeEntry
+
+`CodeEntry` is the six boxes for a one-time code, on web and native. It checks at
+the last digit. Pass a translated `label` and a `check` that returns a `CodeAnswer`.
+Never add a six-digit `Field` beside it. The states, the rules and what happens after
+a wrong code are in docs/FRONTEND.md under "Six-digit codes".

@@ -7,12 +7,14 @@
     "test": "vitest run"
   },
   "name": "@rescuevision/ui",
+  "sideEffects": false,
   "exports": {
     ".": {
       "react-native": "./native.tsx",
       "default": "./web.tsx"
     },
     "./native": "./native.tsx",
+    "./native-code": "./native-code.tsx",
     "./streets": "./streets.ts"
   },
   "dependencies": {
@@ -26,6 +28,7 @@
     "react-native": "0.88.2",
     "react-native-css": "4.0.0-rc.1",
     "react-native-reanimated": "4.7.1",
+    "react-native-svg": "15.16.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

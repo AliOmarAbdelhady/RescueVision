@@ -53,5 +53,35 @@
   to { transform: rotate(360deg); }
 }
 @theme { --animate-spin: gold-orbit 4s linear infinite; }
+
+/* The code entry (packages/ui/native-code.tsx). The names are the ones Tailwind has; the motion is ours, with the
+   times and curves of packages/ui/code.css. */
+@keyframes code-breathe {
+  from { opacity: 1; }
+  to { opacity: .5; }
+}
+@keyframes code-refuse {
+  0% { transform: translateX(0px); }
+  20% { transform: translateX(-7px); }
+  42% { transform: translateX(5px); }
+  64% { transform: translateX(-3px); }
+  84% { transform: translateX(2px); }
+  100% { transform: translateX(0px); }
+}
+@theme {
+  --animate-ping: gold-orbit 1.08s linear infinite;
+  --animate-pulse: code-breathe .8s ease-in-out infinite alternate;
+  --animate-bounce: code-refuse .4s ease-out .27s;
+  --ease-in-out: cubic-bezier(.6, 0, .15, 1);
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+}
+.block-3\.5.inline-3\.5 { @apply size-3.5; }
+.block-7 { @apply h-7; }
+.block-10.inline-10 { @apply size-10; }
+.block-16 { @apply h-16; }
+.block-36.inline-36 { @apply size-36; }
+.inline-1\/6 { @apply w-1/6; }
+.min-block-18 { @apply min-h-18; }
+.block-32 { @apply h-32; }
 .block-32.inline-60 { @apply h-32 w-60; }
 .block-px { @apply h-px; }

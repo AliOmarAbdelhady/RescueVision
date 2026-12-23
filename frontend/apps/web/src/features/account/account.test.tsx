@@ -10,6 +10,9 @@ import { Account } from "./account";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+// The boxes finish one short turn before the next page.
+const slow = { timeout: 4000 };
+
 function screen(send: (request: Request) => Promise<Response>) {
   const client = gateway({ baseUrl: "https://console.example", send });
   return render(<QueryClientProvider client={new QueryClient()}>
@@ -81,11 +84,10 @@ test("a restricted profile cannot reach protected panels until setup, code dismi
       ? { provisioning_uri: "otpauth://totp/test?secret=" + secret } : { recovery_codes: codes })));
   await view.findByText(commander.email);
   expect(view.queryByText("protected")).toBeNull();
-  await user.click(view.getByText("إعداد تطبيق المصادقة"));
+  await user.click(await view.findByRole("button", { name: "إعداد تطبيق المصادقة" }));
   await view.findByText(secret);
   await user.type(view.getByLabelText(/رمز تطبيق المصادقة/), "١٢٣٤٥٦");
-  await user.click(view.getByText("تحقق من الرمز"));
-  await view.findByText("0000000000000000");
+  await view.findByText("0000000000000000", undefined, slow);
   expect(view.queryByText(secret)).toBeNull();
   expect(view.queryByText("protected")).toBeNull();
   await user.click(view.getByText("حفظت الرموز"));
@@ -120,10 +122,30 @@ test.each([true, false])("challenge requires proof, restart on failed verificati
   await user.keyboard("{Enter}");
   if (recovery) await view.findByText("protected");
   else {
-    await view.findByLabelText("كلمة المرور");
+    await view.findByLabelText("كلمة المرور", undefined, slow);
     expect(view.queryByText("protected")).toBeNull();
     expect(send).toHaveBeenCalledTimes(3);
   }
+});
+
+test("a refused code is sent once and its reason stays above the sign-in form", async () => {
+  const user = userEvent.setup();
+  const send = vi.fn((request: Request) => Promise.resolve(request.url.endsWith("/login") ? Response.json({ challenge_token: "W-test" }) :
+    request.url.endsWith("/verify") ? Response.json({ code: "invalid_token", status: 401, message_key: "errors.invalid_token" },
+      { status: 401, headers: { "content-type": "application/problem+json" } }) : new Response(null, { status: 401 })));
+  const view = screen(send);
+  await user.type(await view.findByLabelText("البريد الإلكتروني للعمل"), commander.email);
+  await user.type(view.getByLabelText("كلمة المرور"), "example");
+  await user.click(view.getByText("تسجيل الدخول", { selector: "button" }));
+  await user.type(await view.findByLabelText(/رمز تطبيق المصادقة/), "123456");
+  const { t } = language("ar");
+  const reason = await view.findByText(t("codeWrong") + " " + t("mfaRestart"), undefined, slow);
+  expect(view.getByRole("alert").contains(reason)).toBe(true);
+  expect(await view.findByLabelText("البريد الإلكتروني للعمل", undefined, slow)).toBe(document.activeElement);
+  expect(view.getByText(t("codeWrong"))).toBeTruthy();
+  expect(view.getByText(t("mfaRestart"))).toBeTruthy();
+  expect(view.queryByRole("alert")).toBeNull();
+  expect(send.mock.calls.filter(([request]) => request.url.endsWith("/verify"))).toHaveLength(1);
 });
 
 test("a protected request reporting enrollment required closes a previously allowed profile", async () => {

@@ -1,0 +1,241 @@
+/* The code entry: six boxes that become the six blades of the iris. Every state is a set of transform and
+   opacity targets on the same elements, so each one starts from where the last one is and can be stopped anywhere.
+   Endless motion (the sweep, the light) lives in layers that only fade, so nothing jumps when it ends.
+   packages/ui/native-code.tsx draws the same states with the same times. */
+@layer components {
+  [data-code] {
+    --code-move: cubic-bezier(.77, 0, .175, 1);
+    --code-land: cubic-bezier(.23, 1, .32, 1);
+    --code-tone: var(--rs-accent);
+    --code-turn: calc(var(--duration-enter) * 4);
+  }
+  [data-code="correct"] { --code-tone: var(--rs-status-ok); }
+  [data-code="wrong"] { --code-tone: var(--rs-severity-critical); }
+
+  [data-code-label] { transition: opacity var(--duration-press) ease-out; }
+  [data-code]:is([data-code="checking"], [data-code="correct"]) > [data-code-label] { opacity: 0; }
+
+  [data-code-stage] { @apply relative mbs-5 inline-full block-16; }
+  [data-code-shake], [data-code-ring] { @apply absolute inset-0; }
+  [data-code-ring] { @apply grid grid-cols-6; transition: rotate calc(var(--duration-enter) * 1.7) var(--code-move); }
+  [data-code-cell] { @apply relative grid min-inline-0 px-1; transition: translate calc(var(--duration-enter) * 1.7) var(--code-move) var(--late); }
+
+  /* Where each blade sits on the ring, and how far its box is from the centre in widths of a box. */
+  [data-code-cell]:nth-child(1) { --out: 250%; --x: -6; --y: 10.4; --lean: -120deg; }
+  [data-code-cell]:nth-child(2) { --out: 150%; --x: -12; --y: 0; --lean: -60deg; }
+  [data-code-cell]:nth-child(3) { --out: 50%; --x: -6; --y: -10.4; --lean: 0deg; }
+  [data-code-cell]:nth-child(4) { --out: -50%; --x: 6; --y: -10.4; --lean: 60deg; }
+  [data-code-cell]:nth-child(5) { --out: -150%; --x: 12; --y: 0; --lean: 120deg; }
+  [data-code-cell]:nth-child(6) { --out: -250%; --x: 6; --y: 10.4; --lean: 180deg; }
+  /* The last digit is the cause, so the wave starts at its box and runs back to the first. */
+  [data-code-cell]:nth-child(1) { --i: 0; --late: 100ms; --lit: .583; }
+  [data-code-cell]:nth-child(2) { --i: 1; --late: 80ms; --lit: .75; }
+  [data-code-cell]:nth-child(3) { --i: 2; --late: 60ms; --lit: .917; }
+  [data-code-cell]:nth-child(4) { --i: 3; --late: 40ms; --lit: .083; }
+  [data-code-cell]:nth-child(5) { --i: 4; --late: 20ms; --lit: .25; }
+  [data-code-cell]:nth-child(6) { --i: 5; --late: 0ms; --lit: .417; }
+
+  [data-code-box] {
+    @apply relative grid min-inline-0 place-items-center rounded-lg border-2 border-field-edge/70 bg-field shadow-inset;
+    transition: translate calc(var(--duration-enter) * 1.7) var(--code-land) var(--late), rotate calc(var(--duration-enter) * 1.7) var(--code-move) var(--late),
+      scale calc(var(--duration-enter) * 1.7) var(--code-move) var(--late), opacity var(--duration-enter) ease-out,
+      background-color var(--duration-enter) ease-out, border-color var(--duration-enter) ease-out;
+    > * { grid-area: 1 / 1; }
+  }
+  /* The light of the sweep on this blade. It is timed to the place of the blade on the ring. */
+  [data-code-light] {
+    @apply absolute -inset-0.5 overflow-hidden rounded-lg opacity-0;
+    transition: opacity var(--duration-enter) ease-out;
+    &::after { content: ""; @apply absolute inset-0 bg-gold/60 opacity-0; }
+  }
+  [data-code-box][data-filled] { @apply border-accent/70; }
+  [data-code-box] > b {
+    @apply font-mono text-3xl font-medium leading-none text-fg opacity-0;
+    translate: 0 25%;
+    transition: opacity var(--duration-press) ease-out calc(var(--late) * 2), translate var(--duration-enter) var(--code-land) calc(var(--late) * 2), color var(--duration-press) ease-out;
+  }
+  [data-code-box][data-filled] > b { opacity: 1; translate: 0 0; transition-delay: 0ms; }
+  /* The four bits of the digit. */
+  [data-code-box] > i {
+    @apply grid grid-cols-2 gap-1 opacity-0;
+    scale: .6;
+    transition: opacity var(--duration-press) ease-out, scale var(--duration-enter) var(--code-land);
+    > span { @apply block-3.5 inline-3.5 rounded-sm bg-accent/25; }
+    > span[data-lit] { @apply bg-accent; }
+  }
+
+  /* One frame walks from box to box: the eye follows a single thing. */
+  [data-code-cursor] {
+    @apply pointer-events-none absolute inset-y-0 start-0 grid place-items-center px-1 opacity-0;
+    inline-size: calc(100% / 6);
+    transition: translate calc(var(--duration-press) * 1.3) var(--code-land), opacity var(--duration-press) ease-out;
+    &::before { content: ""; @apply absolute inset-x-1 inset-y-0 rounded-lg border-2 border-accent outline-4 outline-accent/25; }
+    &::after { content: ""; @apply block-7 inline-0.5 rounded-full bg-accent opacity-0; }
+    &[data-empty]::after { opacity: 1; animation: rv-code-caret 1.1s steps(1) infinite; }
+    &[data-at="1"] { translate: 100%; }
+    &[data-at="2"] { translate: 200%; }
+    &[data-at="3"] { translate: 300%; }
+    &[data-at="4"] { translate: 400%; }
+    &[data-at="5"] { translate: 500%; }
+  }
+  [data-code]:not([data-locked]) [data-code-stage]:focus-within [data-code-cursor] { opacity: 1; }
+  [data-code="wrong"] [data-code-cursor] { transition-delay: calc(var(--duration-enter) * 3); }
+
+  /* The real field lies over the drawing. Its own text, caret and selection stay unseen. */
+  [data-code-stage] > input {
+    @apply absolute inset-0 block-full inline-full cursor-text appearance-none rounded-lg border-none bg-transparent p-0 text-base text-transparent caret-transparent opacity-1 outline-none;
+    letter-spacing: 1.4em;
+  }
+
+  [data-code-dial], [data-code-sweep] { @apply pointer-events-none absolute start-1/2 inset-bs-1/2 block-36 inline-36 opacity-0; translate: -50% -50%; }
+  [data-code-dial] { @apply text-accent; scale: .86; rotate: -24deg; transition: opacity var(--duration-enter) ease-out, scale calc(var(--duration-enter) * 2) var(--code-land), rotate calc(var(--duration-enter) * 2) var(--code-land); }
+  [data-code-sweep] { @apply text-gold; transition: opacity var(--duration-enter) ease-out; }
+
+  [data-code-lens] {
+    @apply pointer-events-none absolute start-1/2 inset-bs-1/2 block-10 inline-10 text-accent opacity-0;
+    translate: -50% -50%;
+    scale: .7;
+    transition: opacity var(--duration-press) ease-out, scale var(--duration-enter) var(--code-land);
+    > svg { @apply overflow-visible; }
+    &::after { content: ""; @apply absolute inset-0 rounded-full border-2 border-status-ok opacity-0; }
+  }
+  [data-code-plate] { @apply fill-surface-raised; transition: fill var(--duration-press) ease-out; }
+  [data-code-iris] { transition: opacity var(--duration-press) ease-out; }
+  [data-code-tick] { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+
+  /* Checking: the row closes into the ring and the ring winds forward, slowly, for as long as the server takes. */
+  [data-code]:not([data-calm]):is([data-code="checking"], [data-code="correct"]) {
+    [data-code-cell] { translate: var(--out); }
+    [data-code-box] {
+      translate: calc(var(--x) * --spacing(1)) calc(var(--y) * --spacing(1));
+      rotate: var(--lean);
+      scale: .5;
+      @apply border-accent bg-surface-raised;
+    }
+    [data-code-box] > b { opacity: 0; transition-delay: calc(var(--duration-enter) + var(--i) * 45ms); }
+    [data-code-box] > i { opacity: 1; scale: 1; transition-delay: calc(var(--duration-enter) + var(--i) * 45ms); }
+    [data-code-dial] { opacity: 1; scale: 1; rotate: 0deg; }
+    [data-code-lens] { opacity: 1; scale: 1; }
+  }
+  [data-code="checking"]:not([data-calm]) {
+    [data-code-ring] { rotate: 360deg; transition: rotate 14s cubic-bezier(.12, .1, .7, .8); }
+    [data-code-sweep] { opacity: 1; transition-delay: var(--duration-press); }
+    [data-code-light] { opacity: 1; transition-delay: var(--duration-enter); }
+    [data-code-iris] { animation: rv-code-focus calc(var(--code-turn) / 2) ease-in-out infinite alternate; }
+  }
+  [data-code-sweep] > * { transform-origin: 0 0; }
+  /* Both loops rest while somebody is typing, and rest together, so they never lose each other. */
+  [data-code]:not([data-calm]) {
+    [data-code-sweep] { animation: rv-code-sweep var(--code-turn) linear infinite; }
+    [data-code-light]::after { animation: rv-code-light var(--code-turn) linear calc((var(--lit) - 1) * var(--code-turn)) infinite; }
+  }
+  [data-code="entry"] [data-code-sweep], [data-code="entry"] [data-code-light]::after { animation-play-state: paused; }
+
+  /* Correct: the ring winds on in the same direction, the blades close and the lens answers. */
+  [data-code="correct"]:not([data-calm]) {
+    [data-code-ring] { rotate: 360deg; transition: rotate calc(var(--duration-enter) * 1.5) var(--code-land); }
+    [data-code-cell] { transition-delay: 0ms; }
+    [data-code-box] {
+      translate: calc(var(--x) * --spacing(.35)) calc(var(--y) * --spacing(.35));
+      scale: .3;
+      opacity: 0;
+      @apply border-status-ok;
+      transition-duration: calc(var(--duration-enter) * 1.2);
+      transition-delay: 0ms;
+    }
+    [data-code-dial] { @apply text-status-ok; scale: 1.12; opacity: .7; }
+    [data-code-lens] { @apply text-status-ok; scale: 1.5; transition-duration: var(--duration-enter), calc(var(--duration-enter) * 1.5); }
+    [data-code-lens]::after { animation: rv-code-wave calc(var(--duration-enter) * 2) var(--code-land) var(--duration-press) backwards; }
+  }
+  [data-code="correct"] {
+    [data-code-plate] { @apply fill-status-ok; }
+    [data-code-iris] { opacity: 0; }
+    [data-code-tick] { @apply stroke-surface; opacity: 1; stroke-dashoffset: 0; transition: stroke-dashoffset var(--duration-enter) var(--code-land) var(--duration-press); }
+  }
+
+  /* Wrong: everything runs back to the row, faster than it came, and the row lands broken. */
+  [data-code="wrong"] {
+    [data-code-cell], [data-code-box] { transition-delay: 0ms; }
+    [data-code-box] { @apply border-dashed border-severity-critical bg-severity-critical/12; }
+    [data-code-box] > b { @apply text-severity-critical; }
+  }
+  [data-code]:not([data-calm]):is([data-code="wrong"], [data-code="stopped"]) {
+    [data-code-ring], [data-code-cell], [data-code-box] {
+      transition-duration: calc(var(--duration-enter) * 1.5);
+      transition-timing-function: cubic-bezier(.45, 0, .1, 1);
+      transition-delay: 0ms;
+    }
+  }
+  [data-code="wrong"]:not([data-calm]) [data-code-shake] { animation: rv-code-refuse calc(var(--duration-enter) * 1.5) ease-out var(--duration-enter); }
+
+  [data-code-words] {
+    @apply grid min-inline-0 inline-full justify-items-center pbs-4 text-base;
+    min-block-size: --spacing(18);
+    > * { grid-area: 1 / 1; }
+    > p[role] { animation: none; }
+  }
+  [data-code-word] {
+    @apply block font-medium text-balance wrap-anywhere;
+    > svg { @apply me-2 inline-block block-5 inline-5 align-text-bottom; }
+    transition: opacity var(--duration-enter) ease-out var(--duration-press), translate var(--duration-enter) var(--code-land) var(--duration-press);
+    @starting-style { opacity: 0; translate: 0 --spacing(1); }
+  }
+  /* While the ring is open its lower edge reaches into this space, so the words stand under it. */
+  [data-code]:not([data-calm]):is([data-code="checking"], [data-code="correct"]) [data-code-word] { @apply pbs-7; }
+  [data-code="correct"] [data-code-word] { @apply text-status-ok; }
+  [data-code="stopped"] [data-code-word] { @apply text-severity-high; }
+  [data-code-hint] { transition: opacity var(--duration-enter) ease-out; }
+  [data-code-hint][data-off] { opacity: 0; transition-duration: var(--duration-press); }
+
+  [data-code-mode] {
+    @apply min-block-11 cursor-pointer justify-self-center rounded-lg px-4 text-sm font-medium text-fg-muted underline decoration-fg-muted/50 underline-offset-4 hover:text-accent disabled:opacity-40;
+  }
+
+  /* Calm: the boxes stay in their row and every state is a fade. The page switches all motion off for people who
+     asked for that, so these gentle ones say that they are meant. */
+  [data-code][data-calm] {
+    [data-code-box], [data-code-box] > b, [data-code-cursor], [data-code-label], [data-code-hint] {
+      transition: opacity var(--duration-enter) ease-out, background-color var(--duration-enter) ease-out, border-color var(--duration-enter) ease-out !important;
+    }
+    [data-code-word] { translate: 0 0; transition: opacity var(--duration-enter) ease-out !important; }
+    [data-code-dial], [data-code-sweep], [data-code-lens] { display: none; }
+  }
+  [data-code="checking"][data-calm] [data-code-box] {
+    @apply border-accent bg-accent/15;
+    animation: rv-code-breathe calc(var(--code-turn) * 1.5) ease-in-out infinite alternate !important;
+  }
+  [data-code="correct"][data-calm] [data-code-box] {
+    @apply border-status-ok bg-status-ok/15;
+    > b { @apply text-status-ok; }
+  }
+
+  /* The two ways to prove who you are take the same room, so nothing below them moves when they change places. */
+  [data-code-swap] { min-block-size: --spacing(56); }
+
+  /* The next page opens from the lens: aperture.ts draws the circle, the old page only waits behind it. */
+  html[data-opening]::view-transition { @apply pointer-events-none; }
+  html[data-opening]::view-transition-old(root), html[data-opening]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+  @keyframes rv-code-breathe { from { opacity: 1; } to { opacity: .55; } }
+  @keyframes rv-code-sweep { to { rotate: 1turn; } }
+  @keyframes rv-code-light { 0% { opacity: 0; } 3% { opacity: 1; } 40%, to { opacity: 0; } }
+  @keyframes rv-code-focus { from { opacity: 1; } to { opacity: .55; } }
+  @keyframes rv-code-caret { 50% { opacity: 0; } }
+  @keyframes rv-code-wave { from { opacity: .9; scale: 1; } to { opacity: 0; scale: 3; } }
+  @keyframes rv-code-refuse {
+    20% { translate: --spacing(-2) 0; } 42% { translate: --spacing(1.5) 0; }
+    64% { translate: --spacing(-1) 0; } 84% { translate: --spacing(.5) 0; }
+  }
+
+  @media (width < theme(--container-sm)) {
+    [data-code-words] { min-block-size: --spacing(22); }
+    [data-code-cell] { @apply px-0.5; }
+    [data-code-cursor]::before { @apply inset-x-0.5; }
+    [data-code-box] > i > span { @apply block-3 inline-3; }
+  }
+  @media (prefers-contrast: more), (forced-colors: active) {
+    [data-code-box] { @apply border-fg; }
+    [data-code-cursor]::before { @apply border-4; }
+    [data-code-dial], [data-code-sweep] { @apply text-fg; }
+  }
+}

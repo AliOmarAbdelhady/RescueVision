@@ -1,6 +1,7 @@
 import { PanelScene, SkeletonPreferences } from "@rescuevision/ui/native";
 import { useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { I18nManager, Image, Pressable, ScrollView, Text, View } from "react-native";
+import { CodeMotion } from "./code-motion";
 import { Band, Filigree } from "./filigree";
 import { Dial, Material } from "./material";
 import Animated, { FadeIn, Keyframe } from "react-native-reanimated";
@@ -122,7 +123,7 @@ export function FieldShell({ locale, children, citizen }: { locale: Locale; chil
         </View>
       </View>
       <UpdateNotice locale={locale} />
-      <SkeletonPreferences.Provider value={{ ...material, Effect: LoadingLight }}>
+      <SkeletonPreferences.Provider value={{ ...material, Effect: LoadingLight, Motion: CodeMotion }}>
       <PanelScene.Provider value={{
         identity: <Material {...material} instrument />, dial, toolbar: <Material {...material} />,
         decorations: {
