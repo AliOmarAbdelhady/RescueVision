@@ -8,6 +8,8 @@ const mockQueue = { pending: jest.fn(() => 0), purge: jest.fn(), drain: jest.fn(
 jest.mock("../src/features/services", () => ({
   watchInbox: () => jest.fn(), deviceQueue: () => Promise.resolve(mockQueue),
 }));
+// The boxes finish one short turn before the next page.
+const slow = { timeout: 4000 };
 const locale = language("ar");
 const { t } = locale;
 const user = { id: "01939a00-0000-7000-8000-000000000002", email: "staff@example.org",
@@ -63,16 +65,14 @@ test("background hides proof and setup, enrollment never starts protected reads 
   expect(view.queryByLabelText(t("mfaTotp"))).toBeNull();
   await change("active");
   await fireEvent.changeText(view.getByLabelText(t("mfaTotp")), "١٢٣٤٥٦");
-  await fireEvent.press(view.getByText(t("mfaVerify")));
   expect(verify).toHaveBeenCalledWith("TOTP", "123456");
-  await fireEvent.press(await view.findByText(t("mfaStart")));
+  await fireEvent.press(await view.findByText(t("mfaStart"), undefined, slow));
   await view.findByText(secret);
   await change("background");
   expect(view.queryByText(secret)).toBeNull();
   await change("active");
   await fireEvent.changeText(view.getByLabelText(t("mfaTotp")), "123456");
-  await fireEvent.press(view.getByText(t("mfaVerify")));
-  await view.findByText("0000000000000009");
+  await view.findByText("0000000000000009", undefined, slow);
   expect(seen).toEqual(["/api/v1/me/mfa/enroll", "/api/v1/me/mfa/confirm"]);
   expect(session.refreshProfile).not.toHaveBeenCalled();
   await fireEvent.press(view.getByText(t("mfaSaved")));
@@ -118,4 +118,34 @@ test("restart restores a restricted profile, logout clears setup and still check
   expect(mockQueue.drain).not.toHaveBeenCalled();
   expect(session.logout).toHaveBeenCalledTimes(1);
   expect(seen).toEqual(["/api/v1/me/mfa/enroll"]);
+});
+
+test("a refused code is sent once, survives the background and its reason stays above the sign-in form", async () => {
+  const { session, verify } = setup();
+  const answer = Promise.withResolvers<typeof user>();
+  verify.mockReturnValueOnce(answer.promise);
+  const view = await login(session);
+  const field = view.getByLabelText(t("mfaTotp"));
+  await fireEvent.changeText(field, "123456");
+  await fireEvent.changeText(field, "123456");
+  await change("background");
+  expect(view.queryByLabelText(t("mfaTotp"))).toBeNull();
+  await change("active");
+  expect(view.getByLabelText(t("mfaTotp")).props.value).toBe("123456");
+  await act(() => { answer.reject(new ApiError(401, "invalid_token")); });
+  await view.findByText(t("codeWrong") + " " + t("mfaRestart"), undefined, slow);
+  await view.findByLabelText(t("password"), undefined, slow);
+  expect(view.getByText(t("codeWrong"))).toBeTruthy();
+  expect(view.getByText(t("mfaRestart"))).toBeTruthy();
+  expect(verify).toHaveBeenCalledTimes(1);
+});
+
+test("no connection is not a wrong code", async () => {
+  const { session, verify } = setup();
+  verify.mockRejectedValueOnce(new TypeError("Network request failed"));
+  const view = await login(session);
+  await fireEvent.changeText(view.getByLabelText(t("mfaTotp")), "123456");
+  await view.findByText(t("codeUnreachable"), undefined, slow);
+  expect(view.queryByText(t("codeWrong") + " " + t("mfaRestart"))).toBeNull();
+  await view.findByLabelText(t("password"), undefined, slow);
 });

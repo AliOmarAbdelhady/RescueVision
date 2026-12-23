@@ -107,7 +107,7 @@ export function CitizenGhost({ locale, signed }: Props) {
       {demoBuild ? <>
         <Text className="font-sans text-base text-fg-muted">{t("demoCitizenHint")}</Text>
         <Known icon={LifeBuoy} primary label={t("demoCitizenStart")} />
-      </> : <PhoneProof locale={locale} sent={false} busy={false} invalid={false} fail={idle} submit={nothing} />}
+      </> : <PhoneProof locale={locale} busy={false} invalid={false} fail={idle} submit={nothing} />}
       <Known icon={Languages} label={t("language")} />
       <Known icon={ShieldCheck} label={t(demoBuild ? "demoTitle" : "staffEntry")} />
     </>}

@@ -1,11 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ComponentType, type PropsWithChildren, type ReactNode } from "react";
 import { Text, View } from "react-native";
 
+// One-off motion. The app shell owns the animation runtime; without it the parts are simply there.
+export interface MotionProps { moment?: "rise" | "wave" | "open"; leave?: "through" | "fade"; className?: string }
+
 interface Preferences {
   reduced: boolean;
   opaque: boolean;
   rtl: boolean;
   Effect?: ComponentType<PropsWithChildren<{ fill?: boolean; continued?: boolean }>>;
+  Motion?: ComponentType<PropsWithChildren<MotionProps>>;
 }
 
 export const SkeletonPreferences = createContext<Preferences>({ reduced: true, opaque: true, rtl: false });

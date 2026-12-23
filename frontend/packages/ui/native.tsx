@@ -1,5 +1,5 @@
 import { PhoneForm } from "./phone";
-import { Check, ChevronDown, Eye, EyeOff, MessageSquareText, RefreshCw, ShieldCheck, type LucideIcon } from "lucide-react-native";
+import { Check, ChevronDown, Eye, EyeOff, MessageSquareText, RefreshCw, type LucideIcon } from "lucide-react-native";
 import { useNativeVariable } from "react-native-css/native";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
@@ -138,15 +138,12 @@ export function FieldPanel({ children, tone = "standard", motif = "relief" }: {
 function PhoneAction(props: ActionProps) {
   return <Action {...props} icon={MessageSquareText} />;
 }
-function VerifyAction(props: ActionProps) {
-  return <Action {...props} icon={ShieldCheck} />;
-}
 
 export function PhoneProof(props: Omit<Parameters<typeof PhoneForm>[0], "Action" | "Field" | "wrap">) {
-  return <PhoneForm {...props} Action={props.sent ? VerifyAction : PhoneAction} Field={Field} />;
+  return <PhoneForm {...props} Action={PhoneAction} Field={Field} />;
 }
 
 export * from "./citizen-fields";
 
 export * from "./profile";
-export { Bone, Skeleton, SkeletonPreferences, Slab, times, type BoneSize } from "./native-skeleton";
+export { Bone, Skeleton, SkeletonPreferences, Slab, times, type BoneSize, type MotionProps } from "./native-skeleton";

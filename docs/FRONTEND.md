@@ -127,3 +127,37 @@ For queries, pass the waiting layout as `pending` to `Results` (web) or `Status`
 `Skeleton` gives one polite announcement for each region; one inside another stays silent. A short delay hides it on fast answers, and one that replaces another does not fade in again. Use `fill` inside a box that already has its size. Use `PreviewImage` for a web photo that needs a signed download followed by decoding.
 
 Check with the answer held back: take a picture while loading and one after, and compare them side by side at 390, 768, 1280, 1470, 1920 and 2560 px, in light and dark, in both languages, and in the native development build. Nothing may jump. Include cached, empty, failed and denied answers, reduced motion, solid surfaces and high contrast.
+
+## Six-digit codes
+
+Every six-digit code goes through one component: `CodeEntry` from `@rescuevision/ui` on the web and from `@rescuevision/ui/native-code` in the field app. It is used for the staff second step, for connecting an authenticator and for the citizen SMS code. Phone numbers and 16-character recovery codes keep a normal field.
+
+| File in `packages/ui` | Holds |
+|---|---|
+| `code.ts` | the states, the times, how typing and pasting change the code, and when a code is sent |
+| `code-art.ts` | the shapes both platforms draw |
+| `code-entry.tsx`, `code.css` | the web drawing |
+| `native-code.tsx` | the native drawing, `Passage` for the two pages around a right code, and `CodePage`, the page that keeps the message above the keyboard |
+
+The motion is the RescueVision iris. The six boxes are its six blades. At the last digit the row closes into a ring and each digit turns into its four binary bits while the gold sweep reads them. A right code closes the iris into a green lens and the next page opens from it. A wrong code opens the ring back into the row, with a dashed border, a cross and a sentence. With reduced motion the row stays where it is and the same states fade.
+
+Give `CodeEntry` a `check` that returns a `CodeAnswer`. Build it with `codeAnswer` from `@rescuevision/api`:
+
+- `correct`: only after the server accepted the code. `next` opens the page. On a phone also set `leave`: the green lens then stays until the new page is built.
+- `wrong`: the server refused this code. With `next` the person leaves the screen; without it the boxes empty for another try.
+- `stopped`: every answer that says nothing about the code, such as no connection, too many requests, a locked account or a blocked citizen. It has its own calm state and its real message, never the wrong-code motion.
+
+| Where | After a wrong code |
+|---|---|
+| Staff second step | The challenge allows one try. The boxes show the message, then sign-in opens with empty fields and the reason still visible. Email and password are not kept |
+| Connecting an authenticator | Another try in the same place |
+| Citizen SMS code | Another try, up to five. Then the phone step opens with the number kept |
+
+Rules to keep:
+
+- One complete code is one request. Only a change made by the person starts a check, one check runs at a time, and a code the server already refused on this screen is not sent again. Wrong staff codes count towards a lock.
+- There is one real, labelled text field over the six drawn boxes, so paste, SMS autofill, password managers and screen readers work as in any field. Do not split it into six inputs.
+- The boxes stay left to right in Arabic, and Arabic digits are converted.
+- "Check manually" turns the automatic check off. On a phone it starts turned off while a screen reader is running.
+- The person can leave during any state. A late answer to a screen that is gone changes nothing.
+- The animation runtime stays in `apps/mobile/src/code-motion.tsx`; `packages/ui` receives it through `SkeletonPreferences`.

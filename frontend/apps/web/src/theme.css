@@ -1,5 +1,6 @@
 @import "../../../packages/config/tailwind/theme.css";
 @import "../../../packages/ui/skeleton.css";
+@import "../../../packages/ui/code.css";
 @source "../../../packages/ui";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/oswald";
