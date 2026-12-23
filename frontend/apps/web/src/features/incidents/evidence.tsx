@@ -10,6 +10,8 @@ import { Skeleton, Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results, useCommand } from "../common";
 import { Area } from "./area";
 import { pick, type Locale, type Props } from "./manage";
+import { DetailWait, DetectionsWait } from "./shelf-ghosts";
+import { MapGhost } from "../ghosts";
 
 const DetectionMap = lazy(() => import("./detection-map"));
 
@@ -24,7 +26,7 @@ function Detection({ api, locale, id, writable }: Panel & { id: number }) {
   const command = useCommand({ api, locale });
   const [mapped, show] = useState(false);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<DetailWait lines={["lg", "md", "xl", "lg", "md"]} tools={["md", "md"]} />}>
     {row && <>
       <p className="flex items-center gap-2 font-semibold">
         <ScanSearch aria-hidden className="block-5 inline-5 shrink-0 text-fg-muted" />
@@ -44,7 +46,7 @@ function Detection({ api, locale, id, writable }: Panel & { id: number }) {
       {query.fetchStatus === "idle" && <>
         <Action icon={MapPinned} expanded={mapped} label={t(mapped ? "hideDetection" : "showDetection")} variant="secondary" onPress={() => { show(!mapped); }} />
         {mapped && <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<Skeleton shape="map" label={t("loading")} />}>
+          <Suspense fallback={<Skeleton label={t("loading")}><MapGhost /></Skeleton>}>
             <DetectionMap id={String(id)} location={row.location} radius={row.location_error_m} locale={locale} />
           </Suspense>
         </RecoveryBoundary>}
@@ -79,7 +81,7 @@ function Track({ compare, writable, api, locale, id }: Panel & { id: string }) {
   }, []);
   const age = (row?.age_seconds ?? 0) + Math.max(0, Math.floor((now - query.dataUpdatedAt) / 1000));
   const stale = (row?.is_outdated ?? true) || age >= 300;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<DetailWait lines={["lg", "md", "md", "lg", "md"]} tools={["sm", "sm"]} />}>
     {row && <>
       <p className="font-semibold">{t("AI_DETECTED")} · {t(stale ? "caseOld" : row.movement_state)}</p>
       <p className="font-medium tabular-nums">{t("trackAge")} · {age.toLocaleString(locale.locale)}</p>
@@ -106,7 +108,7 @@ function Detections({ api, locale, area, writable }: Panel & { area?: string }) 
   const query = api.useDetections(area);
   const [id, select] = useState<number>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
-  return <Results query={query} locale={locale} empty={rows?.length === 0}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<DetectionsWait />}>
     {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
       <Action icon={ScanSearch} expanded={id === row.id} label={String(row.id)} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
       {id === row.id ? <Detection writable={writable} api={api} locale={locale} id={row.id} /> :
@@ -119,7 +121,7 @@ function Tracks({ compare, writable, api, locale, area }: Panel & { area?: strin
   const query = api.useTracks(area);
   const [id, select] = useState<string>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
-  return <Results query={query} locale={locale} empty={rows?.length === 0}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<DetectionsWait tracks />}>
     {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 border-bs border-border py-3">
       <Action icon={Waypoints} expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
       <time className="text-sm text-fg-muted tabular-nums" dateTime={row.last_seen_at}>{new Date(row.last_seen_at).toLocaleString(locale.locale)}</time>

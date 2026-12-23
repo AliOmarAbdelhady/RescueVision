@@ -1,5 +1,5 @@
 import { coordinates, groupLabel, groupReason, stepReason } from "@rescuevision/i18n";
-import { Ban, Box, Check, CircleMinus, CircleX, Download, FolderOpen, ImageIcon, Layers2, ListChecks, ListFilter, Pencil, Play, Plus, RefreshCw, ScanSearch, Upload, X, Layers } from "lucide-react";
+import { Ban, Box, Check, CircleMinus, CircleX, Download, FolderOpen, ImageIcon, Layers2, ListChecks, ListFilter, Pencil, Play, Plus, RefreshCw, ScanSearch, Upload, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { z } from "zod";
 import {
@@ -14,6 +14,8 @@ import { hasher } from "./hash";
 import { LeftOut, Picker, size } from "./picker";
 import type { Picked, Selection } from "./selection";
 import { useUploads } from "./tray";
+import { BatchesWait, BatchWait, batchCard, BatchesHead, CardWait } from "../incidents/shelf-ghosts";
+import { ModelGhost, PictureGhost } from "../ghosts";
 
 const Mosaic = lazy(() => import("../incidents/mosaic"));
 const Mesh = lazy(() => import("../incidents/mesh"));
@@ -165,8 +167,8 @@ function BatchFiles({ api, locale, batch, canEdit }: { api: Ingest; locale: Loca
         return runBulk((fileId, revision) => api.correctFile(batch.id, fileId, { exclude: true, reason, revision }, crypto.randomUUID()));
       }} />
     </div>}
-    <Results query={query} locale={locale} empty={!rows?.length}>
-      {rows?.map(file => <article key={file.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 text-sm wrap-anywhere">
+    <Results query={query} locale={locale} empty={!rows?.length} pending={<CardWait lines={["lg", "md"]} />}>
+      {rows?.map(file => <article key={file.id} className={batchCard}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {canEdit && <input type="checkbox" aria-label={`${t("ingestSelectFile")} ${file.relative_path}`}
@@ -215,8 +217,8 @@ function BatchPipeline({ api, locale, batch, canAnalyze }: { api: Ingest; locale
   return <section className="grid gap-3 border-bs border-border pbs-4" aria-label={t("ingestPipeline")}>
     <h4 className="font-semibold">{t("ingestPipeline")}</h4>
     {hasWaiting && <p role="status" className="border-s-2 border-severity-moderate ps-3 text-sm font-medium">{t("ingestWaitingNotice")}</p>}
-    <Results query={query} locale={locale} empty={!rows?.length}>
-      {rows?.map(step => <article key={step.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 text-sm wrap-anywhere">
+    <Results query={query} locale={locale} empty={!rows?.length} pending={<CardWait count={6} lines={["md"]} />}>
+      {rows?.map(step => <article key={step.id} className={batchCard}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <strong>{t(`stage_${step.stage}`)}</strong>
           <span className={waitingStates.has(step.state) ? "font-semibold text-severity-moderate" : "text-fg-muted"}>
@@ -274,7 +276,7 @@ function ArtifactActions({ api, locale, item }: { api: Ingest; locale: Locale; i
         onPress={() => { toggle(!preview); }} />}
     </div>
     {preview && (mesh || mosaic) && <RecoveryBoundary locale={locale}>
-      <Suspense fallback={<Skeleton shape="scene" label={t("loading")} />}>
+      <Suspense fallback={<Skeleton label={t("loading")}>{mesh ? <ModelGhost /> : <PictureGhost />}</Skeleton>}>
         {mesh
           ? <Mesh locale={locale} open={signal => api.previewArtifact(origin, item, signal)} />
           : <Mosaic locale={locale} open={signal => api.previewArtifact(origin, item, signal)} />}
@@ -328,10 +330,10 @@ function BatchProposals({ api, locale, batch, canReview, fileNames }: {
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <section className="grid gap-3 border-bs border-border pbs-4" aria-label={t("ingestProposals")}>
     <h4 className="font-semibold">{t("ingestProposals")}</h4>
-    <Results query={query} locale={locale} empty={!rows?.length}>
+    <Results query={query} locale={locale} empty={!rows?.length} pending={<CardWait lines={["lg", "xl", "md"]} />}>
       {rows?.map(item => {
         const sourceName = item.source_file_id ? (fileNames.get(item.source_file_id) ?? t("ingestSourceUnknown")) : undefined;
-        return <article key={item.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 text-sm wrap-anywhere">
+        return <article key={item.id} className={batchCard}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong>{proposalKindLabel(t, item.kind)} · {t(proposalStates[item.review_state])}</strong>
             {item.confidence !== null && <span className="tabular-nums font-medium">{percent(item.confidence, locale)}</span>}
@@ -379,8 +381,8 @@ function BatchArtifacts({ api, locale, batch, canReview, fileNames }: {
   return <>
     <section className="grid gap-3 border-bs border-border pbs-4" aria-label={t("ingestArtifacts")}>
       <h4 className="font-semibold">{t("ingestArtifacts")}</h4>
-      <Results query={query} locale={locale} empty={!rows?.length}>
-        {rows?.map(item => <article key={item.id} className="grid gap-2 rounded-lg bg-surface-raised p-3 text-sm wrap-anywhere">
+      <Results query={query} locale={locale} empty={!rows?.length} pending={<CardWait lines={["sm", "md"]} />}>
+        {rows?.map(item => <article key={item.id} className={batchCard}>
           <strong>{t(`artifact_${item.kind}`)}</strong>
           <p className="tabular-nums text-fg-muted">{size(locale, item.size_bytes)}</p>
           <time className="text-fg-muted tabular-nums" dateTime={item.created_at}>
@@ -588,7 +590,7 @@ function BatchDetail({ api, locale, incident, id, canUpload, canAnalyze, canRevi
   const actions = new Set(row?.allowed_actions ?? []);
   const terminal = row ? ["RUNNING", "COMPLETED", "CANCELLED", "FAILED"].includes(row.state) : false;
   const analyzeReady = Boolean(row && canAnalyze && actions.has("ANALYZE") && row.plan_digest && !activeInTray);
-  return <Results query={query} locale={locale}>
+  return <Results query={query} locale={locale} pending={<BatchWait locale={locale} />}>
     {row && <div className="grid gap-4 rounded-lg border border-border bg-field p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong className="text-base"><bdi>{row.name}</bdi></strong>
@@ -682,13 +684,7 @@ export default function BatchesPanel({ client, scope, user, locale, incident, ca
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   const canReview = user.permissions.includes("case.verify") || user.permissions.includes("assessment.review");
   return <section aria-label={t("ingestBatches")} className="grid min-inline-0 gap-3 wrap-anywhere">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="flex items-center gap-2 text-xl font-semibold">
-        <Layers aria-hidden className="block-5 inline-5 shrink-0 text-accent" />
-        {t("ingestBatches")}
-      </h3>
-      <p className="text-sm text-fg-muted"><bdi>{incident.name}</bdi> · <bdi className="font-mono">{incident.code}</bdi></p>
-    </div>
+    <BatchesHead locale={locale} name={incident.name} code={incident.code} />
     {canUpload && <Command icon={Plus} {...command} primary label={t("ingestNewBatch")} inputs={[
       { key: "name", label: t("ingestBatchName"), limit: 480, schema: batchNameSchema },
     ]} run={async values => {
@@ -697,7 +693,7 @@ export default function BatchesPanel({ client, scope, user, locale, incident, ca
       select(created.id);
       return t("done");
     }} />}
-    <Results query={query} locale={locale} empty={!rows?.length}>
+    <Results query={query} locale={locale} empty={!rows?.length} pending={<BatchesWait />}>
       {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
         <Action icon={FolderOpen} expanded={selected === row.id} variant="secondary" label={row.name}
           onPress={() => { select(selected === row.id ? undefined : row.id); }} />

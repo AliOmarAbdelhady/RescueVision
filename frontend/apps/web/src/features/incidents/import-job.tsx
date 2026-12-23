@@ -1,7 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { intent, type components, type Jobs } from "@rescuevision/api";
-import { Command } from "@rescuevision/ui";
+import { Bone, Slab, Command } from "@rescuevision/ui";
 import { describe, fill, Results } from "../common";
 import type { Locale } from "./manage";
 import { jobFailure } from "@rescuevision/i18n";
@@ -25,7 +25,7 @@ export function ImportJob({ api, locale, initial, lock, children, writable = tru
   const row = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
   return <div className="grid gap-2 wrap-anywhere">
     <p>{fill(t(kind === "IMPORT_ROADS" ? "roadQueued" : "processingJob"), { id: job.id })}</p>
-    <Results locale={locale} query={query}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} locale={locale} query={query} pending={<div className="grid gap-1.5"><p className="text-sm font-medium"><Bone size="md" /></p><Slab className="block-1.5 inline-full rounded-full" /></div>}>
       {row && <>
         {row.retried_from_job_id && <p>{fill(t("jobReplaces"), { id: row.retried_from_job_id })}</p>}
         <div role="status"><JobProgress locale={locale} status={row.status} percent={row.progress_pct} /></div>

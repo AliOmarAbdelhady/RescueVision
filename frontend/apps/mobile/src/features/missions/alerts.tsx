@@ -3,8 +3,9 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import { alerts, type Alerts, type Gateway, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { SectionHeading, Action } from "@rescuevision/ui/native";
+import { Bone, SectionHeading, Action, Skeleton, times } from "@rescuevision/ui/native";
 import { useFieldLive } from "../field-live";
+import { Known } from "../ghosts";
 import { report, Status } from "../status";
 
 type Locale = ReturnType<typeof language>;
@@ -17,7 +18,11 @@ function Closure({ api, locale, status, id }: Panel & { id: string }) {
   const row = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" ? query.data : undefined;
   const road = (value: number) => t("roadId").replace("{id}", String(value));
   return <View className="gap-3">
-    <Status shape="history" locale={locale} query={query} />
+    <Status locale={locale} query={query} pending={<>
+      <Bone size="md" type="font-mono text-sm" />
+      <SectionHeading icon={ShieldAlert} label={t("alertSegments")} />
+      {times(3, index => <View key={index} className="border-s-2 border-severity-critical ps-3"><Bone size="sm" /></View>)}
+    </>} />
     {row && (row.status !== status ? <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("stale")}</Text> : <>
       <Text className="font-mono text-sm text-fg">{row.rule_code}</Text>
       {row.assets.some(asset => asset.power_state === "UNKNOWN") && <Text className="font-sans text-base font-medium text-severity-high">{t("powerUnknown")}</Text>}
@@ -31,6 +36,11 @@ function Closure({ api, locale, status, id }: Panel & { id: string }) {
   </View>;
 }
 
+// The warning of an active alert, before its name is known.
+export function AlertGhost() {
+  return <View className="rounded-md bg-severity-critical/10 p-3"><Bone size="full" /><Bone size="sm" /></View>;
+}
+
 function Warnings({ api, locale, status, live }: Panel & { live: boolean }) {
   const { t } = locale;
   const query = api.useAlerts(status);
@@ -40,9 +50,11 @@ function Warnings({ api, locale, status, live }: Panel & { live: boolean }) {
   const first = rows?.[0];
   return <View className="gap-3">
     {first && <Text accessibilityRole="alert" className="rounded-md bg-severity-critical/10 p-3 font-sans text-base font-semibold text-severity-critical">{t(status === "ACTIVE" ? "alertActive" : "alertSeen")} · {first.title}</Text>}
-    <Action icon={AlertTriangle} expanded={expanded} variant="secondary" label={t(expanded ? "back" : status === "ACTIVE" ? "reviewActiveAlerts" : "alertSeen")}
+    {query.isPending && query.isFetching && status === "ACTIVE" && <Skeleton silent={expanded} label={t("loading")}><AlertGhost /></Skeleton>}
+    <Action icon={AlertTriangle} expanded={expanded} variant="secondary" label={t(expanded ? "hideAlerts" : status === "ACTIVE" ? "reviewActiveAlerts" : "alertSeen")}
       onPress={() => { choose(undefined); expand(!expanded); }} />
-    {(expanded || query.isError || query.isPending) && <Status shape="history" locale={locale} query={query} />}
+    {(expanded || query.isError) && <Status locale={locale} query={query} pending={times(2, index =>
+      <View key={index} className="gap-3 border-bs border-border pbs-4"><Known icon={BellRing} closed bone="xl" /></View>)} />}
     {expanded && rows && <>
       {!rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
       {query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} onPress={() => { query.restart().catch(report); }} />}

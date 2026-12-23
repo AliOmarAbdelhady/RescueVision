@@ -3,7 +3,7 @@ import { Estimates } from "./estimates";
 import { MapImport } from "./road-import";
 import { BuildingForm } from "./building-form";
 import { BuildingEvidence } from "./building-evidence";
-import { Images, X, Building2 } from "lucide-react";
+import { Building2, Clock3, Images, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { buildings, type Buildings } from "@rescuevision/api/src/buildings";
 import type { components } from "@rescuevision/api";
@@ -14,6 +14,8 @@ import { MapContent } from "../map/slot";
 import { RecordRow } from "../record";
 import { Area } from "./area";
 import type { Locale, Props } from "./manage";
+import { FactsGhost, Known } from "../ghosts";
+import { BuildingsWait, TotalsWait } from "./shelf-ghosts";
 
 type Building = components["schemas"]["Building"];
 interface Panel { reviewer?: boolean; proposer?: boolean; writable?: boolean; api: Buildings; locale: Locale }
@@ -23,7 +25,7 @@ function Summary({ api, locale }: Panel) {
   const { t } = locale;
   return <section className="grid gap-3">
     <h3>{t("damageTotals")}</h3>
-    <Results query={query} locale={locale} empty={rows?.length === 0}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<TotalsWait />}>
       {rows && rows.length > 0 && <ul className="grid gap-2 @xl:grid-cols-2 @4xl:grid-cols-4">{rows.map(row => <li key={row.damage_grade} className="grid gap-1 rounded-lg border border-border bg-field/40 p-3 text-xs text-fg-muted tabular-nums">
         <strong className="flex items-center gap-2 text-sm text-fg"><span aria-hidden data-grade={row.damage_grade} className="block-2 inline-2 rounded-full" />{t(row.damage_grade)}</strong>
         {fill(t("damageCounts"), {
@@ -49,7 +51,7 @@ function Detail({ reviewer, proposer, writable, api, locale, id }: Panel & { id:
   const [inspect, toggle] = useState(false);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
   const { t } = locale;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<><FactsGhost count={10} /><div data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2"><Known icon={Images} label={t("buildingEvidence")} expanded={false} /><Known icon={Clock3} label={t("estimateHistory")} expanded={false} /></div></>}>
     {row && <>
       <div data-facts="" className="grid min-inline-0 gap-x-6 gap-y-2 text-sm @md:grid-cols-2 @3xl:grid-cols-3">
       {row.address && <bdi className="font-semibold">{row.address}</bdi>}
@@ -76,8 +78,7 @@ function Inventory({ reviewer, proposer, writable, api, locale, area }: Panel & 
   const rows = useMemo(() => query.isSuccess && query.isFetchedAfterMount ?
     query.data.pages.flatMap(page => page.items) : [], [query.data, query.isFetchedAfterMount, query.isSuccess]);
   const shapes = useMemo(() => rows.map(row => ({ id: row.id, geom: row.footprint, height: row.height_m })), [rows]);
-  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{locale.t("loading")}</p>;
-  return <Results query={query} locale={locale} empty={!rows.length}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={!rows.length} pending={<BuildingsWait />}>
     <MapContent layer="damage"><RecoveryBoundary locale={locale}>
       <AreaMap locale={locale} rows={shapes} layer="buildings" selected={id} select={select} />
     </RecoveryBoundary></MapContent>

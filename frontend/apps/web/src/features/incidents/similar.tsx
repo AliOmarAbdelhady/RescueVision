@@ -1,15 +1,17 @@
 import { MapPinned, Search, X } from "lucide-react";
 import { useState } from "react";
 import type { Captures } from "@rescuevision/api/src/imagery";
-import { Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Bone, times, Action, RecoveryBoundary } from "@rescuevision/ui";
 import { Results } from "../common";
 import type { Locale } from "./manage";
+import { Known } from "../ghosts";
+import { DetailWait } from "./shelf-ghosts";
 
 interface Props { api: Captures; locale: Locale; image: string; building?: boolean }
 function Reference({ api, locale, id }: Omit<Props, "image"> & { id: string }) {
   const query = api.useReference(id);
   const row = query.isSuccess && query.isFetchedAfterMount ? query.data.pages[0] : undefined;
-  return <Results locale={locale} query={query}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} locale={locale} query={query} pending={<DetailWait lines={["lg", "md", "md"]} />}>
     {row && (row.is_historical ? <>
       <h4><bdi>{row.code} · {row.name}</bdi></h4>
       <p>{locale.t(row.disaster_type)} · {locale.t(row.status)}</p>
@@ -21,7 +23,7 @@ function Matches({ api, locale, image, building }: Props) {
   const query = api.useSimilar(image, building);
   const [selected, choose] = useState<string>();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
-  return <Results locale={locale} query={query} empty={rows?.length === 0}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} locale={locale} query={query} empty={rows?.length === 0} pending={<><p>{locale.t("similarHelp")}</p>{times(3, index => <article key={index} className="grid gap-2"><p><Bone size="md" /></p><Known icon={MapPinned} name="xl" /></article>)}</>}>
     <p>{locale.t("similarHelp")}</p>
     {rows?.map(row => <article key={row.incident_id} className="grid gap-2">
       <p>{locale.t("similarScore")} · {row.similarity.toLocaleString(locale.locale, { maximumFractionDigits: 4 })}</p>

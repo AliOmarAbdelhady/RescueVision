@@ -7,6 +7,7 @@ import { Action, Command, FileField, Invalid, type Input } from "@rescuevision/u
 import { ascii, describe, fill, Results } from "../common";
 import { pick, type Locale, type Props } from "./manage";
 import { rejection } from "@rescuevision/i18n";
+import { DetailWait } from "./shelf-ghosts";
 
 const states = { PENDING: "uploadPending", UPLOADED: "uploadReceived", VERIFYING: "uploadChecking",
   ACCEPTED: "uploadAccepted", REJECTED: "uploadRejected", EXPIRED: "uploadExpired" } as const;
@@ -22,7 +23,7 @@ function Status({ api, id, locale, retry, accepted, lock }: { api: Pick<Api, "us
   const query = api.useStatus(id);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
   const { t } = locale;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<DetailWait lines={["md"]} />}>
     {row && <>
       <p role="status">{t(states[row.status])}</p>
       {row.status === "PENDING" && <Action icon={RefreshCw} disabled={query.isFetching} label={t("retry")} onPress={retry} />}

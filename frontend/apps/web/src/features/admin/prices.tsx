@@ -8,6 +8,7 @@ import { Command, Invalid } from "@rescuevision/ui";
 import { ascii, Results, text, useCommand, value, type AdminProps } from "../common";
 import { buildingChoices, material, occupancy } from "../incidents/building-form";
 import { pick, type Locale } from "../incidents/manage";
+import { PriceGhost, PricesWait } from "./ghosts";
 
 export const grades = ["NO_DAMAGE", "MINOR", "MAJOR", "DESTROYED", "UNCLASSIFIED"] as const;
 interface Props { api: Prices; locale: Locale }
@@ -100,7 +101,7 @@ export function PriceTable({ row, locale }: { row: Profile; locale: Locale }) {
 function Detail({ api, locale, id }: Props & { id: string }) {
   const query = api.useDetail(id);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
-  return <Results shape="rates" query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<PriceGhost locale={locale} />}>
     {row && <>
       <PriceTable row={row} locale={locale} />
       {!query.isFetching && <div key={query.dataUpdatedAt} data-toolbar="" className="flex flex-wrap gap-2">
@@ -119,7 +120,7 @@ export default function Pricing({ client, user, locale }: Omit<AdminProps, "api"
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <>
     {rows && <Metadata api={api} locale={locale} />}
-    <Results query={query} locale={locale} empty={rows?.length === 0}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<PricesWait locale={locale} />}>
       {rows?.map(row => <RecordRow key={row.id} icon={Calculator} label={row.name}
         expanded={id === row.id} toggle={() => { select(id === row.id ? undefined : row.id); }}>
         {id === row.id && <Detail api={api} locale={locale} id={id} />}

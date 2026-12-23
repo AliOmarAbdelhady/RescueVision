@@ -1,7 +1,4 @@
-import {
-  ArrowLeft, Building2, Camera, ClipboardList, FileText, FolderUp, Layers2, ListChecks,
-  MapPinned, Milestone, Scan, ScanSearch, Siren, TriangleAlert, VectorSquare,
-} from "lucide-react";
+import { ArrowLeft, Building2, Camera, FileText, FolderUp, Layers2, Scan, ScanSearch } from "lucide-react";
 import { AlertBanner } from "./alerts";
 import { lazy, Suspense, useState } from "react";
 import { useLiveIncident, useReviewTrack, useIncident } from "@rescuevision/api";
@@ -9,7 +6,11 @@ import { fill } from "../common";
 import { Controls, type Props } from "./incident-controls";
 import { guidance } from "../livemap/guidance";
 import { ZoneMap } from "../map/incident-map";
-import { Skeleton, Bearing, Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Action, RecoveryBoundary } from "@rescuevision/ui";
+import { LiveMapGhost } from "../livemap/ghost";
+import { CasesGhost, HazardsGhost, IncidentBody, IncidentHead, IntakeGhost, JumpLinks, RoadsGhost, RosterGhost } from "./ghosts";
+import { AgenciesGhost, AgencyRow } from "./list";
+import { BatchesGhost, BuildingsGhost, CapturesGhost, EvidenceGhost, LayersGhost, ReportsGhost } from "./shelf-ghosts";
 import { Manage } from "./manage";
 import { MissionsPanel } from "./missions";
 import { SosPanel } from "./sos";
@@ -56,33 +57,17 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       <p role="status" className="text-sm font-medium">{t(live)}</p>
       <Switcher key={String(live === "denied")} client={client} scope={scope} locale={locale} selection={selection} select={select} />
     </div>
-    {live !== "denied" && query.isSuccess && !query.isFetchedAfterMount && <p role="status">{t("loading")}</p>}
     {live !== "denied" && query.isSuccess && query.isFetchedAfterMount && item && <>
-      <div data-incident="" className="grid min-inline-0 gap-2 rounded-xl border border-border bg-field p-5">
-        <Bearing />
-        <bdi className="font-mono text-sm text-fg-muted">{item.code}</bdi>
-        <h3 className="wrap-anywhere text-2xl font-semibold"><bdi>{item.name}</bdi></h3>
-        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm tabular-nums">
-          <p>{t(item.disaster_type)} · {t(item.status)}</p>
-          <p data-level={item.severity} className="font-semibold">{t("severity")} {item.severity.toLocaleString(locale.locale)}</p>
-          <p className="text-fg-muted">{t("started")} {new Date(item.started_at).toLocaleString(locale.locale)}</p>
-          {item.is_historical && <p>{t("historical")}</p>}
-          {item.access_expires_at && <p>{fill(t("accessEnds"), { time: new Date(item.access_expires_at).toLocaleString(locale.locale) })}</p>}
-        </div>
-      </div>
-      {item.capabilities.operations && <div data-jumps="" className="flex flex-wrap items-center gap-2">
-        {user.permissions.includes("incident.view") && <a href="#live_map"><MapPinned aria-hidden />{t("liveMap")}</a>}
-        <a href="#zones"><VectorSquare aria-hidden />{t("zones")}</a>
-        <a href="#missions"><ListChecks aria-hidden />{t("missions")}</a>
-        <a href="#sos"><Siren aria-hidden />{t("sosAlerts")}</a>
-        {user.permissions.includes("incident.view") && <>
-          <a href="#cases"><ClipboardList aria-hidden />{t("cases")}</a>
-          <a href="#hazards"><TriangleAlert aria-hidden />{t("hazards")}</a>
-          <a href="#roads"><Milestone aria-hidden />{t("roads")}</a>
-        </>}
-      </div>}
+      <IncidentHead code={item.code} name={item.name}>
+        <p>{t(item.disaster_type)} · {t(item.status)}</p>
+        <p data-level={item.severity} className="font-semibold">{t("severity")} {item.severity.toLocaleString(locale.locale)}</p>
+        <p className="text-fg-muted">{t("started")} {new Date(item.started_at).toLocaleString(locale.locale)}</p>
+        {item.is_historical && <p>{t("historical")}</p>}
+        {item.access_expires_at && <p>{fill(t("accessEnds"), { time: new Date(item.access_expires_at).toLocaleString(locale.locale) })}</p>}
+      </IncidentHead>
+      {item.capabilities.operations && <JumpLinks locale={locale} view={user.permissions.includes("incident.view")} />}
       {item.capabilities.operations && user.permissions.includes("incident.view") && <RecoveryBoundary locale={locale}>
-        <Suspense fallback={<Skeleton shape="live" label={t("loading")} />}>
+        <Suspense fallback={<LiveMapGhost locale={locale} planner={item.participation_status === "ACTIVE" && user.permissions.includes("route.plan")} />}>
           <LiveMap key={item.id} client={client} scope={scope} user={user} locale={locale} incident={item.id}
             connection={guidance(live, query)} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />
         </Suspense>
@@ -93,15 +78,13 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </RecoveryBoundary>}
       <h3 className="border-bs border-border pbs-4 text-xl">{t("participants")}</h3>
       {agencies?.length === 0 && <p>{t("noAgencies")}</p>}
-      <ul className="grid min-inline-0 gap-x-6 @5xl:grid-cols-2">{agencies?.map(agency => <li key={agency.agency_id} className="flex min-inline-0 flex-wrap justify-between gap-2 border-bs border-border py-3 text-sm">
-        <bdi className="font-medium wrap-anywhere">{agency.agency_name}</bdi>
-        <p>{t(agency.participation)} · {t(agency.status)}</p>
-      </li>)}</ul>
+      <ul className="grid min-inline-0 gap-x-6 @5xl:grid-cols-2">{agencies?.map(agency =>
+        <AgencyRow key={agency.agency_id} name={agency.agency_name} state={<>{t(agency.participation)} · {t(agency.status)}</>} />)}</ul>
       <RecoveryBoundary locale={locale}>
         <Manage client={client} scope={scope} user={user} locale={locale} item={item} agencies={agencies ?? []} />
       </RecoveryBoundary>
       {item.capabilities.manage_roster && <RecoveryBoundary locale={locale}>
-        <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+        <Suspense fallback={<Skeleton label={t("loading")}><RosterGhost locale={locale} /></Skeleton>}>
           <RosterPanel key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
         </Suspense>
       </RecoveryBoundary>}
@@ -132,14 +115,14 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         <PositionPanel client={client} scope={scope} user={user} locale={locale} incident={item.id} />
       </RecoveryBoundary>
       <RecoveryBoundary locale={locale}>
-        {user.permissions.includes("case.verify") && <Suspense fallback={<Skeleton shape="rows" label={locale.t("loading")} />}>
+        {user.permissions.includes("case.verify") && <Suspense fallback={<Skeleton label={t("loading")}><IntakeGhost locale={locale} /></Skeleton>}>
           <Intake writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
             navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
         </Suspense>}
       </RecoveryBoundary>
       <div id="cases" tabIndex={-1} data-destination="">
         <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+          <Suspense fallback={<Skeleton label={t("loading")}><CasesGhost locale={locale} /></Skeleton>}>
           <CasePanel connected={live === "live" && query.fetchStatus === "idle"} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
             navigation={{ selection, select }} client={client} scope={scope} user={user} locale={locale} incident={item.id} />
           </Suspense>
@@ -147,7 +130,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </div>
       <div id="hazards" tabIndex={-1} data-destination="">
         <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+          <Suspense fallback={<Skeleton label={t("loading")}><HazardsGhost locale={locale} /></Skeleton>}>
           <HazardPanel writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
             client={client} scope={scope} user={user} locale={locale} incident={item.id} />
           </Suspense>
@@ -155,7 +138,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </div>
       <div id="roads" tabIndex={-1} data-destination="">
         <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+          <Suspense fallback={<Skeleton label={t("loading")}><RoadsGhost locale={locale} upload={item.participation_status === "ACTIVE" && user.permissions.includes("analysis.run")} /></Skeleton>}>
           <RoadPanel navigation={{ selection, select }} writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
             client={client} scope={scope} user={user} locale={locale} incident={item.id} />
           </Suspense>
@@ -165,14 +148,14 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         <h3 className="basis-full text-xl">{t("incidentRecords")}</h3>
         <RecoveryBoundary locale={locale}>
           <Action icon={FileText} variant="secondary" expanded={reports} label={t("reports")} onPress={() => { toggleReports(!reports); }} />
-          {reports && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+          {reports && <Suspense fallback={<Skeleton label={t("loading")}><ReportsGhost locale={locale} user={user} /></Skeleton>}>
             <ReportPanel actor={!item.is_historical && item.participation_status === "ACTIVE" ? user : undefined}
               client={client} locale={locale} scope={scope} key={item.id} incident={item.id} />
           </Suspense>}
         </RecoveryBoundary>
         <RecoveryBoundary locale={locale}>
           <Action icon={Building2} variant="secondary" expanded={structures} label={t("buildings")} onPress={() => { toggleStructures(!structures); }} />
-          {structures && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+          {structures && <Suspense fallback={<Skeleton label={t("loading")}><BuildingsGhost locale={locale} user={user} /></Skeleton>}>
             <Inventory reviewer={user.permissions.includes("assessment.review") && !item.is_historical &&
               item.status !== "CLOSED" && item.participation_status === "ACTIVE"} proposer={user.permissions.includes("assessment.propose") && !item.is_historical &&
               item.status !== "CLOSED" && item.participation_status === "ACTIVE"} writable={user.permissions.includes("analysis.run") && !item.is_historical &&
@@ -185,14 +168,14 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
             toggleProof(true);
           }} />}
           <Action icon={ScanSearch} variant="secondary" expanded={proof} label={t("evidencePanel")} onPress={() => { selectReview(undefined); toggleProof(!proof); }} />
-          {proof && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+          {proof && <Suspense fallback={<Skeleton label={t("loading")}><EvidenceGhost locale={locale} /></Skeleton>}>
             <EvidencePanel review={live === "live" && review === hint ? review : undefined} writable={user.permissions.includes("case.verify") && !item.is_historical &&
               item.status !== "CLOSED" && item.participation_status === "ACTIVE"} key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
           </Suspense>}
         </RecoveryBoundary>
         <RecoveryBoundary locale={locale}>
           <Action icon={Layers2} variant="secondary" expanded={products} label={t("mapProducts")} onPress={() => { toggleProducts(!products); }} />
-          {products && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+          {products && <Suspense fallback={<Skeleton label={t("loading")}><LayersGhost locale={locale} /></Skeleton>}>
             <Layers key={item.id} client={client} scope={scope} locale={locale} incident={item.id} />
           </Suspense>}
         </RecoveryBoundary>
@@ -202,7 +185,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
         </RecoveryBoundary>
         <RecoveryBoundary locale={locale}>
         <Action icon={FolderUp} variant="secondary" expanded={batches} label={t("ingestBatches")} onPress={() => { toggleBatches(!batches); }} />
-        {batches && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+        {batches && <Suspense fallback={<Skeleton label={t("loading")}><BatchesGhost locale={locale} incident={item} upload={item.capabilities.upload} /></Skeleton>}>
           <Batches key={item.id} client={client} scope={scope} user={user} locale={locale}
             incident={{ id: item.id, name: item.name, code: item.code }}
             canUpload={item.capabilities.upload && !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"}
@@ -211,7 +194,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </RecoveryBoundary>
         <RecoveryBoundary locale={locale}>
           <Action icon={Camera} variant="secondary" expanded={inventory} label={t("captureSessions")} onPress={() => { toggleInventory(!inventory); }} />
-          {inventory && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+          {inventory && <Suspense fallback={<Skeleton label={t("loading")}><CapturesGhost locale={locale} user={user} /></Skeleton>}>
             <Captures key={item.id} client={client} scope={scope} user={user} locale={locale} incident={item.id}
               writable={!item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE"} />
           </Suspense>}
@@ -219,6 +202,7 @@ export default function IncidentDetail({ client, scope, user, locale, selection,
       </section>}
       </>}
     </>}
-    {query.isLoading ? live !== "denied" && <Skeleton shape="incident" label={t("loading")} /> : <Controls query={query} locale={locale} />}
+    {live !== "denied" && (query.isLoading || query.isSuccess && !query.isFetchedAfterMount) && <Skeleton label={t("loading")}><IncidentBody locale={locale} user={user} /></Skeleton>}
+    {!query.isLoading && <Controls query={query} locale={locale} pending={<AgenciesGhost />} />}
   </>;
 }

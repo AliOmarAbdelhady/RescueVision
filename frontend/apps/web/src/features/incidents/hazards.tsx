@@ -7,10 +7,13 @@ import { AssetActions, AssetShape } from "./asset-actions";
 import { Report, Review } from "./hazard-actions";
 import { useEffect, useMemo, useState } from "react";
 import { hazards, staffMedia, storageOrigin, type Gateway, type Hazards, type Scope } from "@rescuevision/api";
-import { PreviewImage, Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Bone, times, PreviewImage, Action, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, fill, Heading, Results } from "../common";
 import { RecordRow } from "../record";
 import type { Locale, Props } from "./manage";
+import { FactsGhost, Lines, cycle } from "../ghosts";
+import { sheet } from "./ghosts";
+import { RecordGhost } from "../record";
 
 interface Panel { locale: Locale; api: Hazards; writer?: Props["user"] }
 interface MediaContext { client: Gateway; scope: Scope; incident: string }
@@ -54,7 +57,7 @@ function Detail({ api, locale, id, writer, client, scope, incident }: Panel & Me
   const query = api.useDetail(id);
   const { t } = locale;
   const row = query.data;
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<FactsGhost count={4} />}>
     {row && <>
       <div data-facts="" className="grid min-inline-0 gap-x-6 gap-y-2 text-sm @md:grid-cols-2 @3xl:grid-cols-3">
       <p>{t(row.status)} · {t(row.origin)}</p>
@@ -77,7 +80,7 @@ function Reports({ api, locale, writer, mapped, bbox, client, scope, incident }:
   const rows = useMemo(() => query.data?.pages.flatMap(page => page.items), [query.data]);
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("hazards")}>
     <Heading title={t("hazards")} />
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<RecordGhost icon={TriangleAlert} count={5} meta={["sm", "md"]} />}>
       {mapped && rows && query.isSuccess && <MapContent layer="hazards">
         <RecoveryBoundary locale={locale}>
           <AreaMap layer="hazards" locale={locale} rows={rows} selected={selected} select={select} />
@@ -101,7 +104,7 @@ function Assets({ api, locale, writer, mapped, bbox }: Layer) {
   const rows = useMemo(() => query.data?.pages.flatMap(page => page.items), [query.data]);
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={t("assets")}>
     <Heading title={t("assets")}>{allowed && query.isSuccess && <AssetShape api={api} locale={locale} />}</Heading>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<div className="grid min-inline-0 gap-3 @3xl:grid-cols-2">{times(4, index => <article key={index} className={sheet + " text-sm"}><h4><Bone size={cycle(index)} /></h4><Lines sizes={["sm", "md", "lg", "md"]} /></article>)}</div>}>
       {mapped && rows && query.isSuccess && <MapContent layer="hazards">
         <RecoveryBoundary locale={locale}>
           <AreaMap layer="assets" locale={locale} rows={rows} selected={selected} select={select} />

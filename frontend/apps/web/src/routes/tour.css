@@ -2,7 +2,7 @@
 
 @layer utilities {
   [data-film] input[type="range"]:focus-visible { @apply opacity-100; }
-  [data-jump] { animation: film-jump 700ms ease-out both; }
+  [data-film] [data-jump] { animation: film-jump 700ms ease-out both; }
 
   /* The whole player fits on a laptop screen, under the title. */
   @media (width >= theme(--breakpoint-md)) {

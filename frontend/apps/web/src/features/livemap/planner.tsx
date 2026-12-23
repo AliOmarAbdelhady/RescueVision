@@ -8,6 +8,7 @@ import type { Props } from "../incidents/manage";
 import { dispatchable, guidance, selectedMission, type Guidance } from "./guidance";
 import { type Place, type Point } from "./model";
 import { Steps } from "./steps";
+import { OptionsGhost } from "./ghost";
 
 type Request = components["schemas"]["Request"];
 type Option = Omit<RouteOption, "coordinates">;
@@ -29,6 +30,11 @@ export function useFleet({ client, user }: Pick<Props, "client" | "user">) {
   const list = query.data?.pages.flatMap(page => page.items).filter(row => row.agency_id === user.agency?.id && row.status !== "OUT_OF_SERVICE" &&
     row.vehicle_type !== "DRONE") ?? [];
   return { list, loading: query.isLoading, ready: query.isSuccess };
+}
+
+// The question is known; only its answers are on the way.
+function SelectGhost({ label, loading }: { label: string; loading: string }) {
+  return <Skeleton label={loading}><div className="grid gap-1 text-sm font-medium">{label}<Select value="" onChange={() => undefined}><option value="" /></Select></div></Skeleton>;
 }
 
 function Send({ client, scope, user, locale, incident, trip, option }: Props & { incident: string; trip: Trip; option?: Option }) {
@@ -56,7 +62,7 @@ function Send({ client, scope, user, locale, incident, trip, option }: Props & {
     }
   }
   return <div className="grid gap-2 border-bs border-border pbs-3">
-    {query.isLoading ? <Skeleton shape="select" label={t("loading")} /> : <label className="grid gap-1 text-sm font-medium">{t("mapSendTo")}
+    {query.isLoading ? <SelectGhost label={t("mapSendTo")} loading={t("loading")} /> : <label className="grid gap-1 text-sm font-medium">{t("mapSendTo")}
       <Select value={mission} disabled={!ready || state.busy} onChange={event => { choose(event.currentTarget.value); move({}); }}>
         <option value="">{t("mapChooseMission")}</option>
         {open.map(row => <option key={row.id} value={row.id}>{row.code} · {row.title}</option>)}
@@ -95,14 +101,14 @@ export function Planner({ trip, change, close, show, options, rank, choose, stat
         onClick={() => { change({ ...trip, start: trip.end, end: trip.start, picking: undefined }); }}
         className="grid block-11 inline-9 shrink-0 cursor-pointer place-items-center rounded-lg hover:bg-field disabled:opacity-60"><ArrowUpDown aria-hidden className="block-5 inline-5" /></button>
     </div>
-    {fleet.loading ? <Skeleton shape="select" label={t("loading")} /> : fleet.ready && !fleet.list.length ? <p role="status" className="text-sm">{t("mapNoVehicle")}</p> :
+    {fleet.loading ? <SelectGhost label={t("mapVehicle")} loading={t("loading")} /> : fleet.ready && !fleet.list.length ? <p role="status" className="text-sm">{t("mapNoVehicle")}</p> :
       <label className="grid gap-1 text-sm font-medium">{t("mapVehicle")}
         <Select value={trip.vehicle ?? ""} onChange={event => { change({ ...trip, vehicle: event.currentTarget.value }); }}>
           {fleet.list.map(row => <option key={row.id} value={row.id}>{row.call_sign} · {t(row.vehicle_type)}</option>)}
         </Select>
       </label>}
     {state.connection === "stale" && !state.error && <p role="alert" className="text-sm">{t("routeUnavailable")}</p>}
-    {state.connection === "connecting" && <p role="status" className="text-sm">{t("loading")}</p>}
+    {state.connection === "connecting" && <Skeleton label={t("loading")}><OptionsGhost /></Skeleton>}
     {state.error && <p role="alert" className="text-sm font-medium text-severity-critical">{state.error instanceof ApiError && state.error.code === "route_context_missing" ? t("mapOffStreets") : describe(locale, state.error).message}</p>}
     {state.none && <p role="alert" className="text-sm font-medium text-severity-critical">{t("planNone")}</p>}
     {options.length > 0 && <ul className="grid gap-2">{options.map(row => <li key={row.rank}>

@@ -13,7 +13,7 @@ test("the entry heading follows the browser language", async () => {
   vi.spyOn(navigator, "language", "get").mockReturnValue("ar-EG");
   const restore = vi.spyOn(window, "fetch").mockResolvedValue(new Response(null, { status: 401 }));
   const view = render(<Home />);
-  expect(view.getByRole("heading").textContent).toBe("رؤية الإنقاذ");
+  expect(view.getByRole("heading", { level: 1 }).textContent).toBe("رؤية الإنقاذ");
   const toggle = view.getByRole("button", { name: language("ar").t("language") });
   expect(await view.findByRole("heading", { name: "تسجيل الدخول" })).toBeTruthy();
   fireEvent.click(toggle);

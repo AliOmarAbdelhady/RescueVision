@@ -1,9 +1,10 @@
 import { Minus, Plus, Share2, UsersRound, X } from "lucide-react";
 import { useState } from "react";
 import type { Report } from "@rescuevision/api/src/reports";
-import { Action, Command } from "@rescuevision/ui";
+import { times, Action, Command } from "@rescuevision/ui";
 import { Results, useCommand } from "../common";
 import type { Decision } from "./report-actions";
+import { Known } from "../ghosts";
 
 type Props = Omit<Decision, "rejectRead"> & { act: (write: () => Promise<Report>) => Promise<string> };
 export function Share(props: Props) {
@@ -19,7 +20,7 @@ function Recipients({ api, actor, locale, row, act }: Props) {
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items)
     .filter(agency => agency.is_active && !row.shares.includes(agency.id)) : undefined;
   const selected = rows?.filter(agency => ids.includes(agency.id)) ?? [];
-  return <Results query={query} locale={locale} empty={!rows?.length}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={!rows?.length} pending={times(4, index => <Known key={index} icon={Plus} name="xl" />)}>
     {rows?.map(agency => <Action icon={ids.includes(agency.id) ? Minus : Plus} key={agency.id} variant="secondary"
       label={(ids.includes(agency.id) ? t("reportRemove") + " · " : "") + agency.name + " · " + agency.id}
       disabled={query.isFetching || (!ids.includes(agency.id) && ids.length >= 20)}

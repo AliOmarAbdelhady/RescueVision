@@ -33,7 +33,14 @@ function setup(reply: (url: URL, req: Request) => Response | undefined, writable
     <Inventory client={client} scope={{ actor: id, channel: "web" }} incident={incident} user={user} locale={locale} writable={writable} />
   </QueryClientProvider>);
   const person = userEvent.setup();
-  return { view, seen, person, t: locale.t, click: async (name: string) => person.click(await view.findByRole("button", { name })) };
+  // A record shows its ID as text; its button is named after what the record is.
+  const click = async (name: string) => {
+    if (![id, image, incident].includes(name)) { await person.click(await view.findByRole("button", { name })); return; }
+    const row = (await view.findAllByText(name))[0]?.parentElement;
+    if (!row) throw new Error("no record " + name);
+    await person.click(within(row).getAllByRole("button")[0] ?? row);
+  };
+  return { view, seen, person, t: locale.t, click };
 }
 test.each(["ar", "en"] as const)("read one image without a download, hide OD-25 actions when read-only, clear on GPS filter (%s)", async lang => {
   const { view, seen, t, click } = setup(() => undefined, false, language(lang));

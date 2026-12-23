@@ -7,9 +7,10 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { OutboxError, savedProblem, useFacilities, useIncident, useScopeChanges, type AssistanceCase, type Command,
   type Gateway, type Profile, type Scope } from "@rescuevision/api";
-import { SectionHeading, Action } from "@rescuevision/ui/native";
+import { Bone, SectionHeading, Action, Skeleton } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { deviceQueue } from "../services";
+import { Known } from "../ghosts";
 import { report, Status } from "../status";
 
 interface Props {
@@ -67,6 +68,7 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
   const code = pending && savedProblem(pending.last_error);
   const change = pending ? saved(pending) : confirm;
   const ready = writable && queue.isSuccess && !queue.isFetching && !busy;
+  const waiting = (access.isPending && access.isFetching) || queue.isPending;
   const transport = change && "transported_to_facility_id" in change ? change.transported_to_facility_id : undefined;
   const destination = destinations.find(facility => facility.id === transport);
   const valid = change && ("triage" in change ? triage.includes(change.triage)
@@ -103,15 +105,26 @@ function Controls({ photo, row, scope, locale, client, user, saving }: Props) {
   }
   const submit = (cleanup = false) => { run(cleanup).catch(() => { fail(t("fieldStorage")); }); };
   return <View className="gap-3">
-    <Status shape="action" query={access} locale={locale} />
-    {queue.isError && <Status shape="action" query={queue} locale={locale} />}
+    <Status query={access} locale={locale} />
+    {queue.isError && <Status query={queue} locale={locale} />}
     {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{problem}</Text>}
     {access.isSuccess && access.isFetchedAfterMount && !access.isFetching && !writable && <Text className="font-sans text-base font-medium text-severity-high">{t("fieldLocked")}</Text>}
     {change && writable && ("triage" in change || "status" in change
       ? <Text className="font-sans text-base text-fg">{t("triage" in change ? change.triage : change.status)}</Text>
       : <EntrySummary locale={locale} item={change} />)}
+    {!rescued && waiting && <Skeleton silent label={t("loading")}><View className="gap-3">
+      <Known icon={Camera} label={t("casePhotoEvent")} />
+      <CaseEntry locale={locale} row={row} choose={choose} />
+      {!!triage.length && <SectionHeading icon={Activity} label={t("fieldTriage")} />}
+      {triage.map(value => <Known icon={Activity} key={value} label={t(value)} />)}
+      {!!statuses.length && <SectionHeading icon={ListChecks} label={t("fieldStatus")} />}
+      {statuses.map(value => <Known icon={ListChecks} key={value} label={t(value)} />)}
+    </View></Skeleton>}
     {rescued && writable && <>
-      <Status shape="action" query={facilities} locale={locale} />
+      <Status query={facilities} locale={locale} pending={<>
+        <SectionHeading icon={Hospital} label={t("fieldFacility")} />
+        <View className="gap-2 border-bs border-border pbs-3"><Bone size="lg" /><Bone size="xl" type="font-mono text-sm" /><Known icon={Hospital} bone="lg" /></View>
+      </>} />
       {facilities.isSuccess && !facilities.isFetching && !destinations.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
       {!pending && !confirm && <SectionHeading icon={Hospital} label={t("fieldFacility")} />}
       {!pending && !confirm && destinations.map(facility => {

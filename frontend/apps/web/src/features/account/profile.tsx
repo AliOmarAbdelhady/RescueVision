@@ -49,7 +49,7 @@ function PortraitControls({ user, locale: { t }, disabled }: Props) {
       fail(reason instanceof RangeError ? "profilePhotoInvalid" : "profilePhotoFailed");
     }).finally(() => { setBusy(false); });
   }
-  return <div className="grid gap-2">
+  return <div className="grid gap-2 sm:max-inline-64">
     <div className="flex flex-wrap gap-2">
       <input hidden ref={input} type="file" accept={portraitTypes.join(",")} aria-label={t("profilePhoto")}
         disabled={disabled || busy} onChange={event => {
@@ -77,7 +77,7 @@ export default function ProfileHeader({ user, locale, disabled }: Props) {
     </a>
     <div className="flex min-inline-0 flex-col items-start gap-5 sm:flex-row sm:flex-wrap sm:items-center">
       <Avatar user={user} large />
-      <div className="grid min-inline-0 gap-2 sm:flex-1">
+      <div className="grid min-inline-0 gap-2 sm:grow sm:basis-80">
         <bdi className="text-2xl font-semibold tracking-tight">{user.full_name}</bdi>
         <div className="flex min-inline-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <span className="font-semibold text-gold">{roleLabel(t, user.role_code)}</span>

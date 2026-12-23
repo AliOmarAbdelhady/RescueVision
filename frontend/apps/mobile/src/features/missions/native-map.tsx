@@ -1,5 +1,6 @@
 import { Skeleton } from "@rescuevision/ui/native";
-import { useState } from "react";
+import { MapGhost } from "../ghosts";
+import { useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useNativeVariable } from "react-native-css/native";
 import { Camera, Map, type StyleSpecification } from "@maplibre/maplibre-react-native";
@@ -15,6 +16,7 @@ const bright = (hex: string) => parseInt(hex.slice(1, 3), 16) > 127;
 
 export default function FieldMap({ loading, points, unavailable, shapes, layers, lang }: { loading: string; lang: string; points: [number, number][]; unavailable: string; shapes: Shape[]; layers: ContextLayer[] }) {
   const [ready, show] = useState(false);
+  const styled = useRef(false);
   const [failed, fail] = useState(false);
   const surface = useNativeVariable("--rs-surface");
   const ink = useNativeVariable("--rs-fg");
@@ -56,9 +58,12 @@ export default function FieldMap({ loading, points, unavailable, shapes, layers,
     ],
   };
   return <View className="block-96 overflow-hidden rounded-lg border border-border">
-    <Map onDidFinishLoadingMap={() => { show(true); }} mapStyle={mapStyle} onDidFailLoadingMap={() => { fail(true); }}>
+    {/* The route is drawn in the first frame after the style. Streets may still be on their way, so the wait must not cover it. */}
+    <Map mapStyle={mapStyle} onDidFailLoadingMap={() => { fail(true); }} onDidFinishLoadingMap={() => { show(true); }}
+      onDidFinishLoadingStyle={() => { styled.current = true; }}
+      {...(!ready && { onDidFinishRenderingFrame: () => { if (styled.current) show(true); } })}>
       <Camera initialViewState={{ bounds }} />
     </Map>
-    {!ready && <Skeleton shape="overlay" label={loading} />}
+    {!ready && <Skeleton fill label={loading}><MapGhost /></Skeleton>}
   </View>;
 }

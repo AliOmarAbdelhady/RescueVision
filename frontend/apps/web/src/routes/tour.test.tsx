@@ -158,10 +158,15 @@ test("the demo shows its people instead of a password, and the real site does no
 test("a demo citizen needs no phone", async () => {
   history.replaceState(null, "", "/demo/#citizen");
   const later = new Date(Date.now() + 3600_000).toISOString();
-  vi.spyOn(window, "fetch").mockImplementation(input => Promise.resolve(Response.json(
-    (input as Request).url.endsWith("/demo/enter") ? { session: { access_token: "a", expires_at: later } }
-      : { preferred_language: "en", phone_verified_at: updated + "T00:00:00Z" })));
+  let refused = true;
+  vi.spyOn(window, "fetch").mockImplementation(input => {
+    if (!(input as Request).url.endsWith("/demo/enter")) return Promise.resolve(Response.json({ preferred_language: "en", phone_verified_at: updated + "T00:00:00Z" }));
+    if (!refused) return Promise.resolve(Response.json({ session: { access_token: "a", expires_at: later } }));
+    refused = false;
+    return Promise.resolve(new Response(null, { status: 503 }));
+  });
   const view = render(<Home />);
+  expect(view.queryByRole("button", { name: t("demoCitizenStart") })).toBeNull();
   fireEvent.click(await view.findByRole("button", { name: t("demoCitizenStart") }));
   expect(await view.findByRole("heading", { name: t("citizenProfile") })).toBeTruthy();
 });

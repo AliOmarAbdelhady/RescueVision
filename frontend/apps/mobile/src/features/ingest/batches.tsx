@@ -6,8 +6,9 @@ import { z } from "zod";
 import { ingest, intent, type BatchSummary, type Gateway, type Ingest, type Scope } from "@rescuevision/api";
 import { sha256 } from "@rescuevision/api/src/sha256";
 import { groupLabel, groupReason, stepReason, type language } from "@rescuevision/i18n";
-import { Action, Field, FieldPanel, SectionHeading } from "@rescuevision/ui/native";
+import { Action, Bone, Field, FieldPanel, SectionHeading, times } from "@rescuevision/ui/native";
 import { ingestPhotoService } from "../services";
+import { Known } from "../ghosts";
 import { message, report, Status } from "../status";
 
 interface Props {
@@ -186,7 +187,9 @@ function Steps({ api, batch, canUpload, locale }: {
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   const hasWaiting = batch.state === "WAITING" || Boolean(rows?.some(step => waitingStates.has(step.state)));
   return <View className="gap-2 border-bs border-border pbs-3">
-    <Status shape="record" query={query} locale={locale} />
+    <Status tight query={query} locale={locale} pending={times(3, index => <View key={index} className="gap-1 rounded-lg bg-surface-raised p-3">
+      <Bone size="lg" /><Bone size="sm" type="font-sans text-sm" />
+    </View>)} />
     {!!batch.groups?.length && <Text className="font-sans text-base font-semibold text-fg">{t("ingestGroups")}</Text>}
     {batch.groups?.map((group, index) => <View key={group.group_key}>
       <Text className="font-sans text-sm text-fg">{groupLabel(locale, index, t(`fileKind_${group.media_kind}`), group.file_ids.length)}</Text>
@@ -267,7 +270,9 @@ export function IngestStatus({ client, scope, incident, locale, canUpload, savin
           <Action disabled={busy || uploading || queued.length > 0} icon={CircleCheck} label={t("continueAction")} onPress={() => { createBatch().catch(report); }} />
         </View>}
       </>}
-      <Status shape="record" query={query} locale={locale} />
+      <Status query={query} locale={locale} pending={times(2, index => <View key={index} className="gap-2 border-bs border-border pbs-3">
+        <Known icon={FolderOpen} closed bone="lg" /><Bone size="sm" type="font-sans text-sm" /><Bone size="xl" type="font-sans text-sm" />
+      </View>)} />
       {queued.length > 0 && (!canUpload || !rows?.some(row => row.id === selected && row.allowed_actions.includes("ADD_FILES"))) &&
         <Action icon={Trash2} disabled={uploading} label={t("ingestClear")} onPress={() => { setQueued([]); }} />}
       {query.isSuccess && !rows?.length && <Text className="py-2 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}

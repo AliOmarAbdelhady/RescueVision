@@ -1,10 +1,11 @@
-import { Skeleton } from "@rescuevision/ui";
+import { Scene, Skeleton } from "@rescuevision/ui";
 import { ChevronLeft, ChevronRight, Maximize, Minimize } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PublicFiles, SlideScene } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Control } from "./control";
 import { canFill, fullScreen, useFullScreen } from "./screen";
+import { slide } from "./frame";
 
 type Deck = NonNullable<PublicFiles["slides"]>;
 type Layer = SlideScene["layers"][number];
@@ -102,7 +103,7 @@ export function Slides({ slides, locale, deck, onEdge }: {
   }
   return <div ref={frame} data-slides="" className="grid content-center gap-3">
     <div dir="ltr" tabIndex={0} role="group" aria-roledescription="carousel" aria-label={t("slidesTitle")}
-      className="@container relative aspect-video inline-full touch-pan-y touch-pinch-zoom overflow-hidden rounded-xl bg-brand-night shadow-panel select-none"
+      className={slide}
       onClick={() => { step(1); }}
       onTouchStart={({ touches }) => { touch.current = touches.length === 1 ? spot(touches[0]) : undefined; }}
       onTouchEnd={event => {
@@ -124,7 +125,7 @@ export function Slides({ slides, locale, deck, onEdge }: {
         else if (jump !== undefined) go(jump);
       }}>
       {from !== undefined && <img key={from} alt="" {...picture(from)} draggable={false} className="absolute inset-0 block-full inline-full" />}
-      {!settled && from === undefined && <Skeleton shape="overlay" label={t("loading")} />}
+      {!settled && from === undefined && <Skeleton fill label={t("loading")}><Scene kind="picture" /></Skeleton>}
       <img key={at} onLoad={() => { settle(true); }} onError={() => { settle(true); }} ref={page} alt={name(at)} {...picture(at)} width={2560} height={1440} draggable={false} className="absolute inset-0 block-full inline-full" />
       {now?.layers.map(layer => <img key={layer.id} alt="" src={layer.src} draggable={false}
         ref={element => { if (element) layers.current.set(layer.id, element); else layers.current.delete(layer.id); }}

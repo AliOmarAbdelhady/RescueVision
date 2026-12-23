@@ -8,6 +8,8 @@ import { Skeleton, Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { Area } from "./area";
 import { pick, type Props } from "./manage";
+import { LayersWait } from "./shelf-ghosts";
+import { MapGhost } from "../ghosts";
 
 const Overlay = lazy(() => import("./overlay"));
 
@@ -22,7 +24,7 @@ function Export({ api, locale, names }: Pick<Props, "locale"> & { api: Api; name
     <Area locale={locale} label={t("positionArea")} apply={apply} />
     {area && <><bdi>{area}</bdi><Action icon={Expand} label={t("exportWhole")} onPress={() => { apply(undefined); }} /></>}
     {area && <div><RecoveryBoundary locale={locale}>
-      <Suspense fallback={<Skeleton shape="map" label={t("loading")} />}>
+      <Suspense fallback={<Skeleton label={t("loading")}><MapGhost /></Skeleton>}>
         <Overlay key={area} api={api} locale={locale} names={names} area={area} />
       </Suspense>
     </RecoveryBoundary></div>}
@@ -46,7 +48,7 @@ export default function Layers({ client, scope, incident, locale }: Omit<Props, 
   const query = api.useLayers();
   const data = query.isSuccess && query.isFetchedAfterMount && query.data;
   const names = layers.filter(name => data && data.layers.some(row => row.layer === name && row.count > 0));
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<LayersWait locale={locale} />}>
     {data && <>
       {data.ai_unavailable && <p role="status">{t("mapAiUnavailable")}</p>}
       {!data.layers.length && <p>{t("noRecords")}</p>}

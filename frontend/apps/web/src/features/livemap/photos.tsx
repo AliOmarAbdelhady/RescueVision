@@ -1,4 +1,4 @@
-import { Skeleton } from "@rescuevision/ui";
+import { Scene, Skeleton } from "@rescuevision/ui";
 import { mapDuration } from "../map/layout";
 import { useEffect, useRef, useState } from "react";
 import { storageOrigin } from "@rescuevision/api";
@@ -62,5 +62,5 @@ export function Photographs({ locale, client, scope, incident, surface, view, fa
     });
     return () => { controller.abort(); };
   }, [client, scope, incident, surface, view, id, fail]);
-  return pending ? <Skeleton shape="overlay" label={locale.t("loading")} /> : null;
+  return pending ? <Skeleton fill label={locale.t("loading")}><Scene kind="picture" /></Skeleton> : null;
 }

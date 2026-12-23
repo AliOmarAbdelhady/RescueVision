@@ -7,6 +7,9 @@ import { Skeleton, Action, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results, useCommand } from "../common";
 import { RecordRow } from "../record";
 import type { Locale, Props } from "./manage";
+import { AlertsWait } from "./ghosts";
+import { DetailWait } from "./shelf-ghosts";
+import { MapGhost } from "../ghosts";
 
 const DangerZone = lazy(() => import("./danger-zone"));
 
@@ -53,7 +56,7 @@ function Detail(props: Group & { id: string }) {
   const [zone, showZone] = useState(false);
   const query = api.useDetail(id);
   const row = query.data;
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<DetailWait lines={["lg", "md", "lg"]} tools={["md", "md"]} />}>
     {row && <>
       {row.status !== status && <p role="status">{t("stale")}</p>}
       {writable && query.isSuccess && query.isFetchedAfterMount && row.status === status &&
@@ -78,7 +81,7 @@ function Detail(props: Group & { id: string }) {
       {query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" && row.status === status && <>
         <Action icon={MapPinned} expanded={zone} label={t(zone ? "alertZoneHide" : "alertZone")} variant="secondary" onPress={() => { showZone(!zone); }} />
         {zone && <RecoveryBoundary locale={locale}>
-          <Suspense fallback={<Skeleton shape="map" label={t("loading")} />}><DangerZone row={row} locale={locale} /></Suspense>
+          <Suspense fallback={<Skeleton label={t("loading")}><MapGhost /></Skeleton>}><DangerZone row={row} locale={locale} /></Suspense>
         </RecoveryBoundary>}
       </>}
       <h5>{t("alertSegments")}</h5>
@@ -98,7 +101,7 @@ function Section(props: Group & { bbox?: string }) {
   const rows = query.data?.pages.flatMap(page => page.items);
   return <section data-alert-group="" className="grid min-inline-0 content-start gap-2" aria-label={title}>
     <h4>{title}</h4>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<AlertsWait />}>
       {rows?.map(row => <RecordRow key={row.id} icon={TriangleAlert} label={row.title} expanded={query.isSuccess && selected === row.id}
         toggle={() => { select(selected === row.id ? undefined : row.id); }} meta={<>
           <strong data-level={row.severity}>{t("severity")} {row.severity.toLocaleString(locale.locale)}</strong>

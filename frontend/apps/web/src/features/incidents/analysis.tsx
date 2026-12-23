@@ -4,10 +4,11 @@ import { z } from "zod";
 import { intent } from "@rescuevision/api";
 import { Similar } from "./similar";
 import { analysis, analysisTasks, type Captures } from "@rescuevision/api/src/imagery";
-import { Action, Command } from "@rescuevision/ui";
+import { Bone, Slab, Action, Command } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { ImportJob, JobProgress } from "./import-job";
 import { pick, type Props } from "./manage";
+import { SlipGhost } from "../ghosts";
 
 interface Panel extends Omit<Props, "user"> { incident: string }
 export function Submit({ client, scope, incident, session, locale, crop }: Panel & { session: string; crop?: Captures }) {
@@ -57,13 +58,10 @@ function List({ client, scope, incident, locale, writable }: Panel & { writable:
   const [selected, select] = useState<string>();
   const [busy, lock] = useState(false);
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
-  return <Results query={query} locale={locale} empty={rows?.length === 0}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<SlipGhost icon={Activity}><p className="text-sm font-medium"><Bone size="lg" /></p><Slab className="block-1.5 inline-full rounded-full" /></SlipGhost>}>
     {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-      <Action icon={Activity} expanded={selected === row.id} variant="secondary" label={row.id} disabled={busy} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <strong>{t(row.job_type)}</strong>
-        <time className="text-sm text-fg-muted" dateTime={row.queued_at}>{new Date(row.queued_at).toLocaleString(locale.locale)}</time>
-      </div>
+      <Action icon={Activity} expanded={selected === row.id} variant="secondary" label={t(row.job_type) + " · " + new Date(row.queued_at).toLocaleString(locale.locale)} disabled={busy} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
+      <bdi className="font-mono text-xs text-fg-muted">{row.id}</bdi>
       {selected === row.id ? <ImportJob initial={row.id} kind={row.job_type} api={api.jobs} locale={locale} lock={lock} writable={writable} /> :
         <JobProgress locale={locale} status={row.status} percent={row.progress_pct} />}
     </article>)}

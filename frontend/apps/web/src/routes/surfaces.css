@@ -53,7 +53,7 @@
   #workspace [data-record] > button[aria-expanded="true"] { @apply bg-accent/8; }
   #workspace [data-record] > button:hover { @apply bg-accent/10; }
   #workspace [data-record] > button > svg:first-child { @apply text-accent; }
-  [data-body] [data-segments] { @apply rounded-xl border-border/60 bg-surface/65; }
+  [data-body] [data-segments] { @apply rounded-xl border-border/60 bg-surface/65 shadow-inset; }
   [data-body] [data-segments] [data-action][aria-pressed="true"] { @apply border border-accent/25 bg-accent/12; }
   [data-body] [data-metrics] > div { @apply min-block-16 gap-x-2 gap-y-1 px-3 py-2; }
   [data-body] [data-metrics] dt { @apply min-inline-0 text-fg-muted; }
@@ -97,8 +97,8 @@
   [data-scope] > div:last-child { @apply relative isolate px-5 py-2; }
   [data-scope] > div:last-child::before {
     content: "";
-    @apply pointer-events-none absolute -inset-6 -z-10;
-    background: radial-gradient(ellipse, var(--rs-surface) 22%, --alpha(var(--rs-surface) / 76%) 46%,transparent 72%);
+    @apply pointer-events-none absolute -inset-x-28 -inset-y-20 -z-10;
+    background: radial-gradient(closest-side, --alpha(var(--rs-surface) / 70%), --alpha(var(--rs-surface) / 46%) 40%, --alpha(var(--rs-surface) / 14%) 72%, transparent);
   }
   #workspace [data-incident-controls] > [role=group] { @apply basis-full; }
   #workspace [data-offers=empty] { @apply gap-1 rounded-lg border-none bg-transparent p-0; }
@@ -137,9 +137,10 @@
     [data-body] > nav [data-identity] button { @apply px-2; }
   }
   @media (width < theme(--breakpoint-sm)) {
-    [data-body] > nav a { @apply flex-col justify-center gap-1 text-xs; }
-    [data-body] > nav [data-identity] button { @apply flex-col gap-1 bg-transparent py-0 text-xs; }
-    [data-body] > nav { @apply justify-between; }
+    /* Every picture stands on one line. A label that needs two lines grows down, not up. */
+    [data-body] > nav a, [data-body] > nav [data-identity] button { @apply flex-col justify-start gap-1 py-2 text-xs leading-tight; }
+    [data-body] > nav [data-identity] button { @apply block-full bg-transparent; }
+    [data-body] > nav { @apply items-stretch justify-between; }
     [data-body] > nav a[href="#workspace"] { @apply max-inline-24 text-center; }
     [data-body]:has(>nav) { @apply gap-3; }
     #workspace [data-jumps] { @apply flex flex-nowrap justify-start gap-1 overflow-x-auto; }
@@ -156,6 +157,10 @@
     [data-body] > nav [data-identity] { @apply ms-0; }
     [data-body] > nav [data-identity] button { @apply px-1; }
     [data-console]:not(:has(nav)) { @apply p-4; }
+    #workspace [data-shelf] { @apply grid grid-cols-2 items-stretch; }
+    #workspace [data-shelf] > :is(h3, :not(button)) { @apply col-span-full; }
+    #workspace [data-shelf] > button { @apply min-inline-0 justify-self-stretch justify-start gap-2 px-3 text-start text-xs leading-tight; }
+    #workspace [data-shelf] > button > :last-child { @apply ms-auto; }
     main > header [data-lens] { @apply gap-0 px-1; }
     main:has([data-body] > nav) > header [data-about] { @apply hidden; }
   }
@@ -187,6 +192,10 @@
       background-image: linear-gradient(var(--wash-angle,100deg), var(--rs-field) 25%, --alpha(var(--rs-field) / 90%) 68%, --alpha(var(--rs-field) / 42%)), var(--scene);
       background-size: cover;
       background-position: center;
+    }
+    /* The words about the photo stand at the bright end of this picture. */
+    #profile > form > div:has(a[href="#workspace"]) {
+      background-image: linear-gradient(var(--wash-angle,100deg), var(--rs-field) 25%, --alpha(var(--rs-field) / 94%) 60%, --alpha(var(--rs-field) / 76%)), var(--scene);
     }
     [data-metrics] > div, [data-command], #profile { @apply relative isolate; }
     [data-body] > nav { @apply isolate; }
@@ -238,7 +247,7 @@
 
   @supports (backdrop-filter: blur(0)) {
     html:not([data-glass="off"]) {
-      [data-lens], [data-appearance], #live_map [data-dock] button:not([data-action]), [data-segments] {
+      [data-lens], [data-appearance], #live_map [data-dock] button:not([data-action]) {
         @apply shadow-rim backdrop-blur-panel backdrop-saturate-150;
       }
       [data-lens="tools"], [data-body] > nav, [data-appearance] { @apply bg-surface-raised/80; }

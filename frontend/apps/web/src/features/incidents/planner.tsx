@@ -6,6 +6,7 @@ import { Skeleton, Action, Command, Invalid, RecoveryBoundary } from "@rescuevis
 import { ascii, describe, fill, Results } from "../common";
 import { degrees, pick, point, pointFields, type Locale, type Props } from "./manage";
 import { RoutePath } from "./routes";
+import { Knob, MapGhost } from "../ghosts";
 
 const Comparison = lazy(() => import("./comparison"));
 
@@ -67,7 +68,7 @@ export function Planner({ client, user, locale, scope, incident, mission, caseId
   }
   return <section aria-label={t("planRoute")} className="grid gap-2">
     {message && <p role="status">{message}</p>}
-    <Results locale={locale} query={query}>
+    <Results locale={locale} query={query} pending={<Knob size="md" icon={Route} />}>
       {query.isSuccess && !result && <Command icon={Route} {...command} label={t("planRoute")} inputs={[
         pick(t, "algorithm", t("planAlgorithm"), algorithms, "ASTAR"),
         { key: "vehicle", label: t("vehicle"), limit: 36, schema: z.union([z.literal("assigned"), z.uuid()]), choices: [
@@ -89,7 +90,7 @@ export function Planner({ client, user, locale, scope, incident, mission, caseId
         {result.plan.options.length > 0 && <>
           <Action icon={MapPinned} expanded={map} label={t(map ? "compareClose" : "compareRoutes")} variant="secondary" onPress={() => { toggle(!map); }} />
           {map && <RecoveryBoundary locale={locale}>
-            <Suspense fallback={<Skeleton shape="map" label={t("loading")} />}>
+            <Suspense fallback={<Skeleton label={t("loading")}><MapGhost /></Skeleton>}>
               <Comparison locale={locale} client={client} incident={incident} scope={scope} options={result.plan.options} />
             </Suspense>
           </RecoveryBoundary>}

@@ -1,10 +1,12 @@
 import { RecordRow } from "../record";
-import { Calculator, Cpu, Hospital, Pencil, Plus, Power, PowerOff, ShieldAlert, ShieldCheck, Truck, Users, UsersRound, History, Landmark, Phone, SlidersHorizontal } from "lucide-react";
+import { AuditRow, AuditTable, AuditWait, AgenciesWait, AgencyWait, CitizensGhost, FacilitiesGhost, ModelsGhost, PricesGhost, RulesGhost } from "./ghosts";
+import { Landmark, Pencil, Phone, Plus, Power, PowerOff } from "lucide-react";
+import { AdminFrame, panelsOf, type Panel } from "./frame";
 import { Jurisdiction } from "./jurisdiction";
 import { lazy, Suspense, useState } from "react";
 import { z } from "zod";
 import { directory, teams, type Gateway } from "@rescuevision/api";
-import { Skeleton, Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
+import { Skeleton, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
 import { type AdminProps, Results, text, useCommand, value } from "../common";
 import { People } from "./people";
 import { TeamsPanel, VehiclesPanel } from "./resources";
@@ -20,7 +22,7 @@ function Agency(props: AdminProps & { id: string; parents: { id: string; name: s
   const agency = query.isSuccess ? query.data : undefined;
   const command = useCommand(props);
   const platform = user.permissions.includes("agency.manage");
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<AgencyWait locale={locale} />}>
     {agency && <>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong>{t(agency.agency_type)}</strong>
@@ -79,7 +81,7 @@ export function Agencies(props: AdminProps) {
         await api.create({ name: value(values, "name"), agency_type: z.enum(types).parse(values.agency_type) });
         return t("done");
       }} />}
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<AgenciesWait />}>
       {rows?.map(row => <RecordRow key={row.id} icon={Landmark} label={row.name}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>
         {selected === row.id && query.isSuccess && <Agency {...props} id={row.id} loading={query.isFetching}
@@ -114,30 +116,12 @@ function auditKey(labels: Labels, code: string) {
 export function Audit({ locale, api }: AdminProps) {
   const query = api.useAudit();
   const rows = query.data?.pages.flatMap(page => page.items);
-  return <Results shape="audit" locale={locale} query={query} empty={!rows?.length}>
-    <div className="max-block-144 min-inline-0 overflow-auto rounded-lg border border-border" tabIndex={0} role="region" aria-label={locale.t("audit")}>
-      <table className="inline-full table-fixed" aria-label={locale.t("audit")}>
-        <thead className="text-fg-muted">
-          <tr>
-            <th scope="col">{locale.t("auditAction")}</th>
-            <th scope="col">{locale.t("auditRecord")}</th>
-            <th scope="col">{locale.t("auditWhen")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows?.map(row => <tr key={row.id} className="border-bs border-border hover:bg-field">
-            <td><div className="flex min-inline-0 items-center gap-2 font-medium">
-              <History aria-hidden className="hidden block-4 inline-4 shrink-0 text-accent @xl:block" />
-              <bdi className="min-inline-0 wrap-anywhere">{locale.t(auditKey(actions, row.action))}</bdi>
-            </div></td>
-            <td><bdi>{locale.t(auditKey(tables, row.entity_table))}</bdi>
-              {row.entity_id && <bdi title={row.entity_id} className="block font-mono text-xs text-fg-muted">{row.entity_id.slice(-8)}</bdi>}
-            </td>
-            <td><time className="tabular-nums text-fg-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}</time></td>
-          </tr>)}
-        </tbody>
-      </table>
-    </div>
+  return <Results locale={locale} query={query} empty={!rows?.length} pending={<AuditWait locale={locale} />}>
+    <AuditTable locale={locale}>
+      {rows?.map(row => <AuditRow key={row.id} action={locale.t(auditKey(actions, row.action))} table={locale.t(auditKey(tables, row.entity_table))}
+        id={row.entity_id && <span title={row.entity_id}>{row.entity_id.slice(-8)}</span>}
+        when={<time dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" })}</time>} />)}
+    </AuditTable>
   </Results>;
 }
 
@@ -147,52 +131,37 @@ const Rules = lazy(() => import("./rules"));
 const Facilities = lazy(() => import("./facilities"));
 const Citizens = lazy(() => import("./citizens"));
 
-const panelIcons = { costProfiles: Calculator, aiModels: Cpu, hazardRules: ShieldAlert, citizenModeration: ShieldCheck, facilities: Hospital, agencies: Landmark, users: Users, audit: History, teams: UsersRound, vehicles: Truck };
-type Panel = "costProfiles" | "aiModels" | "hazardRules" | "citizenModeration" | "facilities" | "agencies" | "users" | "audit" | "teams" | "vehicles";
 export function Administration({ user, locale, client, supplemental = false }: Omit<AdminProps, "api"> & { client: Gateway; supplemental?: boolean }) {
   const { t } = locale;
   const [panel, select] = useState<Panel>();
   const [api] = useState(() => directory(client, user));
   const [resources] = useState(() => teams(client, user));
-  const people = user.permissions.includes("user.manage");
-  const teamsAllowed = user.permissions.includes("team.manage");
   const props = { user, locale, api };
-  const platform = user.permissions.includes("agency.manage");
-  const rules = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("rule.manage");
-  const models = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("model.manage");
-  const moderation = user.role_code === "PLATFORM_ADMIN" && user.permissions.includes("citizen.block");
-  const pricing = user.permissions.includes("cost.edit_profile");
-  const permitted: Panel[] = [...(pricing ? ["costProfiles"] as const : []), ...(models ? ["aiModels"] as const : []), ...(rules ? ["hazardRules"] as const : []), ...(moderation ? ["citizenModeration"] as const : []), ...(people ? ["agencies", "users"] as const : []), ...(platform ? ["audit"] as const : []),
-    ...(teamsAllowed ? ["teams", "vehicles", "facilities"] as const : [])];
-  const panels = permitted.filter(name => !supplemental || name === "costProfiles" || name === "facilities" || name === "hazardRules" || name === "aiModels" || name === "citizenModeration");
+  const panels = panelsOf(user, supplemental);
+  const opened = panel && panels.includes(panel) ? panel : undefined;
   if (!panels.length) return null;
   return <RecoveryBoundary locale={locale}>
-    <section id="administration" tabIndex={-1} data-panel="" className="grid min-inline-0 gap-4 border-bs border-border pbs-6" aria-label={t("administration")}>
-      <h2 className="flex items-center gap-3 text-2xl font-semibold tracking-tight"><SlidersHorizontal aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("administration")}</h2>
-      <div data-segments="" className="flex flex-wrap gap-1">
-        {panels.map(name => <Action icon={panelIcons[name]} key={name} pressed={panel === name} variant={panel === name ? "primary" : "secondary"} label={t(name)}
-          onPress={() => { select(name); }} />)}
-      </div>
-      {panel === "agencies" && people && <Agencies {...props} />}
-      {panel === "users" && people && <People {...props} />}
-      {panel === "audit" && platform && <Audit {...props} />}
-      {panel === "teams" && teamsAllowed && <TeamsPanel user={user} locale={locale} api={resources} directory={api} />}
-      {panel === "vehicles" && teamsAllowed && <VehiclesPanel user={user} locale={locale} api={resources} directory={api} />}
-      {panel === "facilities" && teamsAllowed && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+    <AdminFrame locale={locale} panels={panels} panel={opened} select={select}>
+      {opened === "agencies" && <Agencies {...props} />}
+      {opened === "users" && <People {...props} />}
+      {opened === "audit" && <Audit {...props} />}
+      {opened === "teams" && <TeamsPanel user={user} locale={locale} api={resources} directory={api} />}
+      {opened === "vehicles" && <VehiclesPanel user={user} locale={locale} api={resources} directory={api} />}
+      {opened === "facilities" && <Suspense fallback={<Skeleton label={t("loading")}><FacilitiesGhost locale={locale} /></Skeleton>}>
         <Facilities client={client} locale={locale} user={user} />
       </Suspense>}
-      {panel === "hazardRules" && rules && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+      {opened === "hazardRules" && <Suspense fallback={<Skeleton label={t("loading")}><RulesGhost locale={locale} /></Skeleton>}>
         <Rules client={client} locale={locale} user={user} />
       </Suspense>}
-      {panel === "costProfiles" && pricing && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+      {opened === "costProfiles" && <Suspense fallback={<Skeleton label={t("loading")}><PricesGhost locale={locale} /></Skeleton>}>
         <Prices client={client} locale={locale} user={user} />
       </Suspense>}
-      {panel === "aiModels" && models && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+      {opened === "aiModels" && <Suspense fallback={<Skeleton label={t("loading")}><ModelsGhost locale={locale} /></Skeleton>}>
         <Models client={client} user={user} locale={locale} />
       </Suspense>}
-      {panel === "citizenModeration" && moderation && <Suspense fallback={<Skeleton shape="rows" label={t("loading")} />}>
+      {opened === "citizenModeration" && <Suspense fallback={<Skeleton label={t("loading")}><CitizensGhost locale={locale} /></Skeleton>}>
         <Citizens client={client} user={user} locale={locale} />
       </Suspense>}
-    </section>
+    </AdminFrame>
   </RecoveryBoundary>;
 }

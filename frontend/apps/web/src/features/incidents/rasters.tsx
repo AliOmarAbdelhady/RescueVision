@@ -3,11 +3,12 @@ import { Box, Download, Expand, FileImage, Layers2, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { storageOrigin } from "@rescuevision/api";
 import { rasters } from "@rescuevision/api/src/imagery";
-import { Skeleton, Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Bone, Skeleton, Action, RecoveryBoundary } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { Area } from "./area";
 import { download } from "./download";
 import type { Locale, Props } from "./manage";
+import { SlipGhost, ModelGhost, PictureGhost } from "../ghosts";
 
 const Mosaic = lazy(() => import("./mosaic"));
 const Mesh = lazy(() => import("./mesh"));
@@ -44,7 +45,7 @@ function File({ locale, api, id, cursor, product }: FileProps) {
     {(mesh || product === "ORTHOMOSAIC") && origin === window.location.origin && <>
       <Action icon={preview ? X : mesh ? Box : Layers2} label={t(mesh ? preview ? "meshClose" : "meshTitle" : preview ? "mosaicClose" : "mosaicTitle")} variant="secondary" onPress={() => { toggle(!preview); }} />
       {preview && <RecoveryBoundary locale={locale}>
-        <Suspense fallback={<Skeleton shape="scene" label={t("loading")} />}>
+        <Suspense fallback={<Skeleton label={t("loading")}>{mesh ? <ModelGhost /> : <PictureGhost />}</Skeleton>}>
           {mesh ? <Mesh locale={locale} open={source} /> : <Mosaic locale={locale} open={source} />}
         </Suspense>
       </RecoveryBoundary>}
@@ -64,7 +65,7 @@ export function Rasters({ client, scope, incident, locale }: Omit<Props, "user">
   return <>
     <Area locale={locale} label={t("rasterArea")} apply={change} />
     {area && <><bdi>{area}</bdi><Action icon={Expand} label={t("exportWhole")} onPress={() => { change(); }} /></>}
-    <Results query={query} locale={locale} empty={data && !data.pages.some(page => page.items.length)}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={data && !data.pages.some(page => page.items.length)} pending={<SlipGhost icon={FileImage}><p><Bone size="xl" /></p></SlipGhost>}>
       {data && data.pages.map((page, i) => page.items.map(row =>
         <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
           <Action icon={FileImage} label={row.id} variant="secondary" onPress={() => { select(selected === row.id ? undefined : row.id); }} />

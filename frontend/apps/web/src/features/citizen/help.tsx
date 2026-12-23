@@ -6,6 +6,7 @@ import { ApiError, storageOrigin, type CitizenSession, type Intent, type compone
 import type { language } from "@rescuevision/i18n";
 import { Action, Field, FileField, RecoveryBoundary, type Failure } from "@rescuevision/ui";
 import { describe, fill, Results } from "../common";
+import { DetailWait } from "../incidents/shelf-ghosts";
 
 type Locale = ReturnType<typeof language>;
 type Requests = ReturnType<CitizenSession["requests"]>;
@@ -26,7 +27,7 @@ function Verify({ photos, draft, id, locale, attach }: {
   const query = photos.useStatus(id);
   const row = query.isSuccess && !query.isFetching ? query.data : undefined;
   const accepted = row && draft.accepted(row);
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<DetailWait lines={["md"]} />}>
     {row && <p role="status">{locale.t(states[row.status])}</p>}
     {accepted && <Action icon={Paperclip} variant="secondary" label={locale.t("helpPhotoAttach")} onPress={() => { attach(accepted); }} />}
   </Results>;

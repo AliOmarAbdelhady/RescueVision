@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import type { Cases } from "@rescuevision/api";
 import { coordinates, type language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui/native";
+import { Action, Bone, times } from "@rescuevision/ui/native";
 import { report, Status } from "../status";
 
 interface Props { api: Cases; id: string; locale: ReturnType<typeof language> }
@@ -13,7 +13,9 @@ function Events({ api, id, locale }: Props) {
   const query = api.useTimeline(id);
   const page = query.isSuccess && query.isFetchedAfterMount && !query.isFetching ? query.data.pages.at(-1) : undefined;
   return <View className="gap-3">
-    <Status shape="history" locale={locale} query={query} />
+    <Status locale={locale} query={query} pending={times(2, index => <View key={index} className="gap-1 border-s-2 border-gold/50 ps-3 py-2">
+      <Bone size="md" type="font-sans text-sm" /><Bone size="lg" type="font-sans text-lg" /><Bone size="sm" />
+    </View>)} />
     {page && !page.items.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {page?.items.map(event => {
       const location = event.location && coordinates(locale, event.location);

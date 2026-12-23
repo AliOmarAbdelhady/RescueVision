@@ -1,7 +1,7 @@
 import { PanelScene, SkeletonPreferences } from "@rescuevision/ui/native";
 import { useContext, useLayoutEffect, useState, type ReactNode } from "react";
 import { I18nManager, Image, Pressable, ScrollView, Text, View } from "react-native";
-import { Filigree } from "./filigree";
+import { Band, Filigree } from "./filigree";
 import { Dial, Material } from "./material";
 import Animated, { FadeIn, Keyframe } from "react-native-reanimated";
 import { styled, VariableContextProvider, useNativeVariable } from "react-native-css/native";
@@ -30,14 +30,14 @@ function light(rtl: boolean, press: number, enter: number) {
 }
 
 // Keep the animation runtime in the field shell, outside standalone controls and forms.
-function LoadingLight({ children, fill }: { children?: ReactNode; fill?: boolean }) {
+function LoadingLight({ children, fill, continued }: { children?: ReactNode; fill?: boolean; continued?: boolean }) {
   const { opaque, reduced, rtl } = useContext(SkeletonPreferences);
   const press = useDuration("--field-press");
   const enter = useDuration("--field-enter");
-  return <Aperture className={fill ? "flex-1" : undefined} entering={press ? FadeIn.delay(press).duration(reduced ? 0 : press) : undefined}>
+  return <Aperture className={fill ? "flex-1" : undefined} entering={press && !continued ? FadeIn.delay(press).duration(reduced ? 0 : press) : undefined}>
     {children}
     {!opaque && !reduced && enter > 0 && <Aperture entering={light(rtl, press, enter)}
-      className="absolute inset-y-0 inline-1/2 rounded-full bg-accent/10" />}
+      className="absolute inset-y-0 inline-1/2"><Band /></Aperture>}
   </Aperture>;
 }
 

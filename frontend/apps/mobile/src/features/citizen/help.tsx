@@ -119,7 +119,7 @@ export function Help({ session, locale, close, paused = false }: { paused?: bool
   }
   const reason = savedProblem(row?.last_error ?? null);
   const review = row?.state === "review" || row?.state === "expired";
-  return <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
+  return <ScrollView automaticallyAdjustKeyboardInsets contentContainerClassName="px-5" keyboardShouldPersistTaps="handled">
     <View className="gap-5 py-4">
       <FieldPanel>
         <SectionHeading icon={LifeBuoy} label={t("helpStart")} />

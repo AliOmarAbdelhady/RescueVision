@@ -5,6 +5,7 @@ import { directory, lifecycle, type components, type Gateway, type Profile, type
 import type { language } from "@rescuevision/i18n";
 import { Skeleton, Command, Invalid, type Input } from "@rescuevision/ui";
 import { ascii, text, useCommand, value } from "../common";
+import { Known } from "../ghosts";
 
 export type Detail = Pick<components["schemas"]["rescuevision_api__incidents__schemas__Summary"],
   "id" | "name" | "severity" | "status" | "lead_agency_id" | "is_historical" | "participation_status">;
@@ -63,7 +64,7 @@ function Invite(props: Props & { id: string; taken: Set<string> }) {
   const [api] = useState(() => lifecycle(client, props.scope));
   const command = useCommand({ api, locale });
   const query = agencies.useAgencies();
-  if (query.isLoading) return <Skeleton shape="action" label={t("loading")} />;
+  if (query.isLoading) return <Skeleton label={t("loading")}><Known icon={MailPlus} label={t("inviteAgency")} /></Skeleton>;
   const rows = query.data?.pages.flatMap(page => page.items) ?? [];
   const choices = rows.filter(row => row.is_active && !taken.has(row.id)).map(row => ({ value: row.id, label: row.name }));
   if (!choices.length) return null;

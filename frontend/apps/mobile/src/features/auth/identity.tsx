@@ -37,8 +37,8 @@ export function Identity({ user, session, locale, editable, hidden, complete }: 
           <Text accessibilityRole="header" className="font-sans text-2xl font-semibold text-fg">{t("edit")}</Text>
           <Action icon={X} variant="quiet" label={t("fieldProfileClose")} disabled={busy} onPress={close} />
         </View>
-        <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" className="flex-1 px-4"
-          contentContainerClassName="gap-4 py-4" accessibilityElementsHidden={hidden}>
+        <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" className="flex-1"
+          contentContainerClassName="gap-4 px-4 py-4" accessibilityElementsHidden={hidden}>
           <View className={hidden ? "hidden" : "gap-4"}>
             <RecoveryBoundary locale={locale}>
               <ProfileEditor session={session} user={user} locale={locale} complete={complete} lock={lock} />

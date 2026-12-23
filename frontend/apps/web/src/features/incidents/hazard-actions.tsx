@@ -7,6 +7,7 @@ import { z } from "zod";
 import { Action, Command, FileField, Invalid, type Input } from "@rescuevision/ui";
 import { ascii, describe, Results, useCommand } from "../common";
 import { edges, pick, point, pointFields, ring, severity, type Locale } from "./manage";
+import { DetailWait } from "./shelf-ghosts";
 
 type Model = components["schemas"];
 interface Props { api: Hazards; locale: Locale; user: Profile }
@@ -28,7 +29,7 @@ function VerifyPhoto({ media, draft, id, actor, incident, locale, attach }: {
   const query = media.useStatus(id);
   const row = query.isSuccess && !query.isFetching ? query.data : undefined;
   const accepted = row && draft.accepted(row, actor, incident, "HAZARD_PHOTO");
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<DetailWait lines={["md"]} />}>
     {row && <p role="status">{locale.t(uploadStates[row.status])}</p>}
     {row?.status === "REJECTED" && <p role="alert">{rejection(locale.t, row.reject_code)}</p>}
     {accepted && <Action icon={Paperclip} variant="secondary" label={locale.t("helpPhotoAttach")} onPress={() => { attach(accepted); }} />}

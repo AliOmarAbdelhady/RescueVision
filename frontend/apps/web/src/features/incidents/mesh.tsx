@@ -1,11 +1,12 @@
 import { ChevronLeft, ChevronRight, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Skeleton, Action } from "@rescuevision/ui";
+import { Skeleton, Action, Scene } from "@rescuevision/ui";
 import { ApiError } from "@rescuevision/api";
 import { describe, fill } from "../common";
 import type { Locale } from "./manage";
 import { selectedTile, type Source } from "./tiles";
 import { drawTile } from "./mesh-render";
+import { modelBox } from "../ghosts";
 
 interface Props { locale: Locale; open: (signal: AbortSignal) => Promise<Source> }
 type Viewer = Awaited<ReturnType<typeof drawTile>>;
@@ -39,8 +40,8 @@ function Tile({ locale, open, index, select }: Props & { index: number; select: 
   if (error) return <p role="alert">{error}</p>;
   return <>
     <div className="relative">
-      {!ready && <Skeleton shape="overlay" label={t("loading")} />}
-    <canvas ref={canvas} className="block-80 inline-full min-inline-0 md:block-112 xl:block-144" role="img" aria-label={t("meshTitle")} />
+      {!ready && <Skeleton fill label={t("loading")}><Scene kind="model" /></Skeleton>}
+    <canvas ref={canvas} className={modelBox} role="img" aria-label={t("meshTitle")} />
     </div>
     {ready && <>
       <p>{fill(t("meshPart"), { index: (index + 1).toLocaleString(locale.locale), count: ready.count.toLocaleString(locale.locale) })} · <bdi>{ready.name}</bdi></p>

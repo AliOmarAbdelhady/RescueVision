@@ -1,9 +1,10 @@
-import { ArrowLeft, ChevronRight, ChevronsLeft, History } from "lucide-react";
+import { ArrowLeft, ChevronsLeft, History } from "lucide-react";
 import { useState } from "react";
 import type { CitizenSession, components } from "@rescuevision/api";
 import { requestStates, type language } from "@rescuevision/i18n";
-import { Action } from "@rescuevision/ui";
+import { Bone, Action } from "@rescuevision/ui";
 import { Results } from "../common";
+import { HistoryWait, OutcomeFrame } from "./ghost";
 
 type RequestRow = components["schemas"]["HelpRequest"];
 type Locale = ReturnType<typeof language>;
@@ -14,15 +15,15 @@ interface Props {
 }
 
 function Outcome({ row, locale }: { row: RequestRow; locale: Locale }) {
-  return <div className="grid gap-1 border-s-2 border-accent ps-3">
+  return <OutcomeFrame>
     <p className="font-medium">{locale.t(requestStates[row.status])}</p>
     {row.status === "REJECTED" && <bdi>{row.rejection_reason ?? locale.t("citizenNoReason")}</bdi>}
-  </div>;
+  </OutcomeFrame>;
 }
 
 function Detail({ api, locale, id }: Omit<Props, "close"> & { id: string }) {
   const query = api.useRequest(id);
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<OutcomeFrame><Bone size="md" /></OutcomeFrame>}>
     {query.data && <Outcome locale={locale} row={query.data} />}
   </Results>;
 }
@@ -38,7 +39,7 @@ export function RequestHistory({ api, locale, close }: Props) {
       <History aria-hidden className="block-6 inline-6 shrink-0 text-accent" />{t("citizenRequests")}
     </h2>
     <Action icon={ArrowLeft} label={t("citizenBack")} variant="secondary" onPress={close} />
-    <Results query={query} locale={locale} empty={rows?.length === 0 && !query.shifted}>
+    <Results query={query} locale={locale} empty={rows?.length === 0 && !query.shifted} pending={<HistoryWait locale={locale} />}>
       {query.shifted && <Action icon={ChevronsLeft} label={t("firstPage")} variant="secondary" disabled={query.isFetching} onPress={() => {
         select(undefined);
         fail(false);
@@ -54,7 +55,7 @@ export function RequestHistory({ api, locale, close }: Props) {
             </time>
           </div>
           <bdi dir="ltr" className="font-mono text-xs text-fg-muted">{row.id}</bdi>
-          <Action icon={ChevronRight} label={t("citizenDetails")} variant="secondary" disabled={query.isFetching}
+          <Action icon={History} label={t("citizenDetails")} variant="secondary" disabled={query.isFetching}
             expanded={selected === row.id} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
           {selected === row.id ? <Detail api={api} locale={locale} id={row.id} /> : <Outcome row={row} locale={locale} />}
         </li>)}

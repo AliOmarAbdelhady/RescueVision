@@ -45,9 +45,9 @@ export const Filigree = memo(function Filigree({ motif, reverse }: { motif: keyo
     <View className={reverse ? "absolute start-0 block-32 inline-60 -scale-x-100" : "absolute end-0 block-32 inline-60"}>
       <Svg width="100%" height="100%" viewBox="0 0 240 128" fill="none" accessible={false}>
         <Path d={lines} stroke={accent} opacity=".14" />
-        <Path d={trace} stroke={gold} strokeWidth="1.5" opacity=".26" />
-        <Circle cx={x} cy={y} r="7" stroke={gold} strokeDasharray="1 2" opacity=".46" />
-        <Circle cx={x} cy={y} r="2.5" fill={gold} opacity=".6" />
+        <Path d={trace} stroke={gold} strokeWidth="1.5" opacity=".2" />
+        <Circle cx={x} cy={y} r="7" stroke={gold} strokeDasharray="1 2" opacity=".28" />
+        <Circle cx={x} cy={y} r="2" fill={gold} opacity=".36" />
       </Svg>
     </View>
   </View>;
@@ -64,4 +64,12 @@ export function Rim() {
     <Wash colors={[clear, gold, light, clear]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
       className="mx-3 block-px opacity-70" />
   </>;
+}
+
+// The soft light that crosses a loading region. It fades out before both of its sides.
+export function Band() {
+  const clear = useNativeVariable("--field-clear");
+  const light = useNativeVariable("--rs-accent");
+  if (typeof clear !== "string" || typeof light !== "string") return null;
+  return <Wash colors={[clear, light, clear]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} className="flex-1 opacity-15" />;
 }
