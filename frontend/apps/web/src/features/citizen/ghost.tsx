@@ -1,8 +1,8 @@
-import { ChevronRight, ClipboardList, LifeBuoy, LogOut, ShieldCheck } from "lucide-react";
+import { ClipboardList, History, LifeBuoy, LogOut, ShieldCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { Action, Bearing, Bone, Field, Skeleton, times } from "@rescuevision/ui";
 import { type Locale } from "../common";
-import { cycle, Known } from "../ghosts";
+import { Known } from "../ghosts";
 
 const nothing = () => undefined;
 
@@ -24,7 +24,7 @@ export function ServicesFrame({ locale, state, busy, logout, children }: {
 }
 
 export function ServiceChoices({ locale, busy, choose }: { locale: Locale; busy: boolean; choose: (screen: "help" | "history") => void }) {
-  return <div data-panel="" className="grid gap-3 sm:grid-cols-2">
+  return <div data-panel="" data-choices="" className="grid gap-3 sm:grid-cols-2">
     <Action icon={LifeBuoy} label={locale.t("helpStart")} disabled={busy} onPress={() => { choose("help"); }} />
     <Action icon={ClipboardList} variant="secondary" disabled={busy} label={locale.t("citizenRequests")} onPress={() => { choose("history"); }} />
   </div>;
@@ -57,10 +57,10 @@ export function OutcomeFrame({ children }: { children: ReactNode }) {
 export function HistoryWait({ locale }: { locale: Locale }) {
   return <ul className="divide-y divide-border">{times(2, index => <li key={index} className="grid min-inline-0 gap-3 py-4">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 className="text-lg font-semibold"><Bone size={cycle(index)} /></h3><span className="text-sm text-fg-muted"><Bone size="md" /></span>
+      <h3 className="text-lg font-semibold"><Bone size="sm" /></h3><span className="text-sm text-fg-muted"><Bone size="md" /></span>
     </div>
     <span className="font-mono text-xs"><Bone size="xl" /></span>
-    <Known icon={ChevronRight} label={locale.t("citizenDetails")} expanded={false} />
+    <Known icon={History} label={locale.t("citizenDetails")} expanded={false} />
     <OutcomeFrame><p className="font-medium"><Bone size="md" /></p></OutcomeFrame>
   </li>)}</ul>;
 }

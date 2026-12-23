@@ -87,6 +87,10 @@
   [data-services] fieldset { @apply sm:grid-cols-2; }
   [data-services] fieldset > :is(legend,button,p,[data-segments],section) { @apply col-span-full; }
   [data-services] form > button { @apply justify-self-end; }
+  /* The brand line repeats the logo and is lost against the scene. */
+  [data-body]:has([data-services]) > p:first-child { display: none; }
+  /* The two ways in share the width; each is a large target. */
+  [data-choices] [data-action] { @apply inline-full min-block-14 justify-center text-base; }
   /* Every sign-in step: full-width actions, centred. */
   :is([data-access]:not(#profile), [data-proof]) [data-action] { @apply inline-full justify-center text-center; }
   [data-panel], [data-widget]:not([data-widget="dispatch"]), [data-incident], [data-services] > :not([data-identity]) {

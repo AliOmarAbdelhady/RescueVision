@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, ChevronsLeft, History } from "lucide-react";
+import { ArrowLeft, ChevronsLeft, History } from "lucide-react";
 import { useState } from "react";
 import type { CitizenSession, components } from "@rescuevision/api";
 import { requestStates, type language } from "@rescuevision/i18n";
@@ -55,7 +55,7 @@ export function RequestHistory({ api, locale, close }: Props) {
             </time>
           </div>
           <bdi dir="ltr" className="font-mono text-xs text-fg-muted">{row.id}</bdi>
-          <Action icon={ChevronRight} label={t("citizenDetails")} variant="secondary" disabled={query.isFetching}
+          <Action icon={History} label={t("citizenDetails")} variant="secondary" disabled={query.isFetching}
             expanded={selected === row.id} onPress={() => { select(selected === row.id ? undefined : row.id); }} />
           {selected === row.id ? <Detail api={api} locale={locale} id={row.id} /> : <Outcome row={row} locale={locale} />}
         </li>)}
