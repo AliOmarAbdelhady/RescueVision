@@ -30,16 +30,18 @@ test("a missing sentence wraps like text and a known word keeps its own width", 
 });
 
 test("a skeleton that replaces a visible one does not fade in again", () => {
-  const clock = vi.spyOn(performance, "now").mockReturnValue(1_000);
+  // Well after the real clock, so the time left behind by an earlier test cannot count.
+  const base = performance.now() + 60_000;
+  const clock = vi.spyOn(performance, "now").mockReturnValue(base);
   const label = language("en").t("loading");
   const view = render(<Skeleton key="account" label={label}>{null}</Skeleton>);
   expect(view.getByRole("status").hasAttribute("data-continued")).toBe(false);
-  clock.mockReturnValue(2_000);
+  clock.mockReturnValue(base + 1_000);
   view.rerender(<Skeleton key="data" label={label}>{null}</Skeleton>);
   expect(view.getByRole("status").hasAttribute("data-continued")).toBe(true);
-  clock.mockReturnValue(2_010);
+  clock.mockReturnValue(base + 1_010);
   view.unmount();
-  clock.mockReturnValue(9_000);
+  clock.mockReturnValue(base + 8_000);
   expect(render(<Skeleton label={label}>{null}</Skeleton>).getByRole("status").hasAttribute("data-continued")).toBe(false);
   clock.mockRestore();
 });

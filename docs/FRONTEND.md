@@ -115,8 +115,15 @@ Proposal previews resolve a verified batch file through ING-20. The web client c
 
 ## Loading skeletons
 
-Use `Skeleton` from `@rescuevision/ui` on web or `@rescuevision/ui/native` in the field app. Pass `label={t("loading")}` and choose a `shape` that fits the container. Use `overlay` inside an already sized relative media frame. Use `PreviewImage` for a web photo that needs a signed download followed by decoding.
+A skeleton is the real layout with placeholders in its slots. Build the waiting view from the component that draws the loaded view, so the two cannot drift apart. There is no generic fallback shape.
 
-For queries, prefer `Results` or mobile `Status`. Show a skeleton only while fetching the first result. Preserve existing records during refresh, append progress for another page, and keep permission checks and errors visible. A shared visual delay filters fast loads. Unmount immediately on resolution. Keep one polite announcement per region and mark companion native shapes `silent`.
+- Show what is already known for real and at once: titles, tabs, filters, buttons, icons. Only the data waits.
+- Use `Bone` for text (it takes its height from the text style around it), `Slab` for a solid shape, `Scene` for a map, picture, film or model, and `times(count, draw)` for repeated rows. On web these come from `@rescuevision/ui`; in the field app from `@rescuevision/ui/native`, where a `Bone` also takes the text style as `type`.
+- Reuse the screen helpers in `features/ghosts.tsx` of each app (`Known`, `RowGhost`, `FactsGhost`, `EntryGhost`, `MapGhost`). A real control that cannot be used yet is `Known`.
+- Never write an invented name or number. Where the count of rows is unknown, use a realistic one.
 
-Check cold, cached, empty, failed and denied responses in both languages. Compare the pending and final rectangles at phone and desktop widths. Include reduced motion, solid surfaces, the projector in full screen and the native development build.
+For queries, pass the waiting layout as `pending` to `Results` (web) or `Status` (field app). It shows only while the first answer is fetched. `held` keeps it while a saved answer still waits for the access check. Keep existing records on screen during a refresh, rest their buttons with `disabled` instead of removing them, and keep errors, empty and denied states visible.
+
+`Skeleton` gives one polite announcement for each region; one inside another stays silent. A short delay hides it on fast answers, and one that replaces another does not fade in again. Use `fill` inside a box that already has its size. Use `PreviewImage` for a web photo that needs a signed download followed by decoding.
+
+Check with the answer held back: take a picture while loading and one after, and compare them side by side at 390, 768, 1280, 1470, 1920 and 2560 px, in light and dark, in both languages, and in the native development build. Nothing may jump. Include cached, empty, failed and denied answers, reduced motion, solid surfaces and high contrast.
