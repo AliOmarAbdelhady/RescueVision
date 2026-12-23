@@ -4,6 +4,8 @@ import { ApiError, type CitizenSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { Citizen } from "../src/features/auth/citizen";
 
+// The boxes finish one short turn before the next page.
+const slow = { timeout: 4000 };
 const locale = language("ar");
 const { t } = locale;
 const profile = { preferred_language: "ar", phone_verified_at: "2026-12-15T09:00:00Z" } as const;
@@ -29,8 +31,7 @@ test("Arabic digits, independent account, language preference and logout", async
   await fireEvent.press(view.getByText(t("citizenSend")));
   expect(request).toHaveBeenCalledWith("+201000000001", "ar");
   await fireEvent.changeText(await view.findByLabelText(t("citizenCode")), "٠٠١٢٣٤");
-  await fireEvent.press(view.getByText(t("mfaVerify")));
-  await view.findByText(t("citizenVerified"));
+  await view.findByText(t("citizenVerified"), undefined, slow);
   expect(verify).toHaveBeenCalledWith("001234");
   expect(view.queryByDisplayValue("001234")).toBeNull();
   await fireEvent.press(view.getByText(t("language")));
@@ -48,8 +49,7 @@ test.each(["citizen_blocked", "invalid_token"] as const)(
     await fireEvent.changeText(await view.findByLabelText(t("citizenPhone")), "+201000000001");
     await fireEvent.press(view.getByText(t("citizenSend")));
     await fireEvent.changeText(await view.findByLabelText(t("citizenCode")), "123456");
-    await fireEvent.press(view.getByText(t("mfaVerify")));
-    await view.findByText(t(`errors.${code}`));
+    await view.findByText(code === "invalid_token" ? t("codeWrong") + " " + t("codeAgainSms") : t(`errors.${code}`), undefined, slow);
     expect(view.queryByDisplayValue("123456")).toBeNull();
     expect(view.queryByText(t("citizenProfile"))).toBeNull();
   });
@@ -104,4 +104,35 @@ test("pending help requires explicit discard and never purges another proof", as
   await fireEvent.press(await view.findByText(t("helpPurge")));
   expect(logout).toHaveBeenCalledTimes(1);
   expect(local.discard).toHaveBeenCalledWith("first");
+});
+
+test("cancel while a code is checked ends the session on this side and keeps the number", async () => {
+  const answer = Promise.withResolvers<typeof profile>();
+  const { screen, logout } = setup({ request: () => Promise.resolve(() => answer.promise) });
+  const view = await screen;
+  await fireEvent.changeText(await view.findByLabelText(t("citizenPhone")), "+201000000001");
+  await fireEvent.press(view.getByText(t("citizenSend")));
+  await fireEvent.changeText(await view.findByLabelText(t("citizenCode")), "123456");
+  await fireEvent.press(view.getByText(t("cancel")));
+  expect(view.getByLabelText(t("citizenPhone")).props.value).toBe("+201000000001");
+  expect(logout).toHaveBeenCalledTimes(1);
+  await act(() => { answer.resolve(profile); });
+  expect(view.queryByText(t("citizenProfile"))).toBeNull();
+});
+
+test("a right code opens the account and never warns about a saved request", async () => {
+  // The session, and its place for saved requests, exist as soon as the server says yes.
+  let open: string | undefined;
+  const local = { proof: () => open, pending: () => Promise.resolve(false), discard: jest.fn(() => Promise.resolve()) };
+  const request = jest.fn(() => Promise.resolve(() => { open = "first"; return Promise.resolve(profile); }));
+  const session: CitizenSession = { adopt: jest.fn(), requests: jest.fn(), restore: () => Promise.resolve(null), request, logout: jest.fn(),
+    profile: () => Promise.resolve(profile), expiresAt: () => open && expiry(), preference: jest.fn() };
+  const view = await render(<Citizen session={session} locale={locale} local={local} leave={jest.fn()} />);
+  await fireEvent.changeText(await view.findByLabelText(t("citizenPhone")), "+201000000001");
+  await fireEvent.press(view.getByText(t("citizenSend")));
+  await fireEvent.changeText(await view.findByLabelText(t("citizenCode")), "123456");
+  await view.findByText(t("codeCorrect"), undefined, slow);
+  expect(view.queryByText(t("helpPurgeWarning"))).toBeNull();
+  await view.findByText(t("citizenVerified"), undefined, slow);
+  expect(view.queryByText(t("helpPurgeWarning"))).toBeNull();
 });

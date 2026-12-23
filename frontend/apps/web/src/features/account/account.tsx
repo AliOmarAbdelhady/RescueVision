@@ -1,7 +1,6 @@
 import { CircleUserRound, KeyRound, LogIn, LogOut, MailCheck, Save, ShieldCheck, UserRound, UserRoundPlus } from "lucide-react";
 import { roleLabel } from "../common";
-import { Proof, Setup } from "./mfa";
-import { needsEnrollment, onEnrollmentRequired, type Challenge } from "@rescuevision/api";
+import { codeAnswer, codeProblem, needsEnrollment, onEnrollmentRequired, type Challenge } from "@rescuevision/api";
 import type { ReactNode } from "react";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,8 +12,13 @@ import { checks, fields, initial, limits, submit, type Mode } from "./model";
 
 import { Avatar, storePortrait } from "./avatar";
 import { noteSigned, wasSigned } from "../signed";
-import { ProfileWait } from "./wait";
+import { ProfileWait, ProofWait } from "./wait";
+import { through } from "../aperture";
 
+// Most sign-ins need this step, and it is fetched while the password is being checked. The first page stays light.
+const second = () => import("./mfa");
+const Proof = lazy(async () => ({ default: (await second()).Proof }));
+const Setup = lazy(async () => ({ default: (await second()).Setup }));
 const ProfileHeader = lazy(() => import("./profile"));
 const icons = { login: LogIn, edit: UserRound, request: KeyRound, confirm: MailCheck, accept: UserRoundPlus, change: KeyRound };
 
@@ -27,6 +31,7 @@ type Result = Awaited<ReturnType<typeof submit>> | { user: Profile | null };
 type Notice = Awaited<ReturnType<typeof submit>>["notice"] | "signoutFailed" | "unavailable";
 interface FormProps extends Props {
   notice?: Notice;
+  returned?: boolean;
   enroll?: () => void;
   user: Profile | null;
   complete: (result: Result) => void;
@@ -34,13 +39,16 @@ interface FormProps extends Props {
   select: (mode: Mode) => void;
 }
 
-function Form({ citizen, enroll, notice, client, locale, user, complete, mode, select }: FormProps) {
+function Form({ citizen, enroll, notice, returned, client, locale, user, complete, mode, select }: FormProps) {
   const { t } = locale;
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
     return () => { active.current = false; };
   }, []);
+  // Somebody who comes back from a refused code types again at once, and hears where they are.
+  const start = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (returned) start.current?.querySelector("input")?.focus({ preventScroll: true }); }, [returned]);
   const [failure, fail] = useState<ApiError>();
   const [seconds, count] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -55,6 +63,7 @@ function Form({ citizen, enroll, notice, client, locale, user, complete, mode, s
       if (busy || seconds) return;
       setBusy(true);
       fail(undefined);
+      if (mode === "login") second().catch((error: unknown) => { console.warn(error); });
       try {
         const result = await submit(account(client), mode, value);
         if (!active.current) return;
@@ -76,7 +85,7 @@ function Form({ citizen, enroll, notice, client, locale, user, complete, mode, s
   const disabled = busy || seconds > 0;
   const choices: Mode[] = user ? ["edit", "change"] : ["login", "accept", "request", "confirm"];
   return (
-    <form data-access={user ? undefined : ""} className="grid min-inline-0 gap-5"
+    <form ref={start} data-access={user ? undefined : ""} className="grid min-inline-0 gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         form.handleSubmit().catch(() => { fail(new ApiError(0)); });
@@ -115,7 +124,7 @@ function Form({ citizen, enroll, notice, client, locale, user, complete, mode, s
   );
 }
 
-export function Account({ entry, waiting, citizen, client, locale, children }: Props & { entry?: ReactNode; waiting?: ReactNode; children?: (user: Profile, identity: ReactNode) => ReactNode }) {
+export function Account({ prepare, entry, waiting, citizen, client, locale, children }: Props & { prepare?: () => void; entry?: ReactNode; waiting?: ReactNode; children?: (user: Profile, identity: ReactNode) => ReactNode }) {
   const { t } = locale;
   const cache = useQueryClient();
   const [mode, setMode] = useState<Mode>();
@@ -135,9 +144,10 @@ export function Account({ entry, waiting, citizen, client, locale, children }: P
   const [remoteFailure, setRemoteFailure] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [challenge, setChallenge] = useState<Challenge>();
-  const [failure, fail] = useState<ApiError>();
+  // Why the last code did not sign the person in. It stays above the form until they try again.
+  const [refused, refuse] = useState<string>();
   const [setup, restrict] = useState<{ actor: string; required: boolean }>();
-  const query = useProfile(client, !remoteFailure && !leaving && !challenge && !setup && !failure);
+  const query = useProfile(client, !remoteFailure && !leaving && !challenge && !setup && !refused);
   const actor = query.data?.id;
   const previous = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -154,8 +164,10 @@ export function Account({ entry, waiting, citizen, client, locale, children }: P
     if (!actor) return;
     return onEnrollmentRequired(client, () => { restrict({ actor, required: true }); });
   }, [actor, client]);
+  // The next page is fetched while the code is being typed.
+  useEffect(() => { if (challenge) prepare?.(); }, [challenge, prepare]);
   function complete(result: Result) {
-    fail(undefined);
+    refuse(undefined);
     restrict(undefined);
     setChallenge("challenge" in result ? result.challenge : undefined);
     cache.removeQueries({ predicate: entry => entry.queryKey[0] !== profileKey[0] || entry.queryKey[1] !== profileKey[1] });
@@ -181,14 +193,20 @@ export function Account({ entry, waiting, citizen, client, locale, children }: P
   if (leaving || query.isPending && !query.isFetching) return <p role="status">{t("loading")}</p>;
   // Nobody was signed in here before, so the form is the likely answer and it can be used at once.
   if (query.isPending && signed && waiting) return waiting;
-  if (challenge) return <Proof locale={locale} cancel={() => { setRemoteFailure(true); setChallenge(undefined); }}
-    verify={async (kind, code) => {
-      try { complete({ user: await challenge.verify(kind, code) }); }
-      catch (error) {
-        setChallenge(undefined);
-        fail(error instanceof ApiError ? error : new ApiError(0));
-      }
-    }} />;
+  if (challenge) return <Suspense fallback={<ProofWait locale={locale} />}>
+    <Proof locale={locale} cancel={() => { setRemoteFailure(true); setChallenge(undefined); }}
+      verify={async (kind, code) => {
+        // One code for each sign-in: the server closes the challenge with the first answer.
+        const wrong = t(kind === "TOTP" ? "codeWrong" : "codeWrongRecovery");
+        return codeAnswer(async () => {
+          const user = await challenge.verify(kind, code);
+          return () => { through(() => { complete({ user }); }); };
+        }, { t, wrong: () => wrong + " " + t("mfaRestart"), after: (reason, known) => () => {
+          refuse(known ? wrong : t(codeProblem(reason).key));
+          setChallenge(undefined);
+        } });
+      }} />
+  </Suspense>;
   if (query.isError) {
     return <>
       <p role="alert">{query.data ? t("stale") : t("unavailable")}</p>
@@ -219,16 +237,17 @@ export function Account({ entry, waiting, citizen, client, locale, children }: P
       }} />
     </div>;
   const active = user ? (mode === "change" ? mode : "edit") : (mode === "edit" || mode === "change" ? "login" : mode ?? "login");
-  const form = <Form notice={notice} citizen={citizen} enroll={user && !user.mfa_enabled ? () => { restrict({ actor: user.id, required: false }); } : undefined}
+  const form = <Form notice={notice} returned={Boolean(refused)} citizen={citizen} enroll={user && !user.mfa_enabled ? () => { restrict({ actor: user.id, required: false }); } : undefined}
       key={(user?.id ?? "") + active} client={client} locale={locale} mode={active} user={user}
       complete={complete} select={next => { setMode(next); notify(undefined); }} />;
   return <>
-    {failure && <p role="alert">{t(failure.key)} {t("mfaRestart")}</p>}
+    {/* Already read out on the boxes, so it is only shown here. */}
+    {refused && !user && <p data-refused="" className="grid gap-1 font-medium text-severity-critical"><span>{refused}</span><span>{t("mfaRestart")}</span></p>}
     {notice && !user && <p role="status">{t(notice)}</p>}
     {(!children || (user && (needsEnrollment(user) || setup?.actor === user.id))) && identity}
     {user && (needsEnrollment(user) || setup?.actor === user.id) ? <>
       {(needsEnrollment(user) || setup?.required) && <p role="status">{t("errors.mfa_enrollment_required")}</p>}
-      <Setup cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} key={user.id} actor={user.id} client={client} locale={locale} finish={next => { complete({ user: next }); }} />
+      <Suspense fallback={<ProofWait setup locale={locale} />}><Setup cancel={!needsEnrollment(user) && !setup?.required ? () => { restrict(undefined); } : undefined} key={user.id} actor={user.id} client={client} locale={locale} finish={next => { complete({ user: next }); }} /></Suspense>
     </> : <>
     {user && children?.(user, identity)}
     {user ? <section id="profile" data-open={profileOpen || undefined} tabIndex={-1} aria-label={t("edit")}>{form}</section> : entry ?? form}

@@ -26,7 +26,7 @@ export { imports, storageOrigin, type Imports } from "./imports";
 export { hazards, type Hazards } from "./hazards";
 export { alerts, useActiveAlerts, type Alerts } from "./alerts";
 export { directions, routes, type RouteOption, type RouteStep, type Routes } from "./routes";
-export { enrollment, needsEnrollment, validProof, type Challenge, type SignIn } from "./mfa";
+export { codeAnswer, codeProblem, codeTries, enrollment, needsEnrollment, validProof, type Challenge, type SignIn } from "./mfa";
 export { onEnrollmentRequired } from "./client";
 export { useEnrollment } from "./use-enrollment";
 export { intakePhoto, staffMedia, type StaffMedia, type PhotoDraft } from "./media";

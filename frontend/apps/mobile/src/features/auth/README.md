@@ -12,6 +12,11 @@ rotates once for simultaneous reads, and rejects old responses after logout.
 The profile is checked on start, foreground and explicit refresh. Remote
 sign-out failure is reported even after local credential removal.
 
+The second step uses CodeEntry. A challenge allows one try, so a refused code
+returns to an empty sign-in form with the reason shown. `Passage` wraps the
+page before and the page after a right code. After adding a class to
+packages/ui, restart Metro with `--clear`: a cached stylesheet lacks it.
+
 Run `pnpm --filter @rescuevision/api test` and `pnpm --filter mobile test`
 from frontend. Exercise foreground, relaunch, rotation and account switching
 on an installed client before deployment.

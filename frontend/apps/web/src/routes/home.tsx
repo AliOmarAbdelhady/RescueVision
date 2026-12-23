@@ -19,7 +19,9 @@ const shell = () => import("./shell");
 const SessionGhost = lazy(async () => ({ default: (await shell()).SessionGhost }));
 const WorkspaceGhost = lazy(async () => ({ default: (await shell()).WorkspaceGhost }));
 if (wasSigned()) shell().catch((error: unknown) => { console.warn(error); });
-const Workspace = lazy(() => import("./workspace"));
+const workspace = () => import("./workspace");
+const Workspace = lazy(workspace);
+const prepare = () => { workspace().catch((error: unknown) => { console.warn(error); }); };
 const Optics = lazy(() => import("./optics"));
 const PeopleGhost = lazy(async () => ({ default: (await import("../features/tour/cards")).PeopleGhost }));
 const People = lazy(() => import("../features/tour/people").then(({ People }) => ({ default: People })));
@@ -48,7 +50,7 @@ export function Home() {
             <p className="flex items-center gap-2 font-mono text-sm font-medium text-fg-muted before:block before:block-0.5 before:inline-5 before:bg-gold">{locale.t(citizen ? "appName" : "consoleName")}</p>
             {citizen ? <Suspense fallback={<Suspense fallback={null}><CitizenGhost demo={demo} locale={locale} /></Suspense>}>
               <Citizen demo={demo} locale={locale} leave={() => { visit(false); }} />
-            </Suspense> : <Account waiting={<Suspense fallback={null}><SessionGhost locale={locale} /></Suspense>} entry={demo ? <Suspense fallback={<Suspense fallback={null}><PeopleGhost locale={locale} /></Suspense>}><People locale={locale} /></Suspense> : undefined} citizen={() => { visit(true); }} client={client} locale={locale}>
+            </Suspense> : <Account prepare={prepare} waiting={<Suspense fallback={null}><SessionGhost locale={locale} /></Suspense>} entry={demo ? <Suspense fallback={<Suspense fallback={null}><PeopleGhost locale={locale} /></Suspense>}><People locale={locale} /></Suspense> : undefined} citizen={() => { visit(true); }} client={client} locale={locale}>
               {(user, identity) => <RecoveryBoundary key={user.id} locale={locale}>
                 <Suspense fallback={<Suspense fallback={null}><WorkspaceGhost user={user} identity={identity} locale={locale} /></Suspense>}>
                   <Workspace user={user} client={client} identity={identity} locale={locale} settings={() => { settings.current?.showModal(); }} />

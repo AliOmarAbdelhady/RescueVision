@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { LogOut, RefreshCw, X, LifeBuoy, ShieldCheck } from "lucide-react";
-import { ApiError, citizenSession, demoSession, servedRoot, intent, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
+import { ApiError, citizenSession, codeAnswer, codeTries, demoSession, servedRoot, intent, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { Action, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
+import { Action, CodeEntry, PhoneProof, RecoveryBoundary } from "@rescuevision/ui";
+import { through } from "../aperture";
 import { Help } from "./help";
 import { RequestHistory } from "./history";
 import { CitizenGhost, CitizenTitle, ServiceChoices, ServicesFrame } from "./ghost";
@@ -52,6 +53,8 @@ export default function Citizen({ demo, locale, leave }: { demo?: boolean; local
   const [session] = useState(browserCitizen);
   const [profile, show] = useState<CitizenProfile>();
   const [verify, challenge] = useState<Verify>();
+  const [phone, keep] = useState("");
+  const wrong = useRef(0);
   const [busy, lock] = useState(false);
   const [error, report] = useState<ApiError>();
   const [logoutFailed, warn] = useState(false);
@@ -65,17 +68,34 @@ export default function Citizen({ demo, locale, leave }: { demo?: boolean; local
     warn(false);
     try {
       if (text === undefined) show(await session.profile());
-      else if (verify) show(await verify(text));
       else {
+        keep(text);
         const next = await session.request(text, locale.locale);
+        wrong.current = 0;
         challenge(() => next);
-        return;
       }
-      challenge(undefined);
     } catch (reason) {
-      if (session.expiresAt() || text === undefined) challenge(undefined);
       fail(reason);
     } finally { lock(false); }
+  }
+  function back(reason?: unknown) {
+    challenge(undefined);
+    report(undefined);
+    if (reason) fail(reason);
+  }
+  // One message takes five wrong codes. After the last one, and after a block, only a new message helps.
+  function prove(check: Verify, code: string) {
+    return codeAnswer(async () => {
+      const person = await check(code);
+      return () => { through(() => { back(); show(person); }); };
+    }, {
+      t, wrong: () => ++wrong.current < codeTries ? t("codeWrong") + " " + t("codeAgainSms") : t("codeSpent"),
+      after: (reason, refused) => {
+        if (refused) return wrong.current < codeTries ? undefined : () => { back(); };
+        // The code was right and the session is open; only the profile is missing.
+        if (session.expiresAt() || reason instanceof ApiError && reason.status === 403) return () => { back(reason); };
+      },
+    });
   }
   // Nobody receives a text message in the demo: each visitor becomes a new fictional citizen.
   const [opening, setOpening] = useState(demo);
@@ -102,6 +122,11 @@ export default function Citizen({ demo, locale, leave }: { demo?: boolean; local
     challenge(undefined);
     report(undefined);
     session.logout().catch(() => { warn(true); }).finally(() => { lock(false); }).catch(fail);
+  }
+  // Ends the session on this side too, so an answer that is still on the way cannot sign anybody in.
+  function cancel() {
+    back();
+    session.logout().catch(fail);
   }
   const expiry = session.expiresAt();
   useEffect(() => {
@@ -132,10 +157,14 @@ export default function Citizen({ demo, locale, leave }: { demo?: boolean; local
       <Action icon={LifeBuoy} disabled={busy} label={t("demoCitizenStart")} onPress={() => { borrow().catch(fail); }} />
       <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("demoSwitch")} onPress={leave} />
     </> : <>
-      <PhoneProof key={String(!!verify)} locale={locale} busy={busy} sent={!!verify} submit={submit}
-        invalid={!!error?.validationFor(["phone", "code"]).fields.size} fail={() => { fail(undefined); }} />
-      <Action icon={verify ? X : ShieldCheck} disabled={busy} variant="secondary" label={t(verify ? "cancel" : "staffEntry")}
-        onPress={verify ? () => { challenge(undefined); report(undefined); } : leave} />
+      {verify ? <CodeEntry label={t("citizenCode")} locale={locale} check={code => prove(verify, code)}>
+        {code => <Action icon={X} disabled={code.phase === "correct"} variant="secondary" label={t("cancel")}
+          onPress={code.leaving ? code.skip : cancel} />}
+      </CodeEntry> : <>
+        <PhoneProof locale={locale} busy={busy} value={phone} submit={submit}
+          invalid={!!error?.validationFor(["phone"]).fields.size} fail={() => { fail(undefined); }} />
+        <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("staffEntry")} onPress={leave} />
+      </>}
     </>}
   </section>;
 }

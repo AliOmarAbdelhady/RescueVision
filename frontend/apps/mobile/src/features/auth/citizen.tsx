@@ -3,10 +3,11 @@ import { Help } from "../citizen/help";
 import { RequestHistory } from "../citizen/history";
 import { AgencyScene } from "../agency-scene";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, ScrollView, Text, View } from "react-native";
-import { ApiError, demoSession, type citizenStore, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
+import { AppState, Text, View } from "react-native";
+import { ApiError, codeAnswer, codeTries, demoSession, type citizenStore, type CitizenProfile, type CitizenSession } from "@rescuevision/api";
 import { language } from "@rescuevision/i18n";
 import { Action, FieldPanel, PhoneProof } from "@rescuevision/ui/native";
+import { CodeEntry, CodePage, Passage } from "@rescuevision/ui/native-code";
 
 type Verify = Awaited<ReturnType<CitizenSession["request"]>>;
 import { BiometricSetting } from "./biometric";
@@ -33,6 +34,9 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
   const next = tag === "ar" ? "en" : "ar";
   const [profile, show] = useState<CitizenProfile | null>();
   const [verify, proof] = useState<Verify>();
+  const [phone, keep] = useState("");
+  const wrong = useRef(0);
+  const [proven, arrive] = useState(false);
   const [problem, report] = useState<ApiError>();
   const [busy, loading] = useState(true);
   const [hidden, hide] = useState(AppState.currentState === "background");
@@ -114,8 +118,9 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
       <Help key={local?.proof()} session={session} locale={selected} paused={paused} close={() => { browse(undefined); }} />
     </View>;
   }
-  if (hidden) return null;
-  const abandoned = profile === null ? local?.proof() : undefined;
+  if (hidden && !verify) return null;
+  // While a code is checked the session can already be open: that is not a request somebody left behind.
+  const abandoned = profile === null && !verify ? local?.proof() : undefined;
   const discard = warning ?? abandoned;
   function signOut() {
     void run(async () => {
@@ -135,7 +140,45 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
     return <RequestHistory session={session} locale={selected} close={() => { browse(undefined); }} />;
   }
   const fail = () => { report(new ApiError(0)); };
-  return <ScrollView automaticallyAdjustKeyboardInsets contentContainerClassName="px-5" keyboardShouldPersistTaps="handled">
+  function back(reason?: unknown) {
+    lock.current = false;
+    proof(undefined);
+    report(reason === undefined ? undefined : reason instanceof ApiError ? reason : new ApiError(0));
+    if (session.expiresAt()) show(undefined);
+  }
+  // One message takes five wrong codes. After the last one, and after a block, only a new message helps.
+  async function prove(check: Verify, code: string) {
+    // A session that opens now is read by this check, not by the return from the background.
+    lock.current = true;
+    report(undefined);
+    const answer = await codeAnswer(async () => {
+      const person = await check(code);
+      return () => {
+        lock.current = false;
+        proof(undefined);
+        show(person);
+        choose(person.preferred_language);
+        warn(false);
+      };
+    }, {
+      t, wrong: () => ++wrong.current < codeTries ? t("codeWrong") + " " + t("codeAgainSms") : t("codeSpent"),
+      after: (reason, refused) => {
+        if (refused) return wrong.current < codeTries ? undefined : () => { back(); };
+        // The code was right and the session is open; only the profile is missing.
+        if (session.expiresAt() || reason instanceof ApiError && (reason.status === 401 || reason.status === 403)) return () => { back(reason); };
+      },
+    });
+    if (answer.kind === "correct") return { ...answer, leave: () => { arrive(true); } };
+    lock.current = false;
+    return answer;
+  }
+  // Ends the session on this side too, so an answer that is still on the way cannot sign anybody in.
+  function cancel() {
+    back();
+    session.logout().catch(fail);
+  }
+  return <View className={hidden ? "hidden" : "flex-1"}><Passage key={String(Boolean(profile))} from={proven && !profile} to={proven && Boolean(profile)}>
+  <CodePage>
     <View className="my-10"><FieldPanel tone="identity"><View className="gap-4 p-1">
       <View className="block-1 inline-8 rounded-full bg-gold" />
       <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">{t(profile ? "citizenProfile" : "citizenEntry")}</Text>
@@ -158,12 +201,12 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
         <Action icon={Languages} disabled={busy} variant="secondary" label={t("language")} onPress={() => { choose(next); }} />
         <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("demoTitle")} onPress={leave} />
       </> : profile === null ? <>
-        <PhoneProof key={String(Boolean(verify))} locale={selected} sent={Boolean(verify)} busy={busy} fail={fail}
-          invalid={Boolean(problem?.validationFor(["phone", "code"]).fields.size)}
-          submit={text => run(() => verify ? verify(text) : session.request(text, tag))} />
-        {verify ? <Action icon={X} label={t("cancel")} disabled={busy} variant="secondary" onPress={() => {
-          proof(undefined); report(undefined);
-        }} /> : <>
+        {verify ? <CodeEntry label={t("citizenCode")} locale={selected} hidden={hidden} check={code => prove(verify, code)}>
+          {code => <Action icon={X} label={t("cancel")} disabled={code.phase === "correct"} variant="secondary" onPress={code.leaving ? code.skip : cancel} />}
+        </CodeEntry> : <>
+          <PhoneProof locale={selected} busy={busy} fail={fail} value={phone}
+            invalid={Boolean(problem?.validationFor(["phone"]).fields.size)}
+            submit={text => { keep(text); wrong.current = 0; return run(() => session.request(text, tag)); }} />
           <Action icon={Languages} disabled={busy} variant="secondary" label={t("language")} onPress={() => { choose(next); }} />
           <Action icon={ShieldCheck} disabled={busy} variant="secondary" label={t("staffEntry")} onPress={leave} />
         </>}
@@ -183,5 +226,5 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
         </View>
       </>}
     </View></FieldPanel></View>
-  </ScrollView>;
+  </CodePage></Passage></View>;
 }

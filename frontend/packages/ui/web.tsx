@@ -1,4 +1,4 @@
-import { MessageSquareText, RefreshCw, ShieldCheck } from "lucide-react";
+import { MessageSquareText, RefreshCw } from "lucide-react";
 import { PhoneForm } from "./phone";
 import { Boundary, freshness, type ActionProps, type BoundaryProps } from "./shared";
 import { Action, Field } from "./controls";
@@ -21,17 +21,16 @@ export { Command, Invalid, type Failure, type Input } from "./command";
 function PhoneAction(props: ActionProps) {
   return <Action {...props} icon={MessageSquareText} />;
 }
-function VerifyAction(props: ActionProps) {
-  return <Action {...props} icon={ShieldCheck} />;
-}
 
 export function PhoneProof(props: Omit<Parameters<typeof PhoneForm>[0], "Action" | "Field" | "wrap">) {
-  return <PhoneForm {...props} Action={props.sent ? VerifyAction : PhoneAction} Field={Field} wrap={(content, confirm) =>
+  return <PhoneForm {...props} Action={PhoneAction} Field={Field} wrap={(content, confirm) =>
     <form className="grid min-inline-0 gap-5" onSubmit={event => { event.preventDefault(); confirm(); }}>
       {content}
     </form>} />;
 }
 
+export { CodeEntry } from "./code-entry";
+export type { CodeAnswer } from "./code";
 export * from "./citizen-fields";
 
 export * from "./profile";

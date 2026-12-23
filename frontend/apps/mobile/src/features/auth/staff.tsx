@@ -10,8 +10,9 @@ import { clearProfilePhoto } from "../profile";
 import { FieldNavigation } from "./field-navigation";
 import { Proof, Setup } from "./mfa";
 import { AgencyScene } from "../agency-scene";
-import { usePreset, receivesOffers, needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
+import { codeAnswer, codeProblem, usePreset, receivesOffers, needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
 import { Action, Bone, Field, FieldPanel, RecoveryBoundary, Skeleton } from "@rescuevision/ui/native";
+import { CodePage, Passage } from "@rescuevision/ui/native-code";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
 import { demoBuild, deviceQueue } from "../services";
@@ -191,7 +192,9 @@ export function Staff({ store, session, locale, citizen }: Props) {
   }, [session, version]);
 
   const [challenge, setChallenge] = useState<Challenge>();
-  const [restart, retry] = useState(false);
+  // Why the last code did not sign the person in. It stays above the form until they try again.
+  const [refused, refuse] = useState<string>();
+  const [proven, arrive] = useState(false);
   const [hidden, hide] = useState(AppState.currentState === "background");
   const [setup, restrict] = useState<{ actor: string; required: boolean }>();
   const restricted = user && (needsEnrollment(user) || user.id === setup?.actor);
@@ -212,6 +215,7 @@ export function Staff({ store, session, locale, citizen }: Props) {
     generation.current++;
     restrict(undefined);
     setChallenge(undefined);
+    refuse(undefined);
     report(undefined);
     warn(false);
     remember(profile?.id);
@@ -226,7 +230,8 @@ export function Staff({ store, session, locale, citizen }: Props) {
       try {
         const result = await session.begin(value);
         form.reset();
-        retry(false);
+        refuse(undefined);
+        arrive(false);
         report(undefined);
         if (result.kind === "challenge") setChallenge(result);
         else complete(result.user);
@@ -258,15 +263,22 @@ export function Staff({ store, session, locale, citizen }: Props) {
     </Text>}
     {problem && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(problem.key)}</Text>}
     {remoteFailure && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("staffLogoutFailed")}</Text>}
-    {restart && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("mfaRestart")}</Text>}
-    {challenge ? !hidden && <Proof locale={locale} cancel={() => { setChallenge(undefined); }}
+    {refused && <View className="gap-1">
+      <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-critical">{refused}</Text>
+      <Text className="font-sans text-base font-medium text-severity-critical">{t("mfaRestart")}</Text>
+    </View>}
+    {challenge ? <Proof locale={locale} hidden={hidden} cancel={() => { setChallenge(undefined); }}
       verify={async (kind, code) => {
-        try { complete(await challenge.verify(kind, code)); }
-        catch (error) {
+        // One code for each sign-in: the server closes the challenge with the first answer.
+        const wrong = t(kind === "TOTP" ? "codeWrong" : "codeWrongRecovery");
+        const answer = await codeAnswer(async () => {
+          const profile = await challenge.verify(kind, code);
+          return () => { complete(profile); };
+        }, { t, wrong: () => wrong + " " + t("mfaRestart"), after: (reason, known) => () => {
+          refuse(known ? wrong : t(codeProblem(reason).key));
           setChallenge(undefined);
-          retry(true);
-          report(error instanceof ApiError ? error : new ApiError(0));
-        }
+        } });
+        return answer.kind === "correct" ? { ...answer, leave: () => { arrive(true); } } : answer;
       }} /> : user === null && demoBuild ? <DemoCrew locale={locale} citizen={citizen}
       enter={async opened => { complete(await session.adopt(opened)); }} /> : user === null ? <>
       {fieldNames.map(name => (
@@ -301,9 +313,9 @@ export function Staff({ store, session, locale, citizen }: Props) {
       </>}
     </>}
   </View>;
-  return owner ? <Signed account={account} busy={busy} logout={logout} key={owner} actor={owner}
-    stopRestore={() => { generation.current++; }} session={session} locale={locale} user={restricted ? undefined : user ?? undefined} /> :
-    <ScrollView automaticallyAdjustKeyboardInsets contentContainerClassName="px-5" keyboardShouldPersistTaps="handled">
+  return owner ? <Passage key="signed" to={proven}><Signed account={account} busy={busy} logout={logout} key={owner} actor={owner}
+    stopRestore={() => { generation.current++; }} session={session} locale={locale} user={restricted ? undefined : user ?? undefined} /></Passage> :
+    <Passage key="entry" from={proven}><CodePage>
       <View className="my-10"><FieldPanel tone="identity">{account}</FieldPanel></View>
-    </ScrollView>;
+    </CodePage></Passage>;
 }
