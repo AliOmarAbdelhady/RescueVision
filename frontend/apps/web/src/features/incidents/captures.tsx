@@ -7,9 +7,11 @@ import { CaptureUpload } from "./capture-upload";
 import { useState } from "react";
 import { z } from "zod";
 import { captures, type Captures } from "@rescuevision/api/src/imagery";
-import { Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
+import { Bone, Action, Command, Invalid, RecoveryBoundary } from "@rescuevision/ui";
 import { ascii, Results, useCommand, value } from "../common";
 import { pick, point, pointFields, type Locale, type Props } from "./manage";
+import { SlipGhost } from "../ghosts";
+import { CapturesWait, DetailWait, CaptureSummaryWait, counts } from "./shelf-ghosts";
 
 const sources = ["DRONE", "SATELLITE", "SIMULATION", "FIELD_PHONE"] as const;
 const phases = ["PRE_EVENT", "POST_EVENT"] as const;
@@ -47,7 +49,7 @@ function ImageDetail({ analyst, uploader, api, locale, session, id }: Panel & { 
   const query = api.useImage(session, id);
   const command = useCommand({ api, locale });
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<DetailWait lines={["lg", "md", "lg"]} tools={["md", "md"]} />}>
     {row && <>
       <p>{t(row.media_kind)} · {t(row.spectral_band)} · <bdi>{row.width_px.toLocaleString(locale.locale)} × {row.height_px.toLocaleString(locale.locale)}</bdi></p>
       {row.captured_at && <time className="text-sm text-fg-muted tabular-nums" dateTime={row.captured_at}>{new Date(row.captured_at).toLocaleString(locale.locale)}</time>}
@@ -86,10 +88,10 @@ function Images({ analyst, uploader, api, locale, session }: Panel & { session: 
   return <>
     <Action icon={ListFilter} variant="secondary" label={t(missing ? "captureAll" : "captureMissing")}
       onPress={() => { select(undefined); filter(!missing); }} />
-    <Results query={query} locale={locale} empty={rows?.length === 0}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<SlipGhost icon={Camera}><p><Bone size="md" /></p></SlipGhost>}>
       {rows?.map(row => <div className="grid min-inline-0 gap-2 border-bs border-border pbs-3" key={row.id}>
-        <Action icon={Camera} expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
-        <p>{t(row.spectral_band)} · {t(row.media_kind)}</p>
+        <Action icon={Camera} expanded={id === row.id} label={t(row.media_kind) + " · " + t(row.spectral_band)} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+        <bdi className="font-mono text-xs text-fg-muted">{row.id}</bdi>
         {row.excluded && <p>{t("captureExcludedOne")}</p>}
         {row.id === id && <ImageDetail analyst={analyst} uploader={uploader} api={api} locale={locale} id={id} session={session} />}
       </div>)}
@@ -101,9 +103,9 @@ function Summary({ analyst, api, locale, id, upload, registration }: Panel & { i
   const { t } = locale;
   const query = api.useSummary(id);
   const row = query.isSuccess && query.isFetchedAfterMount && query.data;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<CaptureSummaryWait />}>
     {row && <>
-      <div className="grid gap-x-4 gap-y-2 rounded-lg bg-field p-4 text-sm tabular-nums @sm:grid-cols-2 @2xl:grid-cols-3">
+      <div className={counts}>
         <p className="font-semibold">{t("captureValid")} · {row.valid.toLocaleString(locale.locale)}</p>
         <p>{t("captureMissing")} · {row.missing_gps.toLocaleString(locale.locale)}</p>
         <p>{t("captureExcluded")} · {row.excluded.toLocaleString(locale.locale)}</p>
@@ -132,22 +134,23 @@ export default function Inventory({ client, scope, incident, user, locale, writa
   const api = captures(client, scope, incident);
   const query = api.useSessions();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
+  const uploader = writable && user.permissions.includes("imagery.upload");
   return <section className="grid min-inline-0 gap-3" aria-label={t("captureSessions")}>
     <RecoveryBoundary locale={locale}>
       <JobList client={client} scope={scope} incident={incident} locale={locale} writable={writable && user.permissions.includes("analysis.run")} />
     </RecoveryBoundary>
-    {rows && writable && user.permissions.includes("imagery.upload") && <Create api={api} locale={locale} />}
-    <Results query={query} locale={locale} empty={rows?.length === 0}>
+    {rows && uploader && <Create api={api} locale={locale} />}
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<CapturesWait locale={locale} uploader={uploader} />}>
       {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
-        <Action icon={Camera} expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
+        <Action icon={Camera} expanded={id === row.id} label={t(row.source_type) + " · " + t(row.phase) + " · " + new Date(row.created_at).toLocaleString(locale.locale)} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p className="flex items-center gap-2 font-medium">
           <ImagesIcon aria-hidden className="block-4 inline-4 shrink-0 text-fg-muted" />
-          {t(row.source_type)} · {t(row.phase)} · {t(row.status)}
+          {t(row.status)}
         </p>
-        <time className="text-sm text-fg-muted tabular-nums" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
+        <bdi className="font-mono text-xs text-fg-muted">{row.id}</bdi>
         {id === row.id && <Summary analyst={user.role_code === "ANALYST" && user.permissions.includes("incident.view")} api={api} locale={locale} id={id}
           registration={writable && user.permissions.includes("analysis.run") ? { client, scope, incident } : undefined}
-          upload={writable && user.permissions.includes("imagery.upload") ? { client, scope, incident } : undefined} />}
+          upload={uploader ? { client, scope, incident } : undefined} />}
       </article>)}
     </Results>
   </section>;

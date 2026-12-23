@@ -1,4 +1,4 @@
-import { Skeleton } from "@rescuevision/ui";
+import { Scene, Skeleton } from "@rescuevision/ui";
 import {
   Check, CirclePlay, Download, Maximize, Minimize, Pause, Play, RotateCcw, Settings, SkipForward, Volume1, Volume2, VolumeX,
 } from "lucide-react";
@@ -9,6 +9,7 @@ import { fill, type language } from "@rescuevision/i18n";
 import { Control } from "./control";
 import { useKeep } from "./keep";
 import { fullScreen, useFullScreen } from "./screen";
+import { player as frameStyle } from "./frame";
 
 type Reel = NonNullable<PublicFiles["film"]>;
 type Locale = ReturnType<typeof language>;
@@ -240,7 +241,7 @@ export function Film({ film, locale, keys, control, onNext, start, keep }: {
     <div ref={frame} data-film="" data-quiet={quiet || undefined} dir="ltr" role="group" aria-label={t("filmTitle")}
       onPointerMove={({ pointerType }) => { if (pointerType !== "touch") wake(); }} onFocus={wake}
       onPointerLeave={({ pointerType }) => { if (pointerType !== "touch") rest(true); }}
-      className="group/film relative isolate aspect-video inline-full overflow-hidden rounded-xl bg-brand-night text-white shadow-panel select-none data-quiet:cursor-none">
+      className={frameStyle}>
       <video onLoadedData={() => { reveal(film.poster); }} ref={video} playsInline preload="auto" poster={film.poster} aria-label={t("filmTitle")} className="block-full inline-full"
         onClick={event => {
           const pointer = event.nativeEvent instanceof PointerEvent ? event.nativeEvent.pointerType : "mouse";
@@ -260,11 +261,12 @@ export function Film({ film, locale, keys, control, onNext, start, keep }: {
         onRateChange={({ currentTarget }) => { hurry(currentTarget.playbackRate); }}
         onError={() => { if (video.current?.src.endsWith(film.url)) { fail(true); wait(false); } }} />
 
-      {!failed && ((!begun && poster !== film.poster) || (waiting && playing)) && <Skeleton shape="overlay" label={t("loading")} />}
+      {!failed && ((!begun && poster !== film.poster) || (waiting && playing)) && <Skeleton fill label={t("loading")}><Scene kind="film" /></Skeleton>}
       {!begun && !failed && <button type="button" onClick={toggle} aria-label={t("filmPlay")}
-        className="absolute inset-0 grid place-items-center bg-brand-night/20">
-        <span className="grid block-20 inline-20 place-items-center rounded-full bg-accent text-surface shadow-overlay transition-transform duration-(--duration-enter) group-hover/film:scale-105">
-          <Play aria-hidden className="ms-1 block-9 inline-9 fill-current" />
+        className="absolute inset-0 grid grid-rows-5 bg-brand-night/20">
+        {/* The button sits on the pupil of the eye, so the name under it stays readable. */}
+        <span className="row-span-3 grid block-14 inline-14 place-items-center place-self-center sm:block-20 sm:inline-20 rounded-full bg-accent text-surface shadow-overlay transition-transform duration-(--duration-enter) group-hover/film:scale-105">
+          <Play aria-hidden className="ms-1 block-6 inline-6 fill-current sm:block-9 sm:inline-9" />
         </span>
       </button>}
       {jump && <span key={jump.key} data-jump="" aria-hidden className={"pointer-events-none absolute inset-bs-1/2 grid block-16 inline-16 -translate-y-1/2 place-items-center rounded-full bg-brand-night/60 font-semibold tabular-nums " + (jump.by < 0 ? "inset-s-1/8" : "inset-e-1/8")}>

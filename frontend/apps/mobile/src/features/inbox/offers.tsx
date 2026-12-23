@@ -4,6 +4,7 @@ import { AppState, Text, View } from "react-native";
 import { intent, offers, type Gateway, type Offer, type Offers, type Profile, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
 import { Action, FieldPanel, SectionHeading } from "@rescuevision/ui/native";
+import { SentenceGhost } from "../ghosts";
 import { message, report, Status } from "../status";
 
 type Locale = ReturnType<typeof language>;
@@ -57,7 +58,7 @@ export function OffersPanel({ client, user, locale }: Props) {
   return <View className="gap-3">
     <FieldPanel motif="reports">
     <SectionHeading icon={MailOpen} label={t("offers")} />
-    <Status shape="record" locale={locale} query={query} />
+    <Status locale={locale} query={query} pending={<SentenceGhost tight />} />
     {query.isSuccess && !rows.length && <Text className="py-2 text-center font-sans text-base text-fg-muted">{t("offerNone")}</Text>}
     </FieldPanel>
     {rows.map(row => <Row key={row.id + String(row.version)} api={api} locale={locale} row={row} />)}

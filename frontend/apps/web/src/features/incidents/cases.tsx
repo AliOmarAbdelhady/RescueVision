@@ -8,11 +8,13 @@ import { Correction } from "./case-correction";
 import { Decisions } from "./case-decisions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cases, intent, missions, type AssistanceCase, type Cases } from "@rescuevision/api";
-import { Action, RecoveryBoundary } from "@rescuevision/ui";
+import { Bone, Action, RecoveryBoundary } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import { Area } from "./area";
 import type { Locale, Props } from "./manage";
 import type { Navigation } from "./search";
+import { FactsGhost, Knob, TimelineGhost, Tools } from "../ghosts";
+import { RecordGhost } from "../record";
 
 interface Panel { locale: Locale; api: Cases }
 export function CaseSummary({ row, locale }: { row: AssistanceCase; locale: Locale }) {
@@ -33,9 +35,8 @@ export function CaseSummary({ row, locale }: { row: AssistanceCase; locale: Loca
 function Timeline({ api, id, locale }: Panel & { id: string }) {
   const { t } = locale;
   const query = api.useTimeline(id);
-  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
-  return <Results query={query} locale={locale} empty={!rows?.length}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={!rows?.length} pending={<TimelineGhost />}>
     <ol className="grid gap-2">
       {rows?.map(row => <li key={row.id} className="grid gap-1 border-s-2 border-field-edge ps-4 py-2 wrap-anywhere first:border-gold">
         <time className="text-sm text-fg-muted tabular-nums" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
@@ -55,7 +56,7 @@ function CasePlanner(props: Props & { caseId: string; incident: string; mission:
   const { client, scope, incident, mission, user, locale } = props;
   const query = missions(client, scope, incident).useMission(mission);
   const current = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" ? query.data : undefined;
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<Knob size="md" />}>
     {current && (current.agency_id === user.agency?.id && ["PLANNED", "ASSIGNED", "IN_PROGRESS"].includes(current.status)
       ? <Planner {...props} /> : <p role="alert">{locale.t("routeUnavailable")}</p>)}
   </Results>;
@@ -67,10 +68,9 @@ function Detail({ api, id, locale, writer, planner }: Panel & { id: string; writ
   const [attempt] = useState(() => intent());
   const [history, toggle] = useState(false);
   const query = api.useCase(id);
-  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
   const row = query.isSuccess ? query.data : undefined;
   return <section aria-label={t("caseDetail")} className="grid gap-2 rounded-lg bg-surface-raised p-3 wrap-anywhere">
-    <Results query={query} locale={locale}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<><h4 className="font-mono"><Bone size="md" /></h4><FactsGhost /><Tools sizes={["lg", "md", "md"]} /></>}>
       {row && <>
         <h4 className="font-mono"><bdi>{row.code}</bdi></h4>
         <div data-facts="" className="grid min-inline-0 gap-x-6 gap-y-2 text-sm @md:grid-cols-2 @3xl:grid-cols-3">
@@ -117,7 +117,6 @@ function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
 }) {
   const { t } = locale;
   const query = api.useCases(open, bbox);
-  if (query.isSuccess && !query.isFetchedAfterMount) return <p role="status">{t("loading")}</p>;
   const rows = query.isSuccess ? query.data.pages.flatMap(page => page.items) : undefined;
   return <>
     <div data-toolbar="" className="flex min-inline-0 flex-wrap items-center gap-2">
@@ -126,7 +125,7 @@ function Queue({ api, locale, select, open, filter, bbox, apply }: Panel & {
     </div>
     {bbox && <><bdi className="wrap-anywhere">{bbox}</bdi>
       <Action icon={X} label={t("removeBounds")} variant="secondary" onPress={() => { apply(undefined); }} /></>}
-    <Results query={query} locale={locale} empty={!rows?.length}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={!rows?.length} pending={<RecordGhost icon={UsersRound} count={6} meta={["lg", "sm"]} opens />}>
       {rows && <MapContent layer="cases">
         <RecoveryBoundary locale={locale}><Locations rows={rows} locale={locale} /></RecoveryBoundary>
       </MapContent>}

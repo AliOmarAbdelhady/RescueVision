@@ -1,6 +1,7 @@
 import { Download, type LucideIcon } from "lucide-react";
 import type { PublicFiles } from "@rescuevision/api";
 import { fill, type language } from "@rescuevision/i18n";
+import { save } from "./frame";
 
 type Locale = ReturnType<typeof language>;
 export const day = (locale: Locale, date: string) => new Date(date + "T12:00:00Z").toLocaleDateString(locale.locale, { dateStyle: "medium" });
@@ -11,7 +12,7 @@ export function Save({ locale, href, name, bytes, icon: Icon = Download }: {
 }) {
   const size = megabytes(locale, bytes);
   return <a href={href} download data-save="" aria-label={fill(locale.t("saveLabel"), { name, size })}
-    className="flex min-block-11 items-center gap-2 rounded-lg border border-border bg-field/55 px-3 text-sm font-medium hover:border-accent">
+    className={save}>
     <Icon aria-hidden className="block-4.5 inline-4.5 shrink-0 text-accent" />{name}
   </a>;
 }

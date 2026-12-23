@@ -90,6 +90,11 @@ export function credentials(group: "staff" | "citizen") {
     enabled: () => Boolean(key),
     locked: async () => !key && Boolean((await load())?.startsWith(prefix)),
     present: async () => Boolean(await load()),
+    // Which screen is about to open. A citizen keeps a record after signing out, a staff member does not.
+    signed: async () => {
+      const value = await load();
+      return Boolean(value) && (group === "staff" || Boolean(value?.startsWith(prefix)) || citizenRecord.parse(JSON.parse(value ?? "")).session !== null);
+    },
     enable: (promptMessage: string) => exclusive(async () => {
       if (key || !await available()) return false;
       // Android authenticates creation itself. iOS prompts only on subsequent reads.

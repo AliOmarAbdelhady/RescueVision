@@ -4,8 +4,9 @@ import { Text, View } from "react-native";
 import { useNativeVariable } from "react-native-css/native";
 import { routes, useIncident, type Gateway, type RouteStep, type Scope, type Routes } from "@rescuevision/api";
 import { distance, fill, minutes, type language } from "@rescuevision/i18n";
-import { SectionHeading, Action, RecoveryBoundary } from "@rescuevision/ui/native";
+import { Bone, SectionHeading, Action, RecoveryBoundary, Skeleton, Slab, times } from "@rescuevision/ui/native";
 import { useFieldLive } from "../field-live";
+import { Known } from "../ghosts";
 import { Status } from "../status";
 import { routePairs } from "./route-bounds";
 import { RouteContext } from "./route-context";
@@ -61,6 +62,21 @@ function Directions({ row, locale, ...context }: { row: Row; locale: Locale } & 
   </View>;
 }
 
+function DirectionsGhost({ locale: { t } }: { locale: Locale }) {
+  return <>
+    <View className="flex-row items-center justify-between gap-3 rounded-xl bg-field p-3">
+      <Bone size="sm" type="font-sans text-xl" /><Bone size="sm" />
+    </View>
+    <Known icon={MapPinned} closed label={t("fieldShowRoute")} />
+    <SectionHeading icon={Route} label={t("mapSteps")} />
+    <View>{times(4, index => <View key={index} className="flex-row items-center gap-3 border-bs border-border py-3">
+      <Slab className="block-11 inline-11 rounded-full" />
+      <View className="flex-1"><Bone size={index % 2 ? "md" : "lg"} /></View>
+      <Bone size="xs" type="font-sans text-sm" />
+    </View>)}</View>
+  </>;
+}
+
 function Segments({ row, locale }: { row: Row; locale: Locale }) {
   const { t } = locale;
   const [offset, move] = useState(0);
@@ -103,11 +119,13 @@ function LiveRoute({ client, scope, locale, incident, mission, current }: Props)
   const available = live === "live" && access.isSuccess && access.isFetchedAfterMount && access.fetchStatus === "idle" && query.fetchStatus === "idle" &&
     item && !item.is_historical && item.status !== "CLOSED" && item.participation_status === "ACTIVE";
   const row = query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" ? query.data : undefined;
+  const waiting = (query.isPending && query.isFetching) || (access.isPending && access.isFetching);
   return <View className="gap-3">
     <Text className="font-sans text-base text-fg">{t(live)}</Text>
-    {!access.isSuccess && <Status shape="record" locale={locale} query={access} />}
-    <Status shape="record" locale={locale} query={query} />
-    {!available && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("routeUnavailable")}</Text>}
+    {access.isError && <Status locale={locale} query={access} />}
+    <Status locale={locale} query={query} pending={<DirectionsGhost locale={locale} />} />
+    {waiting && !query.isPending && <Skeleton label={t("loading")}><View className="gap-3"><DirectionsGhost locale={locale} /></View></Skeleton>}
+    {!available && !waiting && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("routeUnavailable")}</Text>}
     {available && row === null && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {available && row && (current === row.id && row.status === "ACTIVE" && !row.invalidated_by_alert_id ?
       <Directions client={client} scope={scope} incident={incident} key={row.id} row={row} locale={locale} /> :

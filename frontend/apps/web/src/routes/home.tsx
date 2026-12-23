@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { browserGateway, demoCrew, demoDesk, servedRoot } from "@rescuevision/api";
+import { browserGateway, servedRoot } from "@rescuevision/api";
 import { Account } from "../features/account/account";
 import { lazy, Suspense, useRef, useState } from "react";
-import { Skeleton, RecoveryBoundary } from "@rescuevision/ui";
+import { RecoveryBoundary } from "@rescuevision/ui";
 
+import { wasSigned } from "../features/signed";
 import { Iris } from "./iris";
 import { Masthead, useLanguage, Wordmark } from "./masthead";
 import { DemoBar } from "../features/tour/demo-bar";
@@ -12,9 +13,17 @@ import "./workspace.css";
 import "./actions.css";
 import "./surfaces.css";
 
+// The console's placeholder is a small file of its own, so the sign-in page stays light. When somebody was
+// signed in here before, it is fetched together with this file and is ready before the server answers.
+const shell = () => import("./shell");
+const SessionGhost = lazy(async () => ({ default: (await shell()).SessionGhost }));
+const WorkspaceGhost = lazy(async () => ({ default: (await shell()).WorkspaceGhost }));
+if (wasSigned()) shell().catch((error: unknown) => { console.warn(error); });
 const Workspace = lazy(() => import("./workspace"));
 const Optics = lazy(() => import("./optics"));
+const PeopleGhost = lazy(async () => ({ default: (await import("../features/tour/cards")).PeopleGhost }));
 const People = lazy(() => import("../features/tour/people").then(({ People }) => ({ default: People })));
+const CitizenGhost = lazy(async () => ({ default: (await import("../features/citizen/ghost")).CitizenGhost }));
 const Citizen = lazy(() => import("../features/citizen/citizen"));
 
 export function Home() {
@@ -24,10 +33,6 @@ export function Home() {
   const [cache] = useState(() => new QueryClient());
   const [client] = useState(browserGateway);
   const [locale, switchLanguage] = useLanguage();
-  const entryPending = demo ? <Skeleton shape="people" label={locale.t("loading")} hint={locale.t("demoReset")}
-    groups={[demoDesk, demoCrew].map(group => group.map(person => ({
-      title: locale.t(`demo.${person}`), detail: locale.t(`demoTry.${person}`),
-    })))} /> : undefined;
   return (
     <QueryClientProvider client={cache}>
     <main className="min-block-dvh text-fg">
@@ -41,11 +46,11 @@ export function Home() {
           </div>
           <div data-body="" data-citizen={citizen || undefined} className="grid min-inline-0 content-start gap-5">
             <p className="flex items-center gap-2 font-mono text-sm font-medium text-fg-muted before:block before:block-0.5 before:inline-5 before:bg-gold">{locale.t(citizen ? "appName" : "consoleName")}</p>
-            {citizen ? <Suspense fallback={<Skeleton shape={demo ? "citizenDemo" : "citizen"} hint={locale.t("demoCitizenHint")} label={locale.t("loading")} />}>
+            {citizen ? <Suspense fallback={<Suspense fallback={null}><CitizenGhost demo={demo} locale={locale} /></Suspense>}>
               <Citizen demo={demo} locale={locale} leave={() => { visit(false); }} />
-            </Suspense> : <Account entryPending={entryPending} entry={demo ? <Suspense fallback={entryPending}><People locale={locale} /></Suspense> : undefined} citizen={() => { visit(true); }} client={client} locale={locale}>
+            </Suspense> : <Account waiting={<Suspense fallback={null}><SessionGhost locale={locale} /></Suspense>} entry={demo ? <Suspense fallback={<Suspense fallback={null}><PeopleGhost locale={locale} /></Suspense>}><People locale={locale} /></Suspense> : undefined} citizen={() => { visit(true); }} client={client} locale={locale}>
               {(user, identity) => <RecoveryBoundary key={user.id} locale={locale}>
-                <Suspense fallback={<Skeleton shape="dashboard" label={locale.t("loading")} />}>
+                <Suspense fallback={<Suspense fallback={null}><WorkspaceGhost user={user} identity={identity} locale={locale} /></Suspense>}>
                   <Workspace user={user} client={client} identity={identity} locale={locale} settings={() => { settings.current?.showModal(); }} />
                 </Suspense>
               </RecoveryBoundary>}

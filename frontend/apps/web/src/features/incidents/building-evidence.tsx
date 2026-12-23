@@ -4,18 +4,20 @@ import { z } from "zod";
 import { intent } from "@rescuevision/api";
 import { Review } from "./review";
 import type { Buildings } from "@rescuevision/api/src/buildings";
-import { Command, RecoveryBoundary } from "@rescuevision/ui";
+import { Bone, Command, RecoveryBoundary } from "@rescuevision/ui";
 import { grades } from "../admin/prices";
 import { Results, useCommand, value } from "../common";
 import { pick, type Locale } from "./manage";
 import { Original } from "./original";
+import { Knob } from "../ghosts";
+import { DetailWait } from "./shelf-ghosts";
 
 interface Props { reviewer?: boolean; proposer?: boolean; api: Buildings; locale: Locale; id: string }
 function Photos({ api, locale, id }: Props) {
   const query = api.useImagery(id);
   const { t } = locale;
   const rows = query.isSuccess && query.isFetchedAfterMount && query.data;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<div className="grid gap-2 md:grid-cols-2">{(["PRE_EVENT", "POST_EVENT"] as const).map(phase => <article key={phase} className="grid min-inline-0 content-start gap-2"><h4>{t(phase)}</h4><Bone size="xl" /><Bone size="md" /><Knob size="lg" /></article>)}</div>}>
     {rows && <div className="grid gap-2 md:grid-cols-2">
       {(["PRE_EVENT", "POST_EVENT"] as const).map(phase => {
         const image = rows.find(item => item.phase === phase);
@@ -36,7 +38,7 @@ function History({ reviewer, api, locale, id }: Props) {
   const query = api.useAssessments(id);
   const { t } = locale;
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
-  return <Results query={query} locale={locale} empty={rows?.length === 0}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<DetailWait lines={["sm", "lg", "md", "md"]} />}>
     {rows?.map(row => <article key={row.id} className="grid gap-2">
       {row.is_current && <strong>{t("buildingCurrent")}</strong>}
       <p>{t(row.review_status === "PENDING" ? "gradePending" : row.review_status)} · {t(row.damage_grade)}</p>

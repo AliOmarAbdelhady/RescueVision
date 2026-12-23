@@ -6,6 +6,7 @@ import { z } from "zod";
 import { facilityAdmin, useFacilities, type Facility, type Gateway, type Scope } from "@rescuevision/api";
 import { Command, Invalid, type Input } from "@rescuevision/ui";
 import { ascii, Results, text, useCommand, value, type AdminProps } from "../common";
+import { FacilitiesWait, Resting } from "./ghosts";
 
 type Props = Omit<AdminProps, "api"> & { client: Gateway };
 const kinds = ["HOSPITAL", "FIELD_HOSPITAL", "SHELTER", "FIRE_STATION", "POLICE_STATION"] as const;
@@ -56,8 +57,8 @@ export default function Facilities({ client, user, locale }: Props) {
   const platform = user.role_code === "PLATFORM_ADMIN";
   return <>
     <p className="text-sm text-fg-muted">{t("capacityHint")}</p>
-    {fresh && (platform || user.agency) && <Editor locale={locale} api={api} />}
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    {(platform || user.agency) && (fresh ? <Editor locale={locale} api={api} /> : query.isFetchedAfterMount && query.isSuccess && <Resting label={t("addFacility")} />)}
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} locale={locale} query={query} empty={!rows?.length} pending={<FacilitiesWait locale={locale} />}>
       {query.isFetchedAfterMount && rows?.map(row => <RecordRow key={row.id} icon={Building2} label={row.name}
         meta={t(row.facility_type)}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>

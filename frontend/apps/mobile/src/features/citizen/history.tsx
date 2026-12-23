@@ -4,7 +4,8 @@ import { FlatList, Text, View } from "react-native";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { CitizenSession, components } from "@rescuevision/api";
 import { requestStates, type language } from "@rescuevision/i18n";
-import { FieldPanel, SectionHeading, Action } from "@rescuevision/ui/native";
+import { Bone, FieldPanel, SectionHeading, Action, Skeleton } from "@rescuevision/ui/native";
+import { Known } from "../ghosts";
 import { report, Status } from "../status";
 
 type Locale = ReturnType<typeof language>;
@@ -17,10 +18,23 @@ function Outcome({ row, locale }: { row: Row; locale: Locale }) {
   </>;
 }
 
+function OutcomeGhost() {
+  return <View className="border-s-2 border-accent ps-3"><Bone size="lg" /></View>;
+}
+function RequestGhost({ locale: { t } }: { locale: Locale }) {
+  return <FieldPanel motif="reports"><Skeleton silent label={t("loading")}><View className="gap-3">
+    <Bone size="md" type="font-sans text-lg" />
+    <Bone size="md" type="font-sans text-sm" />
+    <Bone size="full" type="font-mono text-sm" />
+    <OutcomeGhost />
+    <Known icon={History} closed label={t("citizenDetails")} />
+  </View></Skeleton></FieldPanel>;
+}
+
 function Detail({ api, id, locale }: { api: Api; id: string; locale: Locale }) {
   const query = api.useRequest(id);
   return <>
-    <Status shape="history" query={query} locale={locale} />
+    <Status query={query} locale={locale} pending={<OutcomeGhost />} />
     {query.isSuccess && <Outcome row={query.data} locale={locale} />}
   </>;
 }
@@ -33,11 +47,12 @@ function Requests({ api, locale }: { api: Api; locale: Locale }) {
   return <FlatList className="flex-1" contentContainerClassName="gap-3 pbe-10" data={rows} keyExtractor={row => row.id}
     ListHeaderComponent={<FieldPanel motif="reports">
       <SectionHeading icon={History} label={t("citizenRequests")} />
-      <Status shape="history" locale={locale} query={query} />
+      <Status locale={locale} query={query} />
       {query.isSuccess && !rows.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
       {query.shifted && <Action icon={ChevronUp} variant="quiet" label={t("firstPage")} disabled={query.isFetching}
         onPress={() => { select(undefined); query.restart().catch(report); }} />}
     </FieldPanel>}
+    ListEmptyComponent={query.isLoading ? <RequestGhost locale={locale} /> : undefined}
     renderItem={({ item }) => <FieldPanel motif="reports">
       <Text className="font-sans text-lg font-semibold text-fg">{t(item.request_type)}</Text>
       <Text className="font-sans text-sm text-fg-muted">{new Date(item.created_at).toLocaleString(locale.locale)}</Text>

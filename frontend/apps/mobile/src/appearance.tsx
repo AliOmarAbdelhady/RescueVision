@@ -158,7 +158,7 @@ export function AppearanceSettings({ locale, visible, close, appearance, busy, f
       <SafeAreaView className="flex-1 justify-end bg-brand-night/60 p-3">
         <View className="max-block-full overflow-hidden rounded-xl">
         <Material rtl={locale.dir === "rtl"} light={appearance.light} reduced={reduced} opaque={opaque} instrument />
-        <ScrollView className="shrink px-5">
+        <ScrollView className="shrink" contentContainerClassName="px-5">
           <View className="gap-5 py-6">
             <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">{t("appearanceSettings")}</Text>
             <View accessibilityRole="radiogroup" className="flex-row gap-2">

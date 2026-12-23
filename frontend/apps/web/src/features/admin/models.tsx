@@ -7,6 +7,7 @@ import { datasets, digest, models, scores, type Model } from "@rescuevision/api/
 import { Command, Invalid } from "@rescuevision/ui";
 import { Results, text, useCommand, value, type AdminProps } from "../common";
 import { pick, type Locale } from "../incidents/manage";
+import { ModelsWait } from "./ghosts";
 
 const tasks = ["BUILDING_SEGMENTATION", "DAMAGE_CLASSIFICATION", "CHANGE_DETECTION", "PERSON_DETECTION",
   "PERSON_TRACKING", "ROAD_CONDITION", "HAZARD_SEGMENTATION", "FIRE_SMOKE_DETECTION", "IMAGE_EMBEDDING"] as const;
@@ -107,7 +108,7 @@ export default function Models({ client, user, locale }: Omit<AdminProps, "api">
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
   return <>
     {rows && <Register api={api} locale={locale} />}
-    <Results query={query} locale={locale} empty={rows?.length === 0}>
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<ModelsWait locale={locale} />}>
       {rows?.map(row => <RecordRow key={row.id} icon={Cpu} label={row.name + " · " + row.version}
         meta={t(row.is_active ? "ACTIVE" : "inactive")}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>

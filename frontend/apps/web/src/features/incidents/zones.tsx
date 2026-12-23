@@ -5,6 +5,7 @@ import { lifecycle, zones, type Zones as Api } from "@rescuevision/api";
 import { Command, type Input } from "@rescuevision/ui";
 import { Heading, Results, text, useCommand, value } from "../common";
 import { edges, pick, point, pointFields, ring, type Detail, type Locale, type Props } from "./manage";
+import { ZonesWait } from "./ghosts";
 
 type Zone = Awaited<ReturnType<Api["create"]>>;
 const kinds = ["SECTOR", "STAGING_AREA", "SAFE_ZONE", "EVACUATION_POINT", "NO_ENTRY"] as const;
@@ -41,7 +42,7 @@ export function Zones(props: Props & { item: Detail }) {
         return t("done");
       }} />
     </>}</Heading>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<ZonesWait locale={locale} writer={writer} />}>
       {rows?.map(row => <article key={row.id} data-toolbar="" data-row="" className="flex flex-wrap items-center gap-2">
         <span className="me-auto font-semibold"><bdi>{row.name}</bdi></span>
         <p className="text-sm text-fg-muted">{t(row.zone_type)} · {place(locale, row)}</p>

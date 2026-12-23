@@ -68,7 +68,8 @@ const motion = {
   }).duration(250),
 };
 
-// Latin wordmarks rise letter by letter. Arabic letters join, so Arabic rises word by word.
+// Latin wordmarks rise letter by letter. Arabic letters join, so Arabic rises word by word,
+// on a taller line: its dots stand above the height of a Latin capital.
 export function wordmarkPieces(locale: Locale) {
   const split = (word: string) => locale.dir === "rtl" ? [word] : Array.from(word);
   return [
@@ -113,9 +114,8 @@ export function LaunchIntro({ locale, done }: { locale: Locale; done: () => void
           <View className={row}>
             {wordmarkPieces(locale).map((piece, index) => <Glyph key={`${piece.text}-${String(index)}`} accessible={false}
               entering={(reduced ? motion.appear() : motion.rise()).delay(time.letters + index * time.stagger)}
-              className={piece.tone === "fg"
-                ? "font-display text-5xl font-bold uppercase text-fg"
-                : "font-display text-5xl font-bold uppercase text-wordmark"}>{piece.text}</Glyph>)}
+              className={(piece.tone === "fg" ? "text-fg" : "text-wordmark") + (locale.dir === "rtl"
+                ? " font-display text-5xl leading-normal font-bold" : " font-display text-5xl font-bold uppercase")}>{piece.text}</Glyph>)}
           </View>
           <Layer entering={(reduced ? motion.appear() : motion.draw()).delay(time.underline)}
             className="block-0.5 inline-24 rounded-full bg-gold" />

@@ -6,10 +6,12 @@ import { MapContent } from "../map/slot";
 import { RoadMap } from "../map/road-map";
 import { useMemo, useState } from "react";
 import { roads, type Roads } from "@rescuevision/api";
-import { Action } from "@rescuevision/ui";
+import { Bone, times, Action } from "@rescuevision/ui";
 import { fill, Heading, Results } from "../common";
 import { Area } from "./area";
 import type { Locale, Props } from "./manage";
+import { Known, cycle, slip } from "../ghosts";
+import { DetailWait } from "./shelf-ghosts";
 
 interface Panel { api: Roads; locale: Locale }
 interface Selection extends Panel { id: number }
@@ -23,7 +25,7 @@ function History({ api, locale, id }: Selection) {
   const rows = query.data?.pages.flatMap(page => page.items);
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={locale.t("roadHistory")}>
     <h4>{locale.t("roadHistory")}</h4>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={<DetailWait lines={["md", "md", "md"]} />}>
       <ol className="grid gap-2">{rows?.map(row => <li key={row.id}>
         <p>{locale.t(row.condition)}</p>
         <Depth locale={locale} depth={row.water_depth_cm} />
@@ -37,7 +39,7 @@ function Detail({ api, locale, id, reporter, closed }: Selection & { reporter?: 
   const query = api.useDetail(id);
   const row = query.isSuccess && query.isFetchedAfterMount ? query.data : undefined;
   const { t } = locale;
-  return <Results locale={locale} query={query}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} locale={locale} query={query} pending={<DetailWait lines={["md", "lg", "md"]} tools={["md"]} />}>
     {row && (closed && !(row.cost < 0 && row.reverse_cost < 0) ? <p role="alert">{t("noAccess")}</p> : <>
       <strong>{t(row.condition)}</strong>
       <p>{t(row.road_class)} · {fill(t("roadLength"), { length: row.length_m.toLocaleString(locale.locale) })}</p>
@@ -60,7 +62,7 @@ function Segments({ api, locale, bbox, closed, selected, select }: Panel & {
   const query = api.useSegments(bbox, closed);
   const rows = useMemo(() => query.data?.pages.flatMap(page => page.items), [query.data]);
   return <>
-    <Results locale={locale} query={query} empty={!rows?.length}>
+    <Results locale={locale} query={query} empty={!rows?.length} pending={times(4, index => <article key={index} className={slip}><Known icon={Milestone} name="md" /><Bone size={cycle(index)} /><Bone size="sm" /></article>)}>
       {query.isSuccess && rows && <MapContent layer="roads">
         <RoadMap locale={locale} rows={rows} selected={selected} select={select} updated={query.dataUpdatedAt} />
       </MapContent>}
@@ -87,12 +89,12 @@ export function RoadPanel({ client, scope, incident, locale, user, writable, nav
   if (!user.permissions.includes("incident.view")) return null;
   return <section className="grid min-inline-0 gap-3 border-bs border-border pbs-4" aria-label={locale.t("roads")}>
     <Heading title={locale.t("roads")}>
-    {writable && user.permissions.includes("analysis.run") && <MapImport client={client} scope={scope}
-      locale={locale} incident={incident} origin={import.meta.env.VITE_STORAGE_ORIGIN as unknown} />}
     <Area locale={locale} label={locale.t("roadArea")} apply={box => { apply(box); if (segment) choose(); }} />
     <Action icon={ListFilter} variant="secondary" label={locale.t(closed ? "roadAll" : "roadClosed")}
       onPress={() => { choose(undefined, !closed); }} />
     </Heading>
+    {writable && user.permissions.includes("analysis.run") && <MapImport client={client} scope={scope}
+      locale={locale} incident={incident} origin={import.meta.env.VITE_STORAGE_ORIGIN as unknown} />}
     {bbox && <>
       <bdi>{bbox}</bdi>
       <Segments closed={closed} selected={segment} select={choose} key={bbox} bbox={bbox} api={api} locale={locale} />

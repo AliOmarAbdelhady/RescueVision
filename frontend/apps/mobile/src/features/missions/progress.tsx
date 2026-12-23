@@ -1,4 +1,3 @@
-import { Skeleton } from "@rescuevision/ui/native";
 import { ChevronDown, CircleCheck, CirclePause, Flag, History, RefreshCw, Trash2, Truck, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
@@ -6,8 +5,9 @@ import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { missions, OutboxError, savedProblem, useIncident, useScopeChanges, type Gateway, type Scope } from "@rescuevision/api";
 import type { language } from "@rescuevision/i18n";
-import { SectionHeading, Action } from "@rescuevision/ui/native";
+import { SectionHeading, Action, Skeleton, times } from "@rescuevision/ui/native";
 import { deviceQueue } from "../services";
+import { EntryGhost, Known } from "../ghosts";
 import { Status } from "../status";
 
 interface Props {
@@ -43,6 +43,8 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
   const item = access.data?.pages[0];
   const writable = item && access.isSuccess && !access.isFetching && !refreshing && !item.is_historical &&
     item.participation_status === "ACTIVE" && item.status !== "CLOSED";
+  // While the right to report is read again, the button waits. It does not say that it is closed.
+  const checking = access.isFetching || refreshing;
   const next = status === "ASSIGNED" ? "IN_PROGRESS" : status === "IN_PROGRESS" ? "COMPLETED" : undefined;
   const ready = writable && queue.isSuccess && !queue.isFetching && !busy;
   const review = row && (row.state === "review" || row.state === "expired");
@@ -86,9 +88,9 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
   }
 
   return <View className="gap-3">
-    <Status shape="history" locale={locale} query={access} />
+    <Status locale={locale} query={access} />
     <SectionHeading icon={History} label={t("history")} />
-    <Status shape="history" locale={locale} query={history} />
+    <Status locale={locale} query={history} pending={times(2, index => <EntryGhost key={index} />)} />
     {history.isSuccess && !history.data.pages[0]?.items.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text>}
     {history.isSuccess && history.data.pages.flatMap(page => page.items).map(change => {
       const label = entry(t(change.from_status ?? "unset"), t(change.to_status));
@@ -99,10 +101,12 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
     })}
     {history.isSuccess && history.hasNextPage && <Action icon={ChevronDown} variant="quiet" disabled={history.isFetching} label={t("more")}
       onPress={() => { history.fetchNextPage().catch(() => { report(t("errors.unknown")); }); }} />}
-    {queue.isPending && <Skeleton shape="history" label={t("loading")} />}
-    {queue.isError && <Status shape="history" locale={locale} query={queue} />}
+    {queue.isPending && next && <Skeleton silent label={t("loading")}>
+      <Known icon={Flag} primary label={t(next === "IN_PROGRESS" ? "missionStart" : "missionFinish")} />
+    </Skeleton>}
+    {queue.isError && <Status locale={locale} query={queue} />}
     {problem !== "" && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{problem}</Text>}
-    {(!writable || !next) && <Text className="font-sans text-base font-medium text-severity-high">{t("progressLocked")}</Text>}
+    {((!writable && !checking) || !next) && <Text className="font-sans text-base font-medium text-severity-high">{t("progressLocked")}</Text>}
     {row && <>
       {pending && <Text className="font-sans text-base text-fg">{t(pending)}</Text>}
       <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(row.state === "queued" ? "sosQueued" :
@@ -114,7 +118,7 @@ function Controls({ client, scope, mission, incident, locale, status, refreshing
         <Action icon={Trash2} disabled={busy} label={t("progressRemove")} onPress={() => { submit(true); }} />
       </> : next && pending === next && <Action icon={RefreshCw} disabled={!ready} label={t("progressRetry")} onPress={() => { submit(); }} />}
     </>}
-    {queue.isSuccess && row === null && next && writable && (confirm === next ? <>
+    {queue.isSuccess && row === null && next && (checking || writable) && (confirm === next ? <>
       <Text className="font-sans text-base text-fg">{t(next)}</Text>
       {next === "IN_PROGRESS" && <Text className="font-sans text-base font-medium text-severity-high">{t("startWarning")}</Text>}
       <Action icon={CircleCheck} disabled={!ready} label={t("continueAction")} onPress={() => { submit(); }} />

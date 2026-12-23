@@ -1,4 +1,4 @@
-import { Skeleton } from "@rescuevision/ui/native";
+import { Skeleton, Slab } from "@rescuevision/ui/native";
 import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -43,7 +43,7 @@ export function ProfileAvatar({ user, large, locale }: { locale: Props["locale"]
       className="block-full inline-full" /> : isLoading ? null :
       <Text accessible={false} numberOfLines={1} adjustsFontSizeToFit className={large
         ? "font-sans text-3xl font-bold text-gold" : "font-sans text-base font-bold text-gold"}>{initials(user.full_name)}</Text>}
-    {(isLoading || (data && data !== image?.uri)) && <Skeleton shape="overlay" label={locale.t("loading")} />}
+    {(isLoading || (data && data !== image?.uri)) && <Skeleton fill silent label={locale.t("loading")}><Slab className="flex-1" /></Skeleton>}
   </View>;
 }
 

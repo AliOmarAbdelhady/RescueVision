@@ -11,12 +11,13 @@ import { FieldNavigation } from "./field-navigation";
 import { Proof, Setup } from "./mfa";
 import { AgencyScene } from "../agency-scene";
 import { usePreset, receivesOffers, needsEnrollment, onEnrollmentRequired, type Challenge, ApiError, type Profile, type StaffSession } from "@rescuevision/api";
-import { Action, Field, FieldPanel, RecoveryBoundary } from "@rescuevision/ui/native";
+import { Action, Bone, Field, FieldPanel, RecoveryBoundary, Skeleton } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { SosPanel } from "../sos/panel";
 import { demoBuild, deviceQueue } from "../services";
 import { DemoCrew } from "./demo";
-import { Loading, report as reportFailure } from "../status";
+import { StaffGhost, useSigned } from "./entry";
+import { report as reportFailure } from "../status";
 import { useQueue } from "../sos/queue";
 import { useInboxRows } from "../inbox/list";
 import { OffersPanel } from "../inbox/offers";
@@ -78,7 +79,7 @@ function FieldList({ session, locale, user, header, saving, footer, sos }: Props
   }
   return <View className="flex-1">
     <FieldNavigation locale={locale} sos={sos} cases={!!caseHeader} jump={jump} />
-    <FlatList ref={ref} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets className="flex-1 px-4" contentContainerClassName="pbe-10"
+    <FlatList ref={ref} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets className="flex-1" contentContainerClassName="px-4 pbe-10"
       ListHeaderComponent={header} ListFooterComponent={footer}
       data={rows} keyExtractor={row => String(row.key)} windowSize={5} initialNumToRender={(caseHeader ? 7 : 6) + (receivesOffers(user.role_code) ? 1 : 0)}
       onScrollBeginDrag={() => { clearTimeout(retry.current); }}
@@ -109,7 +110,7 @@ function PendingWork({ actor, locale }: Pick<Props, "locale"> & { actor: string 
     return () => { listener.remove(); };
   }, [refetch]);
   if (query.isError) return <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{locale.t("fieldStorage")}</Text>;
-  if (query.isPending) return <Loading locale={locale} shape="line" />;
+  if (query.isPending) return <Skeleton label={locale.t("loading")}><Bone size="md" type="font-sans text-sm" /></Skeleton>;
   const count =
     locale.t("fieldPending").replace("{count}", query.data.toLocaleString(locale.locale));
   return <Text accessibilityLiveRegion="polite" className="font-sans text-sm font-medium text-fg-muted">{count}</Text>;
@@ -158,12 +159,13 @@ function Signed({ session, locale, actor, user, logout, busy, stopRestore, accou
       <FieldList key={user.agency?.id} session={session} user={user} locale={locale} header={header} sos={enabled}
         saving={active => { savingProgress(n => n + (active ? 1 : -1)); }}
         footer={<RecoveryBoundary locale={locale}><Device session={session} locale={locale} actor={actor} lock={lock} /></RecoveryBoundary>} /> :
-      <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">{header}</ScrollView>}
+      <ScrollView automaticallyAdjustKeyboardInsets contentContainerClassName="px-5" keyboardShouldPersistTaps="handled">{header}</ScrollView>}
   </QueryClientProvider>;
 }
 
 export function Staff({ store, session, locale, citizen }: Props) {
   const { t } = locale;
+  const signed = useSigned(store);
   const [user, show] = useState<Profile | null>();
   const [problem, report] = useState<ApiError>();
   const [busy, setBusy] = useState(false);
@@ -248,9 +250,7 @@ export function Staff({ store, session, locale, citizen }: Props) {
       setBusy(false);
     }).catch(() => { report(new ApiError(0)); });
   }
-  if (user === undefined && !problem) return <View className="mx-5 my-10">
-    <FieldPanel tone="identity"><Loading shape={demoBuild ? "demo" : "form"} locale={locale} /></FieldPanel>
-  </View>;
+  if (user === undefined && !problem) return <StaffGhost locale={locale} signed={signed} />;
   const account = <View className={owner ? "gap-2 border-be border-border pbe-2" : "gap-5 p-1"}>
     {!owner && !challenge && <View className="block-1 inline-8 rounded-full bg-gold" />}
     {!owner && !challenge && <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">
@@ -293,17 +293,17 @@ export function Staff({ store, session, locale, citizen }: Props) {
       </> : <>
       {user && store && !busy && !problem && <BiometricSetting store={store} locale={locale} />}
       <View className="flex-row flex-wrap items-center justify-between">
-        {user && !user.mfa_enabled && !busy && <Action icon={ShieldCheck} variant="quiet" label={t("mfaStart")}
+        {user && !user.mfa_enabled && <Action icon={ShieldCheck} variant="quiet" disabled={busy} label={t("mfaStart")}
           onPress={() => { restrict({ actor: user.id, required: false }); }} />}
-        <Action icon={RefreshCw} variant="quiet" disabled={busy} label={t(problem ? "retry" : "refresh")}
-          onPress={() => { reload(value => value + 1); }} />
+        <View className="ms-auto"><Action icon={RefreshCw} variant="quiet" disabled={busy} label={t(problem ? "retry" : "refresh")}
+          onPress={() => { reload(value => value + 1); }} /></View>
       </View>
       </>}
     </>}
   </View>;
   return owner ? <Signed account={account} busy={busy} logout={logout} key={owner} actor={owner}
     stopRestore={() => { generation.current++; }} session={session} locale={locale} user={restricted ? undefined : user ?? undefined} /> :
-    <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
+    <ScrollView automaticallyAdjustKeyboardInsets contentContainerClassName="px-5" keyboardShouldPersistTaps="handled">
       <View className="my-10"><FieldPanel tone="identity">{account}</FieldPanel></View>
     </ScrollView>;
 }

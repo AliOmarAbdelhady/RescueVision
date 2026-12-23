@@ -7,6 +7,7 @@ import { Action, Command, FileField } from "@rescuevision/ui";
 import { describe, Results } from "../common";
 import { pick, type Locale, type Props } from "./manage";
 import { rejection } from "@rescuevision/i18n";
+import { DetailWait } from "./shelf-ghosts";
 
 const accept = ".geojson,.json,application/geo+json";
 const states = {
@@ -20,7 +21,7 @@ function Verification({ buildings, api, locale, id, retry, lock }: { buildings: 
   const row = query.data;
   const [attempt] = useState(() => intent());
   const [job, queued] = useState<string>();
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<DetailWait lines={["md"]} tools={["md"]} />}>
     {row && <>
       <p role="status">{t(states[row.status])}</p>
       {row.status === "REJECTED" && <p className="wrap-anywhere">{rejection(t, row.reject_code)}</p>}

@@ -25,11 +25,14 @@
   </head>
   <body>
     <div id="root">
-      <div aria-hidden="true" class="grid min-block-dvh place-items-center">
-        <div data-skeleton="startup" class="relative inline-full max-inline-md px-5">
-          <div aria-hidden="true" class="relative grid gap-4 overflow-hidden">
-            <i class="block-9 inline-1/2"></i><i class="block-12 rounded-lg"></i><i class="block-12 rounded-lg"></i>
+      <!-- Before the code only the top bar is sure, in either language. It has the size of masthead.tsx. -->
+      <div data-ghost="" data-startup="" aria-hidden="true" class="flex min-block-dvh flex-col">
+        <div class="flex items-center justify-between gap-3 px-3 py-3 sm:px-5 lg:px-8">
+          <div class="flex items-center gap-2 font-display text-xl sm:gap-3 sm:text-2xl">
+            <img src="/iris.webp" alt="" class="block-8 inline-8 rounded-full sm:block-10 sm:inline-10" />
+            <i data-bone="sm"></i>
           </div>
+          <i data-slab="" class="block-11 inline-32 rounded-full"></i>
         </div>
       </div>
     </div>

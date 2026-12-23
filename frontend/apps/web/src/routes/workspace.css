@@ -87,6 +87,10 @@
   [data-services] fieldset { @apply sm:grid-cols-2; }
   [data-services] fieldset > :is(legend,button,p,[data-segments],section) { @apply col-span-full; }
   [data-services] form > button { @apply justify-self-end; }
+  /* The brand line repeats the logo and is lost against the scene. */
+  [data-body]:has([data-services]) > p:first-child { display: none; }
+  /* The two ways in share the width; each is a large target. */
+  [data-choices] [data-action] { @apply inline-full min-block-14 justify-center text-base; }
   /* Every sign-in step: full-width actions, centred. */
   :is([data-access]:not(#profile), [data-proof]) [data-action] { @apply inline-full justify-center text-center; }
   [data-panel], [data-widget]:not([data-widget="dispatch"]), [data-incident], [data-services] > :not([data-identity]) {
@@ -173,6 +177,7 @@
   #incident_map [role=img] { @apply rounded-none; }
   #incident_map [role=status] { @apply text-sm; }
   #incidents { @apply scroll-mbs-12; }
+  #incidents > [data-skeleton], #incidents > [data-skeleton] > [data-ghost] { gap: inherit; }
   [data-level="5"] { @apply text-severity-critical; }
   [data-level="4"] { @apply text-severity-high; }
   [data-level="3"] { @apply text-severity-moderate; }
@@ -227,7 +232,8 @@
   [data-results]:has(> [data-record], > [data-row]) > [data-footer] { @apply mbs-3; }
   [data-row] { @apply min-block-12 border-bs border-border px-2 py-2 first:border-bs-0; }
   /* A lone form has nothing to refresh, unless loading it failed. */
-  [data-results]:has(> [data-tool]):not(:has(> :is([data-record],[data-row],[role=alert]))) > [data-footer] { @apply hidden; }
+  [data-results]:has(> [data-tool]):not(:has(> :is([data-record],[data-row],[role=alert]))) > [data-footer],
+  [data-results]:has([data-ghost] > [data-tool]:only-child) > [data-footer] { @apply hidden; }
   /* Names in the other script still start on the reading side. */
   #workspace :is(li,article) > bdi { @apply justify-self-start; }
   [data-toolbar] > [data-tool], [data-unread] [data-tool] { @apply max-inline-full shrink-0; }
@@ -244,7 +250,7 @@
   [data-toolbar]:not([data-row]) > p { @apply order-1 basis-full text-sm text-fg-muted; }
   /* A panel's main action sits beside its title until its form opens. */
   @media (width >= theme(--breakpoint-sm)) {
-    [data-widget]:has(> h2 + :is([data-tool],[data-results]) > [data-action="primary"], > h2 + [data-results] > [data-tool] > [data-action="primary"]) {
+    [data-widget]:has(> h2 + :is([data-tool],[data-results]) > [data-action="primary"], > h2 + [data-results] > [data-tool] > [data-action="primary"], > h2 + [data-results] [data-ghost] > [data-tool]:only-child) {
       grid-template-columns: 1fr auto;
       > * { @apply col-span-full; }
       > h2 { @apply col-span-1 self-center; }
@@ -260,7 +266,8 @@
   #workspace [data-footer] { @apply border-none pbs-0 text-xs; }
   /* The page-level alert already names the danger; one red bar is enough. */
   [data-body]:has(> aside) #incidents aside:has(> [role=alert]) { @apply hidden; }
-  [data-command] > div:has([data-choice]) { @apply self-end; }
+  [data-command] > div:has([data-choice], > [data-floating]) { @apply self-end; }
+  [data-command] [data-choice] select { @apply min-block-14; }
   [data-panel] aside [role=alert] { @apply text-sm; }
 }
 
@@ -283,10 +290,10 @@
   [data-body] > aside { @apply bg-glass py-2; }
   [data-metrics] > div:first-child { @apply col-span-full sm:col-span-1; }
   [data-metrics] > div { @apply motion-safe:transition-transform motion-safe:hover:-translate-y-0.5; }
-  [data-overview] :is(#incidents,#notifications > section) { @apply content-start gap-3 p-4; }
+  [data-overview] :is(#incidents,#notifications > section, #notifications [data-ghost] > section) { @apply content-start gap-3 p-4; }
   #workspace [data-overview] h2 { @apply text-lg; }
   [data-overview] [data-segments] > [data-action] { @apply min-block-9 px-1 text-xs; }
-  [data-overview] #notifications > section { @apply border-none bg-transparent shadow-none; }
+  [data-overview] :is(#notifications, #notifications [data-ghost]) > section { @apply border-none bg-transparent shadow-none; }
   [data-overview] [data-register] > li { @apply border-s-2 border-gold bg-field/60; }
   [data-overview] [data-register] > li:hover { @apply bg-field; }
   [data-overview] #incident_map { @apply content-start p-4; }
@@ -312,6 +319,16 @@
   [data-grade=MAJOR] { @apply bg-severity-high; }
   [data-grade=DESTROYED] { @apply bg-severity-critical; }
   [data-grade=UNCLASSIFIED] { @apply bg-fg-muted; }
+  /* No incident to draw: the drawing says it is a calm state and not a broken map. */
+  [data-vacant] { @apply relative isolate min-block-52 overflow-hidden bg-field/50; }
+  [data-vacant] > svg { @apply block-7 inline-7 text-accent; }
+  [data-vacant]::before {
+    content: "";
+    @apply pointer-events-none absolute inset-0 -z-10 bg-accent/25;
+    mask: url(/compass.svg) center / auto 130% no-repeat, radial-gradient(circle closest-side, transparent 34%, currentColor 62%);
+    mask-composite: intersect;
+  }
+  [data-overview]:has([data-vacant]) #incident_map { @apply block-full content-stretch; grid-template-rows: auto 1fr; }
   [data-map-grid] {
     background-image: linear-gradient(to right, var(--rs-border) --spacing(0.25), transparent --spacing(0.25)),
       linear-gradient(to bottom, var(--rs-border) --spacing(0.25), transparent --spacing(0.25));
@@ -336,13 +353,16 @@
     [data-overview] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr) minmax(0, 1fr); }
     [data-overview] [data-activity] { @apply col-span-1; }
     [data-overview]:has(#incidents [data-command]) #incident_map { @apply col-span-2; }
+    [data-overview]:has([data-vacant]) { @apply items-stretch; }
+    [data-overview]:has([data-vacant]) #incidents { @apply block-full; }
     [data-overview]:has(:is([data-map-grid],#live_map)) :is(#incidents, [data-activity], #incident_map) {
       block-size: max(--spacing(144), calc(100dvh - --spacing(84)));
       @apply overflow-y-auto;
     }
-    [data-overview]:has([data-map-grid]) #incidents:has([data-command]) { @apply block-auto; }
+    [data-overview]:has(:is([data-map-grid],#live_map)) #incidents:has([data-command]) { @apply block-auto; }
     #workspace [data-overview] #incident_map:has(:is([data-map-grid],#live_map)) { grid-template-rows: auto auto minmax(0,1fr); }
-    [data-overview] #live_map { block-size: 100%; }
+    [data-overview] #incident_map :is(#live_map, [data-skeleton], [data-ghost]) { block-size: 100%; }
+    [data-overview] #incident_map [data-ghost] { grid-template-rows: minmax(0, 1fr); }
     [data-overview] [data-cartography] { @apply flex min-block-0 flex-col; }
     [data-overview] [data-map-grid] { @apply min-block-52 flex-1; }
     #incident_map [data-cartography] [data-map-grid] { @apply block-96; }
@@ -438,7 +458,7 @@
       @apply border-border/80 bg-surface-raised/85 shadow-panel backdrop-blur-panel backdrop-saturate-125;
       background-image: linear-gradient(140deg, --alpha(var(--rs-accent) / 3%), transparent 40%);
     }
-    html[data-theme="light"] :is([data-panel]:not(#notifications > section),[data-widget]:not(#dispatch),[data-body] > nav,[data-activity],dialog[data-appearance]) {
+    html[data-theme="light"] :is([data-panel]:not(#notifications section),[data-widget]:not(#dispatch),[data-body] > nav,[data-activity],dialog[data-appearance]) {
       @apply shadow-rim;
     }
     [data-metrics] > div { @apply border-bs-border bg-surface-raised/85 shadow-none backdrop-blur-sm; }
@@ -448,6 +468,8 @@
       mask: url(/sector.svg) center 63% / auto 32% no-repeat;
     }
     [data-panel]:not(#incidents), [data-widget]:not(#dispatch,#incident_map) { @apply bg-surface-raised/85; }
+    /* The light photos are busy, so a panel full of words lets less of them through. */
+    html[data-theme="light"] :is([data-panel]:not(#incidents),[data-widget]:not(#dispatch,#incident_map)) { @apply bg-surface-raised/94; }
   }
   @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
     [data-bearing] { @apply hidden; }

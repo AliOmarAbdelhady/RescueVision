@@ -6,6 +6,7 @@ import { hazardRules, hazardsForRules, matchesOperand, operands, type Gateway, t
 import { Command, Invalid, type Input } from "@rescuevision/ui";
 import { ascii, Results, text, useCommand, value, type AdminProps } from "../common";
 import { pick, severity } from "../incidents/manage";
+import { Resting, RulesWait } from "./ghosts";
 
 type Props = Omit<AdminProps, "api"> & { client: Gateway };
 const kinds = ["HAZARD", "ASSET", "ROAD"] as const;
@@ -76,8 +77,8 @@ export default function Rules({ client, user, locale }: Props) {
   const fresh = query.isFetchedAfterMount && query.isSuccess && !query.isFetching;
   const [selected, select] = useState<string>();
   return <>
-    {fresh && <Editor api={api} locale={locale} />}
-    <Results query={query} locale={locale} empty={!rows?.length}>
+    {fresh ? <Editor api={api} locale={locale} /> : query.isFetchedAfterMount && query.isSuccess && <Resting label={t("ruleAdd")} />}
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={!rows?.length} pending={<RulesWait locale={locale} />}>
       {query.isFetchedAfterMount && rows?.map(row => <RecordRow key={row.id} icon={ShieldAlert} label={row.name}
         meta={<><span data-level={row.resulting_severity}>{t("severity")} {row.resulting_severity.toLocaleString(locale.locale)}</span><span>{t(row.is_active ? "ACTIVE" : "inactive")}</span></>}
         expanded={selected === row.id} toggle={() => { select(selected === row.id ? undefined : row.id); }}>

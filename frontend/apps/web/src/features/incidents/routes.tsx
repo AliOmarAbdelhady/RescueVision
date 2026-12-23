@@ -3,9 +3,12 @@ import { RouteMap } from "../map/route-map";
 import { MapContent } from "../map/slot";
 import { useRef, useState } from "react";
 import { routes, type Routes } from "@rescuevision/api";
-import { Action } from "@rescuevision/ui";
+import { times, Action } from "@rescuevision/ui";
 import { fill, Results } from "../common";
 import type { Locale, Props } from "./manage";
+import { Known, Lines } from "../ghosts";
+import { sheet } from "./ghosts";
+import { RouteWait } from "./shelf-ghosts";
 
 interface Authority { live: boolean; current: string | null }
 interface Panel { api: Routes; locale: Locale }
@@ -31,7 +34,7 @@ function Detail({ api, locale, id, active }: Panel & { id: string; active: boole
   const query = api.useDetail(id);
   const list = useRef<HTMLDivElement>(null);
   const row = query.data;
-  return <Results locale={locale} query={query}>
+  return <Results locale={locale} query={query} pending={<RouteWait locale={locale} />}>
     {query.fetchStatus === "paused" && <p role="status">{locale.t("routeUnavailable")}</p>}
     {query.isSuccess && query.isFetchedAfterMount && query.fetchStatus === "idle" && row && <>
       {active && row.status === "ACTIVE" && !row.invalidated_by_alert_id ?
@@ -53,7 +56,7 @@ function History({ api, locale, live, current }: Panel & Authority) {
   const [selected, select] = useState<string>();
   const query = api.useRoutes();
   const rows = query.data?.pages.flatMap(page => page.items);
-  return <Results locale={locale} query={query} empty={!rows?.length}>
+  return <Results locale={locale} query={query} empty={!rows?.length} pending={times(2, index => <article key={index} className={sheet + " text-sm"}><Lines sizes={["sm", "lg", "md"]} /><Known icon={Route} label={t("routeInspect")} expanded={false} /></article>)}>
     {query.fetchStatus === "paused" && <p role="status">{t("routeUnavailable")}</p>}
     {rows?.map(row => <article className="grid content-start gap-1.5 rounded-xl border border-border bg-field/40 p-4 text-sm" key={row.id}>
       {(selected !== row.id || row.status !== "ACTIVE") && <strong>{t(row.status)}</strong>}

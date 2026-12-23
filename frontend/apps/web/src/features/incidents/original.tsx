@@ -6,6 +6,7 @@ import { Action, Skeleton } from "@rescuevision/ui";
 import { describe } from "../common";
 import { download } from "./download";
 import type { Locale } from "./manage";
+import { PictureGhost } from "../ghosts";
 
 interface Props { api: Pick<Evidence, "original">; locale: Locale; row: components["schemas"]["DetectionDetail"] | components["schemas"]["BuildingImage"] }
 type Original = Awaited<ReturnType<Evidence["original"]>>;
@@ -44,7 +45,7 @@ export function Original({ api, locale, row }: Props) {
   if (!storage) return <p>{t("uploadOrigin")}</p>;
   return <>
     {error && <p role="alert">{error}</p>}
-    {busy && !image && !error && <Skeleton label={t("loading")} shape="media" />}
+    {busy && !image && !error && <Skeleton label={t("loading")}><PictureGhost /></Skeleton>}
     {image ? <>
       <Action icon={X} compact label={t("intakePhotoClose")} onPress={() => { show(undefined); }} />
       {image.preview ? <Overlay row={row} locale={locale} preview={image.preview} width={image.width} height={image.height} /> :

@@ -8,6 +8,7 @@ import { describe, fill, Results, useCommand } from "../common";
 import { count } from "./case-correction";
 import { CaseSummary } from "./cases";
 import type { Locale } from "./manage";
+import { DetailWait } from "./shelf-ghosts";
 
 type Track = components["schemas"]["TrackDetail"];
 interface Props {
@@ -57,7 +58,7 @@ function Compare({ api, compare, locale, row, refresh }: Props) {
   }
   if (created) return <p role="status">{t("VERIFIED")} · <bdi>{created}</bdi></p>;
   if (error) return <p role="alert">{error}</p>;
-  return <Results query={query} locale={locale}>
+  return <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} pending={<DetailWait lines={["lg", "xl", "lg"]} />}>
     {rows?.length === 0 && <p>{t("noRecords")}</p>}
     {rows?.map(item => <article key={item.id}>
       <bdi>{item.code} · {coordinates(locale, item.location)}</bdi>
