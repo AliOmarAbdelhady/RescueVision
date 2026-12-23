@@ -13,7 +13,7 @@ interface Props { locale: Locale; user?: Pick<Profile, "permissions"> }
 const can = (user: Props["user"], permission: string) => !user || user.permissions.includes(permission);
 
 export function ReportsWait({ locale, writer }: { locale: Locale; writer?: boolean }) {
-  return <>{writer && <><p>{locale.t("reportPeriod")}</p><Known icon={Plus} label={locale.t("reportNew")} /></>}<RecordGhost icon={FileText} count={3} meta={["lg"]} /></>;
+  return <>{writer && <><p>{locale.t("reportPeriod")}</p><Known icon={Plus} label={locale.t("reportNew")} /></>}<div className="grid min-inline-0"><RecordGhost icon={FileText} count={3} meta={["lg"]} /></div></>;
 }
 export function ReportsGhost({ locale, user }: Props) {
   return <section className="grid min-inline-0 gap-2 wrap-anywhere">
@@ -92,19 +92,18 @@ export function BatchesGhost({ locale, incident, upload }: Props & { incident: {
   </section>;
 }
 
-export function CapturesWait() {
-  return <SlipGhost icon={Camera}>
+export function CapturesWait({ locale, uploader }: { locale: Locale; uploader?: boolean }) {
+  return <>{uploader && <Known icon={Camera} label={locale.t("captureAdd")} />}<div className="grid min-inline-0 gap-3"><SlipGhost icon={Camera}>
     <p className="flex items-center gap-2 font-medium"><Images aria-hidden className="block-4 inline-4 shrink-0 text-fg-muted" /><Bone size="lg" /></p>
     <span className="text-sm text-fg-muted"><Bone size="md" /></span>
-  </SlipGhost>;
+  </SlipGhost></div></>;
 }
 export function CapturesGhost({ locale, user }: Props) {
   const { t } = locale;
   const uploader = can(user, "imagery.upload");
   return <section className="grid min-inline-0 gap-3">
     <Known icon={Activity} label={t("analysisJobs")} expanded={false} />
-    {uploader && <Known icon={Camera} label={t("captureAdd")} />}
-    <Pending locale={locale}><CapturesWait /></Pending>
+    <Pending locale={locale}><CapturesWait locale={locale} uploader={uploader} /></Pending>
   </section>;
 }
 

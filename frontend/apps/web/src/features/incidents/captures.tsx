@@ -134,12 +134,13 @@ export default function Inventory({ client, scope, incident, user, locale, writa
   const api = captures(client, scope, incident);
   const query = api.useSessions();
   const rows = query.isSuccess && query.isFetchedAfterMount ? query.data.pages.flatMap(page => page.items) : undefined;
+  const uploader = writable && user.permissions.includes("imagery.upload");
   return <section className="grid min-inline-0 gap-3" aria-label={t("captureSessions")}>
     <RecoveryBoundary locale={locale}>
       <JobList client={client} scope={scope} incident={incident} locale={locale} writable={writable && user.permissions.includes("analysis.run")} />
     </RecoveryBoundary>
-    {rows && writable && user.permissions.includes("imagery.upload") && <Create api={api} locale={locale} />}
-    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<CapturesWait />}>
+    {rows && uploader && <Create api={api} locale={locale} />}
+    <Results held={query.isSuccess && !query.isFetchedAfterMount} query={query} locale={locale} empty={rows?.length === 0} pending={<CapturesWait locale={locale} uploader={uploader} />}>
       {rows?.map(row => <article key={row.id} className="grid min-inline-0 gap-2 rounded-lg bg-surface-raised p-3">
         <Action icon={Camera} expanded={id === row.id} label={row.id} variant="secondary" onPress={() => { select(id === row.id ? undefined : row.id); }} />
         <p className="flex items-center gap-2 font-medium">
@@ -149,7 +150,7 @@ export default function Inventory({ client, scope, incident, user, locale, writa
         <time className="text-sm text-fg-muted tabular-nums" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(locale.locale)}</time>
         {id === row.id && <Summary analyst={user.role_code === "ANALYST" && user.permissions.includes("incident.view")} api={api} locale={locale} id={id}
           registration={writable && user.permissions.includes("analysis.run") ? { client, scope, incident } : undefined}
-          upload={writable && user.permissions.includes("imagery.upload") ? { client, scope, incident } : undefined} />}
+          upload={uploader ? { client, scope, incident } : undefined} />}
       </article>)}
     </Results>
   </section>;
