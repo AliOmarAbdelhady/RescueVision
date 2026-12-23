@@ -1,4 +1,5 @@
 import { Skeleton } from "@rescuevision/ui/native";
+import { MapGhost } from "../ghosts";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useNativeVariable } from "react-native-css/native";
@@ -59,6 +60,6 @@ export default function FieldMap({ loading, points, unavailable, shapes, layers,
     <Map onDidFinishLoadingMap={() => { show(true); }} mapStyle={mapStyle} onDidFailLoadingMap={() => { fail(true); }}>
       <Camera initialViewState={{ bounds }} />
     </Map>
-    {!ready && <Skeleton shape="overlay" label={loading} />}
+    {!ready && <Skeleton fill label={loading}><MapGhost /></Skeleton>}
   </View>;
 }

@@ -2,9 +2,10 @@ import { Fingerprint, KeyRound } from "lucide-react-native";
 import { useEffect, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import * as Local from "expo-local-authentication";
-import { Action, FieldPanel, Skeleton } from "@rescuevision/ui/native";
+import { Action, FieldPanel } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
-import { demoBuild, type Credentials } from "../services";
+import type { Credentials } from "../services";
+import { CitizenGhost, StaffGhost, useSigned } from "./entry";
 
 interface Props { store: Credentials; locale: ReturnType<typeof language> }
 
@@ -27,9 +28,11 @@ export function BiometricSetting({ store, locale: { t } }: Props) {
   </> : null;
 }
 
-export function Unlock({ store, locale: { t }, children, citizen, start }: Props & {
+export function Unlock({ store, locale, children, citizen, start }: Props & {
   children: ReactNode; citizen?: boolean; start?: () => Promise<boolean>;
 }) {
+  const { t } = locale;
+  const signed = useSigned(store);
   const [state, set] = useState<"busy" | "ready" | "retry">("busy");
   useEffect(() => {
     let active = true;
@@ -47,9 +50,8 @@ export function Unlock({ store, locale: { t }, children, citizen, start }: Props
     operation().then(() => { set("ready"); }).catch(() => { set("retry"); });
   }
   if (state === "ready") return children;
+  if (state === "busy") return citizen ? <CitizenGhost locale={locale} signed={signed} /> : <StaffGhost locale={locale} signed={signed} />;
   return <View className="mx-5 my-10"><FieldPanel tone="identity">
-    {state === "busy" ? <Skeleton shape={citizen ? demoBuild ? "citizenDemo" : "citizen" : demoBuild ? "demo" : "form"}
-      hint={demoBuild ? t(citizen ? "demoCitizenHint" : "demoFieldHint") : undefined} label={t("loading")} /> : <>
       <Text accessibilityRole="alert" className="font-sans text-base text-fg">{t("bioLocked")}</Text>
       <Action icon={Fingerprint} label={t("bioPrompt")} onPress={() => { run(() => store.unlock(t("bioPrompt"))); }} />
       <Action icon={Fingerprint} variant="secondary" label={t("bioDevice")} onPress={() => { run(async () => {
@@ -58,6 +60,5 @@ export function Unlock({ store, locale: { t }, children, citizen, start }: Props
         await store.unlock(t("bioPrompt"));
       }); }} />
       <Action icon={KeyRound} variant="secondary" label={t(citizen ? "bioCode" : "bioPassword")} onPress={() => { run(store.usePassword); }} />
-    </>}
   </FieldPanel></View>;
 }

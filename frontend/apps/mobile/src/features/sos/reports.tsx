@@ -13,6 +13,7 @@ import { coordinates, localizedNumber, type language } from "@rescuevision/i18n"
 import { FieldPanel, SectionHeading, Action, Field } from "@rescuevision/ui/native";
 import { decimal, locationFields, Measure } from "../measure";
 import { deviceQueue } from "../services";
+import { SentenceGhost } from "../ghosts";
 import { message, Status, report } from "../status";
 import { Photo } from "./photo";
 
@@ -288,7 +289,7 @@ function Reports({ scope, client, incident, locale, saving }: Props) {
     },
   });
   return <View className="gap-3">
-    <Status shape="history" locale={locale} query={query} />
+    <Status locale={locale} query={query} pending={<SentenceGhost />} />
     {error && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t(error)}</Text>}
     {query.isSuccess && <>
       {!row ? <Text className="py-4 text-center font-sans text-base text-fg-muted">{t("noRecords")}</Text> : <>

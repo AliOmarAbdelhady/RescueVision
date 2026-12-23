@@ -65,3 +65,11 @@ export function Rim() {
       className="mx-3 block-px opacity-70" />
   </>;
 }
+
+// The soft light that crosses a loading region. It fades out before both of its sides.
+export function Band() {
+  const clear = useNativeVariable("--field-clear");
+  const light = useNativeVariable("--rs-accent");
+  if (typeof clear !== "string" || typeof light !== "string") return null;
+  return <Wash colors={[clear, light, clear]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} className="flex-1 opacity-15" />;
+}

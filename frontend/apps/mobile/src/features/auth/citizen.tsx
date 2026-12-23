@@ -1,4 +1,3 @@
-import { Skeleton } from "@rescuevision/ui/native";
 import { History, Languages, LifeBuoy, LogOut, RefreshCw, ShieldCheck, Trash2, X } from "lucide-react-native";
 import { Help } from "../citizen/help";
 import { RequestHistory } from "../citizen/history";
@@ -11,6 +10,7 @@ import { Action, FieldPanel, PhoneProof } from "@rescuevision/ui/native";
 
 type Verify = Awaited<ReturnType<CitizenSession["request"]>>;
 import { BiometricSetting } from "./biometric";
+import { CitizenGhost, useSigned } from "./entry";
 import { apiRoot, demoBuild, type Credentials } from "../services";
 
 // Set only in the demo build, where nobody receives a text message.
@@ -19,6 +19,7 @@ const root = demoBuild ? apiRoot : null;
 interface Props { store?: Credentials; onLocaleChange?: (locale: ReturnType<typeof language>) => void; local?: Pick<ReturnType<typeof citizenStore>, "pending" | "proof" | "discard">; session: CitizenSession; locale: ReturnType<typeof language>; leave: () => void }
 
 export function Citizen({ store, session, locale, leave, local, onLocaleChange }: Props) {
+  const signed = useSigned(store);
   const [history, browse] = useState<"help" | "requests">();
   const scene = useContext(AgencyScene);
   useEffect(() => {
@@ -104,11 +105,7 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
     return () => { clearTimeout(timer); };
   }, [profile, session, run, busy]);
 
-  if (profile === undefined && busy && !problem) return <View className="mx-5 my-10">
-    <FieldPanel tone="identity">
-      <Skeleton shape={root ? "citizenDemo" : "citizen"} hint={root ? t("demoCitizenHint") : undefined} label={t("loading")} />
-    </FieldPanel>
-  </View>;
+  if (profile === undefined && busy && !problem) return <CitizenGhost locale={selected} signed={signed} />;
   if (history === "help" && profile && !warning) {
     const paused = hidden || busy;
     return <>
@@ -140,7 +137,7 @@ export function Citizen({ store, session, locale, leave, local, onLocaleChange }
     return <RequestHistory session={session} locale={selected} close={() => { browse(undefined); }} />;
   }
   const fail = () => { report(new ApiError(0)); };
-  return <ScrollView automaticallyAdjustKeyboardInsets className="px-5" keyboardShouldPersistTaps="handled">
+  return <ScrollView automaticallyAdjustKeyboardInsets contentContainerClassName="px-5" keyboardShouldPersistTaps="handled">
     <View className="my-10"><FieldPanel tone="identity">
       <Text accessibilityRole="header" className="font-sans text-3xl font-semibold text-fg">{t(profile ? "citizenProfile" : "citizenEntry")}</Text>
       {busy && <Text className="font-sans text-sm text-fg-muted">{t("loading")}</Text>}

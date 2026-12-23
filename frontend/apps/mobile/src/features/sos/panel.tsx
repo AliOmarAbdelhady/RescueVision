@@ -1,13 +1,13 @@
-import { Skeleton } from "@rescuevision/ui/native";
 import { ChevronDown, ChevronUp, CircleCheck, MapPinned, Radio, RefreshCw, Siren, Trash2, X } from "lucide-react-native";
 import { FieldReports } from "./reports";
 import { IngestStatus } from "../ingest/batches";
 import { useEffect, useState } from "react";
 import { AppState, Text, View } from "react-native";
 import { ApiError, limits, savedProblem, sos, useIncidents, type Gateway, type Profile, type Scope } from "@rescuevision/api";
-import { FieldPanel, SectionHeading, Action, RecoveryBoundary } from "@rescuevision/ui/native";
+import { FieldPanel, SectionHeading, Action, RecoveryBoundary, times } from "@rescuevision/ui/native";
 import type { language } from "@rescuevision/i18n";
 import { useFieldLive } from "../field-live";
+import { EntryGhost, Known } from "../ghosts";
 import { Status, report } from "../status";
 import { SharePosition } from "../tracking/share";
 import { SosForm } from "./form";
@@ -38,7 +38,7 @@ function Alerts({ client, scope, locale, incident }: Pick<Props, "client" | "loc
   }, [refetch]);
   return <View className="gap-3">
     <SectionHeading icon={Radio} label={locale.t("sosResponse")} />
-    <Status shape="record" locale={locale} query={query} />
+    <Status locale={locale} query={query} pending={times(2, index => <EntryGhost key={index} accent />)} />
     {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{locale.t("noRecords")}</Text>}
     {query.isSuccess && rows?.map(row => <View key={row.id} className="gap-1 border-s-2 border-accent ps-3">
       <Text className="font-sans text-base font-semibold text-fg">{locale.t(row.status)}</Text>
@@ -87,7 +87,6 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
   return <View className="gap-4">
     {alerts && <FieldPanel tone="critical">
       <SectionHeading icon={Siren} label={t("sosAlerts")} />
-      {!saved && !queue.error && <Skeleton shape="history" label={t("loading")} />}
       {pending && pending.length >= limits.sos - 1 && <Text accessibilityRole="alert" className="font-sans text-base font-medium text-severity-high">{t("sosCapacity")}</Text>}
       <Action icon={RefreshCw} label={t("sosSync")} disabled={queue.busy} variant="secondary"
         onPress={() => { queue.run().catch(report); }} />
@@ -115,7 +114,7 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
     </FieldPanel>}
     <FieldPanel motif="routes">
       <Text className="font-sans text-base font-medium text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
-      <Status shape="record" query={query} locale={locale} />
+      <Status query={query} locale={locale} pending={times(2, index => <Known key={index} icon={MapPinned} long bone="sm" />)} />
       {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t(unassigned && !query.data.pages[0]?.items.length ? "unassigned" : "noIncidents")}</Text>}
       {query.isSuccess && unassigned && !query.data.pages[0]?.items.length && <Text className="text-center font-sans text-base text-fg-muted">{t("unassignedHelp")}</Text>}
       {!denied && rows?.map(row => <Action icon={MapPinned} key={row.id} label={row.name} pressed={selected === row.id}

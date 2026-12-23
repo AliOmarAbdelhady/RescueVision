@@ -28,6 +28,12 @@
 .block-96 { @apply h-96; }
 .inline-0\.5 { @apply w-0.5; }
 .inline-1 { @apply w-1; }
+.inline-16 { @apply w-16; }
+.inline-28 { @apply w-28; }
+.inline-44 { @apply w-44; }
+.inline-60 { @apply w-60; }
+.inline-full { @apply w-full; }
+.max-inline-full { @apply max-w-full; }
 .inline-1\/2 { @apply w-1/2; }
 .inline-3\/4 { @apply w-3/4; }
 .min-block-9 { @apply min-h-9; }

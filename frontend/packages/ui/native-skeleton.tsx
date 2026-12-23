@@ -1,61 +1,49 @@
-import { createContext, useContext, type ComponentType, type PropsWithChildren } from "react";
+import { createContext, useContext, useEffect, useState, type ComponentType, type PropsWithChildren, type ReactNode } from "react";
 import { Text, View } from "react-native";
 
 interface Preferences {
   reduced: boolean;
   opaque: boolean;
   rtl: boolean;
-  Effect?: ComponentType<PropsWithChildren<{ fill?: boolean }>>;
+  Effect?: ComponentType<PropsWithChildren<{ fill?: boolean; continued?: boolean }>>;
 }
 
 export const SkeletonPreferences = createContext<Preferences>({ reduced: true, opaque: true, rtl: false });
-export type FieldShape = "citizen" | "citizenDemo" | "record" | "mission" | "demo" | "form" | "map" | "overlay" | "line" | "action" | "history";
 
-export function Skeleton({ label, shape = "record", silent, hint }: { label: string; hint?: string; shape?: FieldShape; silent?: boolean }) {
-  const { opaque, Effect } = useContext(SkeletonPreferences);
-  const tone = opaque ? "border border-fg-muted bg-surface-raised" : "border border-fg-muted/20 bg-fg-muted/15";
-  const field = <View className={"min-block-14 rounded-lg " + tone} />;
-  const line = <View className={"block-5 inline-1/2 rounded-md " + tone} />;
-  const note = <View className={"block-4 inline-3/4 rounded-md " + tone} />;
-  const input = <View className="pbs-2">
-    <View className={"rounded-xl " + tone}><View className="min-block-14" /></View>
+const lengths = {
+  xs: "inline-8", sm: "inline-16", md: "inline-28", lg: "inline-44", xl: "inline-60", full: "inline-full",
+} as const;
+export type BoneSize = keyof typeof lengths;
+
+export function times<T>(count: number, item: (index: number) => T) { return Array.from({ length: count }, (_, index) => item(index)); }
+
+// Missing words. The bar sits inside one real line of the text it stands for, so the row keeps its height.
+export function Bone({ size = "md", type = "font-sans text-base" }: { size?: BoneSize; type?: string }) {
+  const { opaque } = useContext(SkeletonPreferences);
+  return <View className={"relative max-inline-full " + lengths[size]}>
+    <Text className={type + " opacity-0"}>{" "}</Text>
+    <View className={opaque ? "absolute inset-x-0 inset-y-1 rounded-md bg-fg-muted/70" : "absolute inset-x-0 inset-y-1 rounded-md bg-fg-muted/40"} />
   </View>;
-  const help = hint ? <View className="relative">
-    <Text className="font-sans text-base opacity-0">{hint}</Text>
-    <View className={"absolute inset-0 rounded-md " + tone} />
-  </View> : note;
-  function layout() {
-    switch (shape) {
-      case "line": return line;
-      case "overlay": return <View className={"block-full inline-full " + tone} />;
-      case "map": return <View className={"block-96 rounded-lg " + tone} />;
-      case "citizen": case "citizenDemo": return <View className="gap-3">
-        <View className={"min-block-9 inline-3/4 rounded-md " + tone} />
-        {shape === "citizenDemo" ? help : input}{field}{field}{field}
-      </View>;
-      case "demo": case "form": return <View className="gap-5 p-1">
-        <View className={"block-1 inline-8 rounded-full " + tone} />
-        <View className={"min-block-9 inline-3/4 rounded-md " + tone} />
-        {shape === "demo" ? <View className="gap-3">{help}{field}{field}{field}{field}</View> : <>
-          {input}{input}
-          {field}{field}
-        </>}
-      </View>;
-      case "mission": return <View className="gap-3">{field}
-        <View className="flex-row items-center justify-between">{line}<View className="relative inline-24 py-1">
-          <View className="block-5" />
-          <View className={"absolute inset-0 rounded-lg " + tone} />
-        </View></View>
-      </View>;
-      case "action": return field;
-      case "history": return <View className="gap-2">{line}{note}{note}</View>;
-      case "record": return <View className="gap-3">{field}{line}{note}</View>;
-    }
-  }
+}
+
+// A missing picture, chip or face. The caller gives its size and shape.
+export function Slab({ className, children }: { className: string; children?: ReactNode }) {
+  const { opaque } = useContext(SkeletonPreferences);
+  return <View className={className + (opaque ? " bg-fg-muted/40" : " bg-fg-muted/25")}>{children}</View>;
+}
+
+// Two waits in a row are one wait: the second continues without a new fade.
+let left = 0;
+
+// Use the parts of the real screen inside, with a Bone or a Slab only where something is not known yet.
+export function Skeleton({ label, silent, fill, children }: { label: string; silent?: boolean; fill?: boolean; children: ReactNode }) {
+  const { Effect } = useContext(SkeletonPreferences);
+  const [continued] = useState(() => Date.now() - left < 120);
+  useEffect(() => () => { left = Date.now(); }, []);
   return <View accessible={!silent} accessibilityLabel={silent ? undefined : label} accessibilityLiveRegion={silent ? "none" : "polite"}
-    pointerEvents="none" className={shape === "overlay" ? "absolute inset-0" : "min-inline-0"}>
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={shape === "overlay" ? "flex-1 overflow-hidden" : "overflow-hidden"}>
-      {Effect ? <Effect fill={shape === "overlay"}>{layout()}</Effect> : layout()}
+    pointerEvents="none" className={fill ? "absolute inset-0" : "min-inline-0"}>
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={fill ? "flex-1 overflow-hidden" : "overflow-hidden"}>
+      {Effect ? <Effect fill={fill} continued={continued}>{children}</Effect> : children}
     </View>
   </View>;
 }
