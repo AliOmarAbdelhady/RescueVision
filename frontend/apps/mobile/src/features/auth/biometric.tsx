@@ -9,7 +9,7 @@ import { CitizenGhost, StaffGhost, useSigned } from "./entry";
 
 interface Props { store: Credentials; locale: ReturnType<typeof language> }
 
-export function BiometricSetting({ store, locale: { t } }: Props) {
+export function BiometricSetting({ store, paused, locale: { t } }: Props & { paused?: boolean }) {
   const [visible, show] = useState(store.enabled);
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
@@ -23,7 +23,7 @@ export function BiometricSetting({ store, locale: { t } }: Props) {
     task.then(ok => { fail(!ok); }).catch(() => { fail(true); }).finally(() => { wait(false); });
   }
   return visible ? <>
-    <Action icon={Fingerprint} variant="secondary" disabled={busy} label={t(store.enabled() ? "bioOff" : "bioOn")} onPress={change} />
+    <Action icon={Fingerprint} variant="secondary" disabled={busy || paused} label={t(store.enabled() ? "bioOff" : "bioOn")} onPress={change} />
     {error && <Text accessibilityRole="alert" className="font-sans text-base text-severity-high">{t("bioFailed")}</Text>}
   </> : null;
 }

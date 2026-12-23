@@ -61,7 +61,7 @@ function Work({ locale }: { locale: Locale }) {
       <FieldPanel motif="routes">
         <Text className="font-sans text-base font-medium text-fg">{t("positionChoose")}</Text>
         <StatusGhost locale={locale} />
-        {times(2, index => <Known key={index} icon={MapPinned} long bone="sm" />)}
+        {times(2, index => <Known key={index} icon={MapPinned} start long bone="sm" />)}
       </FieldPanel>
       <FieldPanel motif="signals"><Known icon={Users} closed label={t("myCases")} /></FieldPanel>
       <FieldPanel motif="routes">
@@ -91,7 +91,8 @@ export function StaffGhost({ locale, signed }: Props) {
 export function CitizenGhost({ locale, signed }: Props) {
   const { t } = locale;
   if (signed === undefined) return null;
-  return <Card locale={locale}><View className="gap-3">
+  return <Card locale={locale}><View className="gap-4 p-1">
+    <View className="block-1 inline-8 rounded-full bg-gold" />
     <Text className="font-sans text-3xl font-semibold text-fg">{t(signed ? "citizenProfile" : "citizenEntry")}</Text>
     {signed ? <>
       <Bone size="md" />

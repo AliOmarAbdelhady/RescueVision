@@ -36,7 +36,7 @@ function Alerts({ client, scope, locale, incident }: Pick<Props, "client" | "loc
     });
     return () => { subscription.remove(); };
   }, [refetch]);
-  return <View className="gap-3">
+  return <View className="gap-3 border-bs border-border pbs-4">
     <SectionHeading icon={Radio} label={locale.t("sosResponse")} />
     <Status locale={locale} query={query} pending={times(2, index => <EntryGhost key={index} accent />)} />
     {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{locale.t("noRecords")}</Text>}
@@ -114,10 +114,10 @@ export function SosPanel({ client, user, locale, queue, saving }: Props) {
     </FieldPanel>}
     <FieldPanel motif="routes">
       <Text className="font-sans text-base font-medium text-fg">{t(positions || reports ? "positionChoose" : "sosChoose")}</Text>
-      <Status query={query} locale={locale} pending={times(2, index => <Known key={index} icon={MapPinned} long bone="sm" />)} />
+      <Status query={query} locale={locale} pending={times(2, index => <Known key={index} icon={MapPinned} start long bone="sm" />)} />
       {query.isSuccess && !rows?.length && <Text className="py-4 text-center font-sans text-base text-fg-muted">{t(unassigned && !query.data.pages[0]?.items.length ? "unassigned" : "noIncidents")}</Text>}
       {query.isSuccess && unassigned && !query.data.pages[0]?.items.length && <Text className="text-center font-sans text-base text-fg-muted">{t("unassignedHelp")}</Text>}
-      {!denied && rows?.map(row => <Action icon={MapPinned} key={row.id} label={row.name} pressed={selected === row.id}
+      {!denied && rows?.map(row => <Action icon={MapPinned} start key={row.id} label={row.name} pressed={selected === row.id}
         onPress={() => { select(row.id); }} />)}
       {query.shifted && <Action icon={ChevronUp} variant="quiet" label={locale.t("firstPage")} disabled={query.isFetching}
         onPress={() => { query.restart().catch(report); }} />}

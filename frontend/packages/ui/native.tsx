@@ -32,22 +32,23 @@ function DisclosureIcon({ expanded }: { expanded: boolean }) {
   </View>;
 }
 
-// `bone` draws the same control inside a skeleton while its words are not known. `long` words take two lines.
-export function Action({ label, onPress, disabled, icon: Icon, variant = "primary", expanded, pressed, bone, long }: Omit<ActionProps, "variant"> & {
-  icon?: LucideIcon; variant?: ActionProps["variant"] | "quiet" | "urgent"; expanded?: boolean; pressed?: boolean; bone?: BoneSize; long?: boolean;
+// `bone` draws the same control inside a skeleton while its words are not known; `long` bones take two lines.
+// `start` is for a list of names to choose from: they line up at the reading edge.
+export function Action({ label, onPress, disabled, icon: Icon, variant = "primary", expanded, pressed, bone, long, start }: Omit<ActionProps, "variant"> & {
+  icon?: LucideIcon; variant?: ActionProps["variant"] | "quiet" | "urgent"; expanded?: boolean; pressed?: boolean; bone?: BoneSize; long?: boolean; start?: boolean;
 }) {
   const state = expanded !== undefined ? "disclosure" : pressed ? "selected" : pressed === false ? "secondary" : variant;
-  const type = state === "disclosure" ? "font-sans text-base font-semibold" : words[state];
+  const type = start ? "font-sans text-base font-medium" : state === "disclosure" ? "font-sans text-base font-semibold" : words[state];
   const paint = useNativeVariable(state === "primary" || state === "urgent" ? "--rs-surface" : "--rs-accent");
   const color = typeof paint === "string" ? paint : undefined;
   return <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled}
     accessibilityState={{ disabled, expanded, selected: pressed }} onPress={onPress} className={actions[state]}>
     <View className="flex-row items-center justify-center gap-2">
       {Icon && <Icon accessible={false} color={color} />}
-      {bone ? <View className={state === "disclosure" ? "flex-1" : long ? "flex-1 items-center" : "shrink"}>
+      {bone ? <View className={state === "disclosure" || start ? "flex-1" : long ? "flex-1 items-center" : "shrink"}>
         {long && <Bone size="full" type={type} />}<Bone size={bone} type={type} />
       </View> :
-        <Text className={words[state]}>{label}</Text>}
+        <Text className={start ? "flex-1 text-start font-sans text-base font-medium text-fg" : words[state]}>{label}</Text>}
       {pressed && !Icon && <Check accessible={false} color={color} />}
       {expanded !== undefined && <DisclosureIcon expanded={expanded} />}
     </View>

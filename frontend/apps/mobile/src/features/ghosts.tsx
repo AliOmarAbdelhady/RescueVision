@@ -8,11 +8,11 @@ const idle = () => undefined;
 
 // A control of the screen before it can be used: the real one if its words are known, else with a bar.
 // `long` words, such as the name of an incident, take two lines on a narrow phone.
-export function Known({ icon, label = "", bone, primary, closed, quiet, long }: {
-  icon: LucideIcon; label?: string; bone?: BoneSize; primary?: boolean; closed?: boolean; quiet?: boolean; long?: boolean;
+export function Known({ icon, label = "", bone, primary, closed, quiet, long, start }: {
+  icon: LucideIcon; label?: string; bone?: BoneSize; primary?: boolean; closed?: boolean; quiet?: boolean; long?: boolean; start?: boolean;
 }) {
   const narrow = useWindowDimensions().width < 420;
-  return <Action icon={icon} label={label} bone={long && !narrow ? "xl" : bone} long={long && narrow} variant={quiet ? "quiet" : primary ? "primary" : "secondary"}
+  return <Action icon={icon} label={label} bone={long && !narrow ? "xl" : bone} long={long && narrow} start={start} variant={quiet ? "quiet" : primary ? "primary" : "secondary"}
     expanded={closed ? false : undefined} onPress={idle} />;
 }
 
